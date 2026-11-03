@@ -7,5 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["docs", "@becket-ui/a11y"]
+  "ignore": ["docs", "@becket-ui/a11y", "@becket-ui/cli"]
 }
