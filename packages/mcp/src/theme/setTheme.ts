@@ -166,8 +166,8 @@ export function setTheme(input: SetThemeInput): string {
     '## Contrast',
     [
       contrast.passes
-        ? `All ${required.length} required pairs pass WCAG 2.2 AA in dark and light.`
-        : `${contrast.failures.length} of ${required.length} required pairs FAIL WCAG 2.2 AA. Don't ship this theme as is.`,
+        ? `All ${required.length} required pairs reach their threshold in dark and light.`
+        : `${contrast.failures.length} of ${required.length} required pairs below threshold. Don't ship this theme as is.`,
       // Failures and known gaps together are every failing result.
       contrast.results.some((result) => !result.passes)
         ? [
