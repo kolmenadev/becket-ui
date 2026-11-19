@@ -134,6 +134,10 @@ that holds state or handlers, never on a whole page or barrel file.
   and `Textarea` (`helperText` stays as the hint), or a `FieldError` inside `Field`.
 - Mark a required field with `required` and a visible "(required)" in its label, or say once above
   the form which fields are required.
+- Announce loading through a status region that is already in the page, and mount the `Spinner` inside it
+  with `role={undefined}` so the regions don't nest: `<div role="status">{isLoading ? <Spinner role={undefined} /> : null}</div>`.
+  A live region inserted together with its text is not reliably announced. `Spinner` reads "Loading" by
+  default; set `label` to say what is loading ("Saving").
 
 ## 9. TypeScript and naming
 
