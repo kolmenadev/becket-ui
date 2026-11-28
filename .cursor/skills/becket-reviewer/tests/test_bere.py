@@ -332,7 +332,7 @@ class Safety(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="bere-cfg-"))
         repo, base, diff = git_repo(
             tmp,
-            {"docs/a.md": "a\n"},
+            {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})},
             {"docs/a.md": "b\n", ".bere.json": json.dumps({"post": True, "post_as": [], "sequence_diagrams": True})},
         )
         (tmp / "pr.diff").write_text(diff)
@@ -516,7 +516,10 @@ class Verification(unittest.TestCase):
 class Markers(unittest.TestCase):
     def review(self, author, state, latest=None, earlier=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-"))
-        repo, base, diff = git_repo(tmp, {"docs/a.md": "a\n"}, {"docs/a.md": "b\n"})
+        # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
+        repo, base, diff = git_repo(
+            tmp, {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})}, {"docs/a.md": "b\n"}
+        )
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
         ).stdout.strip()
@@ -1246,6 +1249,8 @@ class Sending(unittest.TestCase):
             {},
             threads=threads,
             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
+            # post_as lives in the repo's .bere.json, which the base checkout carries.
+            base_cfg={"post_as": ["mkolmena"]},
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(
@@ -1384,9 +1389,11 @@ class Sending(unittest.TestCase):
 
 class Posting(unittest.TestCase):
     def test_whoami_refuses_without_gh(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-whoami-"))
+        (tmp / "config.json").write_text(json.dumps({"post_as": ["mkolmena"]}))
         out = json.loads(
             subprocess.run(
-                [sys.executable, "-I", str(BERE), "whoami"],
+                [sys.executable, "-I", str(BERE), "whoami", "--config", str(tmp / "config.json")],
                 capture_output=True,
                 text=True,
                 env={"PATH": "/nonexistent"},

@@ -126,7 +126,7 @@ The orchestrator does not act on `CHECKS`: the toolkit tests the output files it
 # Bere — state
 
 PR: #77 kolmenadev/becket-ui · range 1a2b3c4d5e..9f8e7d6c5b · size S · routing profile standard
-Mode: dry run · checkout: ~/workspace/kolmena/maverick
+Mode: dry run · checkout: <checkout>
 Stage: review
 Steps done: 23 of 63
 

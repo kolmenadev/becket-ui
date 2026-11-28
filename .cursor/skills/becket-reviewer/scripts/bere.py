@@ -60,10 +60,11 @@ DEFAULTS = {
     "tone_instructions": "Direct and specific. Name the guide section a finding rests on. No praise, no hedging.",
     "profile": "chill",
     "post": False,
-    # Who Bere may post as. Locally that is the account in the gh config dir that .claude/settings.local.json
-    # points at (GH_CONFIG_DIR=~/.config/gh-kolmena); in GitHub Actions it is the workflow's bot. Posting
-    # under any other login is refused before the first write.
-    "post_as": ["mkolmena"],
+    # Who Bere may post as, outside CI. No login is written in the code: it comes from the trusted config (--config,
+    # or .bere.json at the base commit). Locally it is the account in the gh config dir that
+    # .claude/settings.local.json points at (GH_CONFIG_DIR); in GitHub Actions it is the workflow's bot, from
+    # ci_post_as. Posting under any other login is refused before the first write.
+    "post_as": [],
     "ci_post_as": ["github-actions[bot]"],
     "request_changes_workflow": False,
     # A failed error-mode check (a missing changeset, a PR over the size limit) sets the commit status to

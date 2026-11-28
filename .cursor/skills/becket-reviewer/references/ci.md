@@ -258,7 +258,7 @@ Check before relying on it:
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the `if:` above. To review one locally, run Bere from a copy of main, not from the
-  fork's checkout (`git worktree add ../maverick-main origin/main`, then that copy's `bere.py` with
+  fork's checkout (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
   and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
   `node_modules`. Don't `pnpm install` a fork you don't trust; without it the guides check reports "not run"
