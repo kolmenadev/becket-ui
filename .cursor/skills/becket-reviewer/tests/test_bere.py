@@ -12,6 +12,12 @@ import unittest
 from pathlib import Path
 
 BERE = Path(__file__).resolve().parents[1] / "scripts" / "bere.py"
+# Every test makes its folders in here, and the whole tree is removed when the run ends.
+ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
+
+
+def tearDownModule():
+    ROOT.cleanup()
 
 
 def file_diff(path, added, removed=(), new=False):
@@ -33,7 +39,7 @@ def run(*args):
 
 class Case:
     def __init__(self, diffs, files=None, branch="fix/button/keep-focus", version="0.9.0"):
-        self.tmp = Path(tempfile.mkdtemp(prefix="bere-test-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="bere-test-", dir=ROOT.name))
         self.repo, self.ws = self.tmp / "repo", self.tmp / "ws"
         (self.repo / "packages/react").mkdir(parents=True)
         (self.repo / "packages/react/package.json").write_text(
@@ -213,7 +219,7 @@ class Routing(unittest.TestCase):
 
 class Checkout(unittest.TestCase):
     def test_a_checkout_without_the_diff_counts_as_none(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-git-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-git-", dir=ROOT.name))
         repo = tmp / "repo"
         (repo / "src").mkdir(parents=True)
         (repo / "src/a.ts").write_text("const a = 1;\n")
@@ -300,7 +306,7 @@ else:
 
 class Safety(unittest.TestCase):
     def test_refusal_rolls_back_to_a_dry_run(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-safe-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-safe-", dir=ROOT.name))
         (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
         env = dict(__import__("os").environ, PATH=fake_gh(tmp, "someone-else") + ":" + __import__("os").environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
@@ -329,7 +335,7 @@ class Safety(unittest.TestCase):
         self.assertIn("dry run", r.stdout, "a later command does not write")
 
     def test_the_pr_cannot_turn_posting_on(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-cfg-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-cfg-", dir=ROOT.name))
         repo, base, diff = git_repo(
             tmp,
             {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})},
@@ -356,7 +362,7 @@ class Safety(unittest.TestCase):
         self.assertIn("ignored", out)
 
     def test_a_crashing_checker_is_not_a_clean_run(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-crash-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-crash-", dir=ROOT.name))
         chk = ".cursor/skills/becket-guides/scripts/style-check.mjs"
         repo, base, diff = git_repo(
             tmp,
@@ -387,7 +393,7 @@ class Safety(unittest.TestCase):
         self.assertEqual(json.loads((tmp / "ws/guides.json").read_text())["status"], "failed")
 
     def test_a_pr_that_changes_the_checker_does_not_run_it(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-touch-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-touch-", dir=ROOT.name))
         chk = ".cursor/skills/becket-guides/scripts/style-check.mjs"
         repo, base, diff = git_repo(
             tmp, {chk: "process.exit(0);\n"}, {chk: "require('fs').writeFileSync('/tmp/x', 'pwned');\n"}
@@ -415,7 +421,7 @@ class Safety(unittest.TestCase):
 class Verification(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = Path(tempfile.mkdtemp(prefix="bere-verify-"))
+        cls.tmp = Path(tempfile.mkdtemp(prefix="bere-verify-", dir=ROOT.name))
         cls.repo, base, diff = git_repo(
             cls.tmp,
             {"README.md": "one\ntwo\nthree\nfour\n", "src/a.ts": "const a = 1;\n"},
@@ -515,7 +521,7 @@ class Verification(unittest.TestCase):
 
 class Markers(unittest.TestCase):
     def review(self, author, state, latest=None, earlier=None):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-marks-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
             tmp, {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})}, {"docs/a.md": "b\n"}
@@ -760,7 +766,7 @@ class MoreChecks(unittest.TestCase):
         c = Case([file_diff("docs/x.md", ["x"])])
         pr = json.loads((c.ws / "pr.json").read_text())
         self.assertFalse(pr.get("skip_reason"))
-        tmp = Path(tempfile.mkdtemp(prefix="bere-wip-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-wip-", dir=ROOT.name))
         (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
         run("intake", "--ws", str(tmp / "a"), "--diff", str(tmp / "pr.diff"), "--title", "Close the Drawer on swipe")
         run("intake", "--ws", str(tmp / "b"), "--diff", str(tmp / "pr.diff"), "--title", "WIP: drawer")
@@ -768,7 +774,7 @@ class MoreChecks(unittest.TestCase):
         self.assertIn("wip", json.loads((tmp / "b/pr.json").read_text()).get("skip_reason") or "")
 
     def test_only_the_author_s_own_opt_out_skips_the_review(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-optout-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-optout-", dir=ROOT.name))
         (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
         bodies = {
             "plain": "Not ready.\n\n@bere ignore\n",
@@ -798,7 +804,7 @@ class MoreChecks(unittest.TestCase):
 
 class SafetyMore(unittest.TestCase):
     def test_exports_are_compared_at_the_merge_base(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-mb-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-mb-", dir=ROOT.name))
         idx = "packages/react/src/index.ts"
         repo, base, _ = git_repo(
             tmp,
@@ -845,7 +851,7 @@ class SafetyMore(unittest.TestCase):
         self.assertEqual(ch["verdict"], "pass", ch["explanation"])
 
     def test_an_uncommitted_checker_change_is_not_run(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-wt-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-wt-", dir=ROOT.name))
         chk = ".cursor/skills/becket-guides/scripts/style-check.mjs"
         repo, base, _ = git_repo(
             tmp, {chk: "process.exit(0);\n", "src/a.ts": "const a = 1;\n"}, {"src/a.ts": "const a = 2;\n"}
@@ -871,7 +877,7 @@ class SafetyMore(unittest.TestCase):
         self.assertEqual(json.loads((tmp / "ws/guides.json").read_text())["status"], "skipped")
 
     def test_the_checker_never_loads_a_module_the_pr_committed(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-nm-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-nm-", dir=ROOT.name))
         planted = "packages/node_modules/@typescript/typescript6"
         repo, base, diff = git_repo(
             tmp,
@@ -914,7 +920,7 @@ class SafetyMore(unittest.TestCase):
         self.assertFalse((repo / "pwned.txt").exists())
 
     def test_the_checker_needs_dependencies_pnpm_installed(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-nopnpm-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-nopnpm-", dir=ROOT.name))
         repo, base, diff = git_repo(
             tmp,
             {
@@ -943,7 +949,7 @@ class SafetyMore(unittest.TestCase):
         self.assertIn("not installed by pnpm", g["reason"])
 
     def test_the_pr_cannot_switch_off_its_checks_or_read_outside_the_repo(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-cfg2-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-cfg2-", dir=ROOT.name))
         (tmp / "secret.txt").write_text("TOKEN=abc")
         repo, base, diff = git_repo(
             tmp,
@@ -979,7 +985,7 @@ class SafetyMore(unittest.TestCase):
         self.assertNotIn("TOKEN", (tmp / "ws/context/rules-src.md").read_text())
 
     def test_the_pr_cannot_write_instructions_into_its_own_review(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-cfg3-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-cfg3-", dir=ROOT.name))
         repo, base, diff = git_repo(
             tmp,
             {"docs/a.md": "a\n"},
@@ -1024,7 +1030,7 @@ class SafetyMore(unittest.TestCase):
             self.assertFalse(any(text in p for p in prompts), text)
 
     def test_a_pr_that_changes_bere_cannot_be_posted_by_its_own_copy(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-self-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-self-", dir=ROOT.name))
         repo, base, diff = git_repo(tmp, {"docs/a.md": "a\n"}, {".cursor/skills/becket-reviewer/SKILL.md": "x\n"})
         import shutil as sh
 
@@ -1150,7 +1156,7 @@ GOOD_WRITES = {
 
 class Sending(unittest.TestCase):
     def test_a_finished_review_is_sent_to_its_pr(self):
-        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), GOOD_WRITES)
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), GOOD_WRITES)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual([c[:2] for c in calls], [[j["method"], j["path"]] for j in GOOD_WRITES.values()])
 
@@ -1170,7 +1176,9 @@ class Sending(unittest.TestCase):
                 "payload": {"reviewers": ["someone"]},
             },
         }
-        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), tampered, cfg={"auto_assign_reviewers": True})
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), tampered, cfg={"auto_assign_reviewers": True}
+        )
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("REFUSED TO SEND", r.stderr)
         for name in tampered:
@@ -1184,7 +1192,7 @@ class Sending(unittest.TestCase):
             review=dict(GOOD_WRITES["review"], payload=dict(GOOD_WRITES["review"]["payload"], event="REQUEST_CHANGES")),
         )
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")),
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             writes,
             base_cfg={"high_level_summary": False, "commit_status": False},
         )
@@ -1192,7 +1200,7 @@ class Sending(unittest.TestCase):
             self.assertIn(name + ":", r.stderr, name)
         self.assertEqual(calls, [])
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")),
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             writes,
             base_cfg={"request_changes_workflow": True},
         )
@@ -1205,7 +1213,7 @@ class Sending(unittest.TestCase):
             "payload": {"labels": [{"x": 1}]},
         }
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")),
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             {"apply-labels": labels},
             base_cfg={"auto_apply_labels": True},
             followup=["T1", {"thread_id": ["T1"]}],
@@ -1218,7 +1226,9 @@ class Sending(unittest.TestCase):
 
     def test_a_follow_up_with_no_comment_on_an_unknown_thread_is_refused(self):
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")), GOOD_WRITES, followup=[{"thread_id": "T9", "body": "x"}]
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            GOOD_WRITES,
+            followup=[{"thread_id": "T9", "body": "x"}],
         )
         self.assertIn("follow-up: thread T9 is not one of Bere's threads", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
@@ -1245,7 +1255,7 @@ class Sending(unittest.TestCase):
             }
         ]
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")),
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             {},
             threads=threads,
             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
@@ -1265,17 +1275,21 @@ class Sending(unittest.TestCase):
         }
         ours = dict(theirs, user={"login": "github-actions[bot]"})
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")), {"walkthrough": walk}, comments={walk["path"]: theirs}
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {"walkthrough": walk},
+            comments={walk["path"]: theirs},
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/issues/7/comments", {"body": "w"}]])
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")), {"walkthrough": walk}, comments={walk["path"]: ours}
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {"walkthrough": walk},
+            comments={walk["path"]: ours},
         )
         self.assertEqual(calls, [["PATCH", walk["path"], {"body": "w"}]])
 
     def test_the_workspace_cannot_retarget_the_pr(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-send-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
         r, calls = send_case(tmp, GOOD_WRITES)
         pr = json.loads((tmp / "ws/pr.json").read_text())
         (tmp / "ws/pr.json").write_text(json.dumps(dict(pr, number=8)))
@@ -1307,7 +1321,7 @@ class Sending(unittest.TestCase):
         self.assertFalse((tmp / "calls.jsonl").exists())
 
     def test_ci_needs_the_event_and_the_base_checkout(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-send-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
         send_case(tmp, {})
         r = subprocess.run(
             [sys.executable, "-I", str(BERE), "send", "--ws", str(tmp / "ws")],
@@ -1338,7 +1352,7 @@ class Sending(unittest.TestCase):
             }
         ]
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")),
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             {},
             threads=threads,
             followup=[{"thread_id": "T9", "comment_id": 99, "body": "Addressed.", "resolve": True}],
@@ -1346,7 +1360,7 @@ class Sending(unittest.TestCase):
         self.assertIn("follow-up: thread T9", r.stderr)
         self.assertEqual(calls, [])
         r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-")),
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             {},
             threads=threads,
             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": True}],
@@ -1358,7 +1372,7 @@ class Sending(unittest.TestCase):
         self.assertIn("could not resolve it", r.stdout, "the Actions token can reply but not resolve")
 
     def test_a_thread_bere_already_answered_is_not_followed_up_again(self):
-        ws = Path(tempfile.mkdtemp(prefix="bere-answered-")) / "ws"
+        ws = Path(tempfile.mkdtemp(prefix="bere-answered-", dir=ROOT.name)) / "ws"
         (ws / "context").mkdir(parents=True)
         for name, j in (
             ("pr.json", {"repo": "kolmenadev/becket-ui", "number": 7}),
@@ -1389,7 +1403,7 @@ class Sending(unittest.TestCase):
 
 class Posting(unittest.TestCase):
     def test_whoami_refuses_without_gh(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-whoami-"))
+        tmp = Path(tempfile.mkdtemp(prefix="bere-whoami-", dir=ROOT.name))
         (tmp / "config.json").write_text(json.dumps({"post_as": ["mkolmena"]}))
         out = json.loads(
             subprocess.run(
