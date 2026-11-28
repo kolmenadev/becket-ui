@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { tag as tagRecipe } from '@becket-ui/tokens/recipes';
 import { defineBecketTheme } from '@becket-ui/tokens/theme';
-import { Box } from './Box';
+import { BothThemes } from '../helpers/storybookBothThemes';
 import { Flex } from './Flex';
-import { HStack, Stack, VStack } from './Stack';
-import { Text } from './Text';
+import { HStack, Stack } from './Stack';
 import { Tag, type TagProps } from './Tag';
 
 const tagDensityCss = defineBecketTheme({
@@ -79,33 +78,17 @@ export const Status: Story = {
   ),
 };
 
-// The second panel sets data-theme="light" on itself, so a dark page shows both themes at once.
 export const StatusBothThemes: Story = {
   render: () => (
-    <Flex gap="md" align="stretch" wrap="wrap">
-      {['Page theme', 'Light theme'].map((name) => (
-        <Box
-          key={name}
-          data-theme={name === 'Light theme' ? 'light' : undefined}
-          background="background"
-          padding="md"
-          radius="md"
-        >
-          <VStack gap="sm">
-            <Text fontSize="xs" color="muted">
-              {name}
-            </Text>
-            <HStack gap="sm" align="center">
-              {tagRecipe.variantMap.visual.map((visual) => (
-                <Tag key={visual} visual={visual}>
-                  {visual}
-                </Tag>
-              ))}
-            </HStack>
-          </VStack>
-        </Box>
-      ))}
-    </Flex>
+    <BothThemes>
+      <HStack gap="sm" align="center">
+        {tagRecipe.variantMap.visual.map((visual) => (
+          <Tag key={visual} visual={visual}>
+            {visual}
+          </Tag>
+        ))}
+      </HStack>
+    </BothThemes>
   ),
 };
 
