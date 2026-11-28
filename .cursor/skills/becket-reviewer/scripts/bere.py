@@ -662,11 +662,11 @@ def require_poster(ws):
 
 Q_THREADS = ("query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){"
              "reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line "
-             "originalLine comments(first:1){nodes{databaseId body}}}}}}}")
+             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}}}}}}}")
 Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
 
 
-def fetch_threads(repo, number):
+def fetch_threads(repo, number, logins):
     """This reviewer's own review threads on the pull request, with their resolved and outdated flags."""
     o, r = repo.split("/", 1)
     out, cur = [], None
@@ -680,7 +680,10 @@ def fetch_threads(repo, number):
             c = ((t.get("comments") or {}).get("nodes") or [{}])[0]
             body = c.get("body") or ""
             m = RE_MARK_FIND.search(body)
-            if m:
+            author = c.get("author") or {}
+            # GraphQL drops the `[bot]` that REST and post_as carry; adding it back by type keeps a user, or an app
+            # named after one, from passing for the other.
+            if m and author.get("login", "") + ("[bot]" if author.get("__typename") == "Bot" else "") in logins:
                 out.append({"thread_id": t["id"], "resolved": bool(t.get("isResolved")), "outdated": bool(t.get("isOutdated")),
                             "path": t.get("path"), "line": t.get("line"), "original_line": t.get("originalLine"),
                             "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1)})
@@ -964,14 +967,21 @@ def cmd_intake(a):
             it = gh_api("GET", "repos/%s/issues/%s" % (repo, ref.get("number")), ok_fail=True)
             if it:
                 issues.append({"number": it.get("number"), "title": it.get("title", ""), "body": (it.get("body") or "")[:4000]})
-        review_threads = fetch_threads(repo, j["number"])
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
 
     untrusted = harden_config(cfg, a.config, repo_dir if is_git else "", known_base(repo_dir, pr) if is_git else None)
+    # Anyone can paste Bere's markers into a comment, so they count only in comments by a login Bere posts as, taken
+    # from the hardened config.
+    # style-check keep: read for the walkthrough, the review threads and the review comments
+    bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
+    if pr.get("source") == "gh":
+        review_threads = fetch_threads(pr["repo"], pr["number"], bere_logins)
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     for c in issue_comments if isinstance(issue_comments, list) else []:
+        if (c.get("user") or {}).get("login") not in bere_logins:
+            continue
         body = c.get("body", "") or ""
         if MARK_WALK in body:
             walk_id, walk_body = c.get("id"), body
@@ -1065,7 +1075,7 @@ def cmd_intake(a):
         m = RE_MARK_FIND.search(body)
         own.append({"id": c.get("id"), "path": c.get("path"), "line": c.get("line") or c.get("original_line"),
                     "start_line": c.get("start_line"), "user": (c.get("user") or {}).get("login", ""),
-                    "body": body[:1500], "fingerprint": m.group(1) if m else None,
+                    "body": body[:1500], "fingerprint": m.group(1) if m and (c.get("user") or {}).get("login") in bere_logins else None,
                     "in_reply_to": c.get("in_reply_to_id")})
     wj(ctx / "threads.json", own)
     wj(ctx / "review-threads.json", review_threads)

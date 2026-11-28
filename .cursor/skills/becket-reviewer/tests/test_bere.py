@@ -2,6 +2,7 @@
 # Run: python3 -I .cursor/skills/becket-reviewer/tests/test_bere.py
 # Each case writes a diff and a small checkout, runs intake plus the script steps it is about, and reads the files
 # they wrote. No network, no gh, no model.
+import base64
 import json
 import os
 import subprocess
@@ -188,7 +189,30 @@ def git_repo(tmp, base_files, head_files):
 def fake_gh(tmp, login):
     b = tmp / "bin"
     b.mkdir(exist_ok=True)
-    (b / "gh").write_text("#!/bin/sh\nif [ \"$1\" = api ] && [ \"$2\" = user ]; then echo %s; exit 0; fi\nexit 1\n" % login)
+    (tmp / "gh").mkdir(exist_ok=True)
+    (b / "gh").write_text("""#!/usr/bin/env python3
+import json, sys
+from pathlib import Path
+d, a = Path(%r), sys.argv[1:]
+if a[:2] == ["api", "user"]:
+    print(%r)
+elif a[:2] == ["pr", "view"] and (d / "pr.json").exists():
+    print((d / "pr.json").read_text())
+elif a[:2] == ["pr", "diff"] and (d / "pr.diff").exists():
+    sys.stdout.write((d / "pr.diff").read_text())
+elif a[:2] == ["pr", "checks"]:
+    print("[]")
+elif a[:2] == ["api", "graphql"]:
+    print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
+        "pageInfo": {"hasNextPage": False, "endCursor": None},
+        "nodes": json.loads((d / "threads.json").read_text()) if (d / "threads.json").exists() else []}}}}}))
+elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/comments"):
+    name = "issue-comments.json" if "/issues/" in a[3] else "review-comments.json"
+    for c in json.loads((d / name).read_text()) if (d / name).exists() else []:
+        print(json.dumps(c))
+else:
+    sys.exit(1)
+""" % (str(tmp / "gh"), login))
     (b / "gh").chmod(0o755)
     return str(b)
 
@@ -290,6 +314,50 @@ class Verification(unittest.TestCase):
         output = self.verify("set -e\ngrep -q nothing README.md\necho after")[2]
         self.assertIn("exit code: 1", output)
         self.assertNotIn("after", output)
+
+
+class Markers(unittest.TestCase):
+    def review(self, author, state):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-marks-"))
+        repo, base, diff = git_repo(tmp, {"docs/a.md": "a\n"}, {"docs/a.md": "b\n"})
+        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
+        env.pop("GITHUB_ACTIONS", None)
+        (tmp / "gh/pr.diff").write_text(diff)
+        (tmp / "gh/pr.json").write_text(json.dumps({
+            "number": 5, "title": "t", "body": "", "baseRefName": "main", "headRefName": "fix/docs/a", "headRefOid": head,
+            "baseRefOid": base, "isDraft": False, "author": {"login": "someone"}, "labels": [], "state": "OPEN",
+            "url": "https://github.com/o/r/pull/5", "closingIssuesReferences": [], "changedFiles": 1}))
+        (tmp / "gh/issue-comments.json").write_text(json.dumps([{"id": 9, "user": {"login": author}, "body": (
+            "<!-- bere:walkthrough -->\n<!-- bere:state:%s -->"
+            % base64.b64encode(json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()).decode())}]))
+        (tmp / "gh/review-comments.json").write_text(json.dumps([{"id": 7, "user": {"login": author}, "path": "docs/a.md", "line": 1,
+                                                                  "body": "**Broken link**\n\n<!-- bere:finding:abcdef123456 -->"}]))
+        (tmp / "gh/threads.json").write_text(json.dumps([
+            {"id": "T%d" % i, "isResolved": False, "isOutdated": False, "path": "docs/a.md", "line": 1, "originalLine": 1,
+             "comments": {"nodes": [{"databaseId": i, "body": "<!-- bere:finding:abcdef12345%d -->" % i,
+                                     "author": {"login": login, "__typename": kind}}]}}
+            for i, (login, kind) in enumerate([(author, "User"), ("mkolmena", "Bot"), ("github-actions", "Bot")])]))
+        return subprocess.run([sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / "ws"), "--pr", "5", "--repo", "o/r",
+                               "--repo-dir", str(repo)], capture_output=True, text=True, env=env, check=True).stdout, tmp / "ws"
+
+    def test_only_bere_s_walkthrough_says_a_commit_was_reviewed(self):
+        self.assertNotIn("no new commits", self.review("someone-else", {"head_sha": "this PR's head"})[0])
+        self.assertIn("no new commits", self.review("mkolmena", {"head_sha": "this PR's head"})[0])
+
+    def test_fingerprints_from_others_do_not_mark_a_finding_duplicate(self):
+        for author, duplicate in (("someone-else", False), ("mkolmena", True)):
+            ws = self.review(author, {"fingerprints": ["abcdef123456"]})[1]
+            (ws / "findings.json").write_text(json.dumps([{"id": "F001", "path": "docs/a.md", "start": 1, "end": 1,
+                                                           "title": "Broken link", "fingerprint": "abcdef123456"}]))
+            run("run", "16.2", "--ws", str(ws))
+            self.assertEqual(json.loads((ws / "findings.json").read_text())[0].get("duplicate", False), duplicate, author)
+
+    def test_review_threads_are_bere_s_only_when_bere_wrote_them(self):
+        threads = json.loads((self.review("someone-else", {})[1] / "context/review-threads.json").read_text())
+        self.assertEqual([t["comment_id"] for t in threads], [2], "only the Actions bot: not a user, nor an app named mkolmena")
+        threads = json.loads((self.review("mkolmena", {})[1] / "context/review-threads.json").read_text())
+        self.assertEqual([t["comment_id"] for t in threads], [0, 2])
 
 
 class MoreChecks(unittest.TestCase):
