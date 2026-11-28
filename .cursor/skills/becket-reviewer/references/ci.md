@@ -74,14 +74,14 @@ jobs:
     timeout-minutes: 40
     steps:
       # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       # The reviewer: Bere as it is on the base branch, so a PR that edits Bere cannot review itself.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .bere-base
@@ -101,8 +101,8 @@ jobs:
           mkdir -p .claude/skills
           ln -s "$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer" .claude/skills/becket-reviewer
 
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: pnpm
@@ -118,7 +118,7 @@ jobs:
           --repo-dir "$GITHUB_WORKSPACE"
 
       - name: Review (dry run, no GitHub token)
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -148,6 +148,7 @@ Check before relying on it:
 - Subagents in the action pick their model through the Agent tool's `model` setting. If a run shows the loop
   going inline, the settings were advisory (SKILL.md §5).
 - 80 turns covers a large PR: each `next` and each dispatched task is one turn.
+- Actions are pinned by SHA like ci.yml; update them together.
 
 ## 3. Identity, permissions and forks
 
