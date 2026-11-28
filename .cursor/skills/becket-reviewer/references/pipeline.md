@@ -32,6 +32,9 @@ A step shown with a phase runs twice: 13.2 before and after the summaries, 18.22
 
 ## 2. All 63 steps
 
+Each step's instructions are in `steps/<step>.md`. What every step shares (the rules, the done-check and
+model-and-effort rules, the return block) is in `steps/00-shared-rules.md`, which every brief names first.
+
 | Step | Skill | Runs as | Stage | Reads | Writes |
 |---|---|---|---|---|---|
 | 13.1 Per-file summary | `becket-reviewer-13-1-file-summary` | model | summarise | the patch files named in the brief (`patches/<file id>.patch`); the PR title and description in the brief | `summaries/<file id>.md`, one file per patch |

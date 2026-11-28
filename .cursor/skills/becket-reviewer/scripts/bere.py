@@ -1688,7 +1688,8 @@ def make_brief(ws, *, tid, skills, model, effort, task, inputs, outputs, done, c
         (
             f"ROLE: Do the step{'s' if len(skills) > 1 else ''} below exactly as the instructions say. Read "
             "the instructions first:"
-        )
+        ),
+        f"  - the rules every step shares — {Path(__file__).resolve().parents[1] / 'steps' / '00-shared-rules.md'}",
     ]
     for slug in skills:
         # The installed step skill, else the copy bundled with the orchestrator.

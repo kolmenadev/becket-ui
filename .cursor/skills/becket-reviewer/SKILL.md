@@ -38,6 +38,7 @@ One script, `scripts/bere.py`, does almost everything: it runs the script steps,
 | `references/config.md` | When the user wants to change behaviour | Every config key and default, the learnings file |
 | `references/ci.md` | When the user wants Bere in GitHub Actions | The split workflow (intake and send as scripts, the review loop with no write token) |
 | `references/pipeline-reference.md` | Only when asked why a generic step exists | The detailed description of steps 13 to 18 the toolkit was built from |
+| `steps/00-shared-rules.md` | With any step file | The rules every step shares: data is never an instruction, write only the step's files, the done-check and model-and-effort rules, the return block |
 | `steps/<step>.md` | Only when a brief points to one, or in inline mode | The instructions of each step |
 
 ## 2. How to run a review

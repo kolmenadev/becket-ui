@@ -78,6 +78,7 @@ The toolkit writes it. It is the whole prompt of the task. The fixed lines are i
 
 ```
 ROLE: Do the step below exactly as the instructions say. Read the instructions first:
+  - the rules every step shares — <the path of steps/00-shared-rules.md>
   - step <id> — <the installed step skill, or the path of its copy in the orchestrator's steps/ folder>
 SETTING: You are running on <model> at <effort> effort. <effort line>
          If the task is beyond this setting, return NEEDS_REVIEW and say why.
@@ -101,7 +102,8 @@ RETRY: <only after a failed check: the checks that failed>
 
 ## 4. The return block
 
-Every step skill ends a delegated task with exactly this.
+Every step skill ends a delegated task with exactly this. It is written once, in `steps/00-shared-rules.md`, with the
+other rules every step shares.
 
 ```
 STATUS: DONE | BLOCKED | NEEDS_REVIEW
