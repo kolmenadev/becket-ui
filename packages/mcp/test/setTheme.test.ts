@@ -5,7 +5,7 @@ import { setTheme, type SetThemeInput } from '../src/theme/setTheme';
 describe('set_theme', () => {
   it('builds a full AA theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
-    expect(text).toContain('All 34 required pairs pass WCAG 2.2 AA in dark and light.');
+    expect(text).toContain('All 54 required pairs pass WCAG 2.2 AA in dark and light.');
     expect(text).toMatch(/```css\n:root \{\n[\s\S]*--beckui--colors-primary: oklch\(/);
     expect(text).toContain("html[data-theme='light']");
     expect(text).toContain("import { defineBecketTheme } from '@becket-ui/tokens/theme';");
@@ -17,7 +17,7 @@ describe('set_theme', () => {
     const text = setTheme({ colors: { primary: '#0a3d91' } });
     // Re-serialised: #0a3d91 in OKLCH.
     expect(text).toContain('--beckui--colors-primary: oklch(0.3856 0.1483 260.54);');
-    expect(text).toMatch(/\d+ of 34 required pairs FAIL/);
+    expect(text).toMatch(/\d+ of 54 required pairs FAIL/);
     expect(text).toMatch(
       /\| dark \| label on a filled primary control \| 1\.\d+:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );
