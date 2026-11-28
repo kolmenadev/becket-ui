@@ -164,6 +164,8 @@ Check before relying on it:
   maintainer's own PRs. Locally, as `mkolmena`, GitHub only allows a comment there; the `bere` commit status
   carries the result.
 - Make `bere` a required status in branch protection if a failed `error` check should block merging.
+- A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
+  `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the `if:` above. To review one locally, run Bere from a copy of main, not from the
   fork's checkout (`git worktree add ../maverick-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
