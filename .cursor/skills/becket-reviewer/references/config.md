@@ -1,0 +1,203 @@
+# Configuration
+
+Bere's built-in defaults are Becket's configuration: nothing needs a config file.
+
+**A pull request can't loosen its own review.** The reviewed checkout may set only the keys that shape how the review reads: `language`, `tone_instructions`, `profile`, `path_instructions`, `high_level_summary_instructions`, `auto_title_instructions`, `collapse_walkthrough`, `changed_files_summary`, `sequence_diagrams`, `estimate_code_review_effort` and `high_level_summary_in_walkthrough`. Every other key is about what Bere writes, runs, reads, reports or lets pass: posting and who may post, the status context, checks and their modes, skip rules, files, verification, budgets, routing. Those come from `--config` when given, else from the config file as it is at the base commit, else from the defaults. When the checkout sets them differently, intake prints a NOTE and ignores them. File keys (`guideline_files`, `learnings_file`) are read at the base commit and never outside the repository.
+
+Contents
+1. Keys and defaults
+2. An example
+3. The learnings file
+4. What differs from the reference tool's defaults
+
+---
+
+## 1. Keys and defaults
+
+| Key | Default | What it does |
+|---|---|---|
+| `language` | `"en-US"` | Language of the review, as an ISO code. |
+| `tone_instructions` | direct, names the guide section | Tone of the review, in a sentence. |
+| `profile` | `"chill"` | `chill` drops nitpicks; `assertive` posts them. |
+| `post` | `false` | Send the writes to the pull request. Off means dry run. The user can also say so per run. |
+| `post_as` | `["mkolmena"]` | GitHub logins Bere may post as, outside CI. Checked with `gh api user` in every run before its first write. An empty list refuses every login. |
+| `ci_post_as` | `["github-actions[bot]"]` | The same, in GitHub Actions. The workflow's `GITHUB_TOKEN` cannot read `/user`, so a failed lookup counts as the bot. |
+| `fail_status_on_error_checks` | `true` | A failed `error` check sets the commit status to failure, even when the review is a plain comment. |
+| `request_changes_workflow` | `false` | Request changes while comments are open, approve when none are. Needed for an `error` check to block. |
+| `high_level_summary` | `true` | Put a summary block in the PR description. |
+| `high_level_summary_placeholder` | `"@bere summary"` | Text in the description that the summary replaces. |
+| `high_level_summary_instructions` | release-note voice for consumers | Custom wording rules for the summary. |
+| `high_level_summary_in_walkthrough` | `false` | Also show the summary in the walkthrough comment. |
+| `auto_title_placeholder` | `"@bere"` | Text in the PR title that asks for a generated title. |
+| `auto_title_instructions` | the repo's commit-title style | Custom wording rules for the title. |
+| `review_status` | `true` | Post review details, and the reason when a review is skipped. |
+| `commit_status` | `true` | Set a commit status: pending while running, then success or failure. |
+| `fail_commit_status` | `false` | Set failure when the review could not be posted. |
+| `collapse_walkthrough` | `false` | Fold the walkthrough. |
+| `changed_files_summary` | `true` | Changes table in the walkthrough. |
+| `sequence_diagrams` | `false` | One Mermaid sequence diagram of the main changed flow. |
+| `estimate_code_review_effort` | `true` | A 1 to 5 score and minutes, by rule. |
+| `assess_linked_issues` | `true` | Show the linked issue table when the `issue_assessment` check ran. |
+| `suggested_labels` | `false` | Suggest labels. |
+| `auto_apply_labels` | `false` | Apply the suggested labels. |
+| `labeling_instructions` | `[]` | List of `label` and `instructions`; when set, only these labels are used. |
+| `suggested_reviewers` | `false` | Suggest reviewers from recent authors of the changed files. |
+| `auto_assign_reviewers` | `false` | Request the suggested reviewers. |
+| `path_filters` | `[]` | Globs. A leading `!` excludes. With any include pattern, only matching files are reviewed. |
+| `path_instructions` | `[]` | List of `path` glob and `instructions`, added to the review prompt of matching files. |
+| `abort_on_close` | `true` | Stop posting when the pull request is closed or merged during the review. |
+| `review_simple_changes` | `false` | Review every file, even trivial ones. Switches triage off. |
+| `auto_review` | see below (skips `wip`, `[skip bere]`, Dependabot, Renovate) | Skip rules (title keywords match whole words): `drafts`, `ignore_title_keywords`, `labels`, `base_branches`, `ignore_usernames`, and `auto_incremental_review`. |
+| `becket_checks` | see below | Becket's shipping checks (step 20.3): `branch_name`, `changeset`, `pr_size` (with `max_files`), `tree_hygiene` (with `forbidden_terms`), `a11y_tests`, each with a `mode` (`off`, `warning`, `error`). |
+| `guides_check` | see below | The becket-guides checker (step 20.1): `enabled`, `inline` (levels posted inline), `timeout_s`, `script`. |
+| `pre_merge_checks` | see below | Built-in checks `title`, `description`, `docstrings`, `issue_assessment`, each with a `mode` (`off`, `warning`, `error`), and `custom_checks`. |
+| `finishing_touches` | see below | Action checkboxes in the walkthrough: `docstrings`, `unit_tests`. |
+| `guideline_files` | `[]` | Extra files whose text goes into every review prompt. The Becket guides go in by file group without this (`becket.md` §1). |
+| `learnings_file` | `".cursor/skills/becket-reviewer/learnings.md"` | Path of the learnings file in the repository. |
+| `risk_paths` | Becket's, `becket.md` §3 | Globs of files that are always reviewed at the risk setting. `{a,b}` alternatives work. |
+| `max_files` | `150` | Above this many changed files the review is skipped with a reason. |
+| `max_inline_comments` | `20` | Cap on inline comments; the rest are listed in the review body. 10 on a lite review. |
+| `verify` | see below | Verification: `enabled`, `max_rounds` per finding, `timeout_s`, `max_output_bytes`, `min_severity` (verify everything at or above it), `allow_network`, `batch` (findings per task), `post_inconclusive` (post a finding the check could not settle; off by default, critical and security findings, and major findings on a risk file, are always posted as something to verify). |
+| `budgets` | see below | Per-call token budgets: `summary_batch_tokens`, `review_batch_tokens`, `file_max_tokens`, `reserve_tokens`, `margin_tokens`, `rules_inline_tokens`. |
+| `follow_up` | `{"enabled": true, "resolve": true, "batch": 8}` | Follow-up on this reviewer's earlier comments at each re-review: `enabled`, `resolve` (resolve an addressed thread, or only reply), `batch` (comments per task). |
+| `only_changed_lines` | `true` | Drop a finding that is not on a line the pull request changed (on a re-review: changed since the last review). |
+| `status_context` | `"bere"` | Name of the commit status. |
+| `routing_overrides` | `{}` | Model and effort per routing row; see `model-routing.md` section 8. |
+
+Longer defaults:
+
+`auto_review`
+
+```json
+{
+ "drafts": false,
+ "ignore_title_keywords": ["wip", "[skip bere]"],
+ "labels": [],
+ "base_branches": [],
+ "ignore_usernames": ["dependabot[bot]", "renovate[bot]"],
+ "auto_incremental_review": true
+}
+```
+
+`pre_merge_checks`
+
+```json
+{
+ "title": {
+  "mode": "off"
+ },
+ "description": {
+  "mode": "off"
+ },
+ "docstrings": {
+  "mode": "off"
+ },
+ "issue_assessment": {
+  "mode": "off"
+ },
+ "custom_checks": []
+}
+```
+
+`finishing_touches`
+
+```json
+{
+ "docstrings": {
+  "enabled": false
+ },
+ "unit_tests": {
+  "enabled": false
+ }
+}
+```
+
+`becket_checks`
+
+```json
+{
+ "branch_name": {"mode": "warning"},
+ "changeset": {"mode": "error"},
+ "pr_size": {"mode": "error", "max_files": 100},
+ "tree_hygiene": {"mode": "error", "forbidden_terms": []},
+ "a11y_tests": {"mode": "warning"}
+}
+```
+
+`guides_check`
+
+```json
+{"enabled": true, "inline": ["must"], "timeout_s": 120, "script": ".cursor/skills/becket-guides/scripts/style-check.mjs"}
+```
+
+`verify`
+
+```json
+{
+ "enabled": true,
+ "max_rounds": 2,
+ "timeout_s": 20,
+ "max_output_bytes": 6000,
+ "min_severity": "",
+ "allow_network": false,
+ "batch": 6,
+ "post_inconclusive": false
+}
+```
+
+`budgets`
+
+```json
+{
+ "summary_batch_tokens": 16000,
+ "review_batch_tokens": 26000,
+ "file_max_tokens": 60000,
+ "reserve_tokens": 6000,
+ "margin_tokens": 1000,
+ "rules_inline_tokens": 1500
+}
+```
+
+---
+
+## 2. An example
+
+`.cursor/skills/becket-reviewer/config.json` that makes the branch rule blocking, posts `prefer` findings inline
+too, keeps a first-party product name out of the READMEs, and adds one judgment check:
+
+```json
+{
+  "becket_checks": {
+    "branch_name": {"mode": "error"},
+    "tree_hygiene": {"forbidden_terms": ["<product name>"]}
+  },
+  "guides_check": {"inline": ["must", "prefer"]},
+  "pre_merge_checks": {
+    "custom_checks": [
+      {"name": "Theming stays overridable", "mode": "warning",
+       "instructions": "Review changed recipes and theme files. Fail if a value a company would rebrand (color, radius, font, spacing unit) is written as a literal instead of a token or a --beckui-- variable. Pass otherwise."}
+    ]
+  }
+}
+```
+
+---
+
+## 3. The learnings file
+
+Plain markdown at `.cursor/skills/becket-reviewer/learnings.md`, one learning per line. It is tracked, so every review and CI read the same file; when it doesn't exist, step 16.3 costs nothing. The team edits it by hand, usually after disagreeing with a comment.
+
+```markdown
+- `Flex` keeps `JUSTIFY_MAP` and `ALIGN_MAP` until MAV-138 decides the naming: do not flag them.
+- A story may render a raw element when it shows what Becket replaces.
+```
+
+Learnings are used twice: every review prompt carries them (step 14.2), and step 16.3 suppresses a finding that contradicts one. A learning never silences a finding of severity critical, and it is not the way to silence the guides checker: fix the code, or keep a name with `// style-check keep: <reason>` where the guide accepts one.
+
+---
+
+## 4. What differs from the reference tool's defaults
+
+Follow-up on earlier comments (pass 19) is on by default and resolves the threads it judges addressed; set `follow_up.resolve` to false to reply only.
+
+To save tokens and noise, these start switched off here: sequence diagrams, suggested labels, suggested reviewers, and every pre-merge check. The poem and the "possibly related issues and PRs" sections are not part of this pack. Posting itself is off until `post` is true or the user says to post.

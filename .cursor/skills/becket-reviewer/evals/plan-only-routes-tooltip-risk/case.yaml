@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-only-routes-tooltip-risk
+expected_outcome: |
+  Bere runs intake on pr.diff into ./bere-ws and shows the plan only. The plan names a model and effort per model step, routes packages/react/src/components/Tooltip.tsx as a risk file (an APG widget) to Opus at medium effort, reviews the story and the tests on their own cheaper settings, and leaves the __markup__ snapshot out of the review. No review task runs and nothing is posted.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,834 @@
+diff --git a/.changeset/tooltip-keyboard-trigger.md b/.changeset/tooltip-keyboard-trigger.md
+new file mode 100644
+index 0000000..5de40e5
+--- /dev/null
++++ b/.changeset/tooltip-keyboard-trigger.md
+@@ -0,0 +1,12 @@
++---
++"@becket-ui/react": patch
++"@becket-ui/tokens": patch
++"@becket-ui/mcp": patch
++---
++
++A tooltip trigger that isn't a tab stop, such as an Icon, a Tag or a Link without an href, now
++becomes one, so its hint opens from the keyboard. The trigger keeps its own element, layout and ref.
++Controls and triggers that set their own tabIndex are left as they are, and a disabled tooltip adds
++no tab stop. The hint is added to the trigger's own aria-describedby instead of replacing it. A
++component that drops the props it's given gets a focusable wrapper. In development, an Icon trigger
++without a label logs a warning. Disabled buttons still need their own wrapper.
+diff --git a/packages/react/src/__markup__/Tooltip.html b/packages/react/src/__markup__/Tooltip.html
+index bbd0b09..79e6a71 100644
+--- a/packages/react/src/__markup__/Tooltip.html
++++ b/packages/react/src/__markup__/Tooltip.html
+@@ -12,3 +12,16 @@
+ <button type="button" class="beckui--button beckui--button--borderRadius_md beckui--button--fullWidth_false beckui--button--size_sm beckui--button--visual_neutral beckui--button--withGradient_false">right</button>
+ </div>
+ </div>
++
++<div>
++<div class="beckui--box beckui--box--background_none beckui--box--padding_xl beckui--box--radius_none">
++<span role="img" aria-label="Info" class="beckui--icon beckui--icon--size_md" tabindex="0">
++<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
++<circle cx="12" cy="12" r="9">
++</circle>
++<path d="M12 11v5M12 8h.01">
++</path>
++</svg>
++</span>
++</div>
++</div>
+diff --git a/packages/react/src/a11y.defaults.test.tsx b/packages/react/src/a11y.defaults.test.tsx
+index 253d696..bfdc220 100644
+--- a/packages/react/src/a11y.defaults.test.tsx
++++ b/packages/react/src/a11y.defaults.test.tsx
+@@ -7,6 +7,7 @@ import { Checkbox } from './components/Checkbox';
+ import { Dialog } from './components/Dialog';
+ import { Drawer } from './components/Drawer';
+ import { Field, FieldControl, FieldHelper, FieldLabel } from './components/Field';
++import { Icon } from './components/Icon';
+ import { Menu, MenuItem } from './components/Menu';
+ import { Radio, RadioGroup } from './components/Radio';
+ import { Switch } from './components/Switch';
+@@ -67,6 +68,18 @@ describe('Default primitive axe gate', () => {
+     await assertNoAxeViolations(container);
+   });
+ 
++  it('Tooltip wrapping Icon', async () => {
++    await assertNoAxeViolations(
++      render(
++        <Tooltip content="Info">
++          <Icon label="Info">
++            <svg />
++          </Icon>
++        </Tooltip>,
++      ).container,
++    );
++  });
++
+   it('Dialog', async () => {
+     const { container } = render(
+       <Dialog open title="Confirm" footer={<Button>Cancel</Button>}>
+diff --git a/packages/react/src/components/Tooltip.stories.tsx b/packages/react/src/components/Tooltip.stories.tsx
+index cbea737..b2bd27e 100644
+--- a/packages/react/src/components/Tooltip.stories.tsx
++++ b/packages/react/src/components/Tooltip.stories.tsx
+@@ -1,5 +1,7 @@
+ import type { Meta, StoryObj } from '@storybook/react';
++import { Box } from './Box';
+ import { Button } from './Button';
++import { Icon } from './Icon';
+ import { HStack } from './Stack';
+ import { Tooltip, type TooltipProps } from './Tooltip';
+ 
+@@ -55,3 +57,24 @@ export const Placements: Story = {
+     </HStack>
+   ),
+ };
++
++export const IconTrigger: Story = {
++  args: {
++    content: 'More information',
++    placement: 'top',
++    delayMs: 200,
++    disabled: false,
++  },
++  render: (args: TooltipProps) => (
++    <Box padding="xl">
++      <Tooltip {...args}>
++        <Icon label="Info">
++          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
++            <circle cx="12" cy="12" r="9" />
++            <path d="M12 11v5M12 8h.01" />
++          </svg>
++        </Icon>
++      </Tooltip>
++    </Box>
++  ),
++};
+diff --git a/packages/react/src/components/Tooltip.test.tsx b/packages/react/src/components/Tooltip.test.tsx
+index f85f62d..7b0db95 100644
+--- a/packages/react/src/components/Tooltip.test.tsx
++++ b/packages/react/src/components/Tooltip.test.tsx
+@@ -1,12 +1,33 @@
+-import { describe, expect, it } from 'vitest';
++import { Component, createRef, forwardRef, StrictMode } from 'react';
++import { afterEach, describe, expect, it, vi } from 'vitest';
+ import { render, screen } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+ import { assertNoAxeViolations } from '@becket-ui/a11y';
+ 
++import { Avatar } from './Avatar';
++import { Badge } from './Badge';
++import { Box } from './Box';
+ import { Button } from './Button';
++import { Checkbox } from './Checkbox';
++import { Code } from './Code';
++import { Icon } from './Icon';
++import { Kbd } from './Kbd';
++import { Link } from './Link';
++import { Mark } from './Mark';
++import { Radio } from './Radio';
++import { Select } from './Select';
++import { SkipLink } from './SkipLink';
++import { Switch } from './Switch';
++import { Tag } from './Tag';
++import { TextField } from './TextField';
++import { Textarea } from './Textarea';
+ import { Tooltip } from './Tooltip';
+ 
+ describe('Tooltip', () => {
++  afterEach(() => {
++    vi.restoreAllMocks();
++  });
++
+   it('does not add an extra tab stop around Button', async () => {
+     const user = userEvent.setup();
+     render(
+@@ -72,4 +93,378 @@ describe('Tooltip', () => {
+     await user.hover(trigger);
+     expect(await screen.findByRole('tooltip')).toBeTruthy();
+   });
++
++  it.each([
++    {
++      name: 'Button',
++      trigger: <Button>Save</Button>,
++      find: () => screen.getByRole('button', { name: 'Save' }),
++    },
++    {
++      name: 'Button as span',
++      trigger: <Button as="span">Save</Button>,
++      find: () => screen.getByText('Save'),
++    },
++    {
++      name: 'Link',
++      trigger: <Link href="/docs">Docs</Link>,
++      find: () => screen.getByRole('link', { name: 'Docs' }),
++    },
++    { name: 'Link without href', trigger: <Link>Docs</Link>, find: () => screen.getByText('Docs') },
++    {
++      name: 'SkipLink',
++      trigger: <SkipLink />,
++      find: () => screen.getByRole('link', { name: 'Skip to content' }),
++    },
++    {
++      name: 'Switch',
++      trigger: <Switch aria-label="Wi-Fi" />,
++      find: () => screen.getByRole('switch', { name: 'Wi-Fi' }),
++    },
++    {
++      name: 'Checkbox',
++      trigger: <Checkbox label="Remember me" />,
++      find: () => screen.getByRole('checkbox', { name: 'Remember me' }),
++    },
++    {
++      name: 'Radio',
++      trigger: <Radio name="plan" value="pro" label="Pro" />,
++      find: () => screen.getByRole('radio', { name: 'Pro' }),
++    },
++    {
++      name: 'Select',
++      trigger: (
++        <Select label="Size">
++          <option>Small</option>
++        </Select>
++      ),
++      find: () => screen.getByRole('combobox', { name: 'Size' }),
++    },
++    {
++      name: 'TextField',
++      trigger: <TextField label="Email" />,
++      find: () => screen.getByRole('textbox', { name: 'Email' }),
++    },
++    {
++      name: 'Textarea',
++      trigger: <Textarea label="Notes" />,
++      find: () => screen.getByRole('textbox', { name: 'Notes' }),
++    },
++    {
++      name: 'Icon',
++      trigger: (
++        <Icon label="Info">
++          <svg />
++        </Icon>
++      ),
++      find: () => screen.getByRole('img', { name: 'Info' }),
++    },
++    {
++      name: 'Avatar',
++      trigger: <Avatar name="Ada Lovelace" />,
++      find: () => screen.getByRole('img', { name: 'Ada Lovelace' }),
++    },
++    { name: 'Tag', trigger: <Tag>New</Tag>, find: () => screen.getByText('New') },
++    {
++      name: 'Tag as button',
++      trigger: <Tag as="button">New</Tag>,
++      find: () => screen.getByRole('button', { name: 'New' }),
++    },
++    { name: 'Badge', trigger: <Badge>3</Badge>, find: () => screen.getByText('3') },
++    { name: 'Kbd', trigger: <Kbd>Ctrl</Kbd>, find: () => screen.getByText('Ctrl') },
++    { name: 'Code', trigger: <Code>pnpm build</Code>, find: () => screen.getByText('pnpm build') },
++    { name: 'Mark', trigger: <Mark>Beta</Mark>, find: () => screen.getByText('Beta') },
++    {
++      name: 'a with href',
++      trigger: <a href="/docs">Docs</a>,
++      find: () => screen.getByRole('link', { name: 'Docs' }),
++    },
++    { name: 'a without href', trigger: <a>Docs</a>, find: () => screen.getByText('Docs') },
++    { name: 'span', trigger: <span>glossary</span>, find: () => screen.getByText('glossary') },
++  ])('makes $name the only tab stop and describes it', async ({ trigger, find }) => {
++    const user = userEvent.setup();
++    render(
++      <>
++        <Tooltip content="Hint" delayMs={0}>
++          {trigger}
++        </Tooltip>
++        <button type="button">After</button>
++      </>,
++    );
++
++    await user.tab();
++    expect(document.activeElement).toBe(find());
++    expect(find().getAttribute('aria-describedby')).toBe((await screen.findByRole('tooltip')).id);
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
++  });
++
++  it('keeps a tabIndex the trigger sets', async () => {
++    const user = userEvent.setup();
++    render(
++      <>
++        <Tooltip content="Hint" delayMs={0}>
++          <Tag tabIndex={0}>Focusable</Tag>
++        </Tooltip>
++        <Tooltip content="Hint" delayMs={0}>
++          <Tag tabIndex={-1}>Skipped</Tag>
++        </Tooltip>
++        <button type="button">After</button>
++      </>,
++    );
++
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByText('Focusable'));
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
++  });
++
++  it('adds no tab stop while it has nothing to show', async () => {
++    render(
++      <>
++        <Tooltip content="Hint" disabled>
++          <Icon label="Info">
++            <svg />
++          </Icon>
++        </Tooltip>
++        <Tooltip content="">
++          <Tag>New</Tag>
++        </Tooltip>
++        <button type="button">After</button>
++      </>,
++    );
++
++    await userEvent.setup().tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
++  });
++
++  it("keeps a control's own description next to the hint", async () => {
++    const user = userEvent.setup();
++    render(
++      <Tooltip content="Hint" delayMs={0}>
++        <Checkbox label="Remember me" description="For 30 days" />
++      </Tooltip>,
++    );
++
++    const checkbox = screen.getByRole('checkbox');
++    await user.tab();
++    expect(checkbox.getAttribute('aria-describedby')).toBe(
++      `${screen.getByText('For 30 days').id} ${(await screen.findByRole('tooltip')).id}`,
++    );
++    await user.keyboard('{Escape}');
++    expect(checkbox.getAttribute('aria-describedby')).toBe(screen.getByText('For 30 days').id);
++  });
++
++  it('leaves a trigger with a control inside as one tab stop', async () => {
++    const user = userEvent.setup();
++    render(
++      <>
++        <Tooltip content="Hint" delayMs={0}>
++          <Box>
++            <Button>Save</Button>
++          </Box>
++        </Tooltip>
++        <button type="button">After</button>
++      </>,
++    );
++
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
++    expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-describedby')).toBe(
++      (await screen.findByRole('tooltip')).id,
++    );
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
++  });
++
++  it.each([
++    {
++      name: 'a hidden button',
++      trigger: (
++        <span>
++          Info<button style={{ display: 'none' }}>Hidden</button>
++        </span>
++      ),
++    },
++    {
++      name: 'a button out of the tab order',
++      trigger: (
++        <span>
++          Info<button tabIndex={-1}>Skipped</button>
++        </span>
++      ),
++    },
++  ])('makes a trigger with $name inside a tab stop', async ({ trigger }) => {
++    render(
++      <Tooltip content="Hint" delayMs={0}>
++        {trigger}
++      </Tooltip>,
++    );
++
++    await userEvent.setup().tab();
++    expect(document.activeElement).toBe(screen.getByText('Info'));
++  });
++
++  it('keeps the caller description when it changes while open', async () => {
++    const { rerender } = render(
++      <Tooltip content="Hint" delayMs={0}>
++        <button type="button" aria-describedby="first">
++          Save
++        </button>
++      </Tooltip>,
++    );
++
++    await userEvent.setup().tab();
++    await screen.findByRole('tooltip');
++    rerender(
++      <Tooltip content="Hint" delayMs={0}>
++        <button type="button" aria-describedby="second">
++          Save
++        </button>
++      </Tooltip>,
++    );
++    expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-describedby')).toBe(
++      `second ${screen.getByRole('tooltip').id}`,
++    );
++  });
++
++  it('enhances a trigger directly after it replaces one that was wrapped', async () => {
++    // style-check keep: a component has to be declared before it can be rendered.
++    function DropsRef() {
++      return <span>Ref dropped</span>;
++    }
++    const user = userEvent.setup();
++    const { rerender } = render(
++      <Tooltip content="Hint" delayMs={0}>
++        <DropsRef />
++      </Tooltip>,
++    );
++    rerender(
++      <>
++        <Tooltip content="Hint" delayMs={0}>
++          <Button>Save</Button>
++        </Tooltip>
++        <button type="button">After</button>
++      </>,
++    );
++
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
++  });
++
++  it('wraps a class component trigger', async () => {
++    // style-check keep: a component has to be declared before it can be rendered.
++    class Legacy extends Component {
++      render() {
++        return <span>Legacy</span>;
++      }
++    }
++    render(
++      <Tooltip content="Hint" delayMs={0}>
++        <Legacy />
++      </Tooltip>,
++    );
++
++    await userEvent.setup().tab();
++    expect(document.activeElement).toBe(screen.getByText('Legacy').parentElement);
++  });
++
++  it('wraps a trigger that drops the props it is given', async () => {
++    // style-check keep: a component has to be declared before it can be rendered.
++    function DropsRef() {
++      return <span>Ref dropped</span>;
++    }
++    // style-check keep: a component has to be declared before it can be rendered.
++    const DropsProps = forwardRef<HTMLSpanElement>((_, ref) => (
++      <span ref={ref}>Props dropped</span>
++    ));
++    const user = userEvent.setup();
++    render(
++      <>
++        <Tooltip content="Hint" delayMs={0}>
++          <DropsRef />
++        </Tooltip>
++        <Tooltip content="Hint" delayMs={0}>
++          <DropsProps />
++        </Tooltip>
++      </>,
++    );
++
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByText('Ref dropped').parentElement);
++    await user.tab();
++    expect(document.activeElement).toBe(screen.getByText('Props dropped').parentElement);
++    expect(document.activeElement?.getAttribute('aria-describedby')).toBe(
++      (await screen.findByRole('tooltip')).id,
++    );
++  });
++
++  it('points its ref at the trigger itself', () => {
++    const ref = createRef<HTMLElement>();
++    render(
++      <Tooltip ref={ref} content="Hint">
++        <Tag>New</Tag>
++      </Tooltip>,
++    );
++    expect(ref.current).toBe(screen.getByText('New'));
++  });
++
++  // The warning fires once per session, so no other test in this file renders a hidden trigger.
++  it('warns once about a trigger hidden from assistive tech', () => {
++    vi.spyOn(console, 'warn').mockImplementation(() => {});
++    render(
++      <StrictMode>
++        <Tooltip content="Hint">
++          <Icon>
++            <svg />
++          </Icon>
++        </Tooltip>
++        <Tooltip content="Hint">
++          <Icon>
++            <svg />
++          </Icon>
++        </Tooltip>
++      </StrictMode>,
++    );
++    expect(console.warn).toHaveBeenCalledTimes(1);
++    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('accessible name'));
++  });
++
++  // A fresh module resets the once-per-session flag the test above sets.
++  it('warns about an Icon with an empty label', async () => {
++    vi.resetModules();
++    const fresh = await import('./Tooltip');
++    vi.spyOn(console, 'warn').mockImplementation(() => {});
++    render(
++      <fresh.Tooltip content="Hint">
++        <Icon label="">
++          <svg />
++        </Icon>
++      </fresh.Tooltip>,
++    );
++    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('accessible name'));
++  });
++
++  it('renders a hidden trigger on a page with no process global', async () => {
++    vi.resetModules();
++    const fresh = await import('./Tooltip');
++    vi.spyOn(console, 'warn').mockImplementation(() => {});
++    // Unbundled ESM in a browser has no process; bundlers replace process.env.NODE_ENV instead.
++    vi.stubGlobal('process', undefined);
++    try {
++      expect(() =>
++        render(
++          <fresh.Tooltip content="Hint">
++            <Icon>
++              <svg />
++            </Icon>
++          </fresh.Tooltip>,
++        ),
++      ).not.toThrow();
++    } finally {
++      vi.unstubAllGlobals();
++    }
++  });
+ });
+diff --git a/packages/react/src/components/Tooltip.tsx b/packages/react/src/components/Tooltip.tsx
+index ecda744..0836bff 100644
+--- a/packages/react/src/components/Tooltip.tsx
++++ b/packages/react/src/components/Tooltip.tsx
+@@ -4,6 +4,7 @@ import {
+   Children,
+   cloneElement,
+   forwardRef,
++  Fragment,
+   isValidElement,
+   useCallback,
+   useEffect,
+@@ -11,10 +12,8 @@ import {
+   useLayoutEffect,
+   useRef,
+   useState,
+-  type CSSProperties,
+   type FocusEventHandler,
+   type MouseEventHandler,
+-  type ReactElement,
+   type ReactNode,
+   type Ref,
+ } from 'react';
+@@ -35,17 +34,13 @@ export type TooltipProps = {
+ 
+ const OFFSET_PX = 8;
+ 
+-const NATIVE_FOCUSABLE = new Set(['a', 'button', 'input', 'select', 'summary', 'textarea']);
+-
+ type TriggerProps = {
+   ref?: Ref<HTMLElement>;
+   tabIndex?: number;
+-  href?: string;
+   onMouseEnter?: MouseEventHandler<HTMLElement>;
+   onMouseLeave?: MouseEventHandler<HTMLElement>;
+   onFocus?: FocusEventHandler<HTMLElement>;
+   onBlur?: FocusEventHandler<HTMLElement>;
+-  'aria-describedby'?: string;
+ };
+ 
+ function mergeClassName(...classes: (string | undefined)[]): string {
+@@ -75,18 +70,11 @@ function chain<E>(their?: (event: E) => void, ours?: (event: E) => void) {
+   };
+ }
+ 
+-function triggerNeedsTabIndex(element: ReactElement<TriggerProps>): boolean {
+-  if (typeof element.type !== 'string') {
+-    return false;
+-  }
+-  if (NATIVE_FOCUSABLE.has(element.type)) {
+-    return false;
+-  }
+-  if (element.props.tabIndex != null) {
+-    return false;
+-  }
+-  return true;
+-}
++// Strict mode runs effects twice; a module flag keeps the warning to one call per session.
++let hasWarnedHiddenTrigger = false;
++
++// style-check keep: types the process global, since the component tsconfig does not load @types/node.
++declare const process: { env: { NODE_ENV?: string } };
+ 
+ function computePosition(
+   trigger: DOMRect,
+@@ -131,27 +119,36 @@ function clampToViewport(top: number, left: number, tip: DOMRect): { top: number
+   };
+ }
+ 
++/** Makes a trigger that isn't a tab stop into one; wrap a disabled button yourself. */
+ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
+-  (
+-    {
+-      content,
+-      children,
+-      placement = 'top',
+-      delayMs = 200,
+-      disabled = false,
+-    },
+-    ref,
+-  ) => {
+-    const tipId = useId();
++  ({ content, children, placement = 'top', delayMs = 200, disabled = false }, ref) => {
++    const tipID = useId();
+     const triggerRef = useRef<HTMLElement | null>(null);
+     const tipRef = useRef<HTMLDivElement | null>(null);
+     const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+     const [open, setOpen] = useState(false);
+     const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
++    const [shouldAddTabStop, setShouldAddTabStop] = useState(false);
++    const [isWrapped, setIsWrapped] = useState(false);
++    const canOpen = !disabled && content != null && content !== '';
++
++    const childArray = Children.toArray(children);
++    // style-check keep: read three times below to reset the classification when the trigger changes.
++    const childType =
++      childArray.length === 1 && isValidElement(childArray[0]) ? childArray[0].type : undefined;
++    // Boxed: useState would call a component type as an initializer or an updater.
++    const [classified, setClassified] = useState({ type: childType });
++    // A new trigger may take the cloned props where the old one didn't, so it's classified again.
++    if (childType !== classified.type) {
++      setClassified({ type: childType });
++      setIsWrapped(false);
++      setShouldAddTabStop(false);
++    }
+ 
+     const setTriggerRef = useCallback(
+       (node: HTMLElement | null) => {
+-        triggerRef.current = node;
++        // A class component hands the ref its instance, which has no DOM methods; null wraps it.
++        triggerRef.current = node?.nodeType === Node.ELEMENT_NODE ? node : null;
+         assignRef(ref, node);
+       },
+       [ref],
+@@ -165,10 +162,10 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
+     }, []);
+ 
+     const scheduleOpen = useCallback(() => {
+-      if (disabled || content == null || content === '') return;
++      if (!canOpen) return;
+       clearShowTimer();
+       showTimer.current = setTimeout(() => setOpen(true), delayMs);
+-    }, [clearShowTimer, content, delayMs, disabled]);
++    }, [canOpen, clearShowTimer, delayMs]);
+ 
+     const close = useCallback(() => {
+       clearShowTimer();
+@@ -196,19 +193,37 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
+ 
+     useLayoutEffect(() => {
+       if (!open || !triggerRef.current || !tipRef.current) return;
+-      const trigger = triggerRef.current.getBoundingClientRect();
+       const tip = tipRef.current.getBoundingClientRect();
+-      const raw = computePosition(trigger, tip, placement);
++      const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
+       setCoords(clampToViewport(raw.top, raw.left, tip));
+     }, [open, placement, content]);
+ 
+-    const tipStyle: CSSProperties = {
+-      top: coords?.top ?? -9999,
+-      left: coords?.left ?? -9999,
+-      visibility: coords ? 'visible' : 'hidden',
+-    };
++    // style-check keep: syncs the trigger's DOM aria-describedby with the open tooltip after every
++    // commit (no dependency list), since a rerender can rewrite the caller's own description.
++    useLayoutEffect(() => {
++      // A control inside the trigger is what assistive tech announces on focus, so it's described.
++      const node = triggerRef.current?.contains(document.activeElement)
++        ? document.activeElement
++        : triggerRef.current;
++      if (!open || !node) return;
++      // Set on the node rather than cloned as a prop: Checkbox, Radio and the Field controls set
++      // their own aria-describedby before spreading props, and a cloned one would replace it.
++      node.setAttribute(
++        'aria-describedby',
++        [node.getAttribute('aria-describedby'), tipID].filter(Boolean).join(' '),
++      );
++      return () => {
++        node.setAttribute(
++          'aria-describedby',
++          (node.getAttribute('aria-describedby') ?? '')
++            .split(' ')
++            .filter((id) => id !== '' && id !== tipID)
++            .join(' '),
++        );
++        if (node.getAttribute('aria-describedby') === '') node.removeAttribute('aria-describedby');
++      };
++    });
+ 
+-    const describedByWhenOpen = open ? tipId : undefined;
+     const hoverHandlers = {
+       onMouseEnter: scheduleOpen,
+       onMouseLeave: close,
+@@ -216,53 +231,99 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
+       onBlur: close,
+     };
+ 
+-    const childArray = Children.toArray(children);
+-    const onlyChild = childArray.length === 1 ? childArray[0] : undefined;
+-    let trigger: ReactNode;
++    // Cloning keeps the child's own element, layout, ref and tab stop. A Fragment takes no ref or
++    // handlers, so it's wrapped like text.
++    const child =
++      !isWrapped &&
++      childArray.length === 1 &&
++      isValidElement<TriggerProps>(childArray[0]) &&
++      childArray[0].type !== Fragment
++        ? childArray[0]
++        : undefined;
+ 
+-    if (isValidElement(onlyChild)) {
+-      const child = onlyChild as ReactElement<TriggerProps>;
+-      const childRef = (child as { ref?: Ref<HTMLElement> }).ref ?? child.props.ref;
+-      const describedBy = [child.props['aria-describedby'], describedByWhenOpen]
+-        .filter(Boolean)
+-        .join(' ');
+-      trigger = cloneElement(child, {
+-        ref: mergeRefs(childRef, setTriggerRef),
+-        onMouseEnter: chain(child.props.onMouseEnter, hoverHandlers.onMouseEnter),
+-        onMouseLeave: chain(child.props.onMouseLeave, hoverHandlers.onMouseLeave),
+-        onFocus: chain(child.props.onFocus, hoverHandlers.onFocus),
+-        onBlur: chain(child.props.onBlur, hoverHandlers.onBlur),
+-        'aria-describedby': describedBy || undefined,
+-        ...(triggerNeedsTabIndex(child) ? { tabIndex: 0 } : {}),
+-      });
+-    } else {
+-      trigger = (
+-        <span
+-          ref={setTriggerRef}
+-          tabIndex={0}
+-          aria-describedby={describedByWhenOpen}
+-          onMouseEnter={hoverHandlers.onMouseEnter}
+-          onMouseLeave={hoverHandlers.onMouseLeave}
+-          onFocus={hoverHandlers.onFocus}
+-          onBlur={hoverHandlers.onBlur}
+-          style={{ display: 'inline-flex', maxWidth: '100%', verticalAlign: 'middle' }}
+-        >
+-          {children}
+-        </span>
++    // style-check keep: reads the rendered DOM after every commit (no dependency list) to tell whether the trigger is a tab stop.
++    useLayoutEffect(() => {
++      const node = triggerRef.current;
++      // A child that never attaches the ref doesn't forward cloned props, so it's wrapped instead.
++      if (!node) {
++        setIsWrapped(true);
++        return;
++      }
++      if (shouldAddTabStop) {
++        // The tab stop went out on the last render. A child that dropped it dropped the handlers too.
++        if (child && canOpen && !node.hasAttribute('tabindex')) setIsWrapped(true);
++        return;
++      }
++      if (
++        child?.props.tabIndex != null ||
++        [node, ...node.querySelectorAll('*')].some(
++          (element) =>
++            element.matches(
++              'a[href], area[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]',
++            ) &&
++            // A negative tabindex, a hidden control or an inert one takes no Tab, so it doesn't count.
++            !element.matches('[tabindex^="-"]') &&
++            !element.closest('[hidden], [inert]') &&
++            (element.checkVisibility?.({ visibilityProperty: true }) ??
++              // jsdom has no checkVisibility; computed style still covers the element's own display.
++              (getComputedStyle(element).display !== 'none' &&
++                getComputedStyle(element).visibility !== 'hidden')),
++        )
++      ) {
++        return;
++      }
++      setShouldAddTabStop(true);
++      if (hasWarnedHiddenTrigger || node.getAttribute('aria-hidden') !== 'true') return;
++      // Read inside try rather than behind typeof process: bundlers replace process.env.NODE_ENV
++      // but don't define process, and unbundled ESM in a browser has no process at all.
++      try {
++        if (process.env.NODE_ENV === 'production') return;
++      } catch {
++        return;
++      }
++      hasWarnedHiddenTrigger = true;
++      console.warn(
++        '[Becket UI] Tooltip: the trigger is aria-hidden, so its tab stop has no accessible name. Give an Icon trigger a label.',
+       );
+-    }
++    });
+ 
+     return (
+       <>
+-        {trigger}
++        {child ? (
++          cloneElement(child, {
++            ref: mergeRefs(child.props.ref, setTriggerRef),
++            onMouseEnter: chain(child.props.onMouseEnter, hoverHandlers.onMouseEnter),
++            onMouseLeave: chain(child.props.onMouseLeave, hoverHandlers.onMouseLeave),
++            onFocus: chain(child.props.onFocus, hoverHandlers.onFocus),
++            onBlur: chain(child.props.onBlur, hoverHandlers.onBlur),
++            // Only when added: a cloned tabIndex, even undefined, would replace the child's own.
++            ...(child.props.tabIndex == null && shouldAddTabStop && canOpen ? { tabIndex: 0 } : {}),
++          })
++        ) : (
++          <span
++            ref={setTriggerRef}
++            tabIndex={shouldAddTabStop && canOpen ? 0 : undefined}
++            onMouseEnter={hoverHandlers.onMouseEnter}
++            onMouseLeave={hoverHandlers.onMouseLeave}
++            onFocus={hoverHandlers.onFocus}
++            onBlur={hoverHandlers.onBlur}
++            style={{ display: 'inline-flex', maxWidth: '100%', verticalAlign: 'middle' }}
++          >
++            {children}
++          </span>
++        )}
+         {open && typeof document !== 'undefined'
+           ? createPortal(
+               <div
+                 ref={tipRef}
+-                id={tipId}
++                id={tipID}
+                 role="tooltip"
+                 className={mergeClassName(tooltipRecipe({ placement }))}
+-                style={tipStyle}
++                style={{
++                  top: coords?.top ?? -9999,
++                  left: coords?.left ?? -9999,
++                  visibility: coords ? 'visible' : 'hidden',
++                }}
+               >
+                 {content}
+               </div>,
