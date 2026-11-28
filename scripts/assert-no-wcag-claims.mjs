@@ -9,6 +9,7 @@ const grep = spawnSync(
     'pass(es)? (WCAG|AA)|pass WCAG',
     '--include=*.md',
     '--include=*.ts',
+    '--include=*.tsx',
     '--include=*.mjs',
     '--exclude=CHANGELOG.md',
     '--exclude-dir=node_modules',
