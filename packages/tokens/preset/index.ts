@@ -1,5 +1,6 @@
 import { definePreset, type Preset } from '@pandacss/dev';
 import {
+  alert,
   aspectRatio,
   avatar,
   blockquote,
@@ -41,6 +42,7 @@ import {
   tag,
   textareaRecipe,
   textFieldRecipe,
+  toast,
   tooltip,
 } from '../recipes';
 import {
@@ -140,6 +142,8 @@ export const becketPreset: Preset = definePreset({
         breadcrumb,
         steps,
         fileUpload,
+        alert,
+        toast,
       },
     },
   },
