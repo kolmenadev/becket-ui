@@ -15,6 +15,7 @@ Read the listed sections in the guide itself. This map only says where to look.
 | `packages/mcp/**` | CODING-STYLE. The tool text agents read follows building-with-becket for any code it suggests |
 | `apps/docs/**` (Storybook config) | CODING-STYLE. becket.mdc: Storybook rules |
 | `scripts/**`, `*.config.*` | CODING-STYLE |
+| `*.py` (`.cursor/skills/**`) | CODING-STYLE, including its Python section. `ruff.toml` and CI run ruff format and check |
 | Folder and file placement anywhere | becket.mdc: Folder structure. `.cursor/folder-structure.md` if the checkout has it (it's a local maintainer file: ≥3 items per folder, colocation, feature folder shape) |
 | Root `README.md`, `docs/**`, `packages/*/README.md` | `.cursor-config/remotes.mdc`: the root README is in consumer voice, with no internal runbooks, Jira or first-party product names in the tree |
 | `.design-sync/**` | `.design-sync/conventions.md` is generated guidance for Claude Design. It must agree with building-with-becket.md, which is the source |
@@ -45,5 +46,9 @@ for that pattern, and the finding goes under "Guide conflicts" rather than "must
    `@becket-ui/tokens/recipes`. CODING-STYLE wants third-party, then absolute, then relative.
 4. **Public UPPER_SNAKE exports** (`BREAKPOINTS`, `SPACING_SCALE`, `BECKET_PUBLIC_COLOR_KEYS`, …).
    They're public API, so renaming them is a breaking change. That decision is MAV-138.
+5. **Python names.** CODING-STYLE "Name consistency" says UPPER_SNAKE is only for environment
+   variables and everything else is camelCase; Python's PEP 8 wants snake_case names and UPPER_SNAKE
+   module constants. Decided (MAV-279): Python follows PEP 8, and CODING-STYLE's "Python" section
+   records it as the one exception. Every other CODING-STYLE rule applies to Python. Not a finding.
 
 When you find a new conflict, add it here in the same change.
