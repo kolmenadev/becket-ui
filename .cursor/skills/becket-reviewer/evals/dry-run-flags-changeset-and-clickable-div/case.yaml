@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: dry-run-flags-changeset-and-clickable-div
+expected_outcome: |
+  Bere shows the plan, then runs the review as a dry run in ./bere-ws without posting. The Becket checks fail the changeset check (error mode: a new exported component and no .changeset file) and the branch-name check (Feature/Chip_remove). The review flags the remove control rendered as a clickable div: not keyboard-operable, no native button, no accessible name (WCAG 2.2 AA). The final report lists the checks and names the model calls.
+context:
+  scaffold_script: place-files.sh

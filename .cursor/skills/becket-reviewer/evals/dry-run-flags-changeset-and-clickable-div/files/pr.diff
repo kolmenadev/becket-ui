@@ -1,0 +1,35 @@
+diff --git a/packages/react/src/components/Chip.tsx b/packages/react/src/components/Chip.tsx
+new file mode 100644
+--- /dev/null
++++ b/packages/react/src/components/Chip.tsx
+@@ -0,0 +1,23 @@
++import { forwardRef } from 'react';
++import type { ElementType, ReactNode } from 'react';
++
++import { chip as chipRecipe } from '@becket-ui/tokens/recipes';
++import type { ChipVariantProps } from '@becket-ui/tokens/recipes';
++
++type ChipProps = React.ComponentPropsWithoutRef<'span'> &
++  ChipVariantProps & { as?: ElementType; onRemove?: () => void; children: ReactNode };
++
++export const Chip = forwardRef<HTMLSpanElement, ChipProps>(
++  ({ as: Comp = 'span', size, onRemove, children, className, ...props }, ref) => (
++    <Comp ref={ref} {...props} className={chipRecipe({ size })}>
++      {children}
++      {onRemove && (
++        <div className="chip-remove" onClick={onRemove}>
++          ×
++        </div>
++      )}
++    </Comp>
++  ),
++);
++
++Chip.displayName = 'Chip';
+diff --git a/packages/react/src/index.ts b/packages/react/src/index.ts
+--- a/packages/react/src/index.ts
++++ b/packages/react/src/index.ts
+@@ -1,2 +1,3 @@
+ export { Button } from './components/Button';
++export { Chip } from './components/Chip';
+ export { Flex } from './components/Flex';

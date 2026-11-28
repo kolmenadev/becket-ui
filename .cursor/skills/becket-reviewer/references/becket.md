@@ -1,0 +1,119 @@
+# What Bere knows about Becket
+
+Everything here lives in `scripts/bere.py` (search for the constant named in each section). Change it there,
+run `python3 -I tests/test_bere.py`, and say why in the commit. The guides themselves are never copied into this
+skill: Bere reads them at every review from the base commit (the checkout when no base is known), so a guide
+change applies to the reviews after it merges.
+
+Contents
+1. File groups and the guide sections each call carries
+2. Rules the checker decides
+3. Risk files
+4. The shipping checks (step 20.3)
+5. What is never reviewed
+6. Becket-specific defaults
+
+---
+
+## 1. File groups (`GUIDE_GROUPS`)
+
+Each changed file gets the first group whose globs match. A review call carries the sections of every group
+among its files, each section once, quoted from the checkout. "Common" is the CODING-STYLE judgment list from
+the becket-guides checklist (`checklist.md` § docs/CODING-STYLE.md), added to every group that holds code.
+
+| Group | Files | Sections | Common |
+|---|---|---|---|
+| changeset | `.changeset/*.md` | CONTRIBUTING.md § Versions · checklist § Shipping | no |
+| docs | `README.md`, `docs/**`, `packages/*/README.md`, other `*.md` | `.cursor-config/remotes.mdc` (all) | no |
+| config | `*.json`, `*.yml`, `*.yaml`, `*.toml` | checklist § Shipping | no |
+| story | `*.stories.tsx` | becket.mdc § Storybook rules · checklist § building-with-becket | yes |
+| test | `*.test.*`, `*.spec.*`, `packages/a11y/**` | becket.mdc § Accessibility tests | yes |
+| app | `*.examples.tsx`, `apps/next-example/**` | checklist § building-with-becket · building-with-becket § 11. Before you finish | yes |
+| recipe | `packages/tokens/recipes/**`, `preset/**`, `*.recipe.ts` | becket.mdc § Sizing and spacing · § Brand vs status colors | yes |
+| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist | yes |
+| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper | yes |
+| tokens | rest of `packages/tokens/**` | becket.mdc § Brand vs status colors | yes |
+| mcp | `packages/mcp/**` | checklist § building-with-becket (the code its tools suggest) | yes |
+| storybook | `apps/docs/**` | becket.mdc § Storybook rules | yes |
+| code | anything else | — | yes |
+
+A section is found by the start of its heading (case and a leading number ignored) and runs to the next heading
+of the same or a higher level, so sub-sections come along. A heading that no longer exists shows as
+`MISSING` at intake: rename the entry in `GUIDE_GROUPS`.
+
+The model routing group (`file_key`) is separate from the guide group: `risk`, `code`, `test`, `story`,
+`recipe` or `docs`. See `model-routing.md` §5.
+
+## 2. Rules the checker decides (`scripted_rules`)
+
+Step 20.1 runs `node .cursor/skills/becket-guides/scripts/style-check.mjs --base <base>` in the checkout, where
+`<base>` is the PR's base commit, else `origin/<base branch>`, else `origin/main`. It needs `pnpm install` (the
+checker loads `@typescript/typescript6`) and the base fetched.
+
+- Its findings are kept only on lines this review covers (the PR's own changes; on a re-review, the lines
+  changed since).
+- Levels in `guides_check.inline` (default `must`) become inline comments, typed `Becket guides`, never
+  verified (a script already decided them), and deduplicated against model findings on the same lines.
+- Every level is counted in the walkthrough. CI annotates all of them on the PR.
+- Kept findings (`// style-check keep: <reason>`) are counted, never posted.
+- When the check ran, every review prompt gets "Checked by a script, not by you": the sentences of the
+  checklist that carry the ⚙ mark. That covers every level, so `prefer` and `review` findings reach the PR only
+  as counts and CI annotations unless `guides_check.inline` lists them. When the check didn't run, that block is
+  left out and the prompts cover the rules.
+- It is not run when the PR changes the checker, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` or
+  `packages/tokens/package.json` (that would run the PR's code; CI runs it), and it runs with only `PATH`,
+  `HOME` and `LC_ALL` in its environment. A crash (no report line) is `failed`, never a clean run.
+
+## 3. Risk files (`risk_paths`, `RISK_CONTENT`, `RISK_CONTENT_LIB`)
+
+A risk file is reviewed on the risk setting (Opus at medium effort on a standard or deep review) and makes the
+routing profile `deep`.
+
+- **Public API:** `packages/react/src/index.ts`, `packages/tokens/recipes/index.ts`, `packages/tokens/index.{d.ts,mjs}`,
+  every `packages/*/package.json` and `tsup.config.ts`.
+- **APG widgets:** `<Name>.tsx` or a `<Name>/` folder for Dialog, Drawer, Menu, Tabs, Tooltip, Switch, Popover,
+  Combobox, Select, Listbox, Toast, Accordion, Disclosure.
+- **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.
+- **MCP server:** `packages/mcp/src/**`, because agents read and act on its text.
+- **Release and gates:** `.github/workflows/**`, `.changeset/config.json`, `scripts/check-publishable.mjs`,
+  `scripts/pack-check.mjs`, `.githooks/**`, the becket-guides checker, `.claude/settings*.json`, the root
+  `package.json` and `pnpm-workspace.yaml`.
+- **Content, any file:** secrets and tokens (`NPM_TOKEN`, `api_key`…), `dangerouslySetInnerHTML`, `innerHTML`,
+  `eval(`, process spawning.
+- **Content, library code only:** `as any`, `@ts-ignore`, `tabIndex={-1}`, `outline: none`.
+
+On a risk file, a `major` finding that verification could not settle is still posted, opening with "Please verify"; elsewhere only critical and security findings are.
+
+A test or story of a risk file is not a risk file: path rules skip them, and only the "any file" content rules
+apply. The component carries the risk review.
+
+## 4. The shipping checks (`becket_checks`, step 20.3)
+
+Scripts, no model. They judge the whole PR, also on a re-review (from `files-all.json`), and run in follow-up-only runs too. A check that needs files on disk is inconclusive when the checkout is not the reviewed code. Each writes `checks/becket-<key>.json` and shows in the walkthrough's pre-merge table. A
+failed `error` check sets the `bere` commit status to failure (`fail_status_on_error_checks`).
+
+| Key | Default | Fails when | Source |
+|---|---|---|---|
+| `branch_name` | warning | the head branch is not `<type>/<scope>/<short-description>` with an allowed type, lowercase and hyphens. `changeset-release/*` and `main` pass. | git-branch-naming.mdc |
+| `changeset` | error | consumer-facing files in `packages/{react,tokens,mcp}` changed with no changeset; a changeset was added for a docs, test or CI-only change; it names no package; `major` while below 1.0; exported names that disappear from an entry point (base vs head, compared by name) under `patch`, or without saying what to migrate. `changeset-release/*` PRs pass. | CONTRIBUTING.md § Versions |
+| `pr_size` | error, 100 files | the PR changes more files than the limit | CLAUDE.md (CodeRabbit's limit) |
+| `tree_hygiene` | error | `docs/BACKLOG.md`, `docs/PUBLISH.md` or a maintainer ABOUT page is added, or a README or a shipped guide gains a Jira key, an Atlassian link, "Jira", "Confluence" or a `forbidden_terms` entry | remotes.mdc |
+| `a11y_tests` | warning | a changed interactive component (a native control, a handler, `role`, `tabIndex` or a state ARIA attribute) has no `<Name>.test.tsx` or `.test.ts`, the test doesn't use `@becket-ui/a11y`, or an APG widget's test doesn't use user-event | becket.mdc § Accessibility tests |
+
+"Consumer-facing" excludes tests, stories, examples, visual tests, `__markup__`, `dist`, package `scripts/`
+and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts.
+
+## 5. Never reviewed (`BUILTIN_EXCLUDES`)
+
+Lock files, binaries and images, `dist/`, `styled-system/`, `__markup__/` snapshots, visual snapshot folders,
+`CHANGELOG.md` files (Changesets writes them), the checker's pinned `repo-report.txt`, `.design-sync/`,
+`.ds-sync/`, `.turbo/` and `*.tsbuildinfo`. Their source is what gets reviewed.
+
+## 6. Becket-specific defaults
+
+- Status context `bere`; placeholders `@bere summary` (description) and `@bere` (title); `@bere ignore` in the
+  description skips the review; titles with the word `wip` or `[skip bere]` and Dependabot or Renovate PRs are skipped.
+- `post_as: ["mkolmena"]`, `ci_post_as: ["github-actions[bot]"]`.
+- At most 20 inline comments, 10 on a lite review.
+- Learnings file `.cursor/skills/becket-reviewer/learnings.md` (tracked, so CI uses it too).
+- Workspace and archive under `~/.bere/` (`BERE_HOME` overrides).
