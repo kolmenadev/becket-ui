@@ -46,6 +46,16 @@ test('defineBecketTheme maps danger { dark, light } onto one semantic var', () =
   );
 });
 
+test('defineBecketTheme writes a plain string for a themed color to both themes', () => {
+  const css = defineBecketTheme({ colors: { warning: 'oklch(0.6 0.15 60)', primary: '#000' } });
+  const light = css.match(/html\[data-theme='light'\] \{[^}]*\}/)?.[0] ?? '';
+  for (const block of [css.match(/:root \{[^}]*\}/)?.[0] ?? '', light]) {
+    assert.match(block, /--beckui--colors-warning: oklch\(0\.6 0\.15 60\);/);
+  }
+  // primary isn't themed: its one value stays in :root.
+  assert.doesNotMatch(light, /colors-primary/);
+});
+
 test('defineBecketTheme density vars do not touch spacing tokens', () => {
   const css = defineBecketTheme({
     density: { button: { md: { px: '0.4rem', py: '0.1rem' } } },
