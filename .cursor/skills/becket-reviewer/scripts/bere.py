@@ -18,20 +18,17 @@ import time
 from pathlib import Path
 
 VERSION = "1.0.0"
-BASED_ON = "crkit 1.6.0"
-PACK = "becket-reviewer"
-NAME = "Bere"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
 MARK_SUM_B = "<!-- bere:summary:end -->"
+# style-check keep: the hidden markers are a format Bere writes and reads back later; side by side, a change to one
+# shows its reader
 MARK_FIND = "<!-- bere:finding:%s -->"
 MARK_VERSION = "<!-- bere:v:%s -->"  # which version of the reviewer wrote a comment
 RE_MARK_FIND = re.compile(r"<!-- bere:finding:([0-9a-f]{6,40}) -->")
 RE_STATE = re.compile(r"<!-- bere:state:([A-Za-z0-9+/=]+) -->")
 WALK_HEADER = "## \U0001F41D Bere \u00b7 Becket UI review"
-WALK_FOOTER = ("<sub>Bere %s \u00b7 becket-reviewer. Disagree with a comment? Reply on it, or add a line to "
-               "`.cursor/skills/becket-reviewer/learnings.md` so the next review knows.</sub>")
 
 SEVERITIES = ["critical", "major", "minor", "trivial", "info", "none"]
 TYPES = ["bug", "security", "potential-issue", "refactor", "nitpick"]
@@ -134,22 +131,6 @@ DEFAULTS = {
     "routing_overrides": {},
 }
 
-BUILTIN_EXCLUDES = [
-    "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/Cargo.lock", "**/poetry.lock",
-    "**/go.sum", "**/Gemfile.lock", "**/composer.lock", "**/*.min.js", "**/*.min.css", "**/*.map",
-    "dist/**", "build/**", "**/node_modules/**", "**/vendor/**", "**/*.snap", "**/*.png", "**/*.jpg",
-    "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.ico", "**/*.svg", "**/*.pdf", "**/*.woff", "**/*.woff2",
-    "**/*.ttf", "**/*.zip", "**/*.generated.*", "**/*.pb.go", "**/*_pb2.py",
-    # Becket: generated or snapshot output. Its source is what gets reviewed.
-    "**/dist/**", "**/styled-system/**", "**/__markup__/**", "**/*-snapshots/**", "**/CHANGELOG.md",
-    ".cursor/skills/becket-guides/tests/repo-report.txt", ".design-sync/**", ".ds-sync/**", ".turbo/**",
-    "**/*.tsbuildinfo",
-]
-RISK_CONTENT = re.compile(
-    r"password|passwd|secret|api[_-]?key|private[_-]?key|NPM_TOKEN|\beval\(|\bexec\(|innerHTML|dangerouslySetInnerHTML"
-    r"|child_process|subprocess\.|pickle\.loads|yaml\.load\(|verify\s*=\s*False", re.I)
-# Library code only (tests and stories use these on purpose): focus or semantics taken away, casts never excused.
-RISK_CONTENT_LIB = re.compile(r"\bas any\b|@ts-ignore|tabIndex=\{-1\}|outline:\s*['\"]?none")
 
 # Which guide sections reach the review prompt of a file. The guides in the checkout are the source: their text
 # is copied section by section, never condensed by a model. First matching group wins. `common` is added to
@@ -157,7 +138,6 @@ RISK_CONTENT_LIB = re.compile(r"\bas any\b|@ts-ignore|tabIndex=\{-1\}|outline:\s
 CHECKLIST = ".cursor/skills/becket-guides/references/checklist.md"
 MDC = ".cursor-config/becket.mdc"
 BWB = "packages/react/guides/building-with-becket.md"
-GUIDE_COMMON = [(CHECKLIST, "docs/CODING-STYLE.md")]
 GUIDE_GROUPS = [
     ("changeset", [".changeset/*.md"], [("CONTRIBUTING.md", "Versions"), (CHECKLIST, "Shipping")], False),
     ("docs", ["README.md", "docs/**", "packages/*/README.md", "**/*.md", "**/*.mdx"], [(".cursor-config/remotes.mdc", None)], False),
@@ -178,28 +158,7 @@ GUIDE_GROUPS = [
 RE_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
-def guide_group(path):
-    return next(name for name, pats, _src, _c in GUIDE_GROUPS if any(gmatch(p, path) for p in pats))
-
-
-def md_section(text, heading):
-    if heading is None:
-        return text.strip()
-    lines, fence, start, level = text.split("\n"), False, None, 0
-    want = heading.lower()
-    for i, line in enumerate(lines):
-        if line.startswith("```"):
-            fence = not fence
-        m = None if fence else RE_HEADING.match(line)
-        if not m:
-            continue
-        if start is not None and len(m.group(1)) <= level:
-            return "\n".join(lines[start:i]).strip()
-        if start is None and re.sub(r"^\d+\.\s*", "", m.group(2)).lower().startswith(re.sub(r"^\d+\.\s*", "", want)):
-            start, level = i, len(m.group(1))
-    return "\n".join(lines[start:]).strip() if start is not None else ""
-
-
+# style-check keep: one caller (build_guides), but inlined it would push that function past 75 lines
 def scripted_rules(checklist):
     blocks, cur = [], None
     for line in checklist.split("\n"):
@@ -229,42 +188,57 @@ def scripted_rules(checklist):
     return out
 
 
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 280 lines
 def build_guides(repo_dir, ctx, *, base=None):
-    gd = ctx / "guides"
-    gd.mkdir(parents=True, exist_ok=True)
+    (ctx / "guides").mkdir(parents=True, exist_ok=True)
     found, missing, cache = set(), set(), {}
-
-    def section(f, h):
-        if f not in cache:
-            r = subprocess.run(["git", "-C", repo_dir, "show", "%s:%s" % (base, f)], capture_output=True, text=True) if base else None
-            fp = Path(repo_dir) / f if repo_dir else None
-            if base:  # a guide the PR adds or rewrites is not yet the standard
-                cache[f] = r.stdout if r.returncode == 0 else None
-            else:
-                cache[f] = fp.read_text(encoding="utf-8", errors="replace") if fp and fp.is_file() else None
-        if cache[f] is None:
-            missing.add(f)
-            return ""
-        found.add(f)
-        body = md_section(cache[f], h)
-        if not body:
-            missing.add("%s § %s" % (f, h))
-            return ""
-        # Quoted headings sit below the prompt's own `##` sections, so a guide never looks like a new part of it.
-        top = min([len(m.group(1)) for m in (RE_HEADING.match(x) for x in body.split("\n")) if m] or [4])
-        body = "\n".join(("#" * min(6, len(m.group(1)) - top + 4) + " " + m.group(2)) if m else x
-                          for x, m in ((x, RE_HEADING.match(x)) for x in body.split("\n")))
-        return "### From `%s`%s\n\n%s" % (f, (" § " + h) if h else "", body)
-
     for name, _pats, src, common in GUIDE_GROUPS:
-        parts = [section(f, h) for f, h in (src + (GUIDE_COMMON if common else []))]
-        write_text(gd / (name + ".md"), "\n\n".join(p for p in parts if p).strip() + "\n")
+        parts = []
+        for f, h in src + ([(CHECKLIST, "docs/CODING-STYLE.md")] if common else []):
+            if f not in cache and base:  # a guide the PR adds or rewrites is not yet the standard
+                r = subprocess.run(["git", "-C", repo_dir, "show", "%s:%s" % (base, f)], capture_output=True, text=True)
+                cache[f] = r.stdout if r.returncode == 0 else None
+            elif f not in cache:
+                fp = Path(repo_dir) / f if repo_dir else None
+                cache[f] = fp.read_text(encoding="utf-8", errors="replace") if fp and fp.is_file() else None
+            if cache[f] is None:
+                missing.add(f)
+                continue
+            found.add(f)
+            if h is None:
+                body = cache[f].strip()
+            else:
+                # The section under the first heading that starts with `h` (case and a leading number ignored), down
+                # to the next heading of the same or a higher level.
+                lines, fence, start, end, level = cache[f].split("\n"), False, None, None, 0
+                for i, line in enumerate(lines):
+                    if line.startswith("```"):
+                        fence = not fence
+                    m = None if fence else RE_HEADING.match(line)
+                    if not m:
+                        continue
+                    if start is not None and len(m.group(1)) <= level:
+                        end = i
+                        break
+                    if start is None and re.sub(r"^\d+\.\s*", "", m.group(2)).lower().startswith(re.sub(r"^\d+\.\s*", "", h.lower())):
+                        start, level = i, len(m.group(1))
+                body = "\n".join(lines[start:end]).strip() if start is not None else ""
+            if not body:
+                missing.add("%s § %s" % (f, h))
+                continue
+            # Quoted headings sit below the prompt's own `##` sections, so a guide never looks like a new part of it.
+            top = min([len(m.group(1)) for m in (RE_HEADING.match(x) for x in body.split("\n")) if m] or [4])
+            body = "\n".join(("#" * min(6, len(m.group(1)) - top + 4) + " " + m.group(2)) if m else x
+                              for x, m in ((x, RE_HEADING.match(x)) for x in body.split("\n")))
+            parts.append("### From `%s`%s\n\n%s" % (f, (" § " + h) if h else "", body))
+        write_text(ctx / "guides" / (name + ".md"), "\n\n".join(parts).strip() + "\n")
     if CHECKLIST in cache and cache[CHECKLIST]:
         write_text(ctx / "scripted-rules.md", "\n".join(scripted_rules(cache[CHECKLIST])) + "\n")
     return sorted(found), sorted(missing)
 
 
 # Starting settings. Key -> profile -> (model, effort). "script" steps are not listed: they cost no model tokens.
+# style-check keep: built once at import: read for every task the driver creates
 ROUTING = {
     "rules-digest": {"lite": ("haiku", "minimal"), "standard": ("haiku", "minimal"), "deep": ("haiku", "minimal")},
     "13.1": {"lite": ("haiku", "minimal"), "standard": ("haiku", "low"), "deep": ("haiku", "low")},
@@ -360,6 +334,7 @@ STEPS = {
 
 # Execution order. Scripts of a stage run first, in order; then every model task of the stage is
 # returned together, to be run in parallel. "x:y" is phase y of step x.
+# style-check keep: built once at import: read on every pass of the driver loop
 STAGES = [
     {"name": "open", "scripts": ["18.22:gate", "18.1", "18.2"], "models": []},
     {"name": "summarise", "scripts": ["13.3", "13.4", "13.2:pre"], "models": ["13.1"]},
@@ -377,6 +352,7 @@ STAGES = [
 
 
 # A re-review with nothing new to read can still have earlier comments to follow up. It runs only these.
+# style-check keep: built once at import: read on every pass of the driver loop
 FOLLOWUP_STAGES = [
     {"name": "open", "scripts": ["18.22:gate"], "models": []},
     {"name": "review", "scripts": ["19.1"], "models": ["19.2"]},
@@ -429,7 +405,7 @@ def short_hash(s, n=12):
     return hashlib.sha1(s.encode("utf-8")).hexdigest()[:n]
 
 
-def glob_to_re(pat):
+def gmatch(pat, path):
     out, i = "", 0
     while i < len(pat):
         c = pat[i]
@@ -447,11 +423,7 @@ def glob_to_re(pat):
             out += "[^/]"; i += 1
         else:
             out += re.escape(c); i += 1
-    return re.compile("^" + out + "$")
-
-
-def gmatch(pat, path):
-    return bool(glob_to_re(pat).match(path)) or (("/" not in pat) and fnmatch.fnmatch(Path(path).name, pat))
+    return bool(re.match("^" + out + "$", path)) or (("/" not in pat) and fnmatch.fnmatch(Path(path).name, pat))
 
 
 def deep_merge(a, b):
@@ -461,13 +433,8 @@ def deep_merge(a, b):
     return out
 
 
+# style-check keep: the checkout and the base commit must be searched for the same config files
 CONFIG_NAMES = (".bere.json", ".bere.yml", ".bere.yaml", ".cursor/skills/becket-reviewer/config.json")
-# The only keys the reviewed checkout may set: presentation only; never text that reaches a prompt as an instruction,
-# nor anything that changes what is flagged, what Bere writes, runs, reads from disk, where it reports, or whether the
-# PR passes. Every other key comes from the defaults, an explicit --config file, or the config as it is at the base
-# commit, so a pull request cannot loosen its own review.
-PR_KEYS = ("language", "collapse_walkthrough", "changed_files_summary", "sequence_diagrams", "estimate_code_review_effort",
-           "high_level_summary_in_walkthrough")
 
 
 def parse_config(txt, name):
@@ -484,6 +451,7 @@ def parse_config(txt, name):
     return user
 
 
+# style-check keep: two callers (intake, whoami), but inlined it would push intake past 250 lines
 def load_config(path, repo_dir):
     cand = [path] if path else []
     if repo_dir:
@@ -514,8 +482,9 @@ def known_base(repo, pr):
     return None
 
 
-# The trust contract: only PR_KEYS may come from the reviewed checkout. Every other key is rebuilt from the
+# The trust contract: the reviewed checkout may set only presentation keys. Every other key is rebuilt from the
 # defaults, --config or the config at the base commit. Also returns the keys the checkout tried to set anyway.
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 250 lines
 def harden_config(cfg, *, explicit, repo_dir, base):
     trusted, src = {}, "defaults"
     if explicit and Path(explicit).exists():
@@ -527,8 +496,13 @@ def harden_config(cfg, *, explicit, repo_dir, base):
                 trusted, src = parse_config(r.stdout, n), "%s at %s" % (n, base[:10])
                 break
     safe = deep_merge(DEFAULTS, trusted)
-    changed = sorted(k for k in DEFAULTS if k not in PR_KEYS and cfg.get(k) != safe.get(k))
-    hardened = dict(cfg, **{k: safe[k] for k in DEFAULTS if k not in PR_KEYS}, _safety_source=src)
+    # The only keys the checkout may set: presentation only; never text that reaches a prompt as an instruction, nor
+    # anything that changes what is flagged, what Bere writes, runs, reads from disk, where it reports, or whether the
+    # PR passes. So a pull request cannot loosen its own review.
+    hardened = dict(cfg, **{k: safe[k] for k in DEFAULTS if k not in (
+        "language", "collapse_walkthrough", "changed_files_summary", "sequence_diagrams", "estimate_code_review_effort",
+        "high_level_summary_in_walkthrough")}, _safety_source=src)
+    changed = sorted(k for k in DEFAULTS if cfg.get(k) != hardened.get(k))
     # The language goes into the prompts ("Write the review in language `%s`."), so only a language code may.
     if hardened.get("language") != safe["language"] and not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", str(hardened.get("language"))):
         hardened["language"] = safe["language"]
@@ -536,6 +510,7 @@ def harden_config(cfg, *, explicit, repo_dir, base):
     return hardened, changed
 
 
+# style-check keep: two callers in intake, which inlined would grow past 250 lines
 def repo_file(repo_dir, *, base, rel):
     if not repo_dir or not rel:
         return None
@@ -548,13 +523,6 @@ def repo_file(repo_dir, *, base, rel):
                            capture_output=True, text=True)
         return r.stdout if r.returncode == 0 else None
     return target.read_text(encoding="utf-8", errors="replace") if target.is_file() else None
-
-
-def merge_base(repo, base):
-    if not repo or not base:
-        return None
-    r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
 def gh(args, *, payload=None, ok_fail=False):
@@ -588,18 +556,7 @@ def gh_api(method, path, *, payload=None, ok_fail=False, paginate=False):
         return {"raw": out}
 
 
-def gh_graphql(query, **variables):
-    args = ["api", "graphql", "-f", "query=" + query]
-    for k, v in variables.items():
-        if v is not None:
-            args += ["-F" if isinstance(v, int) else "-f", "%s=%s" % (k, v)]
-    out = gh(args, ok_fail=True)
-    try:
-        return json.loads(out) if out else None
-    except Exception:
-        return None
-
-
+# style-check keep: whoami reports the same posting gate require_poster enforces, so both read it here
 def poster(cfg):
     ci = os.environ.get("GITHUB_ACTIONS") == "true"
     login = (gh(["api", "user", "--jq", ".login"], ok_fail=True) or "").strip()
@@ -636,21 +593,20 @@ def require_poster(ws):
     return login
 
 
-Q_THREADS = ("query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){"
-             "reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line "
-             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:100){pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}}}")
-Q_REPLIES = ("query($id:ID!,$c:String){node(id:$id){... on PullRequestReviewThread{comments(last:100,before:$c){"
-             "pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}")
-Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
-
-
+# style-check keep: two callers (cmd_intake, cmd_send), each past 250 lines with this inlined
 def fetch_threads(repo, number, *, logins):
     o, r = repo.split("/", 1)
     out, cur = [], None
     for _ in range(5):
-        j = gh_graphql(Q_THREADS, o=o, r=r, n=int(number), c=cur)
+        # GraphQL, because REST doesn't say whether a thread is resolved or outdated.
+        out_ = gh(["api", "graphql", "-f", "query=query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){"
+                   "pullRequest(number:$n){reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved "
+                   "isOutdated path line originalLine comments(first:1){nodes{databaseId body author{login __typename}}} "
+                   "latest:comments(last:100){pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}}}",
+                   "-f", "o=%s" % o, "-f", "r=%s" % r, "-F", "n=%s" % int(number)] + (["-f", "c=%s" % cur] if cur is not None else []),
+                  ok_fail=True)
         try:
-            page = j["data"]["repository"]["pullRequest"]["reviewThreads"]
+            page = json.loads(out_)["data"]["repository"]["pullRequest"]["reviewThreads"]
         except Exception:
             break
         for t in page["nodes"]:
@@ -665,8 +621,14 @@ def fetch_threads(repo, number, *, logins):
                 for _ in range(20):  # 100 replies a page: an older Bere reply still counts after a long discussion
                     if not more.get("hasPreviousPage"):
                         break
-                    older = (((gh_graphql(Q_REPLIES, id=t["id"], c=more.get("startCursor")) or {}).get("data") or {})
-                             .get("node") or {}).get("comments")
+                    out_ = gh(["api", "graphql", "-f", "query=query($id:ID!,$c:String){node(id:$id){... on PullRequestReviewThread{"
+                               "comments(last:100,before:$c){pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}",
+                               "-f", "id=%s" % t["id"]] + (["-f", "c=%s" % more["startCursor"]] if more.get("startCursor") else []),
+                              ok_fail=True)
+                    try:
+                        older = json.loads(out_)["data"]["node"]["comments"]
+                    except Exception:
+                        break
                     if not isinstance(older, dict):
                         break
                     replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
@@ -727,9 +689,11 @@ class Workspace:
         return ROUTING[key][self.profile()]
 
 
+# style-check keep: compiled once, matched against every line of every patch
 RE_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
 
 
+# style-check keep: two callers (parse_diff, changed_since); inlined, parse_diff would pass 60 lines
 def parse_patch(lines):
     hunks, h, old_rem, new_rem, nl = [], None, 0, 0, 0
     for line in lines:
@@ -760,9 +724,11 @@ def parse_patch(lines):
     return hunks
 
 
+# style-check keep: two callers (intake, changed_since), but inlined it would push intake past 250 lines
 def parse_diff(text):
     files, cur, buf = [], None, []
 
+    # style-check keep: closes the open file at every new file header and once more at the end
     def flush():
         if cur is not None:
             cur["hunks"] = parse_patch(buf)
@@ -797,24 +763,7 @@ def parse_diff(text):
     return files
 
 
-def file_kind(path):
-    p = path.lower()
-    name = p.rsplit("/", 1)[-1]
-    if ".stories." in name:
-        return "story"
-    if p.startswith(("packages/tokens/recipes/", "packages/tokens/preset/")) or ".recipe." in name:
-        return "recipe"
-    if re.search(r"(\.test\.|\.spec\.|_test\.|/tests?/|/__tests__/|/e2e/)", p) or name.startswith("test_"):
-        return "test"
-    if p.endswith((".md", ".mdx", ".txt", ".rst", ".adoc")) or p.startswith("docs/"):
-        return "docs"
-    if p.endswith((".json", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".env.example", ".editorconfig")):
-        return "config"
-    if p.endswith((".css", ".scss", ".less")):
-        return "style"
-    return "code"
-
-
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 250 lines
 def select_file(path, cfg):
     pats = cfg.get("path_filters") or []
     inc = [p for p in pats if not p.startswith("!")]
@@ -823,23 +772,38 @@ def select_file(path, cfg):
         return "ignored by path filter"
     if inc:
         return None if any(gmatch(p, path) for p in inc) else "not in the included paths"
-    if any(gmatch(p, path) for p in BUILTIN_EXCLUDES):
+    if any(gmatch(p, path) for p in (
+    "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/Cargo.lock", "**/poetry.lock",
+    "**/go.sum", "**/Gemfile.lock", "**/composer.lock", "**/*.min.js", "**/*.min.css", "**/*.map",
+    "dist/**", "build/**", "**/node_modules/**", "**/vendor/**", "**/*.snap", "**/*.png", "**/*.jpg",
+    "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.ico", "**/*.svg", "**/*.pdf", "**/*.woff", "**/*.woff2",
+    "**/*.ttf", "**/*.zip", "**/*.generated.*", "**/*.pb.go", "**/*_pb2.py",
+    # Becket: generated or snapshot output. Its source is what gets reviewed.
+    "**/dist/**", "**/styled-system/**", "**/__markup__/**", "**/*-snapshots/**", "**/CHANGELOG.md",
+    ".cursor/skills/becket-guides/tests/repo-report.txt", ".design-sync/**", ".ds-sync/**", ".turbo/**",
+    "**/*.tsbuildinfo",
+    )):
         return "ignored by built-in filter (lock file, generated or binary)"
     return None
 
 
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 250 lines
 def risk_of(f, cfg):
     # A test or story of a risk file is not itself one: it is reviewed at its own group's setting, and the
     # component it covers carries the risk review.
     paths = [] if f["kind"] in ("test", "story") else cfg.get("risk_paths", [])
     reasons = [("path matches %s" % p) for p in paths if gmatch(p, f["path"])][:1]
     added = "\n".join(t for h in f["hunks"] for (_n, k, t) in h["new"] if k == "+")
-    m = RISK_CONTENT.search(added) or (None if f["kind"] in ("test", "story") else RISK_CONTENT_LIB.search(added))
+    m = re.search(r"password|passwd|secret|api[_-]?key|private[_-]?key|NPM_TOKEN|\beval\(|\bexec\(|innerHTML|dangerouslySetInnerHTML"
+                  r"|child_process|subprocess\.|pickle\.loads|yaml\.load\(|verify\s*=\s*False", added, re.I)
+    # Library code only (tests and stories use these on purpose): focus or semantics taken away, casts never excused.
+    m = m or (None if f["kind"] in ("test", "story") else re.search(r"\bas any\b|@ts-ignore|tabIndex=\{-1\}|outline:\s*['\"]?none", added))
     if m:
         reasons.append("added lines mention `%s`" % m.group(0).strip()[:30])
     return reasons
 
 
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 250 lines
 def classify(sel):
     n = len(sel)
     lines = sum(f["additions"] + f["deletions"] for f in sel)
@@ -863,6 +827,7 @@ def classify(sel):
             "kinds": {k: sum(1 for f in sel if f["kind"] == k) for k in ("code", "test", "story", "recipe", "docs", "config", "style")}}
 
 
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 250 lines
 def skip_reason(pr, cfg, *, selected, total):
     ar = cfg.get("auto_review", {})
     title = (pr.get("title") or "").lower()
@@ -893,28 +858,29 @@ def skip_reason(pr, cfg, *, selected, total):
     return None
 
 
-def _marks(hs):
-    s = set()
-    for h in hs:
-        s.update(h["added"])
-        if h["removed"] and not h["added"]:  # lines were only removed here: mark the two lines around the gap
-            s.update([max(h["new_start"], 1), h["new_start"] + 1])
-    return s
-
-
 # None for a file means all of it. None for the whole result means it can't be worked out, and the review then
 # covers the whole pull request.
+# style-check keep: one caller (cmd_intake), but inlined it would push intake past 250 lines
 def changed_since(last, pr, *, repo_dir, paths):
-    head = pr.get("head_sha") or "HEAD"
+    head, hunks_by_path = pr.get("head_sha") or "HEAD", None
     if repo_dir and subprocess.run(["git", "-C", repo_dir, "cat-file", "-e", last + "^{commit}"], capture_output=True).returncode == 0:
         r = subprocess.run(["git", "-C", repo_dir, "diff", "-U0", "--no-color", last, head, "--"] + (paths if len(paths) <= 400 else []),
                            capture_output=True, text=True)
         if r.returncode == 0:
-            return {f["path"]: (None if f.get("binary") else _marks(f["hunks"])) for f in parse_diff(r.stdout)}
-    cmpj = gh_api("GET", "repos/%s/compare/%s...%s" % (pr["repo"], last, head), ok_fail=True)
-    if not cmpj or cmpj.get("files") is None:
-        return None
-    return {cf["filename"]: (_marks(parse_patch(cf["patch"].split("\n"))) if cf.get("patch") else None) for cf in cmpj["files"]}
+            hunks_by_path = {f["path"]: (None if f.get("binary") else f["hunks"]) for f in parse_diff(r.stdout)}
+    if hunks_by_path is None:
+        cmpj = gh_api("GET", "repos/%s/compare/%s...%s" % (pr["repo"], last, head), ok_fail=True)
+        if not cmpj or cmpj.get("files") is None:
+            return None
+        hunks_by_path = {cf["filename"]: (parse_patch(cf["patch"].split("\n")) if cf.get("patch") else None) for cf in cmpj["files"]}
+    changed = {}
+    for path, hs in hunks_by_path.items():
+        changed[path] = None if hs is None else set()
+        for h in hs or []:
+            changed[path].update(h["added"])
+            if h["removed"] and not h["added"]:  # lines were only removed here: mark the two lines around the gap
+                changed[path].update([max(h["new_start"], 1), h["new_start"] + 1])
+    return changed
 
 
 def cmd_intake(args):
@@ -991,6 +957,23 @@ def cmd_intake(args):
     pr["requested_actions"] = ticks
 
     files = parse_diff(diff)
+    for f in files:
+        lower = f["path"].lower()
+        name = lower.rsplit("/", 1)[-1]
+        if ".stories." in name:
+            f["kind"] = "story"
+        elif lower.startswith(("packages/tokens/recipes/", "packages/tokens/preset/")) or ".recipe." in name:
+            f["kind"] = "recipe"
+        elif re.search(r"(\.test\.|\.spec\.|_test\.|/tests?/|/__tests__/|/e2e/)", lower) or name.startswith("test_"):
+            f["kind"] = "test"
+        elif lower.endswith((".md", ".mdx", ".txt", ".rst", ".adoc")) or lower.startswith("docs/"):
+            f["kind"] = "docs"
+        elif lower.endswith((".json", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".env.example", ".editorconfig")):
+            f["kind"] = "config"
+        elif lower.endswith((".css", ".scss", ".less")):
+            f["kind"] = "style"
+        else:
+            f["kind"] = "code"
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
     incremental = False
     last = prior.get("head_sha")
@@ -1007,21 +990,21 @@ def cmd_intake(args):
                 if f["path"] not in changed:
                     continue
                 ch, keep = changed[f["path"]], []
-                if ch is None:
-                    keep = f["hunks"]
-                else:
-                    for h in f["hunks"]:
-                        # A line counts only if the pull request itself added or changed it. A line that changed
-                        # since the last review but is mere context here came in from the base branch.
-                        if h["added"]:
-                            mine = set(h["added"])
-                            since = sorted(n for n in ch if n in mine)
-                        else:
-                            lo, hi = (h["new"][0][0], h["new"][-1][0]) if h["new"] else (h["new_start"], h["new_start"] + 1)
-                            since = sorted(n for n in ch if lo <= n <= hi)
-                        if since:
-                            h["since"] = since
-                            keep.append(h)
+                for h in f["hunks"]:
+                    if ch is None:  # every line of the file counts
+                        keep.append(h)
+                        continue
+                    # A line counts only if the pull request itself added or changed it. A line that changed since
+                    # the last review but is mere context here came in from the base branch.
+                    if h["added"]:
+                        since = sorted(set(ch) & set(h["added"]))
+                    else:
+                        lo, hi = (h["new"][0][0], h["new"][-1][0]) if h["new"] else (h["new_start"], h["new_start"] + 1)
+                        since = sorted(n for n in ch if lo <= n <= hi)
+                    if not since:
+                        continue
+                    h["since"] = since
+                    keep.append(h)
                 if keep or not f["hunks"]:
                     inc.append(dict(f, hunks=keep, patch="\n".join("\n".join(h["raw"]) for h in keep)))
             files, incremental = inc, True
@@ -1034,13 +1017,13 @@ def cmd_intake(args):
         adds = sum(len(h["added"]) for h in f["hunks"])
         dels = sum(h["removed"] for h in f["hunks"])
         rec = {"fid": fid, "path": f["path"], "old_path": f.get("old_path"), "status": f["status"],
-               "kind": file_kind(f["path"]), "additions": adds, "deletions": dels,
+               "kind": f["kind"], "additions": adds, "deletions": dels,
                "tokens": estimate_tokens(f.get("patch", "")), "hunks": f["hunks"], "skip": None}
         rec["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg)
         if not rec["skip"] and not f["hunks"]:
             rec["skip"] = "no reviewable changes"
         rec["risk"] = [] if rec["skip"] else risk_of(rec, cfg)
-        rec["guide_group"] = guide_group(f["path"])
+        rec["guide_group"] = next(name for name, pats, _src, _c in GUIDE_GROUPS if any(gmatch(p, f["path"]) for p in pats))
         hunks[fid] = rec.pop("hunks")
         for h in hunks[fid]:
             h.pop("raw", None)
@@ -1112,7 +1095,7 @@ def cmd_intake(args):
     inside = bool(repo_dir) and Path(repo_dir).resolve() in Path(__file__).resolve().parents
     pr["self_review"] = inside and any(f["path"].startswith(".cursor/skills/becket-reviewer/") or (f.get("old_path") or "").startswith(
         ".cursor/skills/becket-reviewer/") for f in full_files)
-    write_json(ws / "files-all.json", [{"path": f["path"], "status": f["status"], "kind": file_kind(f["path"]),
+    write_json(ws / "files-all.json", [{"path": f["path"], "status": f["status"], "kind": f["kind"],
                                 "hunks": [{k: v for k, v in h.items() if k != "raw"} for h in f["hunks"]]} for f in full_files])
     write_json(ws / "config.json", cfg)
     write_json(ws / "pr.json", pr)
@@ -1148,6 +1131,7 @@ def cmd_intake(args):
     print("NEXT    python3 %s plan --ws %s" % (Path(__file__).resolve(), ws))
 
 
+# style-check keep: prompt text: moved into a function, a triple-quoted string would take on its indentation
 TRIAGE_CRITERIA = """Triage each file as NEEDS_REVIEW or APPROVED:
 - NEEDS_REVIEW: any modification to logic or functionality, even a minor one. This includes changes to control
   structures, function calls and variable assignments that could change behaviour.
@@ -1156,6 +1140,7 @@ TRIAGE_CRITERIA = """Triage each file as NEEDS_REVIEW or APPROVED:
   or security vulnerabilities. When in doubt: NEEDS_REVIEW.
 End each summary with exactly one line: [TRIAGE]: NEEDS_REVIEW   or   [TRIAGE]: APPROVED"""
 
+# style-check keep: prompt text: moved into a function, a triple-quoted string would take on its indentation
 REVIEW_ROLE = """## Role and focus
 
 You are Bere, the reviewer of Becket UI: a public, product-agnostic React design system (`@becket-ui/react`,
@@ -1176,6 +1161,7 @@ Do not comment on minor code style or on missing comments and documentation, unl
 Resolve significant concerns and deliberately disregard minor ones. When a finding rests on a Becket guide,
 name the guide and section in the comment, like `becket.mdc § Component API rules`."""
 
+# style-check keep: prompt text: moved into a function, a triple-quoted string would take on its indentation
 TASK_RULES = """## Task rules
 
 - The input is new hunks annotated with new-file line numbers, plus old hunks (the replaced code).
@@ -1191,6 +1177,7 @@ TASK_RULES = """## Task rules
 - Do not report what could go wrong only after a later change or a misuse by a future caller, and do not report
   behaviour that was already there before this pull request."""
 
+# style-check keep: prompt text: moved into a function, a triple-quoted string would take on its indentation
 OUTPUT_CONTRACT = """## Output contract
 
 Write plain text in exactly this shape. A script parses it.
@@ -1223,13 +1210,10 @@ Rules:
 - End every entry with a line holding only ---
 - A file with nothing to report gets the single line LGTM! under its header."""
 
+# style-check keep: compiled once, matched against every line of every raw review
 RE_ENTRY = re.compile(r"^(\d+)-(\d+):\s*(.*)$")
+# style-check keep: compiled once, searched in the summary of every file
 RE_TRIAGE = re.compile(r"\[TRIAGE\]:\s*(NEEDS_REVIEW|APPROVED)")
-HASH_COMMENT_EXT = (".py", ".sh", ".rb", ".yml", ".yaml", ".toml", ".pl")
-SLASH_COMMENT_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".c", ".h", ".cpp", ".cs", ".go",
-                     ".rs", ".kt", ".swift", ".php", ".scss", ".css")
-
-
 def files_by_id(ws):
     return {f["fid"]: f for f in ws.files()}
 
@@ -1238,21 +1222,21 @@ def active(ws):
     return [f for f in ws.files() if not f["skip"]]
 
 
-def step_ref(ws, slug):
-    name = "%s-%s" % (PACK, slug)
-    root = Path(ws.pr.get("skills_root") or ".")
-    if (root / name / "SKILL.md").is_file():
-        return "the skill `%s` (load it, or read %s)" % (name, root / name / "SKILL.md")
-    bundled = Path(__file__).resolve().parents[1] / "steps" / (slug + ".md")
-    if bundled.is_file():
-        return str(bundled)
-    return "the skill `%s`" % name
-
-
+# style-check keep: the first brief of a task and its retry must be laid out the same, so both write it here
 def make_brief(ws, *, tid, skills, model, effort, task, inputs, outputs, done, constraints="", body=""):
-    sid = {v[0]: k for k, v in STEPS.items()}
     lines = ["ROLE: Do the step%s below exactly as the instructions say. Read the instructions first:" % ("s" if len(skills) > 1 else "")]
-    lines += ["  - step %s — %s" % (sid.get(s, "?"), step_ref(ws, s)) for s in skills]
+    for slug in skills:
+        # The installed step skill, else the copy bundled with the orchestrator.
+        name = "becket-reviewer-%s" % slug
+        skill_file = Path(ws.pr.get("skills_root") or ".") / name / "SKILL.md"
+        bundled = Path(__file__).resolve().parents[1] / "steps" / (slug + ".md")
+        if skill_file.is_file():
+            where = "the skill `%s` (load it, or read %s)" % (name, skill_file)
+        elif bundled.is_file():
+            where = str(bundled)
+        else:
+            where = "the skill `%s`" % name
+        lines.append("  - step %s — %s" % (next((k for k, v in STEPS.items() if v[0] == slug), "?"), where))
     lines += ["SETTING: You are running on %s at %s effort. %s" % (model, effort, EFFORT_LINE[effort]),
              "         If the task is beyond this setting, return NEEDS_REVIEW and say why.",
              "TASK: " + task,
@@ -1277,7 +1261,7 @@ def make_brief(ws, *, tid, skills, model, effort, task, inputs, outputs, done, c
 def new_task(ws, *, tid, step, skills, key, task, inputs, outputs, done, constraints="", body="", setting=None):
     model, effort = setting or ws.setting(key)
     brief = make_brief(ws, tid=tid, skills=skills, model=model, effort=effort, task=task, inputs=inputs, outputs=outputs, done=done, constraints=constraints, body=body)
-    t = {"id": tid, "step": step, "skills": ["%s-%s" % (PACK, s) for s in skills], "key": key, "model": model,
+    t = {"id": tid, "step": step, "skills": ["becket-reviewer-" + s for s in skills], "key": key, "model": model,
          "effort": effort, "brief": brief, "outputs": [p for p, _ in outputs], "dispatched": 0, "fails": 0,
          "status": "pending", "args": {"task": task, "inputs": inputs, "outputs": outputs, "done": done,
                                        "constraints": constraints, "body": body, "skills": skills}}
@@ -1323,39 +1307,34 @@ def s_13_4(ws):
     return "%d files skipped as similar to previous changes" % len(skipped)
 
 
-def mechanical(path, hs):
-    rem = [t for h in hs for k, t in h["old"] if k == "-"]
-    add = [t for h in hs for _n, k, t in h["new"] if k == "+"]
-    if not rem and not add:
-        return "Rename only, no content change."
-    squash = lambda L: [re.sub(r"\s+", "", x) for x in L if x.strip()]
-    if squash(rem) == squash(add):
-        return "Whitespace or formatting only, no change to the code itself."
-    p = path.lower()
-    pats = []
-    if p.endswith(HASH_COMMENT_EXT):
-        pats.append(r"#")
-    if p.endswith(SLASH_COMMENT_EXT):
-        pats += [r"//", r"/\*", r"\*"]
-    if pats:
-        com = re.compile(r"^\s*(%s)" % "|".join(pats))
-        if all((not x.strip()) or com.match(x) for x in rem + add):
-            return "Comments only, no change to executable code."
-    return None
-
-
 def s_13_2(ws, phase):
     files, hunks = ws.files(), ws.hunks()
     if phase == "pre":
         n = 0
         for f in files:
-            if f["skip"] or f["risk"]:
+            if f["skip"] or f["risk"] or ws.cfg.get("review_simple_changes"):
                 continue
-            why = mechanical(f["path"], hunks[f["fid"]])
-            if why and not ws.cfg.get("review_simple_changes"):
-                write_text(ws.f("summaries", f["fid"] + ".md"), why + "\n[TRIAGE]: APPROVED\n")
-                f["pretriaged"] = True
-                n += 1
+            rem = [t for h in hunks[f["fid"]] for k, t in h["old"] if k == "-"]
+            add = [t for h in hunks[f["fid"]] for _n, k, t in h["new"] if k == "+"]
+            path, pats = f["path"].lower(), []
+            if path.endswith((".py", ".sh", ".rb", ".yml", ".yaml", ".toml", ".pl")):
+                pats.append(r"#")
+            if path.endswith((".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".c", ".h", ".cpp", ".cs", ".go",
+                              ".rs", ".kt", ".swift", ".php", ".scss", ".css")):
+                pats += [r"//", r"/\*", r"\*"]
+            # style-check keep: compiled once per file, matched against each of its changed lines
+            comment = re.compile(r"^\s*(%s)" % "|".join(pats)) if pats else None
+            if not rem and not add:
+                why = "Rename only, no content change."
+            elif [re.sub(r"\s+", "", x) for x in rem if x.strip()] == [re.sub(r"\s+", "", x) for x in add if x.strip()]:
+                why = "Whitespace or formatting only, no change to the code itself."
+            elif comment and all((not x.strip()) or comment.match(x) for x in rem + add):
+                why = "Comments only, no change to executable code."
+            else:
+                continue
+            write_text(ws.f("summaries", f["fid"] + ".md"), why + "\n[TRIAGE]: APPROVED\n")
+            f["pretriaged"] = True
+            n += 1
         write_json(ws.f("files.json"), files)
         return "%d files approved by rule (rename, formatting or comments only), no model call" % n
     tri = {}
@@ -1473,14 +1452,6 @@ def v_13_7(ws, t):
     return ["short-summary.md is over 500 words"] if words(txt) > 600 else []
 
 
-def effort_estimate(facts):
-    changed, score = facts["changed_lines"], 1
-    score += (changed > 60) + (changed > 400) + (changed > 1500) + (1 if facts["risk_files"] else 0)
-    score = min(score, 5)
-    return {"score": score, "label": ["", "Trivial", "Simple", "Moderate", "Complex", "Critical"][score],
-            "minutes": max(5, int(round((changed / 12.0 + facts["files"] * 2) / 5.0)) * 5)}
-
-
 def t_13_6(ws):
     cfg, facts, blocks = ws.cfg, ws.pr["facts"], changeset_blocks(ws)
     art = ws.f("artefacts")
@@ -1490,7 +1461,10 @@ def t_13_6(ws):
                          for p, s in blocks)
         write_text(art / "changes-table.md", "| Files | Change summary |\n|---|---|\n" + rows + "\n")
     if cfg.get("estimate_code_review_effort"):
-        write_json(art / "effort.json", effort_estimate(facts))
+        changed = facts["changed_lines"]
+        score = min(1 + (changed > 60) + (changed > 400) + (changed > 1500) + (1 if facts["risk_files"] else 0), 5)
+        write_json(art / "effort.json", {"score": score, "label": ["", "Trivial", "Simple", "Moderate", "Complex", "Critical"][score],
+                                         "minutes": max(5, int(round((changed / 12.0 + facts["files"] * 2) / 5.0)) * 5)})
     want_diagram = bool(cfg.get("sequence_diagrams")) and facts["kinds"].get("code", 0) > 0
     want_labels = bool(cfg.get("suggested_labels"))
     if facts["files"] <= 2 and not want_diagram and not want_labels:
@@ -1544,22 +1518,19 @@ def s_14_1(ws):
     return "%d files on the work list" % len(wl)
 
 
-def ranges(nums):
-    out, nums = [], sorted(nums)
-    for n in nums:
-        if out and n == out[-1][1] + 1:
-            out[-1][1] = n
-        else:
-            out.append([n, n])
-    return ", ".join("%d-%d" % (a, b) if a != b else str(a) for a, b in out)
-
-
 def fmt_hunk(h, lines=None):
     new = lines if lines is not None else h["new"]
-    added = [n for n, k, _t in new if k == "+"]
+    runs = []  # line numbers as runs, "3-5, 9": the added lines, then the lines changed since the last review
+    for nums in ([n for n, k, _t in new if k == "+"], h.get("since") or []):
+        spans = []
+        for n in sorted(nums):
+            if spans and n == spans[-1][1] + 1:
+                spans[-1][1] = n
+            else:
+                spans.append([n, n])
+        runs.append(", ".join("%d-%d" % (a, b) if a != b else str(a) for a, b in spans))
     out = ["---new_hunk---  (lines added or changed: %s)%s" % (
-        ranges(added) or "none, lines were only removed",
-        ("  (changed since the last review: %s)" % ranges(h["since"])) if h.get("since") else "")]
+        runs[0] or "none, lines were only removed", ("  (changed since the last review: %s)" % runs[1]) if h.get("since") else "")]
     out += ["%d: %s" % (n, t) for n, _k, t in new]
     old = [t for _k, t in h["old"]] if lines is None else []
     if old:
@@ -1593,24 +1564,7 @@ def s_14_4(ws):
     return "%d hunks formatted with new-file line numbers%s" % (n, (", %d parts from oversize hunks" % split) if split else "")
 
 
-def file_key(f):
-    if f["risk"]:
-        return "14.5:risk"
-    if f["kind"] in ("docs", "config", "style"):
-        return "14.5:docs"
-    if f["kind"] in ("test", "story", "recipe"):
-        return "14.5:" + f["kind"]
-    return "14.5:code"
-
-
-def rules_text(ws):
-    dig = ws.f("context", "rules.md")
-    if dig.exists():
-        return read_text(dig).strip()
-    src = read_text(ws.f("context", "rules-src.md")).strip()
-    return src if estimate_tokens(src) <= ws.cfg["budgets"]["rules_inline_tokens"] else ""
-
-
+# style-check keep: 14.3 budgets each call by the size of the exact text 14.2 sends; both read it here
 def prefix_text(ws):
     cfg, pr = ws.cfg, ws.pr
     parts = [REVIEW_ROLE, TASK_RULES, OUTPUT_CONTRACT]
@@ -1631,13 +1585,19 @@ def prefix_text(ws):
     parts.append("## Pull request\n\nTitle: %s\nBranch: %s\n\nDescription:\n%s" % (
         pr.get("title", ""), pr.get("branch") or "(unknown)", (pr.get("body") or "").strip()[:1500] or "(none)"))
     parts.append("## Summary of the whole change\n\n" + (read_text(ws.f("short-summary.md")).strip() or "(none)"))
-    rules = rules_text(ws)
+    # The digest when there is one, else the guideline files themselves if they are short enough.
+    if ws.f("context", "rules.md").exists():
+        rules = read_text(ws.f("context", "rules.md")).strip()
+    else:
+        rules = read_text(ws.f("context", "rules-src.md")).strip()
+        rules = rules if estimate_tokens(rules) <= ws.cfg["budgets"]["rules_inline_tokens"] else ""
     if rules:
         parts.append("## Team rules\n\n" + rules)
     return "\n\n".join(parts)
 
 
 # Each section once, in a fixed order, so the prompts of one review share a prefix that caches.
+# style-check keep: 14.3 budgets each call by the size of the exact text 14.2 sends; both read it here
 def guides_text(ws, groups):
     seen, out = set(), []
     for name, _pats, _src, _c in GUIDE_GROUPS:
@@ -1660,7 +1620,9 @@ def s_14_3(ws):
     cap = max(cap, 2000)
     groups = {}
     for fid in wl:
-        groups.setdefault(file_key(fm[fid]), []).append(fid)
+        f = fm[fid]
+        groups.setdefault("14.5:risk" if f["risk"] else "14.5:docs" if f["kind"] in ("docs", "config", "style")
+                          else "14.5:" + f["kind"] if f["kind"] in ("test", "story", "recipe") else "14.5:code", []).append(fid)
     batches = []
     base_cap = cap
     for key in sorted(groups):
@@ -1779,14 +1741,6 @@ def parse_raw(text):
     return entries, problems, lgtm
 
 
-def split_head(head, body):
-    parts = [p.strip() for p in head.split("|")]
-    if len(parts) >= 3:
-        return parts[0].lower().replace(" ", "-").replace("_", "-"), parts[1].lower(), " | ".join(parts[2:])
-    first = head or next((l.strip() for l in body if l.strip()), "Finding")
-    return "potential-issue", "minor", re.split(r"(?<=[.!?])\s", first)[0][:90]
-
-
 def v_14_5(ws, t):
     bid = t["id"].split("-", 1)[1]
     bt = next(b for b in read_json(ws.f("batches.json"), []) if b["bid"] == bid)
@@ -1800,7 +1754,8 @@ def v_14_5(ws, t):
         if p not in seen:
             fails.append("no `## FILE: %s` section with entries or LGTM!" % p)
     for e in entries:
-        ty, sev, _title = split_head(e["head"], e["body"])
+        parts = [p.strip() for p in e["head"].split("|")]
+        ty, sev = (parts[0].lower().replace(" ", "-").replace("_", "-"), parts[1].lower()) if len(parts) >= 3 else ("potential-issue", "minor")
         if ty not in TYPES:
             fails.append("%s %d-%d: type `%s` is not one of %s" % (e["path"], e["start"], e["end"], ty, ", ".join(TYPES)))
         if sev not in SEVERITIES:
@@ -1822,15 +1777,11 @@ def normalize_words(s):
     return set(re.findall(r"[a-z0-9]{3,}", s.lower()))
 
 
-def jaccard(a, b):
-    a, b = normalize_words(a), normalize_words(b)
-    return len(a & b) / float(len(a | b)) if a and b else 0.0
-
-
 def line_map(hs):
     return {n: t for h in hs for n, _k, t in h["new"]}
 
 
+# style-check keep: two callers (14.7, 20.1); inlined, 14.7 would pass 75 lines
 def review_lines(ws, hs):
     out = set()
     for h in hs:
@@ -1853,7 +1804,12 @@ def s_14_7(ws):
             f = by_path.get(e["path"])
             if not f:
                 continue
-            ty, sev, title = split_head(e["head"], e["body"])
+            parts = [p.strip() for p in e["head"].split("|")]
+            if len(parts) >= 3:
+                ty, sev, title = parts[0].lower().replace(" ", "-").replace("_", "-"), parts[1].lower(), " | ".join(parts[2:])
+            else:  # no `type | severity | title` head: a minor potential issue, titled by its first sentence
+                ty, sev = "potential-issue", "minor"
+                title = re.split(r"(?<=[.!?])\s", e["head"] or next((x.strip() for x in e["body"] if x.strip()), "Finding"))[0][:90]
             ty = ty if ty in TYPES else "potential-issue"
             sev = sev if sev in SEVERITIES else "minor"
             body, fix, claim, agent, in_diff, diff_done, agent_on = [], None, "", "", False, False, False
@@ -1916,17 +1872,15 @@ def sev_rank(s):
     return SEVERITIES.index(s) if s in SEVERITIES else 9
 
 
-# Wording that marks a finding as resting on something the reviewer could not see.
-RE_SPECULATIVE = re.compile(
-    r"\b(may|might|relies on|rely on|depends? on|rests on|assum(?:es|ed|ing|ption)|may not|might not|must (?:exist|be a real|accept)|"
-    r"needs? to exist|cannot confirm|can ?not be confirmed|unseen|unverified|not shown in (?:the|this) hunk|"
-    r"if (?:it|that|this|either|the|a|an|any) [^.]{0,80}?(?:does not|doesn't|is not|isn't|do not|are not|never))\b", re.I)
-
-
 def s_15_1(ws):
     fs, v, prof = read_json(ws.f("findings.json"), []), ws.cfg["verify"], ws.profile()
     for f in fs:
-        f["speculative"] = f.get("source") != "guides" and bool(RE_SPECULATIVE.search(f["title"] + ". " + f["comment"]))
+        # Wording that marks a finding as resting on something the reviewer could not see.
+        f["speculative"] = f.get("source") != "guides" and bool(re.search(
+            r"\b(may|might|relies on|rely on|depends? on|rests on|assum(?:es|ed|ing|ption)|may not|might not|must (?:exist|be a real|accept)|"
+            r"needs? to exist|cannot confirm|can ?not be confirmed|unseen|unverified|not shown in (?:the|this) hunk|"
+            r"if (?:it|that|this|either|the|a|an|any) [^.]{0,80}?(?:does not|doesn't|is not|isn't|do not|are not|never))\b",
+            f["title"] + ". " + f["comment"], re.I))
     write_json(ws.f("findings.json"), fs)
     plan = {"selected": [], "reason": ""}
     if not v.get("enabled"):
@@ -2309,7 +2263,8 @@ def s_16_1(ws):
             if b.get("dropped"):
                 continue
             same_spot = a["path"] == b["path"] and a["start"] <= b["end"] and b["start"] <= a["end"]
-            sim = jaccard(a["title"], b["title"])
+            words_a, words_b = normalize_words(a["title"]), normalize_words(b["title"])
+            sim = len(words_a & words_b) / float(len(words_a | words_b)) if words_a and words_b else 0.0  # Jaccard
             if (same_spot and (a["type"] == b["type"] or sim >= 0.5)) or (sim >= 0.8 and a["type"] == b["type"]):
                 b["dropped"] = "merged into %s (same issue)" % a["id"]
                 if not same_spot:
@@ -2331,7 +2286,10 @@ def s_16_2(ws):
             for t in own:
                 if t.get("path") == f["path"] and t.get("line") and f["start"] - 3 <= t["line"] <= f["end"] + 3:
                     m = re.search(r"\*\*(.+?)\*\*", t.get("body", ""))
-                    if m and jaccard(m.group(1), f["title"]) >= 0.6:
+                    if not m:
+                        continue
+                    said, title = normalize_words(m.group(1)), normalize_words(f["title"])
+                    if said and title and len(said & title) / float(len(said | title)) >= 0.6:  # Jaccard
                         dup = True
                         break
         if dup:
@@ -2574,11 +2532,8 @@ def s_17_6(ws):
     return "%d error-mode failures, %d warnings; blocking: %s" % (len(errs), len(warns), "yes" if errs and rcw else "no")
 
 
+# style-check keep: compiled once, matched against every line the checker prints
 RE_GUIDE_LINE = re.compile(r"^(\S.*?):(\d+)\s+\[(must|prefer|review)\]\s+(.*?)(?:\s+—\s+(.+))?$")
-
-
-def resolve_base(ws):
-    return known_base(ws.pr.get("repo_dir"), ws.pr)
 
 
 def s_20_1(ws):
@@ -2597,12 +2552,13 @@ def s_20_1(ws):
     elif not shutil.which("node"):
         res["reason"] = "node is not installed"
     else:
-        base = resolve_base(ws)
+        base = known_base(pr.get("repo_dir"), pr)
         touched = None
         if base:
             # The checker runs from the working tree. If the PR changes it or what it loads (committed, staged,
             # unstaged or untracked), running it would run the PR's own code: skip, and leave that run to CI.
-            fork = merge_base(repo, base) or base
+            r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
+            fork = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else base
             paths = [".cursor/skills/becket-guides/", str(Path(gc.get("script", "")).parent), gc.get("script", ""),
                      "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "packages/tokens/package.json", ".npmrc"]
             paths = sorted({x for x in paths if x and x != "."})
@@ -2638,11 +2594,14 @@ def s_20_1(ws):
                 section, last = "findings", None
                 for line in (r.stdout or "").split("\n"):
                     if line.startswith("Kept on purpose:"):
-                        section = "kept"; continue
+                        section = "kept"
+                        continue
                     if line.startswith("Becket guides check:"):
-                        section = "findings"; continue
+                        section = "findings"
+                        continue
                     if section == "kept" and line.strip().startswith("kept:") and last:
-                        last["reason"] = line.strip()[5:].strip(); continue
+                        last["reason"] = line.strip()[5:].strip()
+                        continue
                     m = RE_GUIDE_LINE.match(line.strip())
                     if m:
                         last = {"file": m.group(1), "line": int(m.group(2)), "level": m.group(3),
@@ -2693,31 +2652,22 @@ def s_20_2(ws):
     return "%d checker findings (%s) added as inline candidates; %d more are counted in the walkthrough only" % (n, ", ".join(sorted(levels)), rest)
 
 
-BRANCH_RE = re.compile(r"^(feat|fix|refactor|docs|test|chore|build|ci)/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
-CONSUMER_PKGS = re.compile(r"^packages/(react|tokens|mcp)/")
-RE_INTERACTIVE = re.compile(r"<(?:button|input|select|textarea|a\s)|\bon(?:Click|KeyDown|KeyUp|PointerDown)=|\brole=|\btabIndex=|aria-(?:expanded|pressed|checked|selected)")
-RE_INTERNAL = re.compile(r"\bMAV-\d+\b|\bSWM-\d+\b|atlassian\.net|\bJira\b|\bConfluence\b")
-APG = ("Dialog", "Drawer", "Menu", "Tabs", "Tooltip", "Switch", "Popover", "Combobox", "Listbox", "Accordion", "Disclosure")
 
 
-ENTRY_POINTS = ("packages/react/src/index.ts", "packages/tokens/recipes/index.ts", "packages/tokens/index.d.ts",
-                "packages/tokens/index.mjs", "packages/mcp/src/index.ts")
-RE_EXPORT_BLOCK = re.compile(r"export\s+(?:type\s+)?\{([^}]*)\}", re.S)
-RE_EXPORT_DECL = re.compile(r"export\s+(?:declare\s+)?(?:default\s+)?(?:abstract\s+)?(?:async\s+)?(?:const\s+enum|const|let|var|function\*?|class|type|interface|enum|namespace)\s+([A-Za-z_$][\w$]*)")
-RE_EXPORT_STAR = re.compile(r"export\s+\*\s+(?:as\s+(\w+)\s+)?from\s+['\"]([^'\"]+)['\"]")
 
 
 def export_names(text, loose=False):
     # One pass for both kinds: a `//` inside a block comment (a URL in a JSDoc) must not eat its closing `*/`.
     text = re.sub(r"/\*.*?\*/|//[^\n]*", "", text or "", flags=re.S)
     names = set()
-    for m in RE_EXPORT_BLOCK.finditer(text or ""):
+    for m in re.finditer(r"export\s+(?:type\s+)?\{([^}]*)\}", text or "", re.S):
         for part in m.group(1).split(","):
             part = re.sub(r"^\s*type\s+", "", part.strip())
             if part:
                 names.add(re.split(r"\s+as\s+", part)[-1].strip())
-    names.update(RE_EXPORT_DECL.findall(text or ""))
-    names.update((a or "* from " + b) for a, b in RE_EXPORT_STAR.findall(text or ""))
+    names.update(re.findall(r"export\s+(?:declare\s+)?(?:default\s+)?(?:abstract\s+)?(?:async\s+)?(?:const\s+enum|const|let|var|"
+                            r"function\*?|class|type|interface|enum|namespace)\s+([A-Za-z_$][\w$]*)", text or ""))
+    names.update((a or "* from " + b) for a, b in re.findall(r"export\s+\*\s+(?:as\s+(\w+)\s+)?from\s+['\"]([^'\"]+)['\"]", text or ""))
     # Loose reads a diff, which shows only the changed lines of a broken-up `export { … }` block: a bare name on
     # one of them counts.
     if loose:
@@ -2732,13 +2682,7 @@ def added_text(hs):
     return [(n, t) for h in hs for n, k, t in h["new"] if k == "+"]
 
 
-def consumer_facing(f):
-    p = f["path"]
-    if not CONSUMER_PKGS.match(p) or re.search(r"/(?:__markup__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.", p):
-        return False
-    return f["kind"] in ("code", "recipe", "style") or p.endswith("/package.json")
-
-
+# style-check keep: one caller (20.3), but inlined it would push that step past 150 lines
 def becket_checks(ws):
     cfg = ws.cfg.get("becket_checks") or {}
     pr = ws.pr
@@ -2758,7 +2702,7 @@ def becket_checks(ws):
         record_check("branch_name", name="Branch name", verdict="inconclusive", explanation="The head branch is not known (give --branch with a diff file).")
     elif br == "changeset-release/" + (pr.get("base") or "main") or br in ("main", "master"):
         record_check("branch_name", name="Branch name", verdict="pass", explanation="`%s` is a release or base branch: the naming rule does not apply." % br)
-    elif BRANCH_RE.match(br):
+    elif re.match(r"^(feat|fix|refactor|docs|test|chore|build|ci)/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$", br):
         record_check("branch_name", name="Branch name", verdict="pass", explanation="`%s` follows `<type>/<scope>/<short-description>`." % br)
     else:
         record_check("branch_name", name="Branch name", verdict="fail", explanation="`%s` does not follow `<type>/<scope>/<short-description>` with an allowed type "
@@ -2766,7 +2710,9 @@ def becket_checks(ws):
             resolution="Rename the branch: `git branch -m <type>/<scope>/<what-it-does>`, for example `feat/react/removable-chip`.")
 
     # changeset: CONTRIBUTING.md "Versions"
-    cons = [f["path"] for f in files if consumer_facing(f)]
+    cons = [f["path"] for f in files if re.match(r"^packages/(react|tokens|mcp)/", f["path"])
+            and not re.search(r"/(?:__markup__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.", f["path"])
+            and (f["kind"] in ("code", "recipe", "style") or f["path"].endswith("/package.json"))]
     sets = [f for f in files if re.fullmatch(r"\.changeset/[^/]+\.md", f["path"]) and not f["path"].endswith("README.md")
             and f["status"] != "removed"]
     bumps, bodies = {}, []
@@ -2776,9 +2722,14 @@ def becket_checks(ws):
         for m in re.finditer(r"""^["']?(@becket-ui/[a-z0-9-]+)["']?\s*:\s*(major|minor|patch)\s*$""", text, re.M):
             bumps[m.group(1)] = m.group(2)
     removed_exports = []
-    base = merge_base(repo, known_base(repo, pr)) if repo else None  # main may have gained exports since the branch
+    # Exports are compared where the PR branched off: main may have gained exports since.
+    base = known_base(repo, pr) if repo else None
+    if base:
+        r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
+        base = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
     for f in files:
-        if f["path"] not in ENTRY_POINTS:
+        if f["path"] not in ("packages/react/src/index.ts", "packages/tokens/recipes/index.ts", "packages/tokens/index.d.ts",
+                             "packages/tokens/index.mjs", "packages/mcp/src/index.ts"):
             continue
         old_txt = new_txt = None
         if base:
@@ -2841,7 +2792,7 @@ def becket_checks(ws):
     # tree hygiene: .cursor-config/remotes.mdc
     bad = [f["path"] for f in files if f["status"] == "added" and re.fullmatch(r"docs/(?:BACKLOG|PUBLISH|ABOUT[^/]*)\.md", f["path"])]
     terms = [t for t in ((cfg.get("tree_hygiene") or {}).get("forbidden_terms") or []) if t]
-    rx = re.compile(RE_INTERNAL.pattern + "".join("|" + re.escape(t) for t in terms), re.I)
+    rx = re.compile(r"\bMAV-\d+\b|\bSWM-\d+\b|atlassian\.net|\bJira\b|\bConfluence\b" + "".join("|" + re.escape(t) for t in terms), re.I)
     for f in files:
         if f["path"] == "README.md" or re.fullmatch(r"packages/[^/]+/README\.md|packages/react/guides/[^/]+\.md", f["path"]):
             for n, t in added_text(f["hunks"]):
@@ -2864,19 +2815,23 @@ def becket_checks(ws):
         src = Path(repo) / p if repo else None
         body = src.read_text(encoding="utf-8", errors="replace") if src and src.is_file() else \
             "\n".join(t for _n, t in added_text(f["hunks"]))
-        if not RE_INTERACTIVE.search(body):
+        if not re.search(r"<(?:button|input|select|textarea|a\s)|\bon(?:Click|KeyDown|KeyUp|PointerDown)=|\brole=|\btabIndex=|"
+                         r"aria-(?:expanded|pressed|checked|selected)", body):
             continue
         name = Path(p).stem
         if not repo:
-            unknown.append(p); continue
+            unknown.append(p)
+            continue
         tests = [Path(repo) / Path(p).parent / d / (name + ext) for d in ("", name) for ext in (".test.tsx", ".test.ts")]
         t = next((x for x in tests if x.is_file()), None)
         if not t:
-            miss.append("`%s` has no `%s.test.tsx`" % (p, name)); continue
+            miss.append("`%s` has no `%s.test.tsx`" % (p, name))
+            continue
         tt = t.read_text(encoding="utf-8", errors="replace")
         if "@becket-ui/a11y" not in tt:
             miss.append("`%s` runs no axe check through `@becket-ui/a11y`" % t.relative_to(repo))
-        if any(name.startswith(x) for x in APG) and "user-event" not in tt:
+        if any(name.startswith(x) for x in ("Dialog", "Drawer", "Menu", "Tabs", "Tooltip", "Switch", "Popover", "Combobox",
+                                                     "Listbox", "Accordion", "Disclosure")) and "user-event" not in tt:
             miss.append("`%s` has no keyboard test with user-event (APG widget)" % t.relative_to(repo))
     if miss:
         record_check("a11y_tests", name="Accessibility tests", verdict="fail", explanation="Interactive components without the tests becket.mdc requires: %s." % "; ".join(miss[:4]),
@@ -2909,11 +2864,6 @@ def thread_title(body):
     return m.group(1) if m else "Earlier comment"
 
 
-def thread_text(body):
-    rest = body.split("**", 2)[-1] if body.count("**") >= 2 else body
-    return " ".join(re.split(r"<details>|```|<!--", rest)[0].split())[:700]
-
-
 def s_19_1(ws):
     fu = ws.cfg.get("follow_up") or {}
     threads = [t for t in read_json(ws.f("context", "review-threads.json"), []) if not t["resolved"] and not t.get("answered")]
@@ -2938,7 +2888,7 @@ def s_19_1(ws):
         res["candidates"].append({"id": tid, "thread_id": t["thread_id"], "comment_id": t["comment_id"], "path": t["path"],
                                   "line": ln, "title": thread_title(t["body"]), "hot": hot})
         sec = ["## %s  `%s` line %s" % (tid, t["path"], t.get("original_line") or ln or "?"), "",
-               "Earlier comment: **%s**" % thread_title(t["body"]), "", thread_text(t["body"]), ""]
+               "Earlier comment: **%s**" % thread_title(t["body"]), "", " ".join(re.split(r"<details>|```|<!--", t["body"].split("**", 2)[-1] if t["body"].count("**") >= 2 else t["body"])[0].split())[:700], ""]
         f = files.get(t["path"])
         if inc and f:
             txt = "\n\n".join(fmt_hunk(h) for h in hunks.get(f["fid"], []))
@@ -3064,13 +3014,6 @@ def s_18_5(ws):
     return "summary block of %d words%s" % (words(txt), ", also shown in the walkthrough" if ws.cfg.get("high_level_summary_in_walkthrough") else "")
 
 
-def replace_block(body, wrapped):
-    if MARK_SUM_A in body and MARK_SUM_B in body:
-        a, b = body.index(MARK_SUM_A), body.index(MARK_SUM_B) + len(MARK_SUM_B)
-        return body[:a] + wrapped + body[b:], "replaced the existing block"
-    return None, ""
-
-
 def s_18_4(ws):
     block = read_text(ws.f("out", "summary-block.md")).strip()
     if not block:
@@ -3085,10 +3028,13 @@ def s_18_3(ws):
     if not wrapped:
         return "nothing to place"
     ph = ws.cfg.get("high_level_summary_placeholder") or ""
-    new, how = replace_block(body, wrapped)
-    if new is None and ph and ph in body:
+    # Only the block between the markers is Bere's: the author's own text stays as it is.
+    if MARK_SUM_A in body and MARK_SUM_B in body:
+        new = body[:body.index(MARK_SUM_A)] + wrapped + body[body.index(MARK_SUM_B) + len(MARK_SUM_B):]
+        how = "replaced the existing block"
+    elif ph and ph in body:
         new, how = body.replace(ph, wrapped, 1), "replaced the placeholder `%s`" % ph
-    if new is None:
+    else:
         new, how = (body.rstrip() + "\n\n" + wrapped + "\n").lstrip(), "appended to the description"
     write_text(ws.f("out", "description.md"), new)
     if new.strip() == body.strip():
@@ -3120,20 +3066,6 @@ def s_18_6_apply(ws):
         return "the title holds no placeholder: nothing to generate"
     emit(ws, "title", method="PATCH", path=repo_api_path(ws, "/pulls/%s" % (ws.pr.get("number") or "<n>")), payload={"title": t}, why="generated title")
     return "title `%s` %s" % (t, mode_word(ws))
-
-
-def suggest_reviewers(ws):
-    pr = ws.pr
-    if not (ws.cfg.get("suggested_reviewers") and pr.get("source") == "gh" and shutil.which("gh")):
-        return []
-    count = {}
-    for f in active(ws)[:5]:
-        cs = gh_api("GET", repo_api_path(ws, "/commits?path=%s&per_page=10" % f["path"]), ok_fail=True) or []
-        for c in cs if isinstance(cs, list) else []:
-            lg = (c.get("author") or {}).get("login")
-            if lg and lg != pr.get("author") and not lg.endswith("[bot]"):
-                count[lg] = count.get(lg, 0) + 1
-    return [k for k, _v in sorted(count.items(), key=lambda x: -x[1])[:2]]
 
 
 def guides_line(ws):
@@ -3173,7 +3105,16 @@ def s_18_8(ws):
     labels = read_json(art / "labels.json")
     if cfg.get("suggested_labels") and isinstance(labels, list) and labels:
         out.append("## Suggested labels\n\n" + ", ".join("`%s`" % l for l in labels)); on.append("labels")
-    revs = suggest_reviewers(ws)
+    revs = []
+    if cfg.get("suggested_reviewers") and ws.pr.get("source") == "gh" and shutil.which("gh"):
+        count = {}
+        for f in active(ws)[:5]:
+            cs = gh_api("GET", repo_api_path(ws, "/commits?path=%s&per_page=10" % f["path"]), ok_fail=True) or []
+            for c in cs if isinstance(cs, list) else []:
+                lg = (c.get("author") or {}).get("login")
+                if lg and lg != ws.pr.get("author") and not lg.endswith("[bot]"):
+                    count[lg] = count.get(lg, 0) + 1
+        revs = [k for k, _v in sorted(count.items(), key=lambda x: -x[1])[:2]]
     write_json(ws.f("out", "reviewers.json"), revs)
     if revs:
         out.append("## Suggested reviewers\n\n" + ", ".join("@" + r for r in revs)); on.append("reviewers")
@@ -3241,31 +3182,28 @@ def s_18_13(ws):
     return "%d comments anchored to new-file lines on the RIGHT side, %d of them multi-line" % (len(anchors), sum(1 for a in anchors.values() if "start_line" in a))
 
 
-def comment_body(f):
-    out = [f.get("header") or "_%s_ | _%s_" % (TYPE_LABEL[f["type"]], f["severity"].capitalize()), "", "**%s**" % f["title"], "", f["comment"]]
-    if f.get("note"):
-        out += ["", "> " + f["note"]]
-    if f.get("also_in"):
-        out += ["", "The same issue also appears at: " + ", ".join("`%s`" % x for x in f["also_in"][:8]) + "."]
-    if f.get("analysis"):
-        ch = ["<details>", "<summary>Analysis chain</summary>", ""]
-        for i, a in enumerate(f["analysis"], 1):
-            ch += ["Script executed (round %d):" % i, "", "```shell", a["script"], "```", "", "```text", a["output"], "```", ""]
-        if f.get("evidence"):
-            ch += ["Verdict: %s. %s" % (f.get("verified", ""), f["evidence"]), ""]
-        out += [""] + ch + ["</details>"]
-    if f.get("fix_block"):
-        out += ["", f["fix_block"]]
-    out += ["", "<details>", "<summary>Prompt for coding agents</summary>", "", f.get("agent_prompt") or agent_prompt(f), "", "</details>",
-            "", MARK_FIND % f["fingerprint"], MARK_VERSION % VERSION]
-    return "\n".join(out) + "\n"
-
-
 def s_18_14(ws):
     _flt, fs, inline = inline_list(ws)
     for f in fs.values():
-        if not f.get("dropped"):
-            write_text(ws.f("out", "comments", f["id"] + ".md"), comment_body(f))
+        if f.get("dropped"):
+            continue
+        out = [f.get("header") or "_%s_ | _%s_" % (TYPE_LABEL[f["type"]], f["severity"].capitalize()), "", "**%s**" % f["title"], "", f["comment"]]
+        if f.get("note"):
+            out += ["", "> " + f["note"]]
+        if f.get("also_in"):
+            out += ["", "The same issue also appears at: " + ", ".join("`%s`" % x for x in f["also_in"][:8]) + "."]
+        if f.get("analysis"):
+            ch = ["<details>", "<summary>Analysis chain</summary>", ""]
+            for i, a in enumerate(f["analysis"], 1):
+                ch += ["Script executed (round %d):" % i, "", "```shell", a["script"], "```", "", "```text", a["output"], "```", ""]
+            if f.get("evidence"):
+                ch += ["Verdict: %s. %s" % (f.get("verified", ""), f["evidence"]), ""]
+            out += [""] + ch + ["</details>"]
+        if f.get("fix_block"):
+            out += ["", f["fix_block"]]
+        out += ["", "<details>", "<summary>Prompt for coding agents</summary>", "", f.get("agent_prompt") or agent_prompt(f), "", "</details>",
+                "", MARK_FIND % f["fingerprint"], MARK_VERSION % VERSION]
+        write_text(ws.f("out", "comments", f["id"] + ".md"), "\n".join(out) + "\n")
     return "%d inline comment bodies laid out: header, title, explanation, analysis chain, fix, agent prompt, marker" % len(inline)
 
 
@@ -3300,6 +3238,7 @@ def s_18_15(ws):
 
 
 # Safe to run twice: a reply or a resolve that went through is recorded and never sent again.
+# style-check keep: two callers (19.3, send); inlined, send would pass 80 lines
 def do_followup(ws):
     acts = (read_json(ws.f("out", "followup.json"), {}) or {}).get("actions", [])
     if acts:
@@ -3314,7 +3253,12 @@ def do_followup(ws):
             r = gh_api("POST", "repos/%s/pulls/%s/comments/%s/replies" % (ws.pr["repo"], ws.pr["number"], a["comment_id"]), payload={"body": a["body"]}, ok_fail=True)
             st["replied"] = r is not None
         if a.get("resolve") and st.get("replied") and not st.get("resolved"):
-            r = gh_graphql(Q_RESOLVE, id=a["thread_id"])
+            out = gh(["api", "graphql", "-f", "query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}",
+                      "-f", "id=%s" % a["thread_id"]], ok_fail=True)
+            try:
+                r = json.loads(out) if out else None
+            except Exception:
+                r = None
             st["resolved"] = bool(r) and not r.get("errors")
         done[a["thread_id"]] = st
         # The reply answers the thread even when resolving fails: GitHub lets the Actions token reply but not
@@ -3399,7 +3343,7 @@ def s_18_16(ws):
     tiers, tin, tout = usage_totals(ws)
     lst = lambda title, xs: ("\n**%s (%d)**\n\n%s\n" % (title, len(xs), "\n".join("- `%s`" % x for x in xs[:60]))) if xs else ""
     out = ["<details>", "<summary>Review details</summary>", "",
-           "- Reviewer: %s %s (becket-reviewer, from %s)" % (NAME, VERSION, BASED_ON),
+           "- Reviewer: Bere %s (becket-reviewer, from crkit 1.6.0)" % VERSION,
            ("- Becket guides check: " + guides_line(ws)) if guides_line(ws) else "",
            "- Configuration: %s · review profile: %s · routing profile: %s (size %s)" % (cfg.get("_source"), cfg.get("profile"), ws.profile(), pr["facts"]["size"]),
            "- Commit range: `%s`%s" % (pr["range"], " (incremental)" if pr.get("incremental") else ""),
@@ -3446,24 +3390,23 @@ def s_18_18(ws):
         res["reviews_block_merge"], ws.cfg["status_context"], res["status_is_required"])
 
 
-def review_needed(ws):
-    flt, ev = read_json(ws.f("filtered.json"), {}), read_json(ws.f("out", "review-event.json"), {"event": "COMMENT"})
-    # duplicates alone are not worth a new review: they were raised before
-    return bool(flt.get("inline") or flt.get("outside") or flt.get("not_posted")) or ev["event"] != "COMMENT"
-
-
 def s_18_7(ws):
     parts = [MARK_WALK]
     for n in ("walkthrough-sections.md", "walkthrough-checks.md", "walkthrough-actions.md"):
         t = read_text(ws.f("out", n)).strip()
         if t:
             parts.append(t)
-    if not review_needed(ws):  # no review will be posted, so the audit trail goes here
+    flt = read_json(ws.f("filtered.json"), {})
+    # No review will be posted, so the audit trail goes here. Duplicates alone are not worth a new review: they were
+    # raised before.
+    if not (flt.get("inline") or flt.get("outside") or flt.get("not_posted")) \
+            and read_json(ws.f("out", "review-event.json"), {"event": "COMMENT"})["event"] == "COMMENT":
         parts.append("No issues were found in the reviewed changes.")
         d = read_text(ws.f("out", "review-details.md")).strip()
         if d:
             parts.append(d)
-    parts.append(WALK_FOOTER % VERSION)
+    parts.append("<sub>Bere %s \u00b7 becket-reviewer. Disagree with a comment? Reply on it, or add a line to "
+                 "`.cursor/skills/becket-reviewer/learnings.md` so the next review knows.</sub>" % VERSION)
     parts.append(read_text(ws.f("out", "walkthrough-state.md")).strip())
     body = "\n\n".join(parts) + "\n"
     write_text(ws.f("out", "walkthrough.md"), body)
@@ -3486,13 +3429,15 @@ def s_18_7_state(ws):
 
 
 def s_18_12(ws):
-    if not review_needed(ws):
+    flt, _fs, inline = inline_list(ws)
+    event = read_json(ws.f("out", "review-event.json"), {"event": "COMMENT"})["event"]
+    # Duplicates alone are not worth a new review: they were raised before.
+    if not (flt.get("inline") or flt.get("outside") or flt.get("not_posted")) and event == "COMMENT":
         return "nothing to say inline: no review is created, the walkthrough carries the result"
-    _flt, _fs, inline = inline_list(ws)
     anchors = read_json(ws.f("out", "anchors.json"), {"anchors": {}})
     body = read_text(ws.f("out", "review-body.md")).strip()
     det = read_text(ws.f("out", "review-details.md")).strip()
-    payload = {"commit_id": ws.pr.get("head_sha", ""), "event": read_json(ws.f("out", "review-event.json"), {"event": "COMMENT"})["event"],
+    payload = {"commit_id": ws.pr.get("head_sha", ""), "event": event,
                "body": (body + ("\n\n" + det if det else "")).strip(),
                "comments": [dict(anchors["anchors"][f["id"]], body=read_text(ws.f("out", "comments", f["id"] + ".md"))) for f in inline]}
     resp = emit(ws, "review", method="POST", path=repo_api_path(ws, "/pulls/%s/reviews" % (ws.pr.get("number") or "<n>")), payload=payload, why="one review with every inline comment")
@@ -3560,16 +3505,11 @@ def s_18_23(ws):
     return "out/findings.ndjson written for the CLI and automation: %d findings and a completion event; GitHub is the only platform posted to" % len(todo)
 
 
-def rules_cache(ws):
-    src = read_text(ws.f("context", "rules-src.md"))
-    return HOME_DIR / "cache" / ("rules-%s.md" % short_hash(src, 16))
-
-
 def t_rules(ws):
     src = read_text(ws.f("context", "rules-src.md")).strip()
     if not src or estimate_tokens(src) <= ws.cfg["budgets"]["rules_inline_tokens"]:
         return []
-    cache = rules_cache(ws)
+    cache = HOME_DIR / "cache" / ("rules-%s.md" % short_hash(read_text(ws.f("context", "rules-src.md")), 16))
     if cache.exists():
         shutil.copy(cache, ws.f("context", "rules.md"))
         ws.log("rules-digest", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="digest reused from the cache: guideline files unchanged")
@@ -3599,7 +3539,7 @@ def v_rules(ws, t):
         return ["context/rules.md is missing or empty"]
     if words(s) > 950:
         return ["the digest is over 800 words"]
-    c = rules_cache(ws)
+    c = HOME_DIR / "cache" / ("rules-%s.md" % short_hash(read_text(ws.f("context", "rules-src.md")), 16))
     c.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(ws.f("context", "rules.md"), c)
     return []
@@ -3639,10 +3579,12 @@ SCRIPTS = {
 }
 BUILDERS = {"13.1": t_13_1, "13.5": t_13_5, "13.7": t_13_7, "rules-digest": t_rules, "13.6": t_13_6, "14.5": t_14_5,
             "17.2": t_17_2, "17.4": t_17_4, "18.6": t_18_6, "15.2": t_15_2, "16.3": t_16_3, "19.2": t_19_2}
+# style-check keep: one table per kind of step function, like SCRIPTS and BUILDERS
 VALID = {"13.1": v_13_1, "13.5": v_13_5, "13.7": v_13_7, "rules-digest": v_rules, "13.6": v_13_6, "14.5": v_14_5,
          "17.2": v_checks, "17.4": v_checks, "17.7": v_checks, "18.6": v_18_6, "15.2": v_15_2, "16.3": v_16_3, "19.2": v_19_2}
 
 
+# style-check keep: one caller (cmd_next), but inlined it would push the driver past 95 lines
 def task_tokens(t):
     tin = estimate_tokens(read_text(t["brief"]))
     for p, _d in ((t.get("args") or {}).get("inputs") or []):
@@ -3651,6 +3593,7 @@ def task_tokens(t):
     return tin, sum(estimate_tokens(read_text(p)) for p in t["outputs"])
 
 
+# style-check keep: plan and every next write the same 00_STATE.md and usage log, so both write them here
 def write_logs(ws):
     rows = ["# Usage log", "", "Token counts are estimates from file sizes (about 3.2 characters per token).", "",
             "| Step | Runs as | Model | Effort | Input | Output | Result | Note |", "|---|---|---|---|---|---|---|---|"]
@@ -3671,6 +3614,7 @@ def write_logs(ws):
     write_text(ws.f("00_STATE.md"), "\n".join(st) + "\n")
 
 
+# style-check keep: one caller (cmd_next), but inlined it would push the driver past 100 lines
 def rewrite_retry(ws, t, *, fails):
     note = "RETRY: the last attempt failed these checks. Fix only them; keep everything else.\n" + "\n".join("  - " + x for x in fails)
     if t.get("args"):
@@ -3694,6 +3638,7 @@ def finish(ws, state, *, extra=None):
 
 # Kept outside the workspace, which the next run wipes: every finding, posted or dropped, with the reason, the
 # verification verdict and the reviewer version.
+# style-check keep: two callers (next, send), each of which inlined would pass 100 lines
 def write_archive(ws):
     pr = ws.pr
     if not pr:
@@ -3772,14 +3717,13 @@ def cmd_next(args):
             retry = None
             if t["dispatched"] > 0:
                 fails = VALID[t["step"]](ws, t)
+                tin, tout = task_tokens(t)
                 if not fails:
                     t["status"] = "done"
-                    tin, tout = task_tokens(t)
                     ws.log(t["id"], executor="model", model=t["model"], effort=t["effort"], tokens_in=tin, tokens_out=tout, result="DONE",
                            note="passed its checks" + ((" after %d retries" % t["fails"]) if t["fails"] else ""))
                     continue
                 t["fails"] += 1
-                tin, tout = task_tokens(t)
                 ws.log(t["id"], executor="model", model=t["model"], effort=t["effort"], tokens_in=tin, tokens_out=tout, result="FAILED CHECK", note="; ".join(fails)[:140])
                 if t["fails"] >= 2:  # second failure on the same checks: one step up the ladder
                     i = LADDER.index((t["model"], t["effort"])) if (t["model"], t["effort"]) in LADDER else 0
@@ -3822,6 +3766,7 @@ def cmd_next(args):
     return finish(ws, "done", extra={"ran": ran, "report": report_text(ws)})
 
 
+# style-check keep: one caller (cmd_plan), but inlined it would push plan past 75 lines
 def plan_rows(ws):
     cfg, pr, facts = ws.cfg, ws.pr, ws.pr["facts"]
     act = active(ws)
@@ -3845,7 +3790,8 @@ def plan_rows(ws):
         model["13.6"] = ("1 call", ms("13.6:diagrams" if dia else "13.6"), "table and effort estimate are scripted")
     keys = {}
     for f in act:
-        keys.setdefault(file_key(f), []).append(f["tokens"])
+        keys.setdefault("14.5:risk" if f["risk"] else "14.5:docs" if f["kind"] in ("docs", "config", "style")
+                        else "14.5:" + f["kind"] if f["kind"] in ("test", "story", "recipe") else "14.5:code", []).append(f["tokens"])
     parts = ["%d × %s (%s)" % (calls(v, capR), ms(k), k.split(":")[1]) for k, v in sorted(keys.items())]
     model["14.5"] = ("up to %d calls" % sum(calls(v, capR) for v in keys.values()), "; ".join(parts) or "-", "files approved at triage drop out")
     if not cfg["verify"].get("enabled") or not pr.get("repo_dir"):
@@ -3902,6 +3848,7 @@ def cmd_plan(args):
     print("\n".join(out))
 
 
+# style-check keep: two callers (next, report); inlined, next would pass 100 lines
 def report_text(ws):
     flt, fs = read_json(ws.f("filtered.json"), {}), read_json(ws.f("findings.json"), [])
     tiers, tin, tout = usage_totals(ws)
@@ -3932,9 +3879,11 @@ def cmd_run(args):
     ws = Workspace(args.ws)
     step = args.step
     if step == "15.3":
-        s_15_3(ws, args.finding, args.script); return
+        s_15_3(ws, args.finding, args.script)
+        return
     if step == "15.4":
-        s_15_4(ws, args.finding) if args.finding else print(s_15_4(ws)); return
+        s_15_4(ws, args.finding) if args.finding else print(s_15_4(ws))
+        return
     if step == "17.7":
         return run_17_7(ws, args)
     key = step + (":" + args.phase if args.phase else "")
@@ -3972,9 +3921,6 @@ def cmd_check(args):
         sys.exit("Unknown task %s" % args.task)
     fails = VALID[t["step"]](ws, t)
     print("PASS" if not fails else "FAIL\n  " + "\n  ".join(fails))
-
-
-SEND_ORDER = ["skip-comment", "description", "title", "walkthrough", "review", "apply-labels", "request-reviewers", "status-final"]
 
 
 # A script sends the payloads of a finished dry run, so the model-driven part of a review can run with no network.
@@ -4025,7 +3971,8 @@ def cmd_send(args):
     if cfg.get("auto_assign_reviewers"):
         shapes["request-reviewers"] = ("POST", pull + "/requested_reviewers", {"reviewers"})
     calls, refused = [], []
-    for name in SEND_ORDER:
+    for name in ("skip-comment", "description", "title", "walkthrough", "review", "apply-labels", "request-reviewers",
+                 "status-final"):
         f, r = out / (name + ".json"), out / (name + ".response.json")
         if not f.exists():
             continue
