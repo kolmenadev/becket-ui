@@ -26,6 +26,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -137,7 +138,7 @@ DEFAULTS = {
     "max_files": 150,
     "max_inline_comments": 20,
     "verify": {"enabled": True, "max_rounds": 2, "timeout_s": 20, "max_output_bytes": 6000,
-               "min_severity": "", "allow_network": False, "batch": 6, "post_inconclusive": False},
+               "min_severity": "", "batch": 6, "post_inconclusive": False},
     "budgets": {"summary_batch_tokens": 16000, "review_batch_tokens": 26000, "file_max_tokens": 60000,
                 "reserve_tokens": 6000, "margin_tokens": 1000, "rules_inline_tokens": 1500},
     "follow_up": {"enabled": True, "resolve": True, "batch": 8},
@@ -1976,8 +1977,10 @@ def t_15_2(ws):
                  "     It checks the script against the read-only allowlist, runs it in the checkout with a time",
                  "     limit, and prints the output file path. It refuses when the rounds are used up.",
                  "  3. %s run 15.4 --ws %s --finding <finding id>   prints the rounds left." % (me, ws.p),
-                 "     Use grep -rn, find, cat and sed -n. Use rg, fd, jq or ast-grep only if this machine has them:",
-                 "     a script that calls a missing tool is refused without using up a round.",
+                 "     Allowed: grep, find, cat, sed -n 'N,Mp', head, tail, wc, ls, read-only git (log, show, grep, blame,",
+                 "     diff, ls-files, rev-parse, cat-file, branch), jq, sort, uniq, cut, tr, echo, nl. Pipes with `|` only.",
+                 "     No variables, no globs (the script is not run by a shell), no paths outside the repository.",
+                 "     A refused script does not use up a round.",
                  "THE VERDICT IS ABOUT THE PROBLEM, NOT ABOUT WHAT YOU SEARCHED FOR",
                  "  real         the check shows the defect the comment describes exists.",
                  "  not_real     the check shows the thing the comment worried about is fine: the export exists, the rule",
@@ -2023,50 +2026,145 @@ def v_15_2(ws, t):
     return fails
 
 
-ALLOW_CMDS = {"rg", "grep", "fd", "find", "cat", "sed", "head", "tail", "wc", "ls", "git", "jq", "ast-grep", "sg",
-              "sort", "uniq", "cut", "tr", "echo", "test", "true", "basename", "dirname", "nl"}
-GIT_OK = {"log", "show", "grep", "blame", "diff", "ls-files", "rev-parse", "cat-file", "status", "branch"}
+# style-check keep: one caller (s_15_3), but inlined it would push that step past 150 lines
+def run_readonly(text, *, repo, timeout_s):
+    # Never through a shell: every stage starts directly, so nothing in the script can expand, redirect or chain
+    # beyond `|`.
+    # style-check keep: read on every argument of every stage
+    root = os.path.realpath(repo)
 
+    # style-check keep: grep, tail, sort and git use it
+    def has_long(args, *options):
+        # GNU tools and git accept any unique prefix of a long option, so `--out` is `--output`.
+        return any(len(k) > 2 and (k.startswith(o) or o.startswith(k))
+                   for k in (a.split("=", 1)[0] for a in args if a.startswith("--")) for o in options)
 
-def check_script(text, allow_network=False):
-    """Read-only allowlist. Returns a list of reasons the script is refused; empty means allowed."""
-    bad = []
-    allowed = set(ALLOW_CMDS) | ({"curl"} if allow_network else set())
+    bad, lines, stop_on_error = [], [], False
     for ln, raw in enumerate(text.split("\n"), 1):
         line = raw.strip()
-        if not line or line.startswith("#") or line in ("set -e", "set -eu", "set -u"):
+        if line in ("set -e", "set -eu"):
+            stop_on_error = True
             continue
-        if "`" in line or "$(" in line or "<(" in line:
-            bad.append("line %d: command substitution is not allowed" % ln); continue
-        line = line.replace("2>/dev/null", " ").replace("2>&1", " ")
+        if not line or line.startswith("#") or line == "set -u":
+            continue
+        if any(x in line for x in ("`", "$(", "<(", ">(")) or line.endswith("\\"):
+            bad.append("line %d: command substitution and line continuations are not allowed" % ln)
+            continue
         try:
-            lx = shlex.shlex(line, posix=True, punctuation_chars=True)
+            lx = shlex.shlex(line.replace("2>/dev/null", " ").replace("2>&1", " "), posix=True, punctuation_chars=True)
             lx.whitespace_split = True
             toks = list(lx)
         except ValueError:
-            bad.append("line %d: cannot be parsed" % ln); continue
-        first = True
-        for i, tk in enumerate(toks):
-            if tk in ("|", "||", "&&", ";"):
-                first = True; continue
-            if set(tk) <= set("<>&()") and tk:
-                bad.append("line %d: redirection or subshell `%s` is not allowed" % (ln, tk)); break
-            if first:
-                first = False
-                if tk not in allowed:
-                    bad.append("line %d: command `%s` is not on the read-only allowlist" % (ln, tk)); break
-                if tk not in ("test", "true", "echo") and shutil.which(tk) is None:
-                    bad.append("line %d: `%s` is not installed on this machine; use grep -rn, find, cat or sed -n" % (ln, tk)); break
-                if tk == "git" and (i + 1 >= len(toks) or toks[i + 1] not in GIT_OK):
-                    bad.append("line %d: only read-only git commands are allowed" % ln); break
-                rest = toks[i + 1:]
-                if tk == "sed" and any(r.startswith("-i") or r == "--in-place" for r in rest):
-                    bad.append("line %d: sed -i is not allowed" % ln); break
-                if tk in ("find", "fd") and any(r in ("-delete", "-exec", "-execdir", "-ok", "-x", "--exec", "-X") for r in rest):
-                    bad.append("line %d: %s may not delete or execute" % (ln, tk)); break
-                if tk == "curl" and any(r in ("-X", "-d", "--data", "-F", "-T", "-o", "-O", "--upload-file") for r in rest):
-                    bad.append("line %d: curl may only fetch" % ln); break
-    return bad
+            bad.append("line %d: cannot be parsed" % ln)
+            continue
+        op = next((t for t in toks if set(t) <= set("();<>|&") and t != "|"), None)
+        if op:
+            bad.append("line %d: `%s` is not allowed: only `|` joins commands, and nothing is redirected" % (ln, op))
+            continue
+        # A trailing `$p` is sed's last-line address, not a variable.
+        var = next((t for t in toks if re.search(r"\$[\w{?@*#!-]", t.removesuffix("$p"))), None)
+        if var:
+            bad.append("line %d: `%s` is a variable, and nothing expands: the script is not run by a shell" % (ln, var))
+            continue
+        stages = [[]]
+        for t in toks:
+            if t == "|":
+                stages.append([])
+            else:
+                stages[-1].append(t)
+        if not all(stages):
+            bad.append("line %d: a `|` needs a command on both sides" % ln)
+            continue
+        argvs = []
+        for cmd, *args in stages:
+            exe = shutil.which(cmd) or {"echo": "/bin/echo", "test": "/usr/bin/test", "true": "/usr/bin/true"}.get(cmd)
+            # Short flags can be bundled (`-rnR`), so a forbidden letter counts anywhere in a bundle.
+            letters = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+            sub, rest = (args[0], args[1:]) if args else ("", [])
+            why = None
+            if cmd not in {"grep", "find", "cat", "sed", "head", "tail", "wc", "ls", "git", "jq", "sort", "uniq", "cut",
+                           "tr", "echo", "test", "true", "basename", "dirname", "nl"}:
+                why = "command `%s` is not on the read-only allowlist" % cmd
+            elif not exe:
+                why = "`%s` is not installed on this machine; use grep -rn, find, cat or sed -n" % cmd
+            elif cmd == "grep" and ("R" in letters or has_long(args, "--dereference-recursive", "--devices")):
+                why = "grep may not follow symbolic links or read devices: use -r, not -R"
+            elif cmd == "find" and {"-L", "-H", "-follow", "-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint",
+                                    "-fprint0", "-fprintf", "-fls"} & set(args):
+                why = "find may not follow links, run commands, delete or write files"
+            elif cmd == "sed" and not (all(re.fullmatch(r"-[nEr]+", a) for a in args if a.startswith("-"))
+                                       and re.fullmatch(r"(\d+|\$)(,(\d+|\$))?p|/[^/]*/p|/[^/]*/,/[^/]*/p",
+                                                        next((a for a in args if not a.startswith("-")), ""))):
+                why = "sed takes only -n, -E or -r and one script that prints lines: 'N,Mp', '/re/p' or '/a/,/b/p'"
+            elif cmd == "tail" and ("f" in letters or "F" in letters or has_long(args, "--follow")):
+                why = "tail may not follow a file"
+            elif cmd == "sort" and ("o" in letters or "T" in letters
+                                    or has_long(args, "--output", "--temporary-directory", "--compress-program")):
+                why = "sort may not write files or run a compressor"
+            elif cmd == "uniq" and sum(1 for i, a in enumerate(args) if (a == "-" or not a.startswith("-"))
+                                       and (i == 0 or args[i - 1] not in ("-f", "-s", "-w"))) > 1:
+                why = "uniq takes at most one file: a second one is where it writes"
+            elif cmd == "git" and sub not in {"log", "show", "grep", "blame", "diff", "ls-files", "rev-parse", "cat-file", "branch"}:
+                why = "only read-only git commands are allowed: log, show, grep, blame, diff, ls-files, rev-parse, cat-file, branch"
+            elif cmd == "git" and ("-c" in rest or any(a.startswith("-O") for a in rest) or (sub == "grep" and "O" in letters)
+                                   or has_long(rest, "--output", "--open-files-in-pager", "--ext-diff", "--textconv")):
+                why = "git may not write files, open a pager, or run an external diff or textconv"
+            elif cmd == "git" and sub == "branch" and (
+                    set(letters) & set("dDmMCuf")
+                    or has_long(rest, "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--unset-upstream",
+                                  "--edit-description", "--track", "--create-reflog")
+                    or (any(not a.startswith("-") for a in rest) and not {"--list", "-l"} & set(rest))):
+                why = "git branch may only list branches (add --list before a pattern or a commit)"
+            elif (outside := next((x for x in (a.split("=", 1)[1] if a.startswith("-") else a
+                                              for a in args if not a.startswith("-") or "=" in a)
+                                   if x.startswith("~") or (os.path.lexists(os.path.join(repo, x)) and os.path.commonpath(
+                                       [root, os.path.realpath(os.path.join(repo, x))]) != root)), None)) is not None:
+                why = "`%s` is outside the repository (paths must resolve inside the checkout, links included)" % outside
+            if why:
+                bad.append("line %d: %s" % (ln, why))
+                break
+            if cmd == "git":
+                argvs.append([exe, "-c", "core.pager=cat", "-c", "core.fsmonitor=false", "-c", "diff.external=",
+                              "-c", "core.hooksPath=/dev/null", "--no-pager", sub]
+                             + (["--no-ext-diff", "--no-textconv"] if sub in ("log", "show", "diff") else []) + rest)
+            else:
+                argvs.append([exe] + args)
+        else:
+            lines.append(argvs)
+    if bad:
+        return bad
+    home = tempfile.mkdtemp(prefix="bere-verify-")
+    # style-check keep: built once, passed to every process of every line
+    env = {"PATH": os.environ.get("PATH", ""), "LC_ALL": "C", "HOME": home, "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "PAGER": "cat"}
+    deadline, out, code = time.monotonic() + timeout_s, [], 0
+    try:
+        # One file for the stderr of every stage: a pipe per stage could fill up and stall the pipeline.
+        with tempfile.TemporaryFile(mode="w+", errors="replace") as err:
+            for argvs in lines:
+                procs = []
+                for argv in argvs:
+                    procs.append(subprocess.Popen(argv, cwd=repo, stdin=procs[-1].stdout if procs else subprocess.DEVNULL,
+                                                  stdout=subprocess.PIPE, stderr=err, env=env, text=True, errors="replace"))
+                    if len(procs) > 1:
+                        procs[-2].stdout.close()  # the next stage holds it now; an early stage then stops when a later one exits
+                try:
+                    out.append(procs[-1].communicate(timeout=max(0, deadline - time.monotonic()))[0])
+                    for p in procs[:-1]:
+                        p.wait(timeout=max(0, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    for p in procs:
+                        p.kill()
+                        p.wait()
+                    return "[timed out after %d seconds]" % timeout_s, 124
+                code = procs[-1].returncode
+                if code and stop_on_error:
+                    break
+            err.seek(0)
+            stderr = err.read()
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+    return "".join(out) + (("\n[stderr]\n" + stderr) if stderr.strip() else ""), code
 
 
 def rounds_used(ws, fid):
@@ -2090,17 +2188,11 @@ def s_15_3(ws, finding=None, script=None):
     if not script.is_file():
         print("REFUSED: no script at %s" % script)
         return None
-    text = rt(script)
-    bad = check_script(text, v.get("allow_network"))
-    if bad:
-        print("REFUSED: the script is not read-only.\n  " + "\n  ".join(bad[:6]))
+    ran = run_readonly(rt(script), repo=repo, timeout_s=v["timeout_s"])
+    if isinstance(ran, list):
+        print("REFUSED: the script is not read-only.\n  " + "\n  ".join(ran[:6]))
         return None
-    try:
-        r = subprocess.run(["bash", str(script)], cwd=repo, capture_output=True, text=True, timeout=v["timeout_s"],
-                           env={"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "LC_ALL": "C"})
-        out, code = (r.stdout or "") + (("\n[stderr]\n" + r.stderr) if r.stderr.strip() else ""), r.returncode
-    except subprocess.TimeoutExpired:
-        out, code = "[timed out after %d seconds]" % v["timeout_s"], 124
+    out, code = ran
     full = len(out)
     if full > v["max_output_bytes"]:
         out = out[:v["max_output_bytes"]] + "\n[truncated: %d of %d characters shown]" % (v["max_output_bytes"], full)

@@ -3,6 +3,7 @@
 # Each case writes a diff and a small checkout, runs intake plus the script steps it is about, and reads the files
 # they wrote. No network, no gh, no model.
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -239,6 +240,56 @@ class Safety(unittest.TestCase):
         g = json.loads((tmp / "ws/guides.json").read_text())
         self.assertEqual(g["status"], "skipped")
         self.assertIn("changes the guides checker", g["reason"])
+
+
+class Verification(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="bere-verify-"))
+        cls.repo, base, diff = git_repo(cls.tmp, {"README.md": "one\ntwo\nthree\nfour\n", "src/a.ts": "const a = 1;\n"},
+                                       {"src/a.ts": "const needle = 1;\n"})
+        os.symlink("/etc/hosts", cls.repo / "link.txt")
+        for args in (["add", "link.txt"], ["commit", "-qm", "link"]):
+            subprocess.run(["git", "-C", str(cls.repo), "-c", "user.email=t@t", "-c", "user.name=t"] + args, check=True, capture_output=True)
+        (cls.tmp / "outside.txt").write_text("secret\n")
+        (cls.tmp / "pr.diff").write_text(diff)
+        run("intake", "--ws", str(cls.tmp / "ws"), "--diff", str(cls.tmp / "pr.diff"), "--title", "t", "--base", base,
+            "--repo-dir", str(cls.repo))
+        cls.findings = iter(range(1, 1000))
+
+    def verify(self, script):
+        finding = "F%03d" % next(self.findings)
+        (self.tmp / "ws/verify" / finding).mkdir(parents=True)
+        (self.tmp / "ws/verify" / finding / "script-1.sh").write_text(script + "\n")
+        printed = run("run", "15.3", "--ws", str(self.tmp / "ws"), "--finding", finding,
+                      "--script", str(self.tmp / "ws/verify" / finding / "script-1.sh"))
+        output = self.tmp / "ws/verify" / finding / "output-1.txt"
+        return finding, printed, output.read_text() if output.exists() else None
+
+    def test_scripts_that_run_programs_write_files_or_read_outside_are_refused(self):
+        for script in ["rg --pre sh -n x README.md", "git grep --open-files-in-pager=sh -e x", "git diff --output=out.txt",
+                       "sed -n '1e id' README.md", "sed -n 'w out.txt' README.md", "sort -o out.txt README.md",
+                       "find . -fprint out.txt", "cat /etc/hosts", "cat ~/.gitconfig", "cat ../outside.txt", "grep -R x .",
+                       "echo $HOME", "cat README.md > out.txt", "cat README.md; id", "cat link.txt"]:
+            finding, printed, output = self.verify(script)
+            self.assertIn("REFUSED", printed, script)
+            self.assertIsNone(output, script)
+            self.assertEqual(list((self.tmp / "ws/verify" / finding).glob("output-*.txt")), [], script)
+        self.assertIn("0 of 2 rounds used", run("run", "15.4", "--ws", str(self.tmp / "ws"), "--finding", finding))
+        self.assertEqual(list(self.repo.rglob("out.txt")), [])
+
+    def test_read_only_scripts_run_in_the_checkout(self):
+        self.assertIn("src/a.ts:1:const needle = 1;", self.verify("grep -rn needle src | head -1")[2])
+        self.assertIn("\n\ntwo\nthree\n", self.verify("sed -n '2,3p' README.md")[2])
+        self.assertEqual(self.verify("git show HEAD:README.md | wc -l")[2].split("\n\n", 1)[1].strip(), "4")
+        log = self.verify("git log --oneline -1")[2]
+        self.assertIn("exit code: 0", log)
+        self.assertIn("link", log)
+
+    def test_set_e_stops_after_a_failing_line(self):
+        output = self.verify("set -e\ngrep -q nothing README.md\necho after")[2]
+        self.assertIn("exit code: 1", output)
+        self.assertNotIn("after", output)
 
 
 class MoreChecks(unittest.TestCase):
