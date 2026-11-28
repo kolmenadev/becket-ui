@@ -35,6 +35,7 @@ Raw elements with inline styles are the most common mistake. Use this table:
 | `button`                                             | `Button visual="primary\|secondary\|neutral\|outline"`                                                                     |
 | `input` + `label`                                    | `Field` + `FieldLabel` + `FieldControl`, or `TextField label`                                                              |
 | `select` / `textarea`                                | `Select` / `Textarea` (or `FieldSelect` / `FieldTextarea` inside `Field`)                                                  |
+| `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize` (`multiple`, `maxFiles`)                                                                 |
 | checkbox / radio / toggle `input`                    | `Checkbox`, `RadioGroup` + `Radio`, `Switch`                                                                               |
 | `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`                                                                                |
 | panel `div` with border and padding                  | `Card` + `CardHeader` / `CardBody` / `CardFooter`                                                                          |

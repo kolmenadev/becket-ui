@@ -85,3 +85,8 @@ export const WarningIcon = /* @__PURE__ */ createGlyph(
   'WarningIcon',
   <path d="M12 3.5L21.5 20h-19L12 3.5zM12 10v4M12 17h.01" />,
 );
+
+export const UploadIcon = /* @__PURE__ */ createGlyph(
+  'UploadIcon',
+  <path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />,
+);

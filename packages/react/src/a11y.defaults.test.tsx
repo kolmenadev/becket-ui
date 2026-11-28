@@ -6,6 +6,7 @@ import { Button } from './components/Button';
 import { Checkbox } from './components/Checkbox';
 import { Dialog } from './components/Dialog';
 import { Drawer } from './components/Drawer';
+import { FileUpload } from './components/FileUpload';
 import { Field, FieldControl, FieldHelper, FieldLabel } from './components/Field';
 import { Icon } from './components/Icon';
 import { Menu, MenuItem } from './components/Menu';
@@ -157,5 +158,11 @@ describe('Default primitive axe gate', () => {
       </Tabs>,
     );
     await assertNoAxeViolations(container);
+  });
+
+  it('FileUpload', async () => {
+    await assertNoAxeViolations(
+      render(<FileUpload label="Document" helperText="Optional helper text" />).container,
+    );
   });
 });
