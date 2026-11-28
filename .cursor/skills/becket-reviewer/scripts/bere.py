@@ -245,7 +245,7 @@ def scripted_rules(checklist):
     return out
 
 
-def build_guides(repo_dir, ctx, base=None):
+def build_guides(repo_dir, ctx, *, base=None):
     """Write context/guides/<group>.md for every group. The guides come from the base commit when one is known,
     so a PR is reviewed against the rules it is merging into, not rules it rewrote; else from the checkout."""
     gd = ctx / "guides"
@@ -534,7 +534,7 @@ def known_base(repo, pr):
     return None
 
 
-def harden_config(cfg, explicit, repo_dir, base):
+def harden_config(cfg, *, explicit, repo_dir, base):
     """Rebuild the config from trusted sources, keeping only PR_KEYS from the reviewed checkout. Returns the hardened
     config and the keys the checkout tried to set outside PR_KEYS or to a value it may not use."""
     trusted, src = {}, "defaults"
@@ -556,7 +556,7 @@ def harden_config(cfg, explicit, repo_dir, base):
     return hardened, changed
 
 
-def repo_file(repo_dir, base, rel):
+def repo_file(repo_dir, *, base, rel):
     """Text of a repo file for the prompts: at the base commit when one is known, else from disk, and never a path
     outside the repository."""
     if not repo_dir or not rel:
@@ -580,7 +580,7 @@ def merge_base(repo, base):
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
-def gh(args, payload=None, ok_fail=False):
+def gh(args, *, payload=None, ok_fail=False):
     if not shutil.which("gh"):
         if ok_fail:
             return None
@@ -594,7 +594,7 @@ def gh(args, payload=None, ok_fail=False):
     return r.stdout
 
 
-def gh_api(method, path, payload=None, ok_fail=False, paginate=False):
+def gh_api(method, path, *, payload=None, ok_fail=False, paginate=False):
     args = ["api", "-X", method, path]
     if paginate:  # one JSON document per line, so pages never need to be glued together
         args += ["--paginate", "--jq", ".[] | tojson"]
@@ -669,7 +669,7 @@ Q_REPLIES = ("query($id:ID!,$c:String){node(id:$id){... on PullRequestReviewThre
 Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
 
 
-def fetch_threads(repo, number, logins):
+def fetch_threads(repo, number, *, logins):
     """This reviewer's own review threads on the pull request, with their resolved and outdated flags."""
     o, r = repo.split("/", 1)
     out, cur = [], None
@@ -739,13 +739,13 @@ class WS:
         return bool(self.state.get("post")) and bool(self.pr.get("repo")) and bool(self.pr.get("number")) \
             and shutil.which("gh") is not None
 
-    def mark(self, step, status, note=""):
+    def mark(self, step, *, status, note=""):
         self.state["steps"][step] = {"status": status, "note": note}
 
-    def log(self, step, executor, model, effort, tin, tout, result, note=""):
+    def log(self, step, *, executor, model, effort, tokens_in, tokens_out, result, note=""):
         self.state.setdefault("log", []).append(
             {"step": step, "executor": executor, "model": model, "effort": effort,
-             "in": tin, "out": tout, "result": result, "note": note})
+             "in": tokens_in, "out": tokens_out, "result": result, "note": note})
 
     def setting(self, key):
         ov = (self.cfg.get("routing_overrides") or {}).get(key)
@@ -892,7 +892,7 @@ def classify(sel):
             "kinds": {k: sum(1 for f in sel if f["kind"] == k) for k in ("code", "test", "story", "recipe", "docs", "config", "style")}}
 
 
-def skip_reason(pr, cfg, nsel, ntotal):
+def skip_reason(pr, cfg, *, selected, total):
     ar = cfg.get("auto_review", {})
     title = (pr.get("title") or "").lower()
     if pr.get("state", "OPEN").upper() in ("CLOSED", "MERGED"):
@@ -915,9 +915,9 @@ def skip_reason(pr, cfg, nsel, ntotal):
     if "@bere ignore" in re.sub(r"```.*?```|`[^`\n]*`", "", re.sub(re.escape(MARK_SUM_A) + ".*?" + re.escape(MARK_SUM_B), "",
                                                                   pr.get("body") or "", flags=re.S), flags=re.S):
         return "`@bere ignore` is in the description"
-    if ntotal > cfg.get("max_files", 150):
-        return "%d files changed, over the limit of %d" % (ntotal, cfg["max_files"])
-    if nsel == 0:
+    if total > cfg.get("max_files", 150):
+        return "%d files changed, over the limit of %d" % (total, cfg["max_files"])
+    if selected == 0:
         return "no reviewable files after the filters"
     return None
 
@@ -931,7 +931,7 @@ def _marks(hs):
     return s
 
 
-def changed_since(last, pr, repo_dir, paths):
+def changed_since(last, pr, *, repo_dir, paths):
     """New-file line numbers changed since the last reviewed commit, per file. None for a file means all of it.
     Returns None when it cannot be worked out, and the review then covers the whole pull request."""
     head = pr.get("head_sha") or "HEAD"
@@ -991,13 +991,13 @@ def cmd_intake(a):
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
 
-    cfg, untrusted = harden_config(cfg, a.config, repo_dir if is_git else "", known_base(repo_dir, pr) if is_git else None)
+    cfg, untrusted = harden_config(cfg, explicit=a.config, repo_dir=repo_dir if is_git else "", base=known_base(repo_dir, pr) if is_git else None)
     # Anyone can paste Bere's markers into a comment, so they count only in comments by a login Bere posts as, taken
     # from the hardened config.
     # style-check keep: read for the walkthrough, the review threads and the review comments
     bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
     if pr.get("source") == "gh":
-        review_threads = fetch_threads(pr["repo"], pr["number"], bere_logins)
+        review_threads = fetch_threads(pr["repo"], pr["number"], logins=bere_logins)
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     for c in issue_comments if isinstance(issue_comments, list) else []:
@@ -1030,7 +1030,7 @@ def cmd_intake(a):
         # What is reviewed is always the pull request's own diff. On a re-review it is narrowed to the hunks
         # that hold lines changed since the last review. Changes that came in from the base branch (a merge
         # or a rebase) are in neither, so they are never reviewed as if the author had written them.
-        changed = changed_since(last, pr, repo_dir, [f["path"] for f in files])
+        changed = changed_since(last, pr, repo_dir=repo_dir, paths=[f["path"] for f in files])
         if changed is not None:
             inc = []
             for f in files:
@@ -1079,7 +1079,7 @@ def cmd_intake(a):
     sel = [f for f in out_files if not f["skip"]]
     pr["facts"] = classify(sel)
     if not pr.get("skip_reason"):
-        pr["skip_reason"] = skip_reason(pr, cfg, len(sel), ntotal)
+        pr["skip_reason"] = skip_reason(pr, cfg, selected=len(sel), total=ntotal)
     pr["changed_since"] = {k: (sorted(v) if v is not None else None) for k, v in (changed or {}).items()}
     waiting = [t for t in review_threads if not t["resolved"] and (t["outdated"] or t["path"] in pr["changed_since"])]
     if incremental and pr.get("skip_reason") == "no reviewable files after the filters" and waiting \
@@ -1107,16 +1107,16 @@ def cmd_intake(a):
     trusted_base = known_base(repo_dir, pr) if is_git else None
     if repo_dir:
         for g in cfg.get("guideline_files", []):
-            txt = repo_file(repo_dir, trusted_base, g)
+            txt = repo_file(repo_dir, base=trusted_base, rel=g)
             if txt is not None:
                 rules += "\n\n# %s\n\n%s" % (g, txt)
                 rules_src.append(g)
-        txt = repo_file(repo_dir, trusted_base, cfg.get("learnings_file", ""))
+        txt = repo_file(repo_dir, base=trusted_base, rel=cfg.get("learnings_file", ""))
         if txt is not None:
             wt(ctx / "learnings.md", txt)
     wt(ctx / "rules-src.md", rules.strip())
     guides_base = known_base(repo_dir, pr) if is_git else None
-    guides_found, guides_missing = build_guides(repo_dir, ctx, guides_base)
+    guides_found, guides_missing = build_guides(repo_dir, ctx, base=guides_base)
     pr["guides_from"] = ("base commit " + guides_base[:12]) if guides_base else ("the checkout" if repo_dir else "")
     pr["guides_found"], pr["guides_missing"] = guides_found, guides_missing
     pr["rules_sources"] = guides_found + rules_src
@@ -1281,7 +1281,7 @@ def step_ref(ws, slug):
     return "the skill `%s`" % name
 
 
-def make_brief(ws, tid, skills, model, effort, task, inputs, outputs, done, constraints="", body=""):
+def make_brief(ws, *, tid, skills, model, effort, task, inputs, outputs, done, constraints="", body=""):
     sid = {v[0]: k for k, v in STEPS.items()}
     lines = ["ROLE: Do the step%s below exactly as the instructions say. Read the instructions first:" % ("s" if len(skills) > 1 else "")]
     lines += ["  - step %s — %s" % (sid.get(s, "?"), step_ref(ws, s)) for s in skills]
@@ -1306,9 +1306,9 @@ def make_brief(ws, tid, skills, model, effort, task, inputs, outputs, done, cons
     return str(path)
 
 
-def new_task(ws, tid, step, skills, key, task, inputs, outputs, done, constraints="", body="", setting=None):
+def new_task(ws, *, tid, step, skills, key, task, inputs, outputs, done, constraints="", body="", setting=None):
     model, effort = setting or ws.setting(key)
-    brief = make_brief(ws, tid, skills, model, effort, task, inputs, outputs, done, constraints, body)
+    brief = make_brief(ws, tid=tid, skills=skills, model=model, effort=effort, task=task, inputs=inputs, outputs=outputs, done=done, constraints=constraints, body=body)
     t = {"id": tid, "step": step, "skills": ["%s-%s" % (PACK, s) for s in skills], "key": key, "model": model,
          "effort": effort, "brief": brief, "outputs": [p for p, _ in outputs], "dispatched": 0, "fails": 0,
          "status": "pending", "args": {"task": task, "inputs": inputs, "outputs": outputs, "done": done,
@@ -1426,11 +1426,11 @@ def t_13_1(ws):
         body = "PR title: %s\nPR description (start): %s\n\n%s" % (
             ws.pr.get("title", ""), (ws.pr.get("body", "") or "").strip()[:600].replace("\n", " "), TRIAGE_CRITERIA)
         out.append(new_task(
-            ws, "13.1-%02d" % (i + 1), "13.1", ["13-1-file-summary"], "13.1",
-            "Summarise the diff of each file below in about 100 words and end each summary with its triage line.",
-            [(str(ws.f("patches", f["fid"] + ".patch")), f["path"]) for f in b],
-            [(str(ws.f("summaries", f["fid"] + ".md")), "summary of " + f["path"]) for f in b],
-            ["Every output file exists and holds one summary of at most 120 words.",
+            ws, tid="13.1-%02d" % (i + 1), step="13.1", skills=["13-1-file-summary"], key="13.1",
+            task="Summarise the diff of each file below in about 100 words and end each summary with its triage line.",
+            inputs=[(str(ws.f("patches", f["fid"] + ".patch")), f["path"]) for f in b],
+            outputs=[(str(ws.f("summaries", f["fid"] + ".md")), "summary of " + f["path"]) for f in b],
+            done=["Every output file exists and holds one summary of at most 120 words.",
              "Each summary names changes to exported signatures, global data and external behaviour, where they apply.",
              "Each summary ends with exactly one [TRIAGE] line."], body=body))
     return out
@@ -1466,16 +1466,16 @@ def t_13_5(ws):
     if len(tri) <= 10:  # nothing to group: pass the file summaries through, no model call
         wt(ws.f("changesets.md"), "\n---\n".join(
             "%s\n%s" % (fm[fid]["path"], rt(ws.f("summaries", fid + ".md")).strip()) for fid in tri) + "\n")
-        ws.log("13.5", "script", "-", "-", 0, 0, "DONE", "passthrough: %d files, no grouping needed" % len(tri))
+        ws.log("13.5", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="passthrough: %d files, no grouping needed" % len(tri))
         return []
     wt(ws.f("summaries-all.md"), "\n---\n".join(
         "%s\n%s" % (fm[fid]["path"], rt(ws.f("summaries", fid + ".md")).strip()) for fid in tri) + "\n")
     return [new_task(
-        ws, "13.5-01", "13.5", ["13-5-changeset-grouping"], "13.5",
-        "Group the file summaries into changesets: deduplicate and merge files with related or similar changes.",
-        [(str(ws.f("summaries-all.md")), "one entry per file: path, then summary, separated by ---")],
-        [(str(ws.f("changesets.md")), "the grouped changesets, same format")],
-        ["Every input file path appears in exactly one changeset.",
+        ws, tid="13.5-01", step="13.5", skills=["13-5-changeset-grouping"], key="13.5",
+        task="Group the file summaries into changesets: deduplicate and merge files with related or similar changes.",
+        inputs=[(str(ws.f("summaries-all.md")), "one entry per file: path, then summary, separated by ---")],
+        outputs=[(str(ws.f("changesets.md")), "the grouped changesets, same format")],
+        done=["Every input file path appears in exactly one changeset.",
          "Each changeset is: one line of comma-separated paths, then the summary, then a line holding only ---."],
         constraints="Work through the entries ten at a time, keeping a running result.")]
 
@@ -1489,14 +1489,14 @@ def t_13_7(ws):
     total = sum(words(s) for _p, s in blocks)
     if total <= 350:
         wt(ws.f("short-summary.md"), "\n".join("- %s: %s" % (p, s) for p, s in blocks) + "\n")
-        ws.log("13.7", "script", "-", "-", 0, 0, "DONE", "passthrough: summaries total %d words" % total)
+        ws.log("13.7", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="passthrough: summaries total %d words" % total)
         return []
     return [new_task(
-        ws, "13.7-01", "13.7", ["13-7-short-summary"], "13.7",
-        "Write the short summary of the whole pull request that every review call will read.",
-        [(str(ws.f("changesets.md")), "the grouped changesets")],
-        [(str(ws.f("short-summary.md")), "at most 500 words")],
-        ["At most 500 words.", "Facts about the changes only: no review advice, no cautions, no claim about risk."])]
+        ws, tid="13.7-01", step="13.7", skills=["13-7-short-summary"], key="13.7",
+        task="Write the short summary of the whole pull request that every review call will read.",
+        inputs=[(str(ws.f("changesets.md")), "the grouped changesets")],
+        outputs=[(str(ws.f("short-summary.md")), "at most 500 words")],
+        done=["At most 500 words.", "Facts about the changes only: no review advice, no cautions, no claim about risk."])]
 
 
 def v_13_7(ws, t):
@@ -1530,7 +1530,7 @@ def t_13_6(ws):
         short = rt(ws.f("short-summary.md")).strip()
         wt(art / "walkthrough.md", " ".join(short.split()[:80]) + "\n")
         wt(art / "pr-summary.md", short + "\n")
-        ws.log("13.6", "script", "-", "-", 0, 0, "DONE", "passthrough: %d files" % fa["files"])
+        ws.log("13.6", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="passthrough: %d files" % fa["files"])
         return []
     outs = [(str(art / "walkthrough.md"), "a high-level summary of the overall change, at most 80 words")]
     done = ["walkthrough.md is at most 80 words and is about the overall change, not single files."]
@@ -1549,11 +1549,11 @@ def t_13_6(ws):
     if want_labels and cfg.get("labeling_instructions"):
         cons.append("Only these labels may be suggested: " + "; ".join(
             "%s (%s)" % (l.get("label"), l.get("instructions", "")) for l in cfg["labeling_instructions"]))
-    return [new_task(ws, "13.6-01", "13.6", ["13-6-pr-artefacts"], "13.6:diagrams" if want_diagram else "13.6",
-                     "Write the PR-level texts a human reads: the walkthrough and the summary for the description.",
-                     [(str(ws.f("changesets.md")), "the grouped changesets"),
+    return [new_task(ws, tid="13.6-01", step="13.6", skills=["13-6-pr-artefacts"], key="13.6:diagrams" if want_diagram else "13.6",
+                     task="Write the PR-level texts a human reads: the walkthrough and the summary for the description.",
+                     inputs=[(str(ws.f("changesets.md")), "the grouped changesets"),
                       (str(ws.f("short-summary.md")), "the short summary")],
-                     outs, done, constraints=" ".join(cons))]
+                     outputs=outs, done=done, constraints=" ".join(cons))]
 
 
 def v_13_6(ws, t):
@@ -1770,11 +1770,11 @@ def t_14_5(ws):
     out = []
     for bt in rj(ws.f("batches.json"), []):
         out.append(new_task(
-            ws, "14.5-" + bt["bid"], "14.5", ["14-5-model-call"], bt["key"],
-            "Review the hunks in the prompt file and write your findings in the output contract it gives.",
-            [(str(ws.f("prompts", bt["bid"] + ".md")), "the complete review prompt: rules, context, contract, hunks")],
-            [(str(ws.f("raw", bt["bid"] + ".txt")), "the findings, in the output contract")],
-            ["Every file in the prompt has its `## FILE:` section.",
+            ws, tid="14.5-" + bt["bid"], step="14.5", skills=["14-5-model-call"], key=bt["key"],
+            task="Review the hunks in the prompt file and write your findings in the output contract it gives.",
+            inputs=[(str(ws.f("prompts", bt["bid"] + ".md")), "the complete review prompt: rules, context, contract, hunks")],
+            outputs=[(str(ws.f("raw", bt["bid"] + ".txt")), "the findings, in the output contract")],
+            done=["Every file in the prompt has its `## FILE:` section.",
              "Every entry has a line range inside one hunk, a valid type and a valid severity.",
              "A finding that depends on unseen code carries a VERIFY line."],
             setting=(bt["model"], bt["effort"])))
@@ -2029,12 +2029,12 @@ def t_15_2(ws):
                  '   "evidence": "at most 60 words", "comment": "the rewritten comment, only if corrected",',
                  '   "title": "a new title, only if corrected and the old one is now wrong", "severity": "only if it must change"}']
         out.append(new_task(
-            ws, "15-%02d" % (i // n + 1), "15.2", ["15-2-script-generation", "15-5-verdict"],
-            "15:critical" if hot else "15",
-            "Check each finding below against the repository with read-only scripts, then write a verdict for each.",
-            [(str(ws.f("briefs", "15-%02d.md" % (i // n + 1))), "this brief: the findings and the commands")],
-            [(str(ws.f("verify", f["id"], "verdict.json")), "verdict for " + f["id"]) for f in chunk],
-            ["Every finding has a verdict.json with a valid verdict and evidence.",
+            ws, tid="15-%02d" % (i // n + 1), step="15.2", skills=["15-2-script-generation", "15-5-verdict"],
+            key="15:critical" if hot else "15",
+            task="Check each finding below against the repository with read-only scripts, then write a verdict for each.",
+            inputs=[(str(ws.f("briefs", "15-%02d.md" % (i // n + 1))), "this brief: the findings and the commands")],
+            outputs=[(str(ws.f("verify", f["id"], "verdict.json")), "verdict for " + f["id"]) for f in chunk],
+            done=["Every finding has a verdict.json with a valid verdict and evidence.",
              "Every verdict other than inconclusive rests on the output of a script that was run.",
              "`real` is given only when the output shows the defect itself, not when it shows the code the comment asked about.",
              "No script writes, deletes, installs or reaches the network."], body="\n".join(body)))
@@ -2385,16 +2385,16 @@ def t_16_3(ws):
     fs = [f for f in rj(ws.f("findings.json"), []) if not f.get("dropped")]
     if not learn or not fs:
         wj(ws.f("learnings-suppress.json"), {"suppress": []})
-        ws.log("16.3", "script", "-", "-", 0, 0, "DONE", "skipped: " + ("no learnings file" if not learn else "no findings"))
+        ws.log("16.3", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="skipped: " + ("no learnings file" if not learn else "no findings"))
         return []
     wt(ws.f("findings-titles.md"), "\n".join("%s | %s | %s | %s | %s" % (f["id"], f["path"], f["type"], f["severity"], f["title"]) for f in fs) + "\n")
     return [new_task(
-        ws, "16.3-01", "16.3", ["16-3-learnings-filter"], "16.3",
-        "List the findings that contradict a stored learning, so they can be suppressed.",
-        [(str(ws.f("context", "learnings.md")), "the team's stored learnings"),
+        ws, tid="16.3-01", step="16.3", skills=["16-3-learnings-filter"], key="16.3",
+        task="List the findings that contradict a stored learning, so they can be suppressed.",
+        inputs=[(str(ws.f("context", "learnings.md")), "the team's stored learnings"),
          (str(ws.f("findings-titles.md")), "one finding per line: id | path | type | severity | title")],
-        [(str(ws.f("learnings-suppress.json")), '{"suppress": [{"finding": "F003", "learning": "the learning, quoted", "why": "one line"}]}')],
-        ["The file is valid JSON with a `suppress` list.", "Every suppressed finding quotes the learning it contradicts.",
+        outputs=[(str(ws.f("learnings-suppress.json")), '{"suppress": [{"finding": "F003", "learning": "the learning, quoted", "why": "one line"}]}')],
+        done=["The file is valid JSON with a `suppress` list.", "Every suppressed finding quotes the learning it contradicts.",
          "No finding of severity critical is suppressed."])]
 
 
@@ -2559,15 +2559,15 @@ def t_17_2(ws):
                                     "explanation": ("New functions or classes without a docstring: " + ", ".join(miss[:8])) if miss
                                     else "Every new function and class in the diff has a docstring.",
                                     "resolution": "Add a docstring to each." if miss else ""})
-        ws.log("17.2", "script", "-", "-", 0, 0, "DONE", "docstrings check by rule")
+        ws.log("17.2", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="docstrings check by rule")
     basic = [k for k in ("title", "description") if k in plan["builtin"]]
     if basic:
         out.append(new_task(
-            ws, "17.2-basic", "17.2", ["17-2-builtin-checks"], "17.2",
-            "Check the pull request %s against what the change does." % " and ".join(basic),
-            [(str(ws.f("pr.json")), "read only `title` and `body`"), (str(ws.f("short-summary.md")), "what the change does")],
-            [(str(cd / (k + ".json")), "verdict for the %s check, mode %s" % (k, pm[k]["mode"])) for k in basic],
-            ["Each file is JSON with name, mode, verdict (pass, fail or inconclusive), explanation and resolution.",
+            ws, tid="17.2-basic", step="17.2", skills=["17-2-builtin-checks"], key="17.2",
+            task="Check the pull request %s against what the change does." % " and ".join(basic),
+            inputs=[(str(ws.f("pr.json")), "read only `title` and `body`"), (str(ws.f("short-summary.md")), "what the change does")],
+            outputs=[(str(cd / (k + ".json")), "verdict for the %s check, mode %s" % (k, pm[k]["mode"])) for k in basic],
+            done=["Each file is JSON with name, mode, verdict (pass, fail or inconclusive), explanation and resolution.",
              "A fail names what is missing or wrong, in one or two sentences."]))
     if "issue_assessment" in plan["builtin"]:
         issues = rj(ws.f("context", "issues.json"), [])
@@ -2577,12 +2577,12 @@ def t_17_2(ws):
                                               "resolution": "Link the issue this change closes."})
         else:
             out.append(new_task(
-                ws, "17.2-issue", "17.2", ["17-2-builtin-checks"], "17.2:issue",
-                "Compare what the linked issue asks for with what the change does, objective by objective.",
-                [(str(ws.f("context", "issues.json")), "the linked issues"), (str(ws.f("changesets.md")), "what the change does")],
-                [(str(cd / "issue_assessment.json"), "verdict, mode %s" % pm["issue_assessment"]["mode"]),
+                ws, tid="17.2-issue", step="17.2", skills=["17-2-builtin-checks"], key="17.2:issue",
+                task="Compare what the linked issue asks for with what the change does, objective by objective.",
+                inputs=[(str(ws.f("context", "issues.json")), "the linked issues"), (str(ws.f("changesets.md")), "what the change does")],
+                outputs=[(str(cd / "issue_assessment.json"), "verdict, mode %s" % pm["issue_assessment"]["mode"]),
                  (str(ws.f("artefacts", "issue-assessment.md")), "a table: Objective | Addressed | Explanation")],
-                ["Every objective of the issue has a row.", "The verdict is fail only if an objective is clearly not addressed."]))
+                done=["Every objective of the issue has a row.", "The verdict is fail only if an objective is clearly not addressed."]))
     return out
 
 
@@ -2607,11 +2607,11 @@ def t_17_4(ws):
         body = "\n\n".join("CHECK `%s` (mode %s) -> %s\n%s" % (c["name"], c["mode"], cd / ("custom-%s.json" % c["slug"]), c["instructions"]) for c in chunk)
         key = "17.4:error" if any(c["mode"] == "error" for c in chunk) else "17.4"
         out.append(new_task(
-            ws, "17.4-%02d" % (i // 4 + 1), "17.4", ["17-4-check-evaluation"], key,
-            "Evaluate each custom check below against the pull request and write one verdict file per check.",
-            [(str(ws.f("pr.diff")), "the diff"), (str(ws.f("short-summary.md")), "what the change does")],
-            [(str(cd / ("custom-%s.json" % c["slug"])), "verdict for `%s`" % c["name"]) for c in chunk],
-            ["Each file is JSON with name, mode, verdict (pass, fail or inconclusive), explanation and resolution.",
+            ws, tid="17.4-%02d" % (i // 4 + 1), step="17.4", skills=["17-4-check-evaluation"], key=key,
+            task="Evaluate each custom check below against the pull request and write one verdict file per check.",
+            inputs=[(str(ws.f("pr.diff")), "the diff"), (str(ws.f("short-summary.md")), "what the change does")],
+            outputs=[(str(cd / ("custom-%s.json" % c["slug"])), "verdict for `%s`" % c["name"]) for c in chunk],
+            done=["Each file is JSON with name, mode, verdict (pass, fail or inconclusive), explanation and resolution.",
              "A verdict rests on evidence in the diff or in files you read; without it the verdict is inconclusive."],
             constraints="Read-only. Do not run the build or the tests, and do not post inline comments.", body=body))
     return out
@@ -2826,22 +2826,22 @@ def becket_checks(ws):
         files = [dict(f, hunks=ws.hunks().get(f["fid"], [])) for f in ws.files()]
     out = {}
 
-    def put(key, name, verdict, explanation, resolution=""):
+    def put(key, *, name, verdict, explanation, resolution=""):
         out[key] = {"name": name, "mode": (cfg.get(key) or {}).get("mode", "warning"), "verdict": verdict,
                     "explanation": explanation, "resolution": resolution}
 
     # branch name: .cursor-config/git-branch-naming.mdc
     br = pr.get("branch") or ""
     if not br:
-        put("branch_name", "Branch name", "inconclusive", "The head branch is not known (give --branch with a diff file).")
+        put("branch_name", name="Branch name", verdict="inconclusive", explanation="The head branch is not known (give --branch with a diff file).")
     elif br == "changeset-release/" + (pr.get("base") or "main") or br in ("main", "master"):
-        put("branch_name", "Branch name", "pass", "`%s` is a release or base branch: the naming rule does not apply." % br)
+        put("branch_name", name="Branch name", verdict="pass", explanation="`%s` is a release or base branch: the naming rule does not apply." % br)
     elif BRANCH_RE.match(br):
-        put("branch_name", "Branch name", "pass", "`%s` follows `<type>/<scope>/<short-description>`." % br)
+        put("branch_name", name="Branch name", verdict="pass", explanation="`%s` follows `<type>/<scope>/<short-description>`." % br)
     else:
-        put("branch_name", "Branch name", "fail", "`%s` does not follow `<type>/<scope>/<short-description>` with an allowed type "
+        put("branch_name", name="Branch name", verdict="fail", explanation="`%s` does not follow `<type>/<scope>/<short-description>` with an allowed type "
             "(feat, fix, refactor, docs, test, chore, build, ci), lowercase and hyphens (git-branch-naming.mdc)." % br,
-            "Rename the branch: `git branch -m <type>/<scope>/<what-it-does>`, for example `feat/react/removable-chip`.")
+            resolution="Rename the branch: `git branch -m <type>/<scope>/<what-it-does>`, for example `feat/react/removable-chip`.")
 
     # changeset: CONTRIBUTING.md "Versions"
     cons = [f["path"] for f in files if consumer_facing(f)]
@@ -2882,39 +2882,39 @@ def becket_checks(ws):
     order = {"patch": 0, "minor": 1, "major": 2}
     top = max(bumps.values(), key=lambda b: order[b]) if bumps else ""
     if pr.get("branch") == "changeset-release/" + (pr.get("base") or "main"):
-        put("changeset", "Changeset", "pass", "A Changesets release PR: it consumes the pending changesets, so none is expected.")
+        put("changeset", name="Changeset", verdict="pass", explanation="A Changesets release PR: it consumes the pending changesets, so none is expected.")
     elif cons and not sets:
-        put("changeset", "Changeset", "fail", "Consumer-facing files changed (%s%s) but no `.changeset/*.md` was added."
+        put("changeset", name="Changeset", verdict="fail", explanation="Consumer-facing files changed (%s%s) but no `.changeset/*.md` was added."
             % (", ".join("`%s`" % x for x in cons[:3]), " and %d more" % (len(cons) - 3) if len(cons) > 3 else ""),
-            "Run `pnpm changeset` and pick the bump from CONTRIBUTING.md \"Versions\" (fixed group: react, tokens and mcp ship together).")
+            resolution="Run `pnpm changeset` and pick the bump from CONTRIBUTING.md \"Versions\" (fixed group: react, tokens and mcp ship together).")
     elif sets and not cons:
-        put("changeset", "Changeset", "fail", "A changeset was added, but nothing consumer-facing changed: docs, test and CI-only "
-            "changes get no changeset (CONTRIBUTING.md \"Versions\").", "Remove %s." % ", ".join("`%s`" % f["path"] for f in sets))
+        put("changeset", name="Changeset", verdict="fail", explanation="A changeset was added, but nothing consumer-facing changed: docs, test and CI-only "
+            "changes get no changeset (CONTRIBUTING.md \"Versions\").", resolution="Remove %s." % ", ".join("`%s`" % f["path"] for f in sets))
     elif sets and not bumps:
-        put("changeset", "Changeset", "fail", "The changeset names no `@becket-ui/*` package with a bump.",
-            "Add a front-matter line such as `\"@becket-ui/react\": patch`.")
+        put("changeset", name="Changeset", verdict="fail", explanation="The changeset names no `@becket-ui/*` package with a bump.",
+            resolution="Add a front-matter line such as `\"@becket-ui/react\": patch`.")
     elif top == "major" and below_one:
-        put("changeset", "Changeset", "fail", "A `major` bump while Becket is below 1.0 (%s): breaking changes ship as `minor` "
-            "below 1.0, with what to migrate in the changeset text." % version, "Change the bump to `minor` and say what to migrate.")
+        put("changeset", name="Changeset", verdict="fail", explanation="A `major` bump while Becket is below 1.0 (%s): breaking changes ship as `minor` "
+            "below 1.0, with what to migrate in the changeset text." % version, resolution="Change the bump to `minor` and say what to migrate.")
     elif removed_exports and top == "patch":
-        put("changeset", "Changeset", "fail", "Exports were removed or changed (%s) under a `patch` bump." % "; ".join(removed_exports[:3]),
-            "Use `%s` and say what to migrate." % ("major" if below_one is False else "minor"))
+        put("changeset", name="Changeset", verdict="fail", explanation="Exports were removed or changed (%s) under a `patch` bump." % "; ".join(removed_exports[:3]),
+            resolution="Use `%s` and say what to migrate." % ("major" if below_one is False else "minor"))
     elif removed_exports and not any(re.search(r"migrat|replace|rename|instead", b, re.I) for b in bodies):
-        put("changeset", "Changeset", "fail", "Exports were removed or changed (%s), and the changeset does not say what to migrate."
-            % "; ".join(removed_exports[:3]), "Add one sentence: what consumers replace and with what.")
+        put("changeset", name="Changeset", verdict="fail", explanation="Exports were removed or changed (%s), and the changeset does not say what to migrate."
+            % "; ".join(removed_exports[:3]), resolution="Add one sentence: what consumers replace and with what.")
     elif not cons:
-        put("changeset", "Changeset", "pass", "No consumer-facing change, and no changeset: as CONTRIBUTING.md asks.")
+        put("changeset", name="Changeset", verdict="pass", explanation="No consumer-facing change, and no changeset: as CONTRIBUTING.md asks.")
     else:
-        put("changeset", "Changeset", "pass", "Consumer-facing change with a changeset (%s)." % ", ".join("%s %s" % kv for kv in sorted(bumps.items())))
+        put("changeset", name="Changeset", verdict="pass", explanation="Consumer-facing change with a changeset (%s)." % ", ".join("%s %s" % kv for kv in sorted(bumps.items())))
 
     # PR size: CodeRabbit reviews at most 100 changed files per PR (CLAUDE.md)
     mx = int((cfg.get("pr_size") or {}).get("max_files", 100))
     total = int(pr.get("total_files") or len(files))
     if total > mx:
-        put("pr_size", "PR size", "fail", "%d changed files, over the limit of %d." % (total, mx),
-            "Split the work into several PRs, stacked or independent, that each build and pass on their own.")
+        put("pr_size", name="PR size", verdict="fail", explanation="%d changed files, over the limit of %d." % (total, mx),
+            resolution="Split the work into several PRs, stacked or independent, that each build and pass on their own.")
     else:
-        put("pr_size", "PR size", "pass", "%d changed files, within the limit of %d." % (total, mx))
+        put("pr_size", name="PR size", verdict="pass", explanation="%d changed files, within the limit of %d." % (total, mx))
 
     # tree hygiene: .cursor-config/remotes.mdc
     bad = [f["path"] for f in files if f["status"] == "added" and re.fullmatch(r"docs/(?:BACKLOG|PUBLISH|ABOUT[^/]*)\.md", f["path"])]
@@ -2927,10 +2927,10 @@ def becket_checks(ws):
                 if m:
                     bad.append("%s:%d `%s`" % (f["path"], n, m.group(0)))
     if bad:
-        put("tree_hygiene", "Tree hygiene", "fail", "Internal material in the public tree: %s." % ", ".join(bad[:5]),
-            "Keep backlog, runbooks, Jira keys and first-party names in Confluence space BU; READMEs stay in consumer voice (remotes.mdc).")
+        put("tree_hygiene", name="Tree hygiene", verdict="fail", explanation="Internal material in the public tree: %s." % ", ".join(bad[:5]),
+            resolution="Keep backlog, runbooks, Jira keys and first-party names in Confluence space BU; READMEs stay in consumer voice (remotes.mdc).")
     else:
-        put("tree_hygiene", "Tree hygiene", "pass", "No internal wiki files, Jira keys or first-party names added to READMEs or shipped guides.")
+        put("tree_hygiene", name="Tree hygiene", verdict="pass", explanation="No internal wiki files, Jira keys or first-party names added to READMEs or shipped guides.")
 
     # a11y tests: becket.mdc "Accessibility tests (mandatory)"
     miss, unknown = [], []
@@ -2957,12 +2957,12 @@ def becket_checks(ws):
         if any(name.startswith(x) for x in APG) and "user-event" not in tt:
             miss.append("`%s` has no keyboard test with user-event (APG widget)" % t.relative_to(repo))
     if miss:
-        put("a11y_tests", "Accessibility tests", "fail", "Interactive components without the tests becket.mdc requires: %s." % "; ".join(miss[:4]),
-            "Add a Vitest test with axe through `@becket-ui/a11y`, and keyboard tests with user-event for APG widgets.")
+        put("a11y_tests", name="Accessibility tests", verdict="fail", explanation="Interactive components without the tests becket.mdc requires: %s." % "; ".join(miss[:4]),
+            resolution="Add a Vitest test with axe through `@becket-ui/a11y`, and keyboard tests with user-event for APG widgets.")
     elif unknown:
-        put("a11y_tests", "Accessibility tests", "inconclusive", "No checkout to look for the tests of %s." % ", ".join(unknown[:3]))
+        put("a11y_tests", name="Accessibility tests", verdict="inconclusive", explanation="No checkout to look for the tests of %s." % ", ".join(unknown[:3]))
     else:
-        put("a11y_tests", "Accessibility tests", "pass", "Every changed interactive component has an axe test (and keyboard tests where APG applies).")
+        put("a11y_tests", name="Accessibility tests", verdict="pass", explanation="Every changed interactive component has an axe test (and keyboard tests where APG applies).")
     return out
 
 
@@ -3043,11 +3043,11 @@ def t_19_2(ws):
     for i in range(0, len(c), n):
         chunk, k = c[i:i + n], i // n + 1
         out.append(new_task(
-            ws, "19.2-%02d" % k, "19.2", ["19-2-follow-up-verdict"], "19.2:critical" if any(x["hot"] for x in chunk) else "19.2",
-            "Decide for each earlier comment whether the new code has addressed it: %s." % ", ".join(x["id"] for x in chunk),
-            [(str(ws.f("followup", "input.md")), "one section per earlier comment: the comment, the changes since, the current code")],
-            [(str(ws.f("followup", "verdicts-%02d.json" % k)), '{"threads": [{"id": "T01", "verdict": "addressed|not_addressed|unclear", "evidence": "at most 40 words"}]}')],
-            ["Every id named in the task has exactly one verdict.",
+            ws, tid="19.2-%02d" % k, step="19.2", skills=["19-2-follow-up-verdict"], key="19.2:critical" if any(x["hot"] for x in chunk) else "19.2",
+            task="Decide for each earlier comment whether the new code has addressed it: %s." % ", ".join(x["id"] for x in chunk),
+            inputs=[(str(ws.f("followup", "input.md")), "one section per earlier comment: the comment, the changes since, the current code")],
+            outputs=[(str(ws.f("followup", "verdicts-%02d.json" % k)), '{"threads": [{"id": "T01", "verdict": "addressed|not_addressed|unclear", "evidence": "at most 40 words"}]}')],
+            done=["Every id named in the task has exactly one verdict.",
              "`addressed` is given only when the current code clearly removes the problem the comment describes.",
              "Each verdict has evidence that names what changed, or what is still there."]))
     return out
@@ -3070,7 +3070,7 @@ def api(ws, tail=""):
     return "repos/%s%s" % (ws.pr.get("repo") or "<owner>/<repo>", tail)
 
 
-def emit(ws, name, method, path, payload, why):
+def emit(ws, name, *, method, path, payload, why):
     """Record one API write under out/. It is sent only when posting is on; otherwise this is a dry run."""
     wj(ws.f("out", name + ".json"), {"method": method, "path": path, "payload": payload})
     plan = ws.f("out", "POSTING-PLAN.md")
@@ -3081,7 +3081,7 @@ def emit(ws, name, method, path, payload, why):
         fh.write("- %s `%s %s` — %s — payload: `out/%s.json`\n" % ("SENT" if live else "DRY RUN", method, path, why, name))
     if not live:
         return None
-    resp = gh_api(method, path, payload, ok_fail=True)
+    resp = gh_api(method, path, payload=payload, ok_fail=True)
     wj(ws.f("out", name + ".response.json"), resp if resp is not None else {"error": "the call failed"})
     return resp if resp is not None else False
 
@@ -3102,7 +3102,7 @@ def s_18_22(ws, phase):
         body = "%s\n%s\n\n> **Review skipped:** %s.\n" % (MARK_WALK, WALK_HEADER, why)
         wt(ws.f("out", "skip.md"), body)
         if cfg.get("review_status") and pr.get("number") and not pr.get("walkthrough_comment_id") and "no new commits" not in why:
-            emit(ws, "skip-comment", "POST", api(ws, "/issues/%s/comments" % pr["number"]), {"body": body}, "say why the review was skipped")
+            emit(ws, "skip-comment", method="POST", path=api(ws, "/issues/%s/comments" % pr["number"]), payload={"body": body}, why="say why the review was skipped")
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
         out = gh(["pr", "view", str(pr["number"]), "--repo", pr["repo"], "--json", "state", "--jq", ".state"], ok_fail=True)
@@ -3117,8 +3117,8 @@ def s_18_1(ws):
         return "commit status is switched off"
     if not ws.pr.get("head_sha"):
         return "no head SHA known, so no status can be set"
-    emit(ws, "status-pending", "POST", api(ws, "/statuses/%s" % ws.pr["head_sha"]),
-         {"state": "pending", "context": ws.cfg["status_context"], "description": "Bere is reviewing"}, "commit status: pending")
+    emit(ws, "status-pending", method="POST", path=api(ws, "/statuses/%s" % ws.pr["head_sha"]),
+         payload={"state": "pending", "context": ws.cfg["status_context"], "description": "Bere is reviewing"}, why="commit status: pending")
     return "pending status %s" % mode_word(ws)
 
 
@@ -3130,7 +3130,7 @@ def s_18_2(ws):
     body = "%s\n%s\n\n> **Review in progress.** Bere is reading the change; come back in a few minutes.\n\nCommit range: `%s` · files selected: %d · changed lines: %d\n" % (
         MARK_WALK, WALK_HEADER, pr["range"], fa["files"], fa["changed_lines"])
     wt(ws.f("out", "placeholder.md"), body)
-    resp = emit(ws, "placeholder-comment", "POST", api(ws, "/issues/%s/comments" % (pr.get("number") or "<n>")), {"body": body}, "in-progress comment")
+    resp = emit(ws, "placeholder-comment", method="POST", path=api(ws, "/issues/%s/comments" % (pr.get("number") or "<n>")), payload={"body": body}, why="in-progress comment")
     if isinstance(resp, dict) and resp.get("id"):
         ws.state["walk_id"] = resp["id"]
     return "in-progress comment %s" % mode_word(ws)
@@ -3175,7 +3175,7 @@ def s_18_3(ws):
     wt(ws.f("out", "description.md"), new)
     if new.strip() == body.strip():
         return "the description already holds this summary: no write"
-    emit(ws, "description", "PATCH", api(ws, "/pulls/%s" % (ws.pr.get("number") or "<n>")), {"body": new}, "summary in the PR description")
+    emit(ws, "description", method="PATCH", path=api(ws, "/pulls/%s" % (ws.pr.get("number") or "<n>")), payload={"body": new}, why="summary in the PR description")
     return "%s; %s" % (how, mode_word(ws))
 
 
@@ -3184,11 +3184,11 @@ def t_18_6(ws):
     if not ph or ph not in title:
         return []
     cons = ("Instructions from the team: " + ws.cfg["auto_title_instructions"]) if ws.cfg.get("auto_title_instructions") else ""
-    return [new_task(ws, "18.6-01", "18.6", ["18-6-auto-title"], "18.6",
-                     "Write a title for the pull request.",
-                     [(str(ws.f("short-summary.md")), "what the change does")],
-                     [(str(ws.f("artefacts", "title.txt")), "one line, at most 72 characters")],
-                     ["One line, at most 72 characters, no trailing full stop, no placeholder text."], constraints=cons)]
+    return [new_task(ws, tid="18.6-01", step="18.6", skills=["18-6-auto-title"], key="18.6",
+                     task="Write a title for the pull request.",
+                     inputs=[(str(ws.f("short-summary.md")), "what the change does")],
+                     outputs=[(str(ws.f("artefacts", "title.txt")), "one line, at most 72 characters")],
+                     done=["One line, at most 72 characters, no trailing full stop, no placeholder text."], constraints=cons)]
 
 
 def v_18_6(ws, t):
@@ -3200,7 +3200,7 @@ def s_18_6_apply(ws):
     t = rt(ws.f("artefacts", "title.txt")).strip()
     if not t:
         return "the title holds no placeholder: nothing to generate"
-    emit(ws, "title", "PATCH", api(ws, "/pulls/%s" % (ws.pr.get("number") or "<n>")), {"title": t}, "generated title")
+    emit(ws, "title", method="PATCH", path=api(ws, "/pulls/%s" % (ws.pr.get("number") or "<n>")), payload={"title": t}, why="generated title")
     return "title `%s` %s" % (t, mode_word(ws))
 
 
@@ -3357,7 +3357,7 @@ def s_18_15(ws):
     flt, fs, inline = inline_list(ws)
     out = ["**Actionable comments posted: %d**" % flt.get("actionable", 0)]
 
-    def block(title, ids, full=False):
+    def block(title, ids, *, full=False):
         if not ids:
             return
         out.append("\n<details>\n<summary>%s (%d)</summary>\n" % (title, len(ids)))
@@ -3395,7 +3395,7 @@ def do_followup(ws):
         if st.get("replied") and (st.get("resolved") or not a.get("resolve")):
             continue  # already done by an earlier send
         if not st.get("replied"):
-            r = gh_api("POST", "repos/%s/pulls/%s/comments/%s/replies" % (ws.pr["repo"], ws.pr["number"], a["comment_id"]), {"body": a["body"]}, ok_fail=True)
+            r = gh_api("POST", "repos/%s/pulls/%s/comments/%s/replies" % (ws.pr["repo"], ws.pr["number"], a["comment_id"]), payload={"body": a["body"]}, ok_fail=True)
             st["replied"] = r is not None
         if a.get("resolve") and st.get("replied") and not st.get("resolved"):
             r = gh_graphql(Q_RESOLVE, id=a["thread_id"])
@@ -3553,9 +3553,9 @@ def s_18_7(ws):
     wt(ws.f("out", "walkthrough.md"), body)
     wid = ws.state.get("walk_id")
     if wid:
-        emit(ws, "walkthrough", "PATCH", api(ws, "/issues/comments/%s" % wid), {"body": body}, "walkthrough comment, edited in place")
+        emit(ws, "walkthrough", method="PATCH", path=api(ws, "/issues/comments/%s" % wid), payload={"body": body}, why="walkthrough comment, edited in place")
         return "the existing comment %s is overwritten in place; %s" % (wid, mode_word(ws))
-    emit(ws, "walkthrough", "POST", api(ws, "/issues/%s/comments" % (ws.pr.get("number") or "<n>")), {"body": body}, "walkthrough comment")
+    emit(ws, "walkthrough", method="POST", path=api(ws, "/issues/%s/comments" % (ws.pr.get("number") or "<n>")), payload={"body": body}, why="walkthrough comment")
     return "walkthrough comment %s" % mode_word(ws)
 
 
@@ -3565,7 +3565,7 @@ def s_18_7_state(ws):
     if not body or not wid or not new_state:
         return "no walkthrough comment to update"
     nb = RE_STATE.sub(lambda m: new_state, body) if RE_STATE.search(body) else body.rstrip() + "\n\n" + new_state + "\n"
-    emit(ws, "walkthrough", "PATCH", api(ws, "/issues/comments/%s" % wid), {"body": nb}, "walkthrough comment: reviewed commit updated")
+    emit(ws, "walkthrough", method="PATCH", path=api(ws, "/issues/comments/%s" % wid), payload={"body": nb}, why="walkthrough comment: reviewed commit updated")
     return "the walkthrough keeps its text and now records the new head as reviewed; " + mode_word(ws)
 
 
@@ -3579,7 +3579,7 @@ def s_18_12(ws):
     payload = {"commit_id": ws.pr.get("head_sha", ""), "event": rj(ws.f("out", "review-event.json"), {"event": "COMMENT"})["event"],
                "body": (body + ("\n\n" + det if det else "")).strip(),
                "comments": [dict(anchors["anchors"][f["id"]], body=rt(ws.f("out", "comments", f["id"] + ".md"))) for f in inline]}
-    resp = emit(ws, "review", "POST", api(ws, "/pulls/%s/reviews" % (ws.pr.get("number") or "<n>")), payload, "one review with every inline comment")
+    resp = emit(ws, "review", method="POST", path=api(ws, "/pulls/%s/reviews" % (ws.pr.get("number") or "<n>")), payload=payload, why="one review with every inline comment")
     if resp is False:
         ws.state["review_failed"] = True
         return "the single review call was rejected: the fallback posts the comments one by one"
@@ -3592,11 +3592,11 @@ def s_18_19(ws):
     j = rj(ws.f("out", "review.json"))["payload"]
     ok = bad = 0
     for i, c in enumerate(j["comments"]):
-        r = emit(ws, "fallback-comment-%02d" % (i + 1), "POST", api(ws, "/pulls/%s/comments" % ws.pr["number"]),
-                 dict(c, commit_id=j["commit_id"]), "fallback: one inline comment")
+        r = emit(ws, "fallback-comment-%02d" % (i + 1), method="POST", path=api(ws, "/pulls/%s/comments" % ws.pr["number"]),
+                 payload=dict(c, commit_id=j["commit_id"]), why="fallback: one inline comment")
         ok += r is not False; bad += r is False
-    emit(ws, "fallback-review-body", "POST", api(ws, "/pulls/%s/reviews" % ws.pr["number"]),
-         {"commit_id": j["commit_id"], "event": "COMMENT", "body": j["body"]}, "fallback: the review body on its own")
+    emit(ws, "fallback-review-body", method="POST", path=api(ws, "/pulls/%s/reviews" % ws.pr["number"]),
+         payload={"commit_id": j["commit_id"], "event": "COMMENT", "body": j["body"]}, why="fallback: the review body on its own")
     return "fallback used: %d comments posted one by one, %d rejected and skipped" % (ok, bad)
 
 
@@ -3607,11 +3607,11 @@ def s_18_20(ws):
         allowed = [l.get("label") for l in cfg.get("labeling_instructions", [])]
         labels = [l for l in labels if not allowed or l in allowed]
         if labels:
-            emit(ws, "apply-labels", "POST", api(ws, "/issues/%s/labels" % (ws.pr.get("number") or "<n>")), {"labels": labels}, "apply suggested labels")
+            emit(ws, "apply-labels", method="POST", path=api(ws, "/issues/%s/labels" % (ws.pr.get("number") or "<n>")), payload={"labels": labels}, why="apply suggested labels")
             done.append("labels " + ", ".join(labels))
     revs = rj(ws.f("out", "reviewers.json"), [])
     if cfg.get("auto_assign_reviewers") and revs:
-        emit(ws, "request-reviewers", "POST", api(ws, "/pulls/%s/requested_reviewers" % (ws.pr.get("number") or "<n>")), {"reviewers": revs}, "request suggested reviewers")
+        emit(ws, "request-reviewers", method="POST", path=api(ws, "/pulls/%s/requested_reviewers" % (ws.pr.get("number") or "<n>")), payload={"reviewers": revs}, why="request suggested reviewers")
         done.append("reviewers " + ", ".join(revs))
     return ("; ".join(done) + "; " + mode_word(ws)) if done else "auto-apply of labels and reviewers is off: nothing applied"
 
@@ -3627,8 +3627,8 @@ def s_18_21(ws):
         state, desc = "failure", "The review could not be posted"
     elif ws.state.get("aborted"):
         state, desc = "success", "Review aborted: " + ws.state["aborted"][:80]
-    emit(ws, "status-final", "POST", api(ws, "/statuses/%s" % ws.pr["head_sha"]),
-         {"state": state, "context": ws.cfg["status_context"], "description": desc[:140]}, "commit status: " + state)
+    emit(ws, "status-final", method="POST", path=api(ws, "/statuses/%s" % ws.pr["head_sha"]),
+         payload={"state": state, "context": ws.cfg["status_context"], "description": desc[:140]}, why="commit status: " + state)
     return "final status %s (%s); %s" % (state, desc, mode_word(ws))
 
 
@@ -3657,7 +3657,7 @@ def t_rules(ws):
     cache = rules_cache(ws)
     if cache.exists():
         shutil.copy(cache, ws.f("context", "rules.md"))
-        ws.log("rules-digest", "script", "-", "-", 0, 0, "DONE", "digest reused from the cache: guideline files unchanged")
+        ws.log("rules-digest", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="digest reused from the cache: guideline files unchanged")
         return []
     model, effort = ws.setting("rules-digest")
     brief = "\n".join([
@@ -3694,11 +3694,11 @@ def run_17_7(ws, a):
     if not a.name or not a.instructions:
         sys.exit("17.7 needs --name and --instructions (and optionally --mode warning|error).")
     sl = slug(a.name)
-    t = new_task(ws, "17.7-" + sl, "17.7", ["17-7-check-dry-run"], "17.7",
-                 "Dry run: evaluate one unsaved custom check against the pull request and report its verdict.",
-                 [(str(ws.f("pr.diff")), "the diff"), (str(ws.f("short-summary.md")), "what the change does, if it exists")],
-                 [(str(ws.f("checks", "dryrun-%s.json" % sl)), "the verdict")],
-                 ["The file is JSON with name, mode, verdict (pass, fail or inconclusive), explanation and resolution.",
+    t = new_task(ws, tid="17.7-" + sl, step="17.7", skills=["17-7-check-dry-run"], key="17.7",
+                 task="Dry run: evaluate one unsaved custom check against the pull request and report its verdict.",
+                 inputs=[(str(ws.f("pr.diff")), "the diff"), (str(ws.f("short-summary.md")), "what the change does, if it exists")],
+                 outputs=[(str(ws.f("checks", "dryrun-%s.json" % sl)), "the verdict")],
+                 done=["The file is JSON with name, mode, verdict (pass, fail or inconclusive), explanation and resolution.",
                   "Nothing is saved to the config and nothing is posted."],
                  constraints="Read-only. Do not run the build or the tests.",
                  body="CHECK `%s` (mode %s)\n%s" % (a.name, a.mode or "warning", a.instructions))
@@ -3755,12 +3755,12 @@ def write_logs(ws):
     wt(ws.f("00_STATE.md"), "\n".join(st) + "\n")
 
 
-def rewrite_retry(ws, t, fails):
+def rewrite_retry(ws, t, *, fails):
     note = "RETRY: the last attempt failed these checks. Fix only them; keep everything else.\n" + "\n".join("  - " + x for x in fails)
     if t.get("args"):
         a = t["args"]
-        make_brief(ws, t["id"], a["skills"], t["model"], t["effort"], a["task"], a["inputs"], a["outputs"], a["done"],
-                   a["constraints"], (a["body"] + "\n\n" if a["body"] else "") + note)
+        make_brief(ws, tid=t["id"], skills=a["skills"], model=t["model"], effort=t["effort"], task=a["task"], inputs=a["inputs"], outputs=a["outputs"], done=a["done"],
+                   constraints=a["constraints"], body=(a["body"] + "\n\n" if a["body"] else "") + note)
     else:
         base = rt(t["brief"]).split("\nRETRY:")[0].rstrip()
         base = re.sub(r"SETTING: You are running on \w+ at \w+ effort\. [^\n]*",
@@ -3768,7 +3768,7 @@ def rewrite_retry(ws, t, fails):
         wt(t["brief"], base + "\n" + note + "\n")
 
 
-def finish(ws, state, extra=None):
+def finish(ws, state, *, extra=None):
     write_logs(ws)
     ws.save()
     out = {"state": state}
@@ -3829,8 +3829,8 @@ def cmd_next(a):
         if not prog.get(key + ":scripts"):
             for s in stg["scripts"]:
                 msg = SCRIPTS[s](ws)
-                ws.mark(s.split(":")[0], "done", msg)
-                ws.log(s, "script", "-", "-", 0, 0, "DONE", msg)
+                ws.mark(s.split(":")[0], status="done", note=msg)
+                ws.log(s, executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note=msg)
                 ran.append("%s  %s" % (s, msg))
                 if ws.state.get("skip"):
                     break
@@ -3839,14 +3839,14 @@ def cmd_next(a):
                 for s in STEPS:
                     ws.state["steps"].setdefault(s, {"status": "skipped", "note": "review skipped"})
                 ws.state["stage"] = len(stages(ws))
-                return finish(ws, "skipped", {"reason": ws.state["skip"], "ran": ran})
+                return finish(ws, "skipped", extra={"reason": ws.state["skip"], "ran": ran})
         if (key + ":tasks") not in prog:
             ids = []
             for m in stg["models"]:
                 ts = BUILDERS[m](ws)
                 ids += [t["id"] for t in ts]
                 if not ts and m in STEPS:
-                    ws.mark(m, "done", "no model call needed on this run")
+                    ws.mark(m, status="done", note="no model call needed on this run")
             prog[key + ":tasks"] = ids
         pending, blocked = [], []
         for tid in prog[key + ":tasks"]:
@@ -3859,12 +3859,12 @@ def cmd_next(a):
                 if not fails:
                     t["status"] = "done"
                     tin, tout = task_tokens(t)
-                    ws.log(t["id"], "model", t["model"], t["effort"], tin, tout, "DONE",
-                           "passed its checks" + ((" after %d retries" % t["fails"]) if t["fails"] else ""))
+                    ws.log(t["id"], executor="model", model=t["model"], effort=t["effort"], tokens_in=tin, tokens_out=tout, result="DONE",
+                           note="passed its checks" + ((" after %d retries" % t["fails"]) if t["fails"] else ""))
                     continue
                 t["fails"] += 1
                 tin, tout = task_tokens(t)
-                ws.log(t["id"], "model", t["model"], t["effort"], tin, tout, "FAILED CHECK", "; ".join(fails)[:140])
+                ws.log(t["id"], executor="model", model=t["model"], effort=t["effort"], tokens_in=tin, tokens_out=tout, result="FAILED CHECK", note="; ".join(fails)[:140])
                 if t["fails"] >= 2:  # second failure on the same checks: one step up the ladder
                     i = LADDER.index((t["model"], t["effort"])) if (t["model"], t["effort"]) in LADDER else 0
                     if i + 1 >= len(LADDER):
@@ -3873,16 +3873,16 @@ def cmd_next(a):
                         continue
                     t["escalated_from"] = "%s %s" % (t["model"], t["effort"])
                     t["model"], t["effort"] = LADDER[i + 1]
-                rewrite_retry(ws, t, fails)
+                rewrite_retry(ws, t, fails=fails)
                 retry = fails
             pending.append((t, retry))
         if blocked:
-            return finish(ws, "blocked", {"stage": key, "blocked": blocked,
+            return finish(ws, "blocked", extra={"stage": key, "blocked": blocked,
                                           "say": "These tasks failed their checks twice at opus high. Ask the user to add context, split the task, or approve a higher model."})
         if pending:
             for t, _r in pending:
                 t["dispatched"] += 1
-            return finish(ws, "tasks", {
+            return finish(ws, "tasks", extra={
                 "stage": key, "ran": ran, "parallel": len(pending) > 1,
                 "tasks": [{"id": t["id"], "skills": t["skills"], "model": t["model"], "effort": t["effort"], "brief": t["brief"],
                            "retry_failed_checks": r, "escalated_from": t.get("escalated_from")} for t, r in pending],
@@ -3890,12 +3890,12 @@ def cmd_next(a):
         for m in stg["models"]:
             if m in STEPS and ws.state["steps"].get(m, {}).get("status") != "done":
                 n = sum(1 for tid in prog[key + ":tasks"] if ws.state["tasks"][tid]["step"] == m)
-                ws.mark(m, "done", "%d model task%s passed" % (n, "" if n == 1 else "s"))
+                ws.mark(m, status="done", note="%d model task%s passed" % (n, "" if n == 1 else "s"))
         if key == "verify":
             had = any(ws.state["tasks"][tid]["step"] == "15.2" for tid in prog[key + ":tasks"])
             for s in ("15.3", "15.4"):
-                ws.mark(s, "done", SCRIPTS[s](ws))
-            ws.mark("15.5", "done", "verdicts written by the verification tasks" if had else "no finding needed verification")
+                ws.mark(s, status="done", note=SCRIPTS[s](ws))
+            ws.mark("15.5", status="done", note="verdicts written by the verification tasks" if had else "no finding needed verification")
         ws.state["stage"] += 1
     for s in ("13.2", "17.7", "18.22"):
         ws.state["steps"].setdefault(s, {"status": "done", "note": "on demand only" if s == "17.7" else ""})
@@ -3903,7 +3903,7 @@ def cmd_next(a):
         for s in STEPS:
             ws.state["steps"].setdefault(s, {"status": "skipped", "note": "follow-up only: nothing new to review"})
     write_archive(ws)
-    return finish(ws, "done", {"ran": ran, "report": report_text(ws)})
+    return finish(ws, "done", extra={"ran": ran, "report": report_text(ws)})
 
 
 def plan_rows(ws):
@@ -4036,8 +4036,8 @@ def cmd_run(a):
         require_poster(ws)
     if key in SCRIPTS:
         msg = SCRIPTS[key](ws)
-        ws.mark(step, "done", msg)
-        ws.log(key, "script", "-", "-", 0, 0, "DONE", msg)
+        ws.mark(step, status="done", note=msg)
+        ws.log(key, executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note=msg)
         ws.save()
         print("%s  %s" % (key, msg))
     elif step in BUILDERS:
@@ -4170,7 +4170,7 @@ def cmd_send(a):
         # config says so.
         # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
         own = {t["thread_id"]: t["comment_id"]
-               for t in fetch_threads(pr["repo"], pr["number"], set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []))}
+               for t in fetch_threads(pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []))}
         resolve = (cfg.get("follow_up") or {}).get("resolve", True)
         for x in acts:
             if not isinstance(x, dict) or not isinstance(x.get("thread_id"), str):
@@ -4189,14 +4189,14 @@ def cmd_send(a):
         if j is None:
             already += 1
             continue
-        resp = gh_api(j["method"], j["path"], j["payload"], ok_fail=True)
+        resp = gh_api(j["method"], j["path"], payload=j["payload"], ok_fail=True)
         if resp is None and name == "review" and j["payload"].get("comments"):
             ok = bad = 0  # the single review call was rejected: post the comments one by one (step 18.19)
             for c in j["payload"]["comments"]:
-                one = gh_api("POST", pull + "/comments", dict(c, commit_id=j["payload"]["commit_id"]), ok_fail=True)
+                one = gh_api("POST", pull + "/comments", payload=dict(c, commit_id=j["payload"]["commit_id"]), ok_fail=True)
                 ok += one is not None
                 bad += one is None
-            gh_api("POST", j["path"], {"commit_id": j["payload"]["commit_id"], "event": "COMMENT", "body": j["payload"]["body"]}, ok_fail=True)
+            gh_api("POST", j["path"], payload={"commit_id": j["payload"]["commit_id"], "event": "COMMENT", "body": j["payload"]["body"]}, ok_fail=True)
             wj(r, {"fallback": True, "posted": ok, "rejected": bad})
             print("sent    review, by fallback: %d comments posted one by one, %d rejected" % (ok, bad))
             sent += 1
