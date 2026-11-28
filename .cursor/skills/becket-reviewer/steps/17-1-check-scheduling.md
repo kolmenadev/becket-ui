@@ -14,7 +14,7 @@ Run the checks the team switched on, every time the pull request opens or update
 
 ## 2. What the script does
 
-1. List the built-in checks whose `mode` is not `off`: `title`, `description`, `docstrings`, `issue_assessment`.
+1. List the built-in checks whose `mode` is not `off`: `title`, `description`, `issue_assessment`.
 2. List the custom checks whose `mode` is `warning` or `error`.
 3. With nothing switched on, pass 17 costs no model tokens on this run.
 4. Checks also run on demand: start a review, or dry-run one check with step 17.7.

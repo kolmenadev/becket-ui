@@ -50,8 +50,8 @@ Contents
 | `auto_review` | see below (skips `wip`, `[skip bere]`, Dependabot, Renovate) | Skip rules (title keywords match whole words): `drafts`, `ignore_title_keywords`, `labels`, `base_branches`, `ignore_usernames`, and `auto_incremental_review`. |
 | `becket_checks` | see below | Becket's shipping checks (step 20.3): `branch_name`, `changeset`, `pr_size` (with `max_files`), `tree_hygiene` (with `forbidden_terms`), `a11y_tests`, each with a `mode` (`off`, `warning`, `error`). |
 | `guides_check` | see below | The becket-guides checker (step 20.1): `enabled`, `inline` (levels posted inline), `timeout_s`, `script`. |
-| `pre_merge_checks` | see below | Built-in checks `title`, `description`, `docstrings`, `issue_assessment`, each with a `mode` (`off`, `warning`, `error`), and `custom_checks`. |
-| `finishing_touches` | see below | Action checkboxes in the walkthrough: `docstrings`, `unit_tests`. |
+| `pre_merge_checks` | see below | Built-in checks `title`, `description`, `issue_assessment`, each with a `mode` (`off`, `warning`, `error`), and `custom_checks`. A `docstrings` key is ignored: CODING-STYLE forbids docstrings, so Bere has no docstring-coverage check. |
+| `finishing_touches` | see below | Action checkboxes in the walkthrough: `unit_tests`. A `docstrings` key is ignored, for the same reason. |
 | `guideline_files` | `[]` | Extra files whose text goes into every review prompt. The Becket guides go in by file group without this (`becket.md` §1). |
 | `learnings_file` | `".cursor/skills/becket-reviewer/learnings.md"` | Path of the learnings file in the repository. |
 | `risk_paths` | Becket's, `becket.md` §3 | Globs of files that are always reviewed at the risk setting. `{a,b}` alternatives work. |
@@ -89,9 +89,6 @@ Longer defaults:
  "description": {
   "mode": "off"
  },
- "docstrings": {
-  "mode": "off"
- },
  "issue_assessment": {
   "mode": "off"
  },
@@ -103,9 +100,6 @@ Longer defaults:
 
 ```json
 {
- "docstrings": {
-  "enabled": false
- },
  "unit_tests": {
   "enabled": false
  }

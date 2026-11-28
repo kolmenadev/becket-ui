@@ -6,19 +6,18 @@
 | Runs as | A script first. A model task only when the script cannot finish the step. |
 | Stage | review |
 | Reads | `pr.json` (title and body), `short-summary.md`, `changesets.md`, `context/issues.json`, `hunks.json` |
-| Writes | `checks/title.json`, `checks/description.json`, `checks/docstrings.json`, `checks/issue_assessment.json`, `artefacts/issue-assessment.md` |
+| Writes | `checks/title.json`, `checks/description.json`, `checks/issue_assessment.json`, `artefacts/issue-assessment.md` |
 
 ## 1. Mission
 
-Check the pull request as a whole against four standing rules, each with its own verdict.
+Check the pull request as a whole against three standing rules, each with its own verdict.
 
 ## 2. What happens
 
-1. Docstring coverage is decided by the script: it finds new functions and classes in the added lines that have no docstring. No model runs.
-2. Title: does it say what the change does? Fail it when it misses a change the summary shows, or misleads.
-3. Description: does it explain what changed and why? Fail it when it is empty or does not cover the change.
-4. Linked issue: list each objective of the issue and say whether the change addresses it, with one line of explanation. Write the table to `artefacts/issue-assessment.md`. Fail only when an objective is clearly not addressed. With no linked issue the script writes `inconclusive`.
-5. Write one JSON file per check, in the format below. A fail names what is missing in one or two sentences and gives a resolution.
+1. Title: does it say what the change does? Fail it when it misses a change the summary shows, or misleads.
+2. Description: does it explain what changed and why? Fail it when it is empty or does not cover the change.
+3. Linked issue: list each objective of the issue and say whether the change addresses it, with one line of explanation. Write the table to `artefacts/issue-assessment.md`. Fail only when an objective is clearly not addressed. With no linked issue the script writes `inconclusive`.
+4. Write one JSON file per check, in the format below. A fail names what is missing in one or two sentences and gives a resolution.
 
 ## 3. How to run it
 
@@ -65,7 +64,6 @@ The step runs on the cheapest setting that fully meets its done-checks. These ar
 
 | Task | Model | Effort | Raise when |
 |---|---|---|---|
-| Docstring coverage | none (script) | — | — |
 | Title and description | `haiku` | `low` | — |
 | Linked issue assessment | `sonnet` | `low` (`medium` on a deep review) | an objective is missed after one fix → `sonnet` `medium` |
 

@@ -86,7 +86,7 @@ DEFAULTS = {
     "auto_review": {"drafts": False, "ignore_title_keywords": ["wip", "[skip bere]"], "labels": [], "base_branches": [],
                     "ignore_usernames": ["dependabot[bot]", "renovate[bot]"], "auto_incremental_review": True},
     "pre_merge_checks": {"title": {"mode": "off"}, "description": {"mode": "off"},
-                         "docstrings": {"mode": "off"}, "issue_assessment": {"mode": "off"},
+                         "issue_assessment": {"mode": "off"},
                          "custom_checks": []},
     # Becket's shipping rules, decided by a script (step 20.3). Modes: off, warning, error.
     "becket_checks": {
@@ -100,7 +100,7 @@ DEFAULTS = {
     # become inline comments; every level is counted in the walkthrough. CI annotates all of them anyway.
     "guides_check": {"enabled": True, "inline": ["must"], "timeout_s": 120,
                      "script": ".cursor/skills/becket-guides/scripts/style-check.mjs"},
-    "finishing_touches": {"docstrings": {"enabled": False}, "unit_tests": {"enabled": False}},
+    "finishing_touches": {"unit_tests": {"enabled": False}},
     # The guides reach the review prompts by file group (see GUIDE_GROUPS), not as one blob. These extra
     # files, if any, are appended to every prompt (or condensed once when they are long).
     "guideline_files": [],
@@ -2457,7 +2457,7 @@ def slug(s):
 
 def s_17_1(ws):
     pm = ws.cfg.get("pre_merge_checks", {})
-    builtin = [k for k in ("title", "description", "docstrings", "issue_assessment") if (pm.get(k) or {}).get("mode", "off") != "off"]
+    builtin = [k for k in ("title", "description", "issue_assessment") if (pm.get(k) or {}).get("mode", "off") != "off"]
     custom = [c for c in pm.get("custom_checks", []) if c.get("mode", "warning") != "off"]
     write_json(ws.f("checks-plan.json"), {"builtin": builtin, "custom": [c.get("name") for c in custom]})
     if not builtin and not custom:
@@ -2479,47 +2479,10 @@ def s_17_3(ws):
     return "%d custom checks loaded, %d refused as invalid" % (len(good), len(bad))
 
 
-RE_DEF = re.compile(r"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\s+(\w+)|class\s+(\w+)|def\s+(\w+))")
-
-
-def docstring_check(ws):
-    hunks, missing = ws.hunks(), []
-    for f in active(ws):
-        if f["kind"] != "code":
-            continue
-        py = f["path"].endswith(".py")
-        for h in hunks[f["fid"]]:
-            L = h["new"]
-            for i, (n, k, t) in enumerate(L):
-                m = RE_DEF.match(t) if k == "+" else None
-                if not m:
-                    continue
-                name = next(x for x in m.groups() if x)
-                if name.startswith("_"):
-                    continue
-                if py:
-                    nxt = next((x[2].strip() for x in L[i + 1:i + 4] if x[2].strip()), "")
-                    has = nxt.startswith(('"""', "'''"))
-                else:
-                    prev = next((x[2].strip() for x in reversed(L[max(0, i - 3):i]) if x[2].strip()), "")
-                    has = prev.endswith("*/") or prev.startswith(("///", "/**", "*"))
-                if not has:
-                    missing.append("%s:%d `%s`" % (f["path"], n, name))
-    return missing
-
-
 def t_17_2(ws):
     plan, pm = read_json(ws.f("checks-plan.json"), {"builtin": []}), ws.cfg.get("pre_merge_checks", {})
     out, cd = [], ws.f("checks")
     cd.mkdir(exist_ok=True)
-    if "docstrings" in plan["builtin"]:  # decided by a script: no model call
-        miss = docstring_check(ws)
-        write_json(cd / "docstrings.json", {"name": "Docstring coverage", "mode": pm["docstrings"]["mode"],
-                                    "verdict": "fail" if miss else "pass",
-                                    "explanation": ("New functions or classes without a docstring: " + ", ".join(miss[:8])) if miss
-                                    else "Every new function and class in the diff has a docstring.",
-                                    "resolution": "Add a docstring to each." if miss else ""})
-        ws.log("17.2", executor="script", model="-", effort="-", tokens_in=0, tokens_out=0, result="DONE", note="docstrings check by rule")
     basic = [k for k in ("title", "description") if k in plan["builtin"]]
     if basic:
         out.append(new_task(
@@ -2579,8 +2542,7 @@ def t_17_4(ws):
 
 def s_17_5(ws):
     plan, pm = read_json(ws.f("checks-plan.json"), {"builtin": [], "custom": []}), ws.cfg.get("pre_merge_checks", {})
-    names = {"title": "PR title", "description": "PR description", "docstrings": "Docstring coverage",
-             "issue_assessment": "Linked issue alignment"}
+    names = {"title": "PR title", "description": "PR description", "issue_assessment": "Linked issue alignment"}
     res = []
     for k in plan["builtin"]:
         j = read_json(ws.f("checks", k + ".json"), {})
@@ -3243,8 +3205,6 @@ def s_18_9(ws):
 
 def s_18_10(ws):
     ft, lines = ws.cfg.get("finishing_touches", {}), []
-    if (ft.get("docstrings") or {}).get("enabled"):
-        lines.append("- [ ] <!-- bere:action:docstrings --> Generate docstrings for this pull request")
     if (ft.get("unit_tests") or {}).get("enabled"):
         lines.append("- [ ] <!-- bere:action:unit_tests --> Generate unit tests for this pull request")
     write_text(ws.f("out", "walkthrough-actions.md"), ("## Finishing touches\n\nTick a box, then run the review again.\n\n" + "\n".join(lines) + "\n") if lines else "")
@@ -3870,7 +3830,7 @@ def plan_rows(ws):
     capR = max(2000, b["review_batch_tokens"] - b["reserve_tokens"] - b["margin_tokens"] - 2500)
     calls = lambda toks, cap: 0 if not toks else max(1, -(-sum(toks) // cap))
     pm = cfg.get("pre_merge_checks", {})
-    builtin = [k for k in ("title", "description", "docstrings", "issue_assessment") if (pm.get(k) or {}).get("mode", "off") != "off"]
+    builtin = [k for k in ("title", "description", "issue_assessment") if (pm.get(k) or {}).get("mode", "off") != "off"]
     custom = [c for c in pm.get("custom_checks", []) if c.get("mode", "warning") != "off"]
     ms = lambda key: "%s · %s" % ws.setting(key)
     model = {}
@@ -3898,7 +3858,7 @@ def plan_rows(ws):
         b2.append("1 × " + ms("17.2"))
     if "issue_assessment" in builtin:
         b2.append("1 × " + ms("17.2:issue"))
-    model["17.2"] = ("%d call%s" % (len(b2), "" if len(b2) == 1 else "s"), "; ".join(b2) or "script", "docstrings are checked by a script") if builtin else ("no call", "-", "no built-in check is on")
+    model["17.2"] = ("%d call%s" % (len(b2), "" if len(b2) == 1 else "s"), "; ".join(b2) or "script", "") if builtin else ("no call", "-", "no built-in check is on")
     n174 = -(-len(custom) // 4)
     model["17.4"] = ("%d call%s" % (n174, "" if n174 == 1 else "s"), ms("17.4:error" if any(c.get("mode") == "error" for c in custom) else "17.4"), "up to four checks per call") if custom else ("no call", "-", "no custom check is on")
     model["17.7"] = ("on demand", ms("17.7"), "not part of a normal run")

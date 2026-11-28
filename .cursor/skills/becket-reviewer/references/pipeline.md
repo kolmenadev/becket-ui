@@ -62,7 +62,7 @@ A step shown with a phase runs twice: 13.2 before and after the summaries, 18.22
 | 16.6 Fix formatting | `becket-reviewer-16-6-fix-formatting` | script | post | `findings.json` | `findings.json` (fix block and agent prompt per finding) |
 | 16.7 Overflow | `becket-reviewer-16-7-overflow` | script | post | `findings.json`, `max_inline_comments` in `config.json` | `filtered.json` |
 | 17.1 Check scheduling | `becket-reviewer-17-1-check-scheduling` | script | review | `pre_merge_checks` in `config.json` | `checks-plan.json` |
-| 17.2 Built-in checks | `becket-reviewer-17-2-builtin-checks` | mixed | review | `pr.json` (title and body), `short-summary.md`, `changesets.md`, `context/issues.json`, `hunks.json` | `checks/title.json`, `checks/description.json`, `checks/docstrings.json`, `checks/issue_assessment.json`, `artefacts/issue-assessment.md` |
+| 17.2 Built-in checks | `becket-reviewer-17-2-builtin-checks` | mixed | review | `pr.json` (title and body), `short-summary.md`, `changesets.md`, `context/issues.json`, `hunks.json` | `checks/title.json`, `checks/description.json`, `checks/issue_assessment.json`, `artefacts/issue-assessment.md` |
 | 17.3 Custom checks | `becket-reviewer-17-3-custom-checks` | script | review | `pre_merge_checks.custom_checks` in `config.json` | `custom-checks.json` |
 | 17.4 Check evaluation | `becket-reviewer-17-4-check-evaluation` | model | review | `pr.diff`, `short-summary.md`, the checks in the brief; files of the checkout when the check needs them | `checks/custom-<check>.json`, one per check |
 | 17.5 Check verdict | `becket-reviewer-17-5-check-verdict` | script | post | `checks/*.json`, `checks-plan.json`, `custom-checks.json` | `checks.json` |
@@ -121,7 +121,7 @@ A step shown with a phase runs twice: 13.2 before and after the summaries, 18.22
 | 14.5 | every file was approved at triage |
 | 15.2, 15.5 | no finding carries a claim to check, there is no checkout at the head, or verification is off |
 | 16.3 | there is no learnings file, or there are no findings |
-| 17.2 | no built-in check is on; docstring coverage is always a script |
+| 17.2 | no built-in check is on |
 | 17.4 | no custom check is on |
 | 19.2 | this reviewer has no open comment, or every open comment sits on unchanged code |
 | 17.7 | always, unless asked for |
@@ -143,7 +143,7 @@ The reference is the description in `pipeline-reference.md`. This pack follows i
 - **No hunk is left out.** A hunk that does not fit a call starts a new call. Small files share a call.
 - **Verification is narrow.** Only findings that carry a `VERIFY:` claim are checked, and only with read-only search commands from an allowlist.
 - **No build, no tests.** Nothing from the pull request is executed, in any step.
-- **Docstring coverage is a script.** So is the effort estimate and the changes table.
+- **No docstring-coverage check.** CODING-STYLE forbids docstrings, so the reference's check is left out. The effort estimate and the changes table are scripts.
 - **The reviewer is you.** Comments are posted under the signed-in user's name. On your own pull request the review event is a plain comment, and blocking rests on the commit status.
 - **Switched off by default:** sequence diagrams, suggested labels and reviewers, every pre-merge check, and posting itself.
-- **Not in this pack:** the poem, possibly related issues and PRs, the generation of docstrings and unit tests (the checkboxes are rendered and ticks are reported), and posting to GitLab, Azure DevOps or Bitbucket.
+- **Not in this pack:** the poem, possibly related issues and PRs, the generation of docstrings (left out, as above) and of unit tests (the checkbox is rendered and a tick is reported), and posting to GitLab, Azure DevOps or Bitbucket.

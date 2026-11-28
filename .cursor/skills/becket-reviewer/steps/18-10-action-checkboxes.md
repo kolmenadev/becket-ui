@@ -14,9 +14,9 @@ Let the author ask for a follow-up from the pull request itself, with a tick.
 
 ## 2. What the script does
 
-1. Add one checkbox per finishing touch that is switched on: generate docstrings, generate unit tests. Each carries a hidden identifier.
+1. Add one checkbox per finishing touch that is switched on: generate unit tests. It carries a hidden identifier.
 2. At the next run, intake reads which boxes were ticked and this step reports them, so the orchestrator can tell the user what was asked for.
-3. This pack does not generate the docstrings or tests itself.
+3. This pack does not generate the tests itself.
 
 ## 3. How to run it
 
