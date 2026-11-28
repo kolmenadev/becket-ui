@@ -28,6 +28,8 @@ export type { RadioProps, RadioGroupProps } from './components/Radio';
 export { Select } from './components/Select';
 export { FileUpload } from './components/FileUpload';
 export type { FileRejection, FileUploadErrorCode, FileUploadProps } from './components/FileUpload';
+export { Combobox } from './components/Combobox';
+export type { ComboboxOption, ComboboxProps } from './components/Combobox';
 export { Textarea } from './components/Textarea';
 export {
   Card,
