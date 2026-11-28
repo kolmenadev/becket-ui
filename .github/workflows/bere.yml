@@ -51,8 +51,10 @@ jobs:
           find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort > "$RUNNER_TEMP/bere-base.sha256"
           echo "BERE=$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer/scripts/bere.py" >> "$GITHUB_ENV"
           echo "WS=$RUNNER_TEMP/bere" >> "$GITHUB_ENV"
-          # The PR's own Claude settings (hooks) and any skill it ships under Bere's name must not load.
-          rm -rf .claude/settings.json .claude/settings.local.json .claude/skills/becket-reviewer
+          # Nothing the PR ships may steer its own review: no settings or hooks, no CLAUDE.md at any
+          # depth, no agents, commands or skills, no MCP servers. Intake quotes the guides from the base.
+          rm -rf .claude .mcp.json
+          find . -type f \( -name CLAUDE.md -o -name CLAUDE.local.md \) -not -path './.git/*' -print -delete
           mkdir -p .claude/skills
           ln -s "$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer" .claude/skills/becket-reviewer
 
