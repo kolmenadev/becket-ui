@@ -63,6 +63,9 @@ checker loads `@typescript/typescript6`) and the base fetched.
 - It is not run when the PR changes the checker, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` or
   `packages/tokens/package.json` (that would run the PR's code; CI runs it), and it runs with only `PATH`,
   `HOME` and `LC_ALL` in its environment. A crash (no report line) is `failed`, never a clean run.
+- It is not run when the checkout tracks files under any `node_modules` folder, or when
+  `packages/tokens/node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
+  load the first one it finds up the tree, including one the PR committed).
 
 ## 3. Risk files (`risk_paths`, `RISK_CONTENT`, `RISK_CONTENT_LIB`)
 

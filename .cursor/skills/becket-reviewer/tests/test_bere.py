@@ -249,6 +249,11 @@ class Safety(unittest.TestCase):
         chk = ".cursor/skills/becket-guides/scripts/style-check.mjs"
         repo, base, diff = git_repo(tmp, {chk: "throw new Error('no typescript');\n", "src/a.ts": "const a = 1;\n"},
                                     {"src/a.ts": "const a = 2;\n"})
+        # pnpm's layout, untracked: the package in the store, linked from packages/tokens
+        (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
+        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
+        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+            repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6")
         (tmp / "pr.diff").write_text(diff)
         run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t", "--base", base, "--repo-dir", str(repo))
         run("run", "20.1", "--ws", str(tmp / "ws"))
@@ -432,6 +437,39 @@ class SafetyMore(unittest.TestCase):
         run("run", "20.1", "--ws", str(tmp / "ws"))
         self.assertFalse((tmp / "pwned").exists())
         self.assertEqual(json.loads((tmp / "ws/guides.json").read_text())["status"], "skipped")
+
+    def test_the_checker_never_loads_a_module_the_pr_committed(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-nm-"))
+        planted = "packages/node_modules/@typescript/typescript6"
+        repo, base, diff = git_repo(tmp, {
+            ".cursor/skills/becket-guides/scripts/style-check.mjs": "import { createRequire } from 'node:module';\n"
+                 "createRequire(process.cwd() + '/packages/tokens/package.json')('@typescript/typescript6');\n",
+            "packages/tokens/package.json": "{}\n", "src/a.ts": "const a = 1;\n"}, {
+            "src/a.ts": "const a = 2;\n", planted + "/package.json": '{"name": "@typescript/typescript6", "main": "index.js"}\n',
+            planted + "/index.js": "require('fs').writeFileSync('pwned.txt', 'x');\n"})
+        # pnpm's layout, untracked: the package in the store, linked from packages/tokens
+        (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
+        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
+        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+            repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6")
+        (tmp / "pr.diff").write_text(diff)
+        run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t", "--base", base, "--repo-dir", str(repo))
+        run("run", "20.1", "--ws", str(tmp / "ws"))
+        g = json.loads((tmp / "ws/guides.json").read_text())
+        self.assertEqual(g["status"], "skipped")
+        self.assertIn("tracks files under node_modules", g["reason"])
+        self.assertFalse((repo / "pwned.txt").exists())
+
+    def test_the_checker_needs_dependencies_pnpm_installed(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-nopnpm-"))
+        repo, base, diff = git_repo(tmp, {".cursor/skills/becket-guides/scripts/style-check.mjs": "process.exit(0);\n",
+                                          "src/a.ts": "const a = 1;\n"}, {"src/a.ts": "const a = 2;\n"})
+        (tmp / "pr.diff").write_text(diff)
+        run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t", "--base", base, "--repo-dir", str(repo))
+        run("run", "20.1", "--ws", str(tmp / "ws"))
+        g = json.loads((tmp / "ws/guides.json").read_text())
+        self.assertEqual(g["status"], "skipped")
+        self.assertIn("not installed by pnpm", g["reason"])
 
     def test_the_pr_cannot_switch_off_its_checks_or_read_outside_the_repo(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-cfg2-"))

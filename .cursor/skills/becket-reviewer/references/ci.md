@@ -166,8 +166,9 @@ Check before relying on it:
 - Fork PRs are skipped by the `if:` above. To review one locally, run Bere from a copy of main, not from the
   fork's checkout (`git worktree add ../maverick-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
-  and skips the guides check when the fork changes the checker or its dependencies. Don't `pnpm install` a fork
-  you don't trust; without it the guides check reports "not run".
+  and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
+  `node_modules`. Don't `pnpm install` a fork you don't trust; without it the guides check reports "not run"
+  (the dependencies are not installed by pnpm).
 
 ## 4. Keeping Bere's own tests in CI
 

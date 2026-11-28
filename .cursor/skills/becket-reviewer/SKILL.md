@@ -142,7 +142,7 @@ Take everything except the last two lines from the `done` JSON. For the top find
 - **`REFUSED TO POST`.** gh is signed in as the wrong account, or not at all. Show the line. Suggest `GH_CONFIG_DIR=~/.config/gh-kolmena gh auth status`. Don't change the allowed list unless the user asks.
 - **`gh` missing.** Offer the diff route. Don't install or sign in for the user.
 - **Checkout not at the PR head.** Verification and the guides check are skipped. Offer `gh pr checkout <n>` and intake again, or continue without them.
-- **`guides check not run` or `failed`.** Usually `pnpm install` hasn't run (the checker needs `@typescript/typescript6`), the base isn't fetched (`git fetch origin main`), or the PR changes the checker itself (then CI runs it). The review still runs; the prompts then cover those rules.
+- **`guides check not run` or `failed`.** Usually the dependencies are not installed by pnpm (the checker needs `@typescript/typescript6` from `pnpm install`), the base isn't fetched (`git fetch origin main`), or the PR changes the checker itself (then CI runs it). A checkout that tracks files under `node_modules` is never checked. The review still runs; the prompts then cover those rules.
 - **`the checkout does not contain this diff`.** The folder given as the checkout is not the reviewed code. Verification, the guides check and the file-based Becket checks are skipped. Check out the branch, or review without them.
 - **A task returns NEEDS_REVIEW or BLOCKED.** Run `next` anyway; a missing output fails the check and the toolkit retries or raises the setting. Pass any user-only question on.
 - **`next` says `blocked`.** Show the failed checks. Ask the user to add context, narrow the change with `path_filters`, or approve a higher model for that task.

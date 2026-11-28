@@ -2662,6 +2662,15 @@ def s_20_1(ws):
             res["reason"] = "the base commit is not in the checkout (git fetch origin %s)" % (pr.get("base") or "main")
         elif touched:
             res["reason"] = "the PR changes the guides checker or its dependencies, so it is not run here (CI runs it)"
+        # Node looks for the checker's TypeScript in every node_modules up the tree, and `git add -f` gets a committed
+        # one past .gitignore: only a copy pnpm installed may load.
+        elif subprocess.run(["git", "-C", repo, "ls-files", "--", ":(glob)**/node_modules", ":(glob)**/node_modules/**"],
+                            capture_output=True, text=True).stdout.strip():
+            res["reason"] = "the checkout tracks files under node_modules, so the checker is not run"
+        # style-check keep: resolved once, read twice (whether it is there, and where it really is)
+        elif not (typescript := (Path(repo) / "packages/tokens/node_modules/@typescript/typescript6").resolve()).is_dir() \
+                or (Path(repo) / "node_modules/.pnpm").resolve() not in typescript.parents:
+            res["reason"] = "dependencies are not installed by pnpm (run pnpm install on a trusted checkout), so the checker is not run"
         else:
             env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "LC_ALL": "C"}  # no tokens
             try:
