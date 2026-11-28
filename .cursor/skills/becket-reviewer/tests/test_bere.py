@@ -26,7 +26,7 @@ def file_diff(path, added, removed=(), new=False):
         head += ["new file mode 100644", "--- /dev/null"]
     else:
         head += [f"--- a/{path}"]
-    head += [f"+++ b/{path}", (f"@@ -1,{len(removed)} +1,{len(added)} @@")]
+    head += [f"+++ b/{path}", f"@@ -1,{len(removed)} +1,{len(added)} @@"]
     return "\n".join(head + ["-" + x for x in removed] + ["+" + x for x in added])
 
 
@@ -143,7 +143,7 @@ class BecketChecks(unittest.TestCase):
         )
 
     def test_pr_size_over_100_files_fails(self):
-        c = Case([file_diff((f"docs/f{i:03d}.md"), ["x"]) for i in range(101)])
+        c = Case([file_diff(f"docs/f{i:03d}.md", ["x"]) for i in range(101)])
         self.assertEqual(c.checks()["pr_size"]["verdict"], "fail")
 
     def test_jira_key_in_readme_fails(self):
@@ -602,7 +602,7 @@ class Markers(unittest.TestCase):
             json.dumps(
                 [
                     {
-                        "id": (f"T{i:d}"),
+                        "id": f"T{i:d}",
                         "isResolved": False,
                         "isOutdated": False,
                         "path": "docs/a.md",
@@ -612,7 +612,7 @@ class Markers(unittest.TestCase):
                             "nodes": [
                                 {
                                     "databaseId": i,
-                                    "body": (f"<!-- bere:finding:abcdef12345{i:d} -->"),
+                                    "body": f"<!-- bere:finding:abcdef12345{i:d} -->",
                                     "author": {"login": login, "__typename": kind},
                                 }
                             ]

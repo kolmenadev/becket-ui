@@ -731,7 +731,7 @@ def poster(cfg):
             ),
         )
     if not allowed:
-        return False, login, (f"no login is allowed to post: `{'ci_post_as' if ci else 'post_as'}` is empty")
+        return False, login, f"no login is allowed to post: `{'ci_post_as' if ci else 'post_as'}` is empty"
     if login not in allowed:
         return (
             False,
@@ -1088,7 +1088,7 @@ def risk_of(f, cfg):
     # A test or story of a risk file is not itself one: it is reviewed at its own group's setting, and the
     # component it covers carries the risk review.
     paths = [] if f["kind"] in ("test", "story") else cfg.get("risk_paths", [])
-    reasons = [(f"path matches {p}") for p in paths if gmatch(p, f["path"])][:1]
+    reasons = [f"path matches {p}" for p in paths if gmatch(p, f["path"])][:1]
     added = "\n".join(t for h in f["hunks"] for (_n, k, t) in h["new"] if k == "+")
     m = re.search(
         r"password|passwd|secret|api[_-]?key|private[_-]?key|NPM_TOKEN|\beval\(|\bexec\(|innerHTML|dangerouslySetInnerHTML"
@@ -1919,7 +1919,7 @@ def t_13_1(ws):
         out.append(
             new_task(
                 ws,
-                tid=(f"13.1-{i + 1:02d}"),
+                tid=f"13.1-{i + 1:02d}",
                 step="13.1",
                 skills=["13-1-file-summary"],
                 key="13.1",
@@ -1986,7 +1986,7 @@ def t_13_5(ws):
             tokens_in=0,
             tokens_out=0,
             result="DONE",
-            note=(f"passthrough: {len(tri)} files, no grouping needed"),
+            note=f"passthrough: {len(tri)} files, no grouping needed",
         )
         return []
     write_text(
@@ -2034,7 +2034,7 @@ def t_13_7(ws):
             tokens_in=0,
             tokens_out=0,
             result="DONE",
-            note=(f"passthrough: summaries total {total:d} words"),
+            note=f"passthrough: summaries total {total:d} words",
         )
         return []
     return [
@@ -2097,7 +2097,7 @@ def t_13_6(ws):
             tokens_in=0,
             tokens_out=0,
             result="DONE",
-            note=(f"passthrough: {facts['files']:d} files"),
+            note=f"passthrough: {facts['files']:d} files",
         )
         return []
     outs = [(str(art / "walkthrough.md"), "a high-level summary of the overall change, at most 80 words")]
@@ -2171,14 +2171,14 @@ def fmt_hunk(h, lines=None):
                 spans[-1][1] = n
             else:
                 spans.append([n, n])
-        runs.append(", ".join((f"{a:d}-{b:d}") if a != b else str(a) for a, b in spans))
+        runs.append(", ".join(f"{a:d}-{b:d}" if a != b else str(a) for a, b in spans))
     out = [
         "---new_hunk---  (lines added or changed: {}){}".format(
             runs[0] or "none, lines were only removed",
-            (f"  (changed since the last review: {runs[1]})") if h.get("since") else "",
+            f"  (changed since the last review: {runs[1]})" if h.get("since") else "",
         )
     ]
-    out += [(f"{n:d}: {t}") for n, _k, t in new]
+    out += [f"{n:d}: {t}" for n, _k, t in new]
     old = [t for _k, t in h["old"]] if lines is None else []
     if old:
         out += ["", "---old_hunk---"] + old
@@ -2225,7 +2225,7 @@ def s_14_4(ws):
                     split += 1
     write_json(ws.f("formatted.json"), out)
     return (
-        f"{n:d} hunks formatted with new-file line numbers{(f', {split:d} parts from oversize hunks') if split else ''}"
+        f"{n:d} hunks formatted with new-file line numbers{f', {split:d} parts from oversize hunks' if split else ''}"
     )
 
 
@@ -2342,7 +2342,7 @@ def s_14_3(ws):
         model, effort = ws.setting(key)
         out.append(
             {
-                "bid": (f"b{i + 1:02d}"),
+                "bid": f"b{i + 1:02d}",
                 "key": key,
                 "model": model,
                 "effort": effort,
@@ -2606,7 +2606,7 @@ def s_14_7(ws):
             code = "\n".join(lm.get(n, "") for n in range(start, end + 1))
             findings.append(
                 {
-                    "id": (f"F{len(findings) + 1:03d}"),
+                    "id": f"F{len(findings) + 1:03d}",
                     "bid": bt["bid"],
                     "fid": f["fid"],
                     "path": f["path"],
@@ -2689,7 +2689,7 @@ def t_15_2(ws):
         for f in chunk:
             body += [
                 "",
-                (f"{f['id']}  {f['path']}:{f['start']:d}-{f['end']:d}  [{f['type']}, {f['severity']}]  {f['title']}"),
+                f"{f['id']}  {f['path']}:{f['start']:d}-{f['end']:d}  [{f['type']}, {f['severity']}]  {f['title']}",
                 "  Comment: " + " ".join(f["comment"].split())[:500],
                 "  Claim to check: "
                 + (f["verify_claim"] or "(none given: check the finding itself against the repository)"),
@@ -2732,7 +2732,7 @@ def t_15_2(ws):
         out.append(
             new_task(
                 ws,
-                tid=(f"15-{i // n + 1:02d}"),
+                tid=f"15-{i // n + 1:02d}",
                 step="15.2",
                 skills=["15-2-script-generation", "15-5-verdict"],
                 key="15:critical" if hot else "15",
@@ -2740,9 +2740,7 @@ def t_15_2(ws):
                     "Check each finding below against the repository with read-only scripts, then write a verdict "
                     "for each."
                 ),
-                inputs=[
-                    (str(ws.f("briefs", (f"15-{i // n + 1:02d}.md"))), "this brief: the findings and the commands")
-                ],
+                inputs=[(str(ws.f("briefs", f"15-{i // n + 1:02d}.md")), "this brief: the findings and the commands")],
                 outputs=[(str(ws.f("verify", f["id"], "verdict.json")), "verdict for " + f["id"]) for f in chunk],
                 done=[
                     "Every finding has a verdict.json with a valid verdict and evidence.",
@@ -3066,7 +3064,7 @@ def run_readonly(text, *, repo, timeout_s):
                     for p in procs:
                         p.kill()
                         p.wait()
-                    return (f"[timed out after {timeout_s:d} seconds]"), 124
+                    return f"[timed out after {timeout_s:d} seconds]", 124
                 code = procs[-1].returncode
                 if code and stop_on_error:
                     break
@@ -3108,10 +3106,10 @@ def s_15_3(ws, finding=None, script=None):
     out, code = ran
     full = len(out)
     if full > v["max_output_bytes"]:
-        out = out[: v["max_output_bytes"]] + (f"\n[truncated: {v['max_output_bytes']:d} of {full:d} characters shown]")
-    path = ws.f("verify", finding, (f"output-{used + 1:d}.txt"))
-    write_text(path, (f"exit code: {code:d}\nlength of output: {full:d}\n\n{out}"))
-    shutil.copy(script, ws.f("verify", finding, (f"ran-{used + 1:d}.sh")))
+        out = out[: v["max_output_bytes"]] + f"\n[truncated: {v['max_output_bytes']:d} of {full:d} characters shown]"
+    path = ws.f("verify", finding, f"output-{used + 1:d}.txt")
+    write_text(path, f"exit code: {code:d}\nlength of output: {full:d}\n\n{out}")
+    shutil.copy(script, ws.f("verify", finding, f"ran-{used + 1:d}.sh"))
     print(f"RAN round {used + 1:d} of {v['max_rounds']:d} · exit {code:d} · output {full:d} characters · {path}")
     return None
 
@@ -3154,7 +3152,7 @@ def s_15_5_apply(ws):
         chain = []
         for o in sorted(d.glob("output-*.txt")):
             n = o.stem.split("-")[1]
-            chain.append({"script": read_text(d / (f"ran-{n}.sh")).strip()[:1200], "output": read_text(o)[:1500]})
+            chain.append({"script": read_text(d / f"ran-{n}.sh").strip()[:1200], "output": read_text(o)[:1500]})
         f["analysis"] = chain
         if verdict == "not_real":
             f["dropped"] = "the check found no problem: " + f["evidence"][:160]
@@ -3561,7 +3559,7 @@ def t_17_4(ws):
         out.append(
             new_task(
                 ws,
-                tid=(f"17.4-{i // 4 + 1:02d}"),
+                tid=f"17.4-{i // 4 + 1:02d}",
                 step="17.4",
                 skills=["17-4-check-evaluation"],
                 key=key,
@@ -3738,11 +3736,7 @@ def s_20_1(ws):
             if not clean:
                 res["status"], res["reason"] = (
                     "failed",
-                    (
-                        "timed out"
-                        if r is None
-                        else ((r.stderr or r.stdout).strip()[-300:] or (f"exit {r.returncode:d}"))
-                    ),
+                    ("timed out" if r is None else ((r.stderr or r.stdout).strip()[-300:] or f"exit {r.returncode:d}")),
                 )
             else:
                 res["status"], res["base"] = "ran", base
@@ -3802,7 +3796,7 @@ def s_20_2(ws):
         n += 1
         fs.append(
             {
-                "id": (f"G{n:03d}"),
+                "id": f"G{n:03d}",
                 "bid": "guides",
                 "fid": f["fid"],
                 "path": f["path"],
@@ -4014,7 +4008,7 @@ def becket_checks(ws):
             name="Changeset",
             verdict="fail",
             explanation="Consumer-facing files changed ({}{}) but no `.changeset/*.md` was added.".format(
-                ", ".join(f"`{x}`" for x in cons[:3]), (f" and {len(cons) - 3:d} more") if len(cons) > 3 else ""
+                ", ".join(f"`{x}`" for x in cons[:3]), f" and {len(cons) - 3:d} more" if len(cons) > 3 else ""
             ),
             resolution=(
                 'Run `pnpm changeset` and pick the bump from CONTRIBUTING.md "Versions" (fixed group: react, '
@@ -4055,7 +4049,7 @@ def becket_checks(ws):
             explanation="Exports were removed or changed ({}) under a `patch` bump.".format(
                 "; ".join(removed_exports[:3])
             ),
-            resolution=(f"Use `{'major' if below_one is False else 'minor'}` and say what to migrate."),
+            resolution=f"Use `{'major' if below_one is False else 'minor'}` and say what to migrate.",
         )
     elif removed_exports and not any(re.search(r"migrat|replace|rename|instead", b, re.I) for b in bodies):
         record_check(
@@ -4092,7 +4086,7 @@ def becket_checks(ws):
             "pr_size",
             name="PR size",
             verdict="fail",
-            explanation=(f"{total:d} changed files, over the limit of {mx:d}."),
+            explanation=f"{total:d} changed files, over the limit of {mx:d}.",
             resolution=(
                 "Split the work into several PRs, stacked or independent, that each build and pass on their own."
             ),
@@ -4102,7 +4096,7 @@ def becket_checks(ws):
             "pr_size",
             name="PR size",
             verdict="pass",
-            explanation=(f"{total:d} changed files, within the limit of {mx:d}."),
+            explanation=f"{total:d} changed files, within the limit of {mx:d}.",
         )
 
     # tree hygiene: .cursor-config/remotes.mdc
@@ -4235,7 +4229,7 @@ def s_20_3(ws):
     cd.mkdir(exist_ok=True)
     res = becket_checks(ws) if on else {}
     for k in on:
-        write_json(cd / (f"becket-{k}.json"), res[k])
+        write_json(cd / f"becket-{k}.json", res[k])
     plan = read_json(ws.f("checks-plan.json"), {"builtin": [], "custom": []})
     plan["becket"] = on
     write_json(ws.f("checks-plan.json"), plan)
@@ -4308,8 +4302,8 @@ def s_19_1(ws):
             source_lines = p.read_text(encoding="utf-8", errors="replace").split("\n")
             a, b = max(1, ln - 20), min(len(source_lines), ln + 20)
             sec += (
-                [(f"Current code, lines {a:d}-{b:d}:"), "", "```"]
-                + [(f"{n:d}: {source_lines[n - 1]}") for n in range(a, b + 1)]
+                [f"Current code, lines {a:d}-{b:d}:", "", "```"]
+                + [f"{n:d}: {source_lines[n - 1]}" for n in range(a, b + 1)]
                 + ["```", ""]
             )
         elif p is not None and not p.is_file():
@@ -4332,7 +4326,7 @@ def t_19_2(ws):
         out.append(
             new_task(
                 ws,
-                tid=(f"19.2-{k:02d}"),
+                tid=f"19.2-{k:02d}",
                 step="19.2",
                 skills=["19-2-follow-up-verdict"],
                 key="19.2:critical" if any(x["hot"] for x in chunk) else "19.2",
@@ -4347,7 +4341,7 @@ def t_19_2(ws):
                 ],
                 outputs=[
                     (
-                        str(ws.f("followup", (f"verdicts-{k:02d}.json"))),
+                        str(ws.f("followup", f"verdicts-{k:02d}.json")),
                         (
                             '{"threads": [{"id": "T01", "verdict": "addressed|not_addressed|unclear", '
                             '"evidence": "at most '
@@ -4482,7 +4476,7 @@ def s_18_2(ws):
         ws,
         "placeholder-comment",
         method="POST",
-        path=repo_api_path(ws, (f"/issues/{pr.get('number') or '<n>'}/comments")),
+        path=repo_api_path(ws, f"/issues/{pr.get('number') or '<n>'}/comments"),
         payload={"body": body},
         why="in-progress comment",
     )
@@ -4531,7 +4525,7 @@ def s_18_3(ws):
         ws,
         "description",
         method="PATCH",
-        path=repo_api_path(ws, (f"/pulls/{ws.pr.get('number') or '<n>'}")),
+        path=repo_api_path(ws, f"/pulls/{ws.pr.get('number') or '<n>'}"),
         payload={"body": new},
         why="summary in the PR description",
     )
@@ -4576,7 +4570,7 @@ def s_18_6_apply(ws):
         ws,
         "title",
         method="PATCH",
-        path=repo_api_path(ws, (f"/pulls/{ws.pr.get('number') or '<n>'}")),
+        path=repo_api_path(ws, f"/pulls/{ws.pr.get('number') or '<n>'}"),
         payload={"title": t},
         why="generated title",
     )
@@ -4586,7 +4580,7 @@ def s_18_6_apply(ws):
 def guides_line(ws):
     g = read_json(ws.f("guides.json"), {}) or {}
     if g.get("status") != "ran":
-        return (f"not run ({g.get('reason') or 'no result'})") if g else ""
+        return f"not run ({g.get('reason') or 'no result'})" if g else ""
     c = g.get("counts") or {}
     inline = sum(
         1
@@ -4775,7 +4769,7 @@ def s_18_14(ws):
             ch = ["<details>", "<summary>Analysis chain</summary>", ""]
             for i, a in enumerate(f["analysis"], 1):
                 ch += [
-                    (f"Script executed (round {i:d}):"),
+                    f"Script executed (round {i:d}):",
                     "",
                     "```shell",
                     a["script"],
@@ -4812,7 +4806,7 @@ def s_18_14(ws):
 
 def s_18_15(ws):
     flt, fs, inline = inline_list(ws)
-    out = [(f"**Actionable comments posted: {flt.get('actionable', 0):d}**")]
+    out = [f"**Actionable comments posted: {flt.get('actionable', 0):d}**"]
 
     def block(title, ids, *, full=False):
         if not ids:
@@ -4838,7 +4832,7 @@ def s_18_15(ws):
         out.append(
             "\n<details>\n<summary>Prompt for all review comments, for a coding agent</summary>\n\n"
             "Verify each finding against the current code and fix only those that are still valid.\n\n"
-            + "\n".join((f"{n:d}. {f.get('agent_prompt') or agent_prompt(f)}") for n, f in enumerate(todo, 1))
+            + "\n".join(f"{n:d}. {f.get('agent_prompt') or agent_prompt(f)}" for n, f in enumerate(todo, 1))
             + "\n\n</details>"
         )
     write_text(ws.f("out", "review-body.md"), "\n".join(out) + "\n")
@@ -4921,7 +4915,7 @@ def s_19_3(ws):
                     "title": c["title"],
                     "resolve": bool(fu.get("resolve", True)),
                     "body": "Addressed{}. {}\n\n<!-- bere:followup -->".format(
-                        (f" in commit `{head}`") if head else "", c["evidence"]
+                        f" in commit `{head}`" if head else "", c["evidence"]
                     ),
                 }
             )
@@ -5025,7 +5019,7 @@ def s_18_16(ws):
         ),
         ("- Earlier comments of this reviewer: " + followup_line(ws)) if followup_line(ws) else "",
         (
-            f"- Model calls: {', '.join((f'{n:d} × {k}') for k, n in sorted(tiers.items())) or 'none'} · "
+            f"- Model calls: {', '.join(f'{n:d} × {k}' for k, n in sorted(tiers.items())) or 'none'} · "
             f"about {tin:d} tokens in, {tout:d} out (estimated from file sizes)"
         ),
         lst("Files selected for processing", sel),
@@ -5125,7 +5119,7 @@ def s_18_7(ws):
         ws,
         "walkthrough",
         method="POST",
-        path=repo_api_path(ws, (f"/issues/{ws.pr.get('number') or '<n>'}/comments")),
+        path=repo_api_path(ws, f"/issues/{ws.pr.get('number') or '<n>'}/comments"),
         payload={"body": body},
         why="walkthrough comment",
     )
@@ -5173,7 +5167,7 @@ def s_18_12(ws):
         ws,
         "review",
         method="POST",
-        path=repo_api_path(ws, (f"/pulls/{ws.pr.get('number') or '<n>'}/reviews")),
+        path=repo_api_path(ws, f"/pulls/{ws.pr.get('number') or '<n>'}/reviews"),
         payload=payload,
         why="one review with every inline comment",
     )
@@ -5191,7 +5185,7 @@ def s_18_19(ws):
     for i, c in enumerate(review["comments"]):
         r = emit(
             ws,
-            (f"fallback-comment-{i + 1:02d}"),
+            f"fallback-comment-{i + 1:02d}",
             method="POST",
             path=repo_api_path(ws, "/pulls/{}/comments".format(ws.pr["number"])),
             payload=dict(c, commit_id=review["commit_id"]),
@@ -5221,7 +5215,7 @@ def s_18_20(ws):
                 ws,
                 "apply-labels",
                 method="POST",
-                path=repo_api_path(ws, (f"/issues/{ws.pr.get('number') or '<n>'}/labels")),
+                path=repo_api_path(ws, f"/issues/{ws.pr.get('number') or '<n>'}/labels"),
                 payload={"labels": labels},
                 why="apply suggested labels",
             )
@@ -5232,7 +5226,7 @@ def s_18_20(ws):
             ws,
             "request-reviewers",
             method="POST",
-            path=repo_api_path(ws, (f"/pulls/{ws.pr.get('number') or '<n>'}/requested_reviewers")),
+            path=repo_api_path(ws, f"/pulls/{ws.pr.get('number') or '<n>'}/requested_reviewers"),
             payload={"reviewers": revs},
             why="request suggested reviewers",
         )
@@ -5248,7 +5242,7 @@ def s_18_21(ws):
     if not ws.cfg.get("commit_status") or not ws.pr.get("head_sha"):
         return "commit status is switched off or no head SHA is known"
     flt, enf = read_json(ws.f("filtered.json"), {}), read_json(ws.f("enforcement.json"), {})
-    state, desc = "success", (f"Review completed: {flt.get('actionable', 0):d} actionable comments")
+    state, desc = "success", f"Review completed: {flt.get('actionable', 0):d} actionable comments"
     if enf.get("blocking") or (enf.get("error_failures") and ws.cfg.get("fail_status_on_error_checks")):
         state, desc = "failure", "Pre-merge check failed: " + ", ".join(enf.get("error_failures", []))[:100]
     elif ws.state.get("review_failed") and ws.cfg.get("fail_commit_status"):
@@ -5548,7 +5542,7 @@ def write_logs(ws):
                 facts.get("profile"),
             ),
             "Mode: {} · checkout: {}".format("posting" if ws.posting() else "dry run", pr.get("repo_dir") or "none"),
-            (f"Stage: {stages(ws)[stg]['name'] if stg < len(stages(ws)) else 'finished'}"),
+            f"Stage: {stages(ws)[stg]['name'] if stg < len(stages(ws)) else 'finished'}",
             (
                 f"Steps done: {sum(ws.state['steps'].get(s, {}).get('status') in ('done', 'skipped') for s in STEPS)}"
                 f" of {len(STEPS)}"
@@ -5730,7 +5724,7 @@ def cmd_next(args):
                         tokens_in=tin,
                         tokens_out=tout,
                         result="DONE",
-                        note="passed its checks" + ((f" after {t['fails']:d} retries") if t["fails"] else ""),
+                        note="passed its checks" + (f" after {t['fails']:d} retries" if t["fails"] else ""),
                     )
                     continue
                 t["fails"] += 1
@@ -5796,7 +5790,7 @@ def cmd_next(args):
         for m in stg["models"]:
             if m in STEPS and ws.state["steps"].get(m, {}).get("status") != "done":
                 n = sum(1 for tid in prog[key + ":tasks"] if ws.state["tasks"][tid]["step"] == m)
-                ws.mark(m, status="done", note=(f"{n:d} model task{'' if n == 1 else 's'} passed"))
+                ws.mark(m, status="done", note=f"{n:d} model task{'' if n == 1 else 's'} passed")
         if key == "verify":
             had = any(ws.state["tasks"][tid]["step"] == "15.2" for tid in prog[key + ":tasks"])
             for s in ("15.3", "15.4"):
@@ -5836,7 +5830,7 @@ def plan_rows(ws):
 
     model = {}
     n131 = calls([f["tokens"] for f in act], cap_summary)
-    model["13.1"] = ((f"{n131:d} call{'' if n131 == 1 else 's'}"), ms("13.1"), "files approved by rule get no call")
+    model["13.1"] = (f"{n131:d} call{'' if n131 == 1 else 's'}", ms("13.1"), "files approved by rule get no call")
     model["13.5"] = (
         ("1 call", ms("13.5"), "")
         if len(act) > 10
@@ -5860,9 +5854,9 @@ def plan_rows(ws):
             else "14.5:code",
             [],
         ).append(f["tokens"])
-    parts = [(f"{calls(v, cap_review):d} × {ms(k)} ({k.split(':')[1]})") for k, v in sorted(keys.items())]
+    parts = [f"{calls(v, cap_review):d} × {ms(k)} ({k.split(':')[1]})" for k, v in sorted(keys.items())]
     model["14.5"] = (
-        (f"up to {sum(calls(v, cap_review) for v in keys.values()):d} calls"),
+        f"up to {sum(calls(v, cap_review) for v in keys.values()):d} calls",
         "; ".join(parts) or "-",
         "files approved at triage drop out",
     )
@@ -5876,7 +5870,7 @@ def plan_rows(ws):
         model["15.2"] = model["15.5"] = (
             "only for findings that need it",
             "{}; {} if critical, security or a risk file".format(ms("15"), ms("15:critical")),
-            (f"one task covers 15.2 to 15.5 for up to {cfg['verify']['batch']:d} findings"),
+            f"one task covers 15.2 to 15.5 for up to {cfg['verify']['batch']:d} findings",
         )
     model["16.3"] = (
         ("1 call if there are findings", ms("16.3"), "")
@@ -5889,14 +5883,14 @@ def plan_rows(ws):
     if "issue_assessment" in builtin:
         b2.append("1 × " + ms("17.2:issue"))
     model["17.2"] = (
-        ((f"{len(b2)} call{'' if len(b2) == 1 else 's'}"), "; ".join(b2) or "script", "")
+        (f"{len(b2)} call{'' if len(b2) == 1 else 's'}", "; ".join(b2) or "script", "")
         if builtin
         else ("no call", "-", "no built-in check is on")
     )
     n174 = -(-len(custom) // 4)
     model["17.4"] = (
         (
-            (f"{n174:d} call{'' if n174 == 1 else 's'}"),
+            f"{n174:d} call{'' if n174 == 1 else 's'}",
             ms("17.4:error" if any(c.get("mode") == "error" for c in custom) else "17.4"),
             "up to four checks per call",
         )
@@ -5913,7 +5907,7 @@ def plan_rows(ws):
     model["19.2"] = (
         "only when earlier comments sit on changed code",
         "{}; {} if critical, security or a risk file".format(ms("19.2"), ms("19.2:critical")),
-        (f"up to {(cfg.get('follow_up') or {}).get('batch', 8):d} comments per task"),
+        f"up to {(cfg.get('follow_up') or {}).get('batch', 8):d} comments per task",
     )
     rows = []
     for sid, (_slug, title, _executor) in STEPS.items():
@@ -5990,20 +5984,20 @@ def report_text(ws):
             f"· {len(flt.get('outside', []))} outside the diff · {len(flt.get('duplicates', []))} duplicates "
             f"· {len(flt.get('not_posted', []))} not posted · {len(flt.get('dropped', []))} dropped"
         ),
-        (f"Checks: {', '.join('{}: {}'.format(r['name'], r['verdict']) for r in res) or 'none ran'}"),
-        (f"Guides check: {guides_line(ws) or 'not run'}"),
-        (f"Follow-up: {followup_line(ws) or 'no earlier comment to follow up'}"),
+        f"Checks: {', '.join('{}: {}'.format(r['name'], r['verdict']) for r in res) or 'none ran'}",
+        f"Guides check: {guides_line(ws) or 'not run'}",
+        f"Follow-up: {followup_line(ws) or 'no earlier comment to follow up'}",
         "Posting: {}{}".format(
-            (f"sent as {ws.state.get('posted_as') or 'the signed-in account'}")
+            f"sent as {ws.state.get('posted_as') or 'the signed-in account'}"
             if ws.posting()
             else "dry run, see out/POSTING-PLAN.md",
             (" · ABORTED: " + ws.state["aborted"]) if ws.state.get("aborted") else "",
         ),
         (
-            f"Model use: {', '.join((f'{n:d} × {k}') for k, n in sorted(tiers.items())) or 'no model calls'} "
+            f"Model use: {', '.join(f'{n:d} × {k}' for k, n in sorted(tiers.items())) or 'no model calls'} "
             f"· about {tin:d} tokens in, {tout:d} out · {nscript:d} script steps at no model cost"
         ),
-        (f"Escalations: {', '.join(esc) or 'none'}"),
+        f"Escalations: {', '.join(esc) or 'none'}",
         "Files: {}".format(ws.f("out")),
         "Archive: "
         + (ws.state.get("archive") or ("not written: " + ws.state.get("archive_error", "no finished review yet"))),
