@@ -535,8 +535,8 @@ def known_base(repo, pr):
 
 
 def harden_config(cfg, explicit, repo_dir, base):
-    """Rebuild the config from trusted sources, keeping only PR_KEYS from the reviewed checkout. Returns the keys the
-    checkout tried to set outside PR_KEYS or to a value it may not use."""
+    """Rebuild the config from trusted sources, keeping only PR_KEYS from the reviewed checkout. Returns the hardened
+    config and the keys the checkout tried to set outside PR_KEYS or to a value it may not use."""
     trusted, src = {}, "defaults"
     if explicit and Path(explicit).exists():
         trusted, src = parse_config(Path(explicit).read_text(encoding="utf-8"), explicit), "--config"
@@ -548,15 +548,12 @@ def harden_config(cfg, explicit, repo_dir, base):
                 break
     safe = deep_merge(DEFAULTS, trusted)
     changed = sorted(k for k in DEFAULTS if k not in PR_KEYS and cfg.get(k) != safe.get(k))
-    for k in DEFAULTS:
-        if k not in PR_KEYS:
-            cfg[k] = safe[k]
+    hardened = dict(cfg, **{k: safe[k] for k in DEFAULTS if k not in PR_KEYS}, _safety_source=src)
     # The language goes into the prompts ("Write the review in language `%s`."), so only a language code may.
-    if cfg.get("language") != safe["language"] and not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", str(cfg.get("language"))):
-        cfg["language"] = safe["language"]
+    if hardened.get("language") != safe["language"] and not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", str(hardened.get("language"))):
+        hardened["language"] = safe["language"]
         changed = sorted(changed + ["language"])
-    cfg["_safety_source"] = src
-    return changed
+    return hardened, changed
 
 
 def repo_file(repo_dir, base, rel):
@@ -994,7 +991,7 @@ def cmd_intake(a):
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
 
-    untrusted = harden_config(cfg, a.config, repo_dir if is_git else "", known_base(repo_dir, pr) if is_git else None)
+    cfg, untrusted = harden_config(cfg, a.config, repo_dir if is_git else "", known_base(repo_dir, pr) if is_git else None)
     # Anyone can paste Bere's markers into a comment, so they count only in comments by a login Bere posts as, taken
     # from the hardened config.
     # style-check keep: read for the walkthrough, the review threads and the review comments
