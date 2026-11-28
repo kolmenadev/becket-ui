@@ -481,12 +481,12 @@ def deep_merge(a, b):
 
 
 CONFIG_NAMES = (".bere.json", ".bere.yml", ".bere.yaml", ".cursor/skills/becket-reviewer/config.json")
-# The only keys the reviewed checkout may set: how the review reads, never what Bere writes, runs, reads from disk,
-# where it reports, or whether the PR passes. Every other key comes from the defaults, an explicit --config file,
-# or the config as it is at the base commit, so a pull request cannot loosen its own review.
-PR_KEYS = ("language", "tone_instructions", "profile", "path_instructions", "high_level_summary_instructions",
-           "auto_title_instructions", "collapse_walkthrough", "changed_files_summary", "sequence_diagrams",
-           "estimate_code_review_effort", "high_level_summary_in_walkthrough")
+# The only keys the reviewed checkout may set: presentation only; never text that reaches a prompt as an instruction,
+# nor anything that changes what is flagged, what Bere writes, runs, reads from disk, where it reports, or whether the
+# PR passes. Every other key comes from the defaults, an explicit --config file, or the config as it is at the base
+# commit, so a pull request cannot loosen its own review.
+PR_KEYS = ("language", "collapse_walkthrough", "changed_files_summary", "sequence_diagrams", "estimate_code_review_effort",
+           "high_level_summary_in_walkthrough")
 
 
 def parse_config(txt, name):
@@ -536,7 +536,7 @@ def known_base(repo, pr):
 
 def harden_config(cfg, explicit, repo_dir, base):
     """Rebuild the config from trusted sources, keeping only PR_KEYS from the reviewed checkout. Returns the keys the
-    checkout tried to set outside PR_KEYS."""
+    checkout tried to set outside PR_KEYS or to a value it may not use."""
     trusted, src = {}, "defaults"
     if explicit and Path(explicit).exists():
         trusted, src = parse_config(Path(explicit).read_text(encoding="utf-8"), explicit), "--config"
@@ -551,6 +551,10 @@ def harden_config(cfg, explicit, repo_dir, base):
     for k in DEFAULTS:
         if k not in PR_KEYS:
             cfg[k] = safe[k]
+    # The language goes into the prompts ("Write the review in language `%s`."), so only a language code may.
+    if cfg.get("language") != safe["language"] and not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", str(cfg.get("language"))):
+        cfg["language"] = safe["language"]
+        changed = sorted(changed + ["language"])
     cfg["_safety_source"] = src
     return changed
 
