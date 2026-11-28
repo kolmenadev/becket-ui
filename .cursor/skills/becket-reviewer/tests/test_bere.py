@@ -166,7 +166,6 @@ class Checkout(unittest.TestCase):
 
 
 def git_repo(tmp, base_files, head_files):
-    """A repo with a base commit and a head commit. Returns (repo, base sha, diff text)."""
     repo = tmp / "repo"
     repo.mkdir(parents=True)
     git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"] + list(a),

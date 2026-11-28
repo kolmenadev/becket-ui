@@ -1,20 +1,7 @@
 #!/usr/bin/env python3
-"""bere: the deterministic toolkit of Bere, the Becket UI pull request reviewer.
-
-Forked from crkit 1.6.0 (the code-review pack) and fitted to kolmenadev/becket-ui:
-the Becket guides go into the review prompts by file group, the becket-guides
-checker runs as a script step, and Becket's shipping rules run as pre-merge checks.
-Everything with one right answer is a script, so no model tokens are spent on it.
-Python standard library only (PyYAML is used for a YAML config if it is installed).
-
-    bere.py intake --ws WS (--pr N [--repo owner/name] | --diff FILE ...)
-    bere.py plan   --ws WS            show the plan: every step, its executor, model and effort
-    bere.py next   --ws WS [--post]   run script steps until model tasks are pending, or the review is done
-    bere.py run STEP --ws WS [...]    run one script step on its own
-    bere.py report --ws WS            the short report block
-    bere.py send   --ws WS            send the payloads of a finished dry run to the pull request (no model)
-    bere.py whoami                    the GitHub login posting would use, and whether Bere may post as it
-"""
+# Forked from crkit 1.6.0 (the code-review pack) and fitted to Becket UI. Everything with one right answer is a
+# script, so no model tokens are spent on it. Standard library only, so it runs on any Python 3 with no install;
+# PyYAML is used for a YAML config if it is there.
 import argparse
 import base64
 import fnmatch
@@ -196,8 +183,6 @@ def guide_group(path):
 
 
 def md_section(text, heading):
-    """The section of a markdown text under the first heading that starts with `heading` (case and a leading
-    number ignored), down to the next heading of the same or a higher level. None for the whole text."""
     if heading is None:
         return text.strip()
     lines, fence, start, level = text.split("\n"), False, None, 0
@@ -216,7 +201,6 @@ def md_section(text, heading):
 
 
 def scripted_rules(checklist):
-    """The rules the becket-guides checker decides (marked with a gear in its checklist), one line each."""
     blocks, cur = [], None
     for line in checklist.split("\n"):
         st = line.lstrip()
@@ -246,8 +230,6 @@ def scripted_rules(checklist):
 
 
 def build_guides(repo_dir, ctx, *, base=None):
-    """Write context/guides/<group>.md for every group. The guides come from the base commit when one is known,
-    so a PR is reviewed against the rules it is merging into, not rules it rewrote; else from the checkout."""
     gd = ctx / "guides"
     gd.mkdir(parents=True, exist_ok=True)
     found, missing, cache = set(), set(), {}
@@ -407,7 +389,6 @@ def stages(ws):
     return FOLLOWUP_STAGES if ws.pr.get("mode") == "followup" else STAGES
 
 
-# ---------------------------------------------------------------- small helpers
 def read_json(p, default=None):
     p = Path(p)
     if not p.exists():
@@ -435,8 +416,8 @@ def write_text(p, s):
     p.write_text(s, encoding="utf-8")
 
 
+# About 3.2 characters per token, rounded up: a size estimate, with no tokenizer to install.
 def estimate_tokens(s):
-    """Token estimate from size: about 3.2 characters per token, rounded up."""
     return int(len(s) / 3.2) + 1
 
 
@@ -525,7 +506,6 @@ def load_config(path, repo_dir):
 
 
 def known_base(repo, pr):
-    """A base commit the checkout knows: the PR's base commit, else its branch on origin, else main."""
     if not repo:
         return None
     for cand in [pr.get("base_sha"), ("origin/" + pr["base"]) if pr.get("base") else "", pr.get("base") or "", "origin/main", "main"]:
@@ -534,9 +514,9 @@ def known_base(repo, pr):
     return None
 
 
+# The trust contract: only PR_KEYS may come from the reviewed checkout. Every other key is rebuilt from the
+# defaults, --config or the config at the base commit. Also returns the keys the checkout tried to set anyway.
 def harden_config(cfg, *, explicit, repo_dir, base):
-    """Rebuild the config from trusted sources, keeping only PR_KEYS from the reviewed checkout. Returns the hardened
-    config and the keys the checkout tried to set outside PR_KEYS or to a value it may not use."""
     trusted, src = {}, "defaults"
     if explicit and Path(explicit).exists():
         trusted, src = parse_config(Path(explicit).read_text(encoding="utf-8"), explicit), "--config"
@@ -557,8 +537,6 @@ def harden_config(cfg, *, explicit, repo_dir, base):
 
 
 def repo_file(repo_dir, *, base, rel):
-    """Text of a repo file for the prompts: at the base commit when one is known, else from disk, and never a path
-    outside the repository."""
     if not repo_dir or not rel:
         return None
     root = Path(repo_dir).resolve()
@@ -573,7 +551,6 @@ def repo_file(repo_dir, *, base, rel):
 
 
 def merge_base(repo, base):
-    """Where the PR branched from `base`: the old side of every PR diff. None when git cannot tell."""
     if not repo or not base:
         return None
     r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
@@ -624,7 +601,6 @@ def gh_graphql(query, **variables):
 
 
 def poster(cfg):
-    """Who the writes would go out as, and whether Bere may post as them: (ok, login, why)."""
     ci = os.environ.get("GITHUB_ACTIONS") == "true"
     login = (gh(["api", "user", "--jq", ".login"], ok_fail=True) or "").strip()
     if ci and not login:
@@ -646,7 +622,6 @@ _CHECKED_POSTER = []  # per process: the login is checked again in every run tha
 
 
 def require_poster(ws):
-    """Stop before the first write of this process unless gh is signed in as an allowed login."""
     if _CHECKED_POSTER:
         return _CHECKED_POSTER[0]
     ok, login, why = poster(ws.cfg)
@@ -670,7 +645,6 @@ Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{
 
 
 def fetch_threads(repo, number, *, logins):
-    """This reviewer's own review threads on the pull request, with their resolved and outdated flags."""
     o, r = repo.split("/", 1)
     out, cur = [], None
     for _ in range(5):
@@ -712,7 +686,6 @@ def fetch_threads(repo, number, *, logins):
 
 
 class Workspace:
-    """A review workspace: one folder per pull request, outside the repository by default."""
 
     def __init__(self, path):
         self.p = Path(path).expanduser().resolve()
@@ -754,12 +727,10 @@ class Workspace:
         return ROUTING[key][self.profile()]
 
 
-# ---------------------------------------------------------------- diff parsing
 RE_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
 
 
 def parse_patch(lines):
-    """Hunks of one file's patch. Each hunk: new-side lines with numbers, old-side text, added line numbers."""
     hunks, h, old_rem, new_rem, nl = [], None, 0, 0, 0
     for line in lines:
         m = RE_HUNK.match(line)
@@ -931,9 +902,9 @@ def _marks(hs):
     return s
 
 
+# None for a file means all of it. None for the whole result means it can't be worked out, and the review then
+# covers the whole pull request.
 def changed_since(last, pr, *, repo_dir, paths):
-    """New-file line numbers changed since the last reviewed commit, per file. None for a file means all of it.
-    Returns None when it cannot be worked out, and the review then covers the whole pull request."""
     head = pr.get("head_sha") or "HEAD"
     if repo_dir and subprocess.run(["git", "-C", repo_dir, "cat-file", "-e", last + "^{commit}"], capture_output=True).returncode == 0:
         r = subprocess.run(["git", "-C", repo_dir, "diff", "-U0", "--no-color", last, head, "--"] + (paths if len(paths) <= 400 else []),
@@ -946,7 +917,6 @@ def changed_since(last, pr, *, repo_dir, paths):
     return {cf["filename"]: (_marks(parse_patch(cf["patch"].split("\n"))) if cf.get("patch") else None) for cf in cmpj["files"]}
 
 
-# ---------------------------------------------------------------- intake (steps 8 to 12, in short)
 def cmd_intake(args):
     ws = Path(args.ws).expanduser().resolve()
     ws.mkdir(parents=True, exist_ok=True)
@@ -1178,7 +1148,6 @@ def cmd_intake(args):
     print("NEXT    python3 %s plan --ws %s" % (Path(__file__).resolve(), ws))
 
 
-# ---------------------------------------------------------------- fixed prompt text (stable prefixes)
 TRIAGE_CRITERIA = """Triage each file as NEEDS_REVIEW or APPROVED:
 - NEEDS_REVIEW: any modification to logic or functionality, even a minor one. This includes changes to control
   structures, function calls and variable assignments that could change behaviour.
@@ -1270,7 +1239,6 @@ def active(ws):
 
 
 def step_ref(ws, slug):
-    """Where a task finds its step instructions: the installed step skill, else the copy bundled with the orchestrator."""
     name = "%s-%s" % (PACK, slug)
     root = Path(ws.pr.get("skills_root") or ".")
     if (root / name / "SKILL.md").is_file():
@@ -1317,7 +1285,6 @@ def new_task(ws, *, tid, step, skills, key, task, inputs, outputs, done, constra
     return t
 
 
-# ---------------------------------------------------------------- step 13: summarise and triage
 def s_13_3(ws):
     b, files, big = ws.cfg["budgets"], ws.files(), []
     for f in files:
@@ -1570,7 +1537,6 @@ def v_13_6(ws, t):
     return fails
 
 
-# ---------------------------------------------------------------- step 14: review
 def s_14_1(ws):
     tri = read_json(ws.f("triage.json"), {})
     wl = [f["fid"] for f in active(ws) if tri.get(f["fid"], {}).get("verdict") == "NEEDS_REVIEW"]
@@ -1671,8 +1637,8 @@ def prefix_text(ws):
     return "\n\n".join(parts)
 
 
+# Each section once, in a fixed order, so the prompts of one review share a prefix that caches.
 def guides_text(ws, groups):
-    """The guide sections for a set of file groups, each section once, in a fixed order so prompts cache."""
     seen, out = set(), []
     for name, _pats, _src, _c in GUIDE_GROUPS:
         if name not in groups:
@@ -1782,7 +1748,6 @@ def t_14_5(ws):
 
 
 def parse_raw(text):
-    """Entries of one raw review output: (path, start, end, head, body lines). Also problems found."""
     entries, problems, path, cur, fence, lgtm = [], [], None, None, False, set()
     for line in text.split("\n"):
         if line.startswith("```"):
@@ -1867,15 +1832,13 @@ def line_map(hs):
 
 
 def review_lines(ws, hs):
-    """The lines of a file that count as changed for this review: changed since the last review on a re-review,
-    otherwise added or changed by the pull request. Where a hunk only removes lines, all its lines count."""
     out = set()
     for h in hs:
         if ws.pr.get("incremental") and h.get("since"):
             out.update(h["since"])
         elif h["added"]:
             out.update(h["added"])
-        elif h.get("removed"):
+        elif h.get("removed"):  # a hunk that only removes lines: all its lines count
             out.update(n for n, _k, _t in h["new"])
     return out
 
@@ -1949,7 +1912,6 @@ def s_14_7(ws):
     return "%d findings parsed; %d moved into a hunk, %d outside the diff" % (len(findings), remapped, outside)
 
 
-# ---------------------------------------------------------------- step 15: verification
 def sev_rank(s):
     return SEVERITIES.index(s) if s in SEVERITIES else 9
 
@@ -2336,7 +2298,6 @@ def s_15_6(ws):
     return "%d fixes apply exactly to their lines, %d stay as a diff to apply by hand; no build or tests are run" % (ok, bad)
 
 
-# ---------------------------------------------------------------- step 16: filter
 def s_16_1(ws):
     fs = read_json(ws.f("findings.json"), [])
     live = sorted([f for f in fs if not f.get("dropped")], key=lambda f: (sev_rank(f["severity"]), f["path"], f["start"]))
@@ -2490,7 +2451,6 @@ def s_16_7(ws):
         len(inline), res["actionable"], len(outside), len(dup), len(extra), len(res["dropped"]))
 
 
-# ---------------------------------------------------------------- step 17: pre-merge checks
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:50] or "check"
 
@@ -2652,7 +2612,6 @@ def s_17_6(ws):
     return "%d error-mode failures, %d warnings; blocking: %s" % (len(errs), len(warns), "yes" if errs and rcw else "no")
 
 
-# ---------------------------------------------------------------- pass 20: Becket
 RE_GUIDE_LINE = re.compile(r"^(\S.*?):(\d+)\s+\[(must|prefer|review)\]\s+(.*?)(?:\s+—\s+(.+))?$")
 
 
@@ -2787,7 +2746,6 @@ RE_EXPORT_STAR = re.compile(r"export\s+\*\s+(?:as\s+(\w+)\s+)?from\s+['\"]([^'\"
 
 
 def export_names(text, loose=False):
-    """The names a module exports. With loose, also bare names on lines of a broken-up `export { … }` block."""
     # One pass for both kinds: a `//` inside a block comment (a URL in a JSDoc) must not eat its closing `*/`.
     text = re.sub(r"/\*.*?\*/|//[^\n]*", "", text or "", flags=re.S)
     names = set()
@@ -2798,6 +2756,8 @@ def export_names(text, loose=False):
                 names.add(re.split(r"\s+as\s+", part)[-1].strip())
     names.update(RE_EXPORT_DECL.findall(text or ""))
     names.update((a or "* from " + b) for a, b in RE_EXPORT_STAR.findall(text or ""))
+    # Loose reads a diff, which shows only the changed lines of a broken-up `export { … }` block: a bare name on
+    # one of them counts.
     if loose:
         for line in (text or "").split("\n"):
             m = re.match(r"^\s*(?:type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*,?\s*$", line)
@@ -2982,7 +2942,6 @@ def s_20_3(ws):
     return "Becket checks by script: " + ", ".join("%s %s" % (res[k]["name"].lower(), res[k]["verdict"]) for k in on)
 
 
-# ---------------------------------------------------------------- step 19: follow-up on earlier comments
 def thread_title(body):
     m = re.search(r"\*\*(.+?)\*\*", body)
     return m.group(1) if m else "Earlier comment"
@@ -3065,13 +3024,11 @@ def v_19_2(ws, t):
     return fails[:6]
 
 
-# ---------------------------------------------------------------- step 18: post to the pull request
 def repo_api_path(ws, tail=""):
     return "repos/%s%s" % (ws.pr.get("repo") or "<owner>/<repo>", tail)
 
 
 def emit(ws, name, *, method, path, payload, why):
-    """Record one API write under out/. It is sent only when posting is on; otherwise this is a dry run."""
     write_json(ws.f("out", name + ".json"), {"method": method, "path": path, "payload": payload})
     plan = ws.f("out", "POSTING-PLAN.md")
     live = ws.posting() and not ws.state.get("aborted")
@@ -3146,7 +3103,6 @@ def s_18_5(ws):
 
 
 def replace_block(body, wrapped):
-    """Put the summary block into a description without touching the author's own text."""
     if MARK_SUM_A in body and MARK_SUM_B in body:
         a, b = body.index(MARK_SUM_A), body.index(MARK_SUM_B) + len(MARK_SUM_B)
         return body[:a] + wrapped + body[b:], "replaced the existing block"
@@ -3383,8 +3339,8 @@ def s_18_15(ws):
         flt.get("actionable", 0), len(flt.get("nitpicks", [])), len(flt.get("outside", [])), len(flt.get("duplicates", [])), len(flt.get("not_posted", [])))
 
 
+# Safe to run twice: a reply or a resolve that went through is recorded and never sent again.
 def do_followup(ws):
-    """Reply to each earlier comment that was addressed and resolve its thread. Safe to run twice."""
     acts = (read_json(ws.f("out", "followup.json"), {}) or {}).get("actions", [])
     if acts:
         require_poster(ws)
@@ -3644,7 +3600,6 @@ def s_18_23(ws):
     return "out/findings.ndjson written for the CLI and automation: %d findings and a completion event; GitHub is the only platform posted to" % len(todo)
 
 
-# ---------------------------------------------------------------- orchestrator's own task: rules digest
 def rules_cache(ws):
     src = read_text(ws.f("context", "rules-src.md"))
     return HOME_DIR / "cache" / ("rules-%s.md" % short_hash(src, 16))
@@ -3706,7 +3661,6 @@ def run_17_7(ws, args):
     print(json.dumps({"state": "tasks", "tasks": [{"id": t["id"], "skills": t["skills"], "model": t["model"], "effort": t["effort"], "brief": t["brief"]}]}, indent=1))
 
 
-# ---------------------------------------------------------------- the driver
 # The s_, t_ and v_ names (script, task builder, validator) carry the step id of steps/ and references/pipeline.md,
 # so a reader can jump between the code and the step it implements.
 SCRIPTS = {
@@ -3778,9 +3732,9 @@ def finish(ws, state, *, extra=None):
     print(json.dumps(out, indent=1))
 
 
+# Kept outside the workspace, which the next run wipes: every finding, posted or dropped, with the reason, the
+# verification verdict and the reviewer version.
 def write_archive(ws):
-    """One small record per finished review, kept outside the workspace (which is wiped at the next run):
-    every finding, posted or dropped, with the reason, the verification verdict and the reviewer version."""
     pr = ws.pr
     if not pr:
         return None
@@ -4052,7 +4006,6 @@ def cmd_run(args):
 
 
 def cmd_check(args):
-    """Validate the outputs of one model task, for use outside the driver."""
     ws = Workspace(args.ws)
     t = ws.state["tasks"].get(args.task)
     if not t:
@@ -4064,9 +4017,8 @@ def cmd_check(args):
 SEND_ORDER = ["skip-comment", "description", "title", "walkthrough", "review", "apply-labels", "request-reviewers", "status-final"]
 
 
+# A script sends the payloads of a finished dry run, so the model-driven part of a review can run with no network.
 def cmd_send(args):
-    """Send the payloads of a finished dry run to the pull request, in order. A script does it: no model runs again.
-    This lets the model-driven part of a review run with no network at all."""
     ws = Workspace(args.ws)
     out, pr = ws.f("out"), ws.pr
     if not pr.get("repo") or not pr.get("number"):
