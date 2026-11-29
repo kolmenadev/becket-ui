@@ -15,12 +15,16 @@ for (const [text, claimLines] of [
   ['Labels pass\nWCAG 2.2 AA.', [1]],
   ['Checks that pass\n\nThemes pass WCAG 2.2 AA.', [3]],
   ['Themes pass [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/).', [1]],
+  ['| Pair | not yet | passes AA in dark |', [1]],
+  ['| Disabled | not |\n| Passes WCAG 2.2 AA |', [2]],
+  ['Checks do not\n\nPasses WCAG 2.2 AA.', [3]],
   ['The theme does not yet pass WCAG 2.2 AA.', []],
   ['It cannot pass AA with the brand color.', []],
   ["It doesn't fully pass AA.", []],
   ['It doesn’t yet pass WCAG 2.2 AA.', []],
   ['It can’t pass AA.', []],
   ['Themes do not **pass AA** contrast checks.', []],
+  ['It does not\npass AA.', []],
 ]) {
   test(`${claimLines.length ? 'reports' : 'allows'} ${JSON.stringify(text)}`, () => {
     // The guard reads the tree around its own file, so each case runs a copy in a scratch repo.
