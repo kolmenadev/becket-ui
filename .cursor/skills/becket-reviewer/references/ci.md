@@ -123,8 +123,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # The guides checker loads @typescript/typescript6 from the workspace. No install scripts.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # The guides checker loads @typescript/typescript6 from the workspace. No PR code runs here: no
+      # install scripts, and no .pnpmfile.cjs hooks, which pnpm runs even with --ignore-scripts.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 
       - name: Intake
         env:
