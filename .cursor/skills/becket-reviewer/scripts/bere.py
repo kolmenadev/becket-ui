@@ -5277,22 +5277,30 @@ def s_18_18(ws):
         # Rulesets are readable without admin rights, unlike classic branch protection; a repo can use either.
         rules = gh_api("GET", repo_api_path(ws, "/rules/branches/{}".format(pr["base"])), ok_fail=True)
         bp = gh_api("GET", repo_api_path(ws, "/branches/{}/protection".format(pr["base"])), ok_fail=True)
-        params = {
-            r.get("type"): r.get("parameters") or {}
-            for r in (rules if isinstance(rules, list) else [])
-            if isinstance(r, dict)
-        }
+        # Every ruleset that applies returns its own rules, so a type can come back more than once: each counts.
+        rule_list = [r for r in (rules if isinstance(rules, list) else []) if isinstance(r, dict)]
         if isinstance(rules, list) or bp is not None:
             # GitHub enforces a "changes requested" review only where approving reviews are required.
             res["reviews_block_merge"] = bool(
-                (params.get("pull_request") or {}).get("required_approving_review_count")
+                any(
+                    (r.get("parameters") or {}).get("required_approving_review_count")
+                    for r in rule_list
+                    if r.get("type") == "pull_request"
+                )
                 or ((bp or {}).get("required_pull_request_reviews") or {}).get("required_approving_review_count")
             )
             res["status_is_required"] = ws.cfg["status_context"] in [
-                c.get("context") for c in (params.get("required_status_checks") or {}).get("required_status_checks", [])
+                c.get("context")
+                for r in rule_list
+                if r.get("type") == "required_status_checks"
+                for c in (r.get("parameters") or {}).get("required_status_checks", [])
             ] + (((bp or {}).get("required_status_checks") or {}).get("contexts") or [])
             res["threads_must_be_resolved"] = bool(
-                (params.get("pull_request") or {}).get("required_review_thread_resolution")
+                any(
+                    (r.get("parameters") or {}).get("required_review_thread_resolution")
+                    for r in rule_list
+                    if r.get("type") == "pull_request"
+                )
                 or ((bp or {}).get("required_conversation_resolution") or {}).get("enabled")
             )
             res["note"] = "read from the rulesets and branch protection of `{}`".format(pr["base"])
