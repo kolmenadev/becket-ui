@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { contrastPairs } from '../theme/contrast.mjs';
+
 // Runs the real script on a copy of the package, with at most one edit to one file, so each
 // policy case is the build's own exit code and message, not a reimplementation of its rules.
 function checkTokensWith(edit) {
@@ -33,11 +35,15 @@ function checkTokensWith(edit) {
   }
 }
 
-test('the default theme passes: 40 rows, 4 of them tolerated known gaps', () => {
+test('the default theme passes, 4 of its rows tolerated known gaps', () => {
   const run = checkTokensWith();
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout.match(/ known gap$/gm)?.length, 4);
-  assert.match(run.stdout, /40 contrast rows: 0 failures, 4 known gaps\./);
+  // Every pair is checked in dark and light; counted from the table so a new pair doesn't break this.
+  assert.ok(
+    run.stdout.includes(`${contrastPairs.length * 2} contrast rows: 0 failures, 4 known gaps.`),
+    run.stdout,
+  );
 });
 
 test('a known gap without an issue fails the build and names the pair', () => {
@@ -70,8 +76,9 @@ test('a known gap that now passes in every theme must be promoted to required', 
   // A 2:1 minimum lets primary on background (2.01:1) and on surface (2.2:1) pass in light.
   const run = checkTokensWith({
     file: 'theme/contrast.mjs',
-    find: '    minimum: 3,\n',
-    replace: '    minimum: 2,\n',
+    // Anchored on primary's comment: the status pairs also have a 3:1 minimum.
+    find: '    // Non-text UI and state indicators (WCAG 1.4.11).\n    minimum: 3,\n',
+    replace: '    // Non-text UI and state indicators (WCAG 1.4.11).\n    minimum: 2,\n',
   });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /primary on background now passes: promote to required/);
