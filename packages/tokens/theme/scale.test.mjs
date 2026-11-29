@@ -73,9 +73,11 @@ export function findScaleProblems(css) {
           .filter(
             ([property, value]) => !/^min-(width|height): 24px$/.test(`${property}: ${value}`),
           )
-          // Only a whole 1px or -1px is a hairline; 21px or 0.1px is a raw length.
+          // Only a whole 1px, -1px or +1px is a hairline; 21px, 0.1px, +5px or 1e2px is a raw length.
           .filter(([, value]) =>
-            /(^|[\s(,-])\d*\.?\d+(r?em|px)\b/.test(value.replace(/(?<![\w.])-?1px\b/g, '')),
+            /(^|[\s(,+-])\d*\.?\d+(e[+-]?\d+)?(r?em|px)\b/i.test(
+              value.replace(/(?<![\w.])[-+]?1px\b/g, ''),
+            ),
           )
           .map(([property, value]) => `${property}: ${value}`),
       ),
@@ -157,12 +159,21 @@ if (import.meta.main !== false) {
     top: 0.1px;
     left: 1px;
     right: calc(100% - -1px);
+    bottom: +1px;
+    padding-top: +5px;
+    max-width: 1e2px;
   }
 }
 @layer utilities {}`);
     assert.deepEqual(fixture.offScaleKeys, ['var(--beckui--spacing-6)', 'var(--beckui--sizes-10)']);
     assert.deepEqual(fixture.missingTokens, ['--beckui--nope']);
-    assert.deepEqual(fixture.rawLengths, ['width: 21px', 'height: 11px', 'top: 0.1px']);
+    assert.deepEqual(fixture.rawLengths, [
+      'width: 21px',
+      'height: 11px',
+      'top: 0.1px',
+      'padding-top: +5px',
+      'max-width: 1e2px',
+    ]);
   });
 
   test('recipe checks refuse CSS without both layer markers instead of passing on nothing', () => {
