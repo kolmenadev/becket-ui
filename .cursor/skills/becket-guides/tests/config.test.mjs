@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 
-import { check, git, makeRepo, removeRepo } from './harness.mjs';
+import { check, git, makeRepo, removeRepo, write } from './harness.mjs';
 
 const repos = [];
 after(() => repos.forEach(removeRepo));
@@ -63,6 +63,32 @@ describe('config', () => {
     assert.deepEqual(findings, [
       'src/a.ts:4  [review] 3 positional parameters; pass one object  — CODING-STYLE § Prefer object parameters when there are more than 2',
     ]);
+  });
+
+  it('--staged reads the config from the index, so an unstaged edit turns no rule off', () => {
+    const repo = repoWith({ 'src/a.ts': 'export const a = 1;\n' });
+    write(repo, { 'src/b.ts': 'export type Value = any;\n' });
+    git(repo, 'add', 'src/b.ts');
+    write(repo, { 'becket.config.json': '{ "rules": { "no-any": "off" } }' });
+    const { status, findings } = check({ repo, args: ['--staged'] });
+    assert.equal(status, 1);
+    assert.deepEqual(
+      findings.map((line) => line.split('  — ')[1]),
+      ['CODING-STYLE § Must not use any'],
+    );
+  });
+
+  it('asks for a story next to a component of any extension the config names', () => {
+    const { findings } = check({
+      repo: repoWith({
+        'becket.config.json': '{ "preset": "becket-library", "components": ["src/**/*.js"] }',
+        'src/Button.js': 'export const Button = () => null;\n',
+      }),
+    });
+    assert.deepEqual(
+      findings.map((line) => line.split('  — ')[0]),
+      ['src/Button.js:1  [must] no Button.stories.js next to the component'],
+    );
   });
 
   it('fails loudly on an unknown preset or rule', () => {

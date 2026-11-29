@@ -81,7 +81,8 @@ export function check({ repo, args = ['--all'], input, env = {}, script = checke
     output,
     findings: output
       .split('\n')
-      .filter((line) => /^\S+:\d+ {2}\[(must|prefer|review)\] .+ {2}— /.test(line)),
+      // A path can contain a space, so it runs up to the last `:line` before the level.
+      .filter((line) => /^\S.*:\d+ {2}\[(must|prefer|review)\] .+ {2}— /.test(line)),
     kept: output.split('\n').filter((line) => /^ {4}kept: /.test(line)),
   };
 }

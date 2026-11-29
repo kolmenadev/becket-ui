@@ -16,18 +16,22 @@ export function check({ repo, mode, base, paths = [], config }) {
   // Which lines of which files to check: every line (null) or only the lines a diff adds.
   const scope = new Map();
   if (mode === 'all' || mode === 'paths') {
+    // -z: without it, git quotes a name with a non-ASCII or special character.
     for (const file of git(
       'ls-files',
+      '-z',
       '--cached',
       '--others',
       '--exclude-standard',
       '--',
       ...paths,
-    ).split('\n'))
+    ).split('\0'))
       if (file && existsSync(join(repo, file))) scope.set(file, null);
   } else {
     let lines;
     for (const line of git(
+      '-c',
+      'core.quotePath=false',
       'diff',
       '-U0',
       '--diff-filter=AM',
@@ -35,7 +39,24 @@ export function check({ repo, mode, base, paths = [], config }) {
     ).split('\n')) {
       if (line.startsWith('+++ ')) {
         lines = new Set();
-        scope.set(line.slice(6), lines);
+        // Git quotes a name with a quote, backslash or control character (C-style), and ends one
+        // with a space in a tab; core.quotePath=false leaves every other character as it is.
+        const name = line.slice(4).replace(/\t$/, '');
+        scope.set(
+          (name.startsWith('"')
+            ? name
+                .slice(1, -1)
+                .replace(/\\([0-7]{3}|.)/g, (_, escape) =>
+                  escape.length === 3
+                    ? String.fromCharCode(Number.parseInt(escape, 8))
+                    : ({ a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' }[
+                        escape
+                      ] ?? escape),
+                )
+            : name
+          ).slice(2),
+          lines,
+        );
       }
       const hunk = line.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/);
       for (let offset = 0; hunk && offset < Number(hunk[2] ?? 1); offset += 1)
@@ -74,7 +95,11 @@ export function check({ repo, mode, base, paths = [], config }) {
   const contents = new Map(
     [...scope.keys()].map((file) => [
       join(repo, file),
-      mode === 'staged' ? git('show', `:${file}`) : readFileSync(join(repo, file), 'utf8'),
+      // --staged checks the index and --base the commits: each reads the file its line numbers
+      // came from.
+      ['staged', 'base'].includes(mode)
+        ? git('show', `${mode === 'base' ? 'HEAD' : ''}:${file}`)
+        : readFileSync(join(repo, file), 'utf8'),
     ]),
   );
   const options = {
@@ -136,7 +161,7 @@ export function check({ repo, mode, base, paths = [], config }) {
         !/\.(stories|test|examples|fixture)\.|\/scripts\//.test(file),
       isComponent:
         config.components.some((glob) => matchesGlob(file, glob)) &&
-        !/\.(stories|test|examples)\.tsx$/.test(file),
+        !/\.(stories|test|examples)\.[cm]?[jt]sx?$/.test(file),
     };
     const runs = enabled.map((rule) =>
       rule.check({

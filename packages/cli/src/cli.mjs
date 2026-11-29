@@ -36,16 +36,19 @@ if (args.includes('--hook')) {
   // copy sits where this entry script sits, relative to its checkout's root.
   // realpath follows an npm bin symlink to the script itself.
   const entry = realpathSync(process.argv[1]);
-  const own = join(
-    execFileSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(),
-    relative(
-      execFileSync('git', ['-C', dirname(entry), 'rev-parse', '--show-toplevel'], {
+  // An entry outside any work tree (a global install) has no checkout copy to defer to.
+  const entryRoot = spawnSync('git', ['-C', dirname(entry), 'rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  });
+  const own =
+    entryRoot.status === 0 &&
+    join(
+      execFileSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], {
         encoding: 'utf8',
       }).trim(),
-      entry,
-    ),
-  );
-  if (existsSync(own) && realpathSync(own) !== entry)
+      relative(entryRoot.stdout.trim(), entry),
+    );
+  if (own && existsSync(own) && realpathSync(own) !== entry)
     process.exit(
       spawnSync(process.execPath, [own, ...args], {
         input: JSON.stringify(event),
@@ -70,7 +73,7 @@ const { kept, blocking } = check({
     .slice(0, paths.findIndex((arg) => arg.startsWith('--')) + 1 || paths.length)
     .filter((path) => !path.startsWith('--'))
     .map((path) => resolve(path)),
-  config: loadConfig(repo),
+  config: loadConfig(repo, { staged: ':', base: 'HEAD:' }[mode]),
 });
 
 // Kept findings stay visible to a reviewer: listed in reports, and notices (not warnings) on a PR.

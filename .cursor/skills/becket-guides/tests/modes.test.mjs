@@ -2,7 +2,8 @@
 // marker, the two commit gates, the Claude Code hook's checkout resolution and hand-off, and
 // GitHub annotations.
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
@@ -48,6 +49,38 @@ describe('scope', () => {
     assert.deepEqual(
       findings.map((line) => line.split('  ')[0]),
       ['src/a.ts:2'],
+    );
+  });
+
+  it('--base reads the committed file, not the working tree, so line numbers match the diff', () => {
+    const repo = repoWith({ 'src/a.ts': clean });
+    git(repo, 'checkout', '-q', '-b', 'feature');
+    write(repo, { 'src/a.ts': `${clean}export function getA() {\n  return 1;\n}\n` });
+    git(repo, 'commit', '-qam', 'add getA');
+    write(repo, { 'src/a.ts': `// unstaged\n${readFileSync(join(repo, 'src/a.ts'), 'utf8')}` });
+    const { findings } = check({ repo, args: ['--base', 'main'] });
+    assert.deepEqual(
+      findings.map((line) => line.split('  ')[0]),
+      ['src/a.ts:2'],
+    );
+  });
+
+  it('--all checks a file whose name git quotes', () => {
+    const { findings } = check({ repo: repoWith({ 'src/café.ts': twoGets }) });
+    assert.deepEqual(
+      findings.map((line) => line.split('  ')[0]),
+      ['src/café.ts:1', 'src/café.ts:4'],
+    );
+  });
+
+  it('--staged checks files whose names have a space or a quote', () => {
+    const repo = repoWith({ 'src/a.ts': clean });
+    write(repo, { 'src/my file.ts': twoGets, 'src/say "hi".ts': twoGets });
+    git(repo, 'add', '-A');
+    const { findings } = check({ repo, args: ['--staged'] });
+    assert.deepEqual(
+      findings.map((line) => line.split('  ')[0]),
+      ['src/my file.ts:1', 'src/my file.ts:4', 'src/say "hi".ts:1', 'src/say "hi".ts:4'],
     );
   });
 
@@ -230,6 +263,22 @@ describe('hook checkout', () => {
     const result = hook({ cwd: target, command: 'git commit -m x', target });
     assert.equal(result.output.match(/target copy ran/g)?.length, 1);
     assert.equal(result.status, 2);
+  });
+
+  it('checks the target itself when the entry script sits outside any checkout', () => {
+    const target = staged();
+    // An installed bin outside a git work tree, such as a global npm install.
+    const outside = mkdtempSync(join(tmpdir(), 'style-check-bin-'));
+    cpSync(join(root, 'packages/cli/src'), outside, { recursive: true });
+    const result = check({
+      repo: target,
+      args: ['--hook'],
+      input: JSON.stringify({ cwd: target, tool_input: { command: 'git commit -m x' } }),
+      script: join(outside, 'cli.mjs'),
+    });
+    rmSync(outside, { recursive: true, force: true });
+    assert.equal(result.status, 2);
+    assert.match(result.output, /Commit blocked once/);
   });
 });
 

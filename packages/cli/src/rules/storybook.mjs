@@ -10,7 +10,7 @@ export default {
       if (
         isComponent &&
         lines === null &&
-        !existsSync(join(repo, file.replace(/\.tsx$/, '.stories.tsx')))
+        !existsSync(join(repo, file.replace(/\.([cm]?[jt]sx?)$/, '.stories.$1')))
       )
         report({
           line: 1,
@@ -18,7 +18,7 @@ export default {
           message: `no ${file
             .split('/')
             .at(-1)
-            .replace(/\.tsx$/, '.stories.tsx')} next to the component`,
+            .replace(/\.([cm]?[jt]sx?)$/, '.stories.$1')} next to the component`,
         });
       if (!file.endsWith('.stories.tsx')) return;
       const title = source.getFullText().match(/title:\s*['"]([^'"/]+)\//);
