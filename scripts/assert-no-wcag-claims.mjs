@@ -35,8 +35,9 @@ if (grep.status !== 0 && grep.status !== 1) {
 }
 
 // Up to three words or Markdown marks may sit between "pass" and WCAG or AA ("passes the **WCAG 2.2 AA** criteria"),
-// across a soft line break too. A negation right before "pass" ("do not pass AA contrast checks") is guidance, not
-// a claim, and a blank line ends the paragraph, so a match across one isn't a claim either.
+// across a soft line break too. A negation right before "pass" ("do not **pass AA** contrast checks") is guidance,
+// not a claim. A separator never crosses a blank line: a paragraph ends there, and a match that ran past it would
+// swallow a real claim in the next paragraph before it could be tested.
 const claims = (grep.stdout ?? '')
   .split('\n')
   .filter(Boolean)
@@ -44,11 +45,9 @@ const claims = (grep.stdout ?? '')
     const text = readFileSync(join(root, file), 'utf8');
     return [
       ...text.matchAll(
-        /(?<!(?:\bnot|\bnever|n't)\s+)\bpass(?:es|ed)?\b[\s*_`]+(?:[\w.*_`-]+[\s*_`]+){0,3}?(?:WCAG|AA)\b/gi,
+        /(?<!(?:\bnot|\bnever|n't)[\s*_`]+)\bpass(?:es|ed)?\b(?:[^\S\n]|[*_`]|\n(?![^\S\n]*\n))+(?:[\w.*_`-]+(?:[^\S\n]|[*_`]|\n(?![^\S\n]*\n))+){0,3}?(?:WCAG|AA)\b/gi,
       ),
-    ]
-      .filter(([match]) => !/\n\s*\n/.test(match))
-      .map(
+    ].map(
         ({ 0: match, index }) =>
           `${file}:${text.slice(0, index).split('\n').length}: ${match.replace(/\s+/g, ' ')}`,
       );
