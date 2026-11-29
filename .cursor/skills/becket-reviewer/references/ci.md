@@ -78,6 +78,8 @@ jobs:
       issues: read
       statuses: read
       checks: read
+    outputs:
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
     steps:
       # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -86,16 +88,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The reviewer: Bere as it is on the base branch, so a PR that edits Bere cannot review itself.
+      # The reviewer: Bere as it is on the base branch, so a PR that edits Bere cannot review itself. The
+      # branch, not the event's base.sha, which stays at an older commit after the base branch moves.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.ref }}
           path: .bere-base
           persist-credentials: false
           sparse-checkout: .cursor/skills/becket-reviewer
 
       - name: Prepare Bere
+        id: prepare
         run: |
+          # send checks out this same commit, even if the base branch moves while the review runs.
+          echo "base_sha=$(git -C .bere-base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           mv .bere-base "$RUNNER_TEMP/bere-base"
           # Read-only and fingerprinted: the job fails if anything rewrote the reviewer during the review.
           chmod -R a-w "$RUNNER_TEMP/bere-base"
@@ -189,7 +195,7 @@ jobs:
       # Only the base branch's Bere: send runs no model and reads no PR code.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.review.outputs.base_sha }}
           path: .bere-base
           persist-credentials: false
           sparse-checkout: .cursor/skills/becket-reviewer
