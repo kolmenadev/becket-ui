@@ -38,9 +38,12 @@ describe('stdio server', () => {
   });
 
   it('sets a theme over the wire', async () => {
-    const result = await client.callTool({ name: 'set_theme', arguments: { brand: ['#0a3d91'], fonts: { sans: 'Inter' } } });
-    expect(textOf(result)).toContain('required pairs pass WCAG 2.2 AA');
-    expect(textOf(result)).toContain('--beckui--fonts-sans: Inter, system-ui');
+    const text = textOf(
+      await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }),
+    );
+    expect(text).toContain('All 54 required pairs reach their threshold in dark and light.');
+    expect(text).toContain("Known gaps aren't enforced yet");
+    expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
   });
 
   it('refuses an oversized set_theme value or key and stays up', async () => {
@@ -50,7 +53,7 @@ describe('stdio server', () => {
       expect(textOf(result)).toContain('Input validation error');
     }
     expect(textOf(await client.callTool({ name: 'set_theme', arguments: { brand: ['#0a3d91'] } }))).toContain(
-      'required pairs pass WCAG 2.2 AA',
+      'required pairs reach their threshold in dark and light',
     );
   });
 
