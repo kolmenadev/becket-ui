@@ -1726,9 +1726,12 @@ class RequestChanges(unittest.TestCase):
         (b / "gh").write_text(
             "#!/usr/bin/env python3\nimport json, sys\n"
             "if sys.argv[1:5] == ['api', '-X', 'GET', 'repos/kolmenadev/becket-ui/rules/branches/main']:\n"
+            # Two rulesets apply: their rules come back side by side, and each one counts.
             "    print(json.dumps([{'type': 'pull_request', 'parameters': {'required_approving_review_count': 0, "
             "'required_review_thread_resolution': True}}, {'type': 'required_status_checks', 'parameters': "
-            "{'required_status_checks': [{'context': 'bere'}]}}]))\n"
+            "{'required_status_checks': [{'context': 'bere'}]}}, {'type': 'pull_request', 'parameters': "
+            "{'required_approving_review_count': 0}}, {'type': 'required_status_checks', 'parameters': "
+            "{'required_status_checks': [{'context': 'ci'}]}}]))\n"
             "else:\n    sys.exit(1)\n"
         )
         (b / "gh").chmod(0o755)
