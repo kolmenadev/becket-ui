@@ -257,9 +257,14 @@ Check before relying on it:
 - The bot is not the PR's author, so with `request_changes_workflow` on it can request changes on the
   maintainer's own PRs. Locally, as `mkolmena`, GitHub only allows a comment there; the `bere` commit status
   carries the result.
-- Make `bere` a required status check (Settings → Rules → Rulesets) for Bere's blocks to hold. With 0 required
-  approvals, GitHub doesn't enforce a changes-requested review, so the failed `bere` status is what blocks: it
-  fails on a failed `error` check and, with `request_changes_workflow` on, while a blocking finding is open.
+- With a pull-request rule on the base branch (Becket UI's `main` has one), Bere's changes-requested review
+  blocks the merge until it's dismissed, even with 0 required approvals. On the maintainer's own PR, where Bere
+  can only comment locally, the `bere` status carries the block: make it a required status check (Settings →
+  Rules → Rulesets) for that to hold. It fails on a failed `error` check and, with `request_changes_workflow`
+  on, while a blocking finding is open.
+- Resolving a thread starts no workflow run, so a block from that thread stays until Bere runs again. After
+  resolving the last blocking thread, re-run the `bere` workflow from the PR's Checks tab, or run Bere locally:
+  with no new commit, a block Bere left still triggers a follow-up run that re-checks it and lifts it.
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the `if:` above. To review one locally, run Bere from a copy of main, not from the
