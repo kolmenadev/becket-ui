@@ -138,7 +138,9 @@ jobs:
             /becket-reviewer Automation mode. Intake is already done in the workspace ${{ env.WS }}.
             K is ${{ env.BERE }}; run it exactly as `python3 ${{ env.BERE }} <command>`.
             Run the plan and the loop as a dry run, dispatching each task as a subagent at its model.
-            Do not post and do not run send.
+            Run every subagent in the foreground and wait for its result: this run ends when your turn
+            does, and a background subagent ends with it. Keep running `next` until it prints done or
+            skipped. Do not post and do not run send.
           # The action starts Claude in auto mode, where a call no rule allows can still run.
           # Default mode denies it.
           claude_args: >-
@@ -147,10 +149,26 @@ jobs:
             --permission-mode default
             --allowedTools "Bash(python3 ${{ env.BERE }} *),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/bere/**),Agent"
 
+      # Kept for 3 days so a review that stopped early can be read; it holds what the model saw and did.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bere-transcript
+          path: ${{ runner.temp }}/claude-execution-output.json
+          if-no-files-found: warn
+          retention-days: 3
+
       - name: Check the reviewer is unchanged
         run: find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
 
+      # The model can end its run with tasks still pending; `next` runs only scripts and says where the loop is.
+      - name: Check the review finished
+        run: |
+          python3 "$BERE" next --ws "$WS" > "$RUNNER_TEMP/next.json"
+          python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["state"]; sys.exit(None if s in ("done", "skipped") else "The model stopped before the review finished: next says %s." % s)' "$RUNNER_TEMP/next.json"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: bere-workspace
           path: ${{ runner.temp }}/bere
@@ -206,6 +224,10 @@ Check before relying on it:
   allows can still run. In default mode, a call outside the rules is denied, because there is no one to ask.
 - The action replaces the checkout's `.claude` with the base branch's, so the skill is linked as a user skill
   (`~/.claude/skills/becket-reviewer`), which the action leaves alone.
+- Claude Code can run subagents in the background, and the action's run ends with the main turn, which loses
+  them. The prompt asks for foreground subagents, and `Check the review finished` fails the job when `next`
+  still has tasks pending, so a half-done review is never sent. `bere-transcript` keeps the model's run for
+  three days for that case.
 - Actions are pinned by SHA like ci.yml; update them together.
 
 ## 3. Identity, permissions and forks
