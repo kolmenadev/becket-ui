@@ -17,7 +17,8 @@ import tempfile
 import time
 from pathlib import Path
 
-VERSION = "1.0.0"
+# 0.x while what Bere posts and reads is still settling: each change to it bumps the minor. 0.1.0 is #103-#110.
+VERSION = "0.2.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
