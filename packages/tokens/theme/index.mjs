@@ -21,8 +21,6 @@ const COLOR_FLAT = [
   'primaryHover',
   'lightBackground',
   'lightText',
-  'warning',
-  'success',
 ];
 
 const COLOR_THEMED = [
@@ -31,6 +29,9 @@ const COLOR_THEMED = [
   'muted',
   'border',
   'danger',
+  'warning',
+  'success',
+  'info',
   'accent',
   'surface',
   'link',
@@ -129,9 +130,12 @@ export function defineBecketTheme(config = {}) {
   const colorsByKey = [...COLOR_FLAT, ...COLOR_THEMED].map((key) => {
     const value = config.colors?.[key];
     const name = cssVar(['colors', key]);
-    // A plain string goes in :root, which applies in light too unless a light value overrides it.
+    // A plain string is the color in both themes. A themed key repeats it in the light block, or the
+    // base light value (as for success and warning) would win over :root in the light theme.
     if (value == null || typeof value !== 'object') {
-      return { root: toDecls({ name, path: `colors.${key}`, value, kind: 'color' }), light: [] };
+      // style-check keep: parsed once; inlined at both uses, the color would be parsed twice.
+      const decls = toDecls({ name, path: `colors.${key}`, value, kind: 'color' });
+      return { root: decls, light: COLOR_THEMED.includes(key) ? decls : [] };
     }
     if (COLOR_FLAT.includes(key)) throw new Error(`colors.${key} must be a CSS color string`);
     return {

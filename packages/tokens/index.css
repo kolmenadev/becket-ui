@@ -457,8 +457,6 @@
     --beckui--colors-tertiary: var(--beckui--colors-brand-comb-amber);
     --beckui--colors-primary-hover: color-mix(in oklch, var(--beckui--colors-primary) 88%, white);
     --beckui--colors-border: var(--beckui--colors-neutral-200);
-    --beckui--colors-warning: oklch(0.72 0.16 42);
-    --beckui--colors-success: oklch(0.68 0.14 165);
     --beckui--colors-light-background: var(--beckui--colors-neutral-50);
     --beckui--colors-light-text: var(--beckui--colors-neutral-900);
     --beckui--fonts-sans: 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
@@ -690,6 +688,9 @@
     --beckui--colors-muted: var(--beckui--colors-neutral-300);
     --beckui--colors-surface: var(--beckui--colors-neutral-800);
     --beckui--colors-danger: oklch(0.76 0.16 25);
+    --beckui--colors-warning: oklch(0.72 0.16 42);
+    --beckui--colors-success: oklch(0.68 0.14 165);
+    --beckui--colors-info: oklch(0.72 0.12 250);
     --beckui--colors-accent: oklch(0.86 0.12 125);
     --beckui--colors-link: var(--beckui--colors-primary);
     --beckui--colors-link-hover: oklch(0.78 0.13 78);
@@ -701,6 +702,9 @@
     --beckui--colors-muted: oklch(0.53 0.014 62);
     --beckui--colors-surface: var(--beckui--colors-white);
     --beckui--colors-danger: oklch(0.48 0.20 25);
+    --beckui--colors-warning: oklch(0.52 0.14 42);
+    --beckui--colors-success: oklch(0.50 0.12 165);
+    --beckui--colors-info: oklch(0.50 0.13 250);
     --beckui--colors-accent: oklch(0.38 0.14 125);
     --beckui--colors-link: oklch(0.54 0.12 70);
     --beckui--colors-link-hover: oklch(0.46 0.11 70);
@@ -3359,12 +3363,6 @@
   .beckui--c_neutral\.50 {
     color: var(--beckui--colors-neutral-50);
   }
-  .beckui--content_Hint {
-    content: Hint;
-  }
-  .beckui--content_Short_glossary_hint\. {
-    content: Short glossary hint.;
-  }
   .beckui--d_block {
     display: block;
   }
@@ -3494,23 +3492,8 @@
   .beckui--justify-items_stretch {
     justify-items: stretch;
   }
-  .beckui--page_1 {
-    page: 1px;
-  }
-  .beckui--page_2 {
-    page: 2px;
-  }
-  .beckui--page_3 {
-    page: 3px;
-  }
   .beckui--page_4 {
     page: 4px;
-  }
-  .beckui--page_6 {
-    page: 6px;
-  }
-  .beckui--page_8 {
-    page: 8px;
   }
   .beckui--rg_sm {
     row-gap: var(--beckui--spacing-sm);
@@ -3858,9 +3841,6 @@
     .lg\:beckui--grid-c_span_2_\/_span_2 {
       grid-column: span 2 / span 2;
     }
-    .lg\:beckui--grid-c_span_3 {
-      grid-column: span 3;
-    }
     .lg\:beckui--grid-c_span_3_\/_span_3 {
       grid-column: span 3 / span 3;
     }
@@ -3940,9 +3920,6 @@
     }
     .xl\:beckui--grid-c_span_11_\/_span_11 {
       grid-column: span 11 / span 11;
-    }
-    .xl\:beckui--grid-c_span_12 {
-      grid-column: span 12;
     }
     .xl\:beckui--grid-c_span_12_\/_span_12 {
       grid-column: span 12 / span 12;

@@ -4,6 +4,9 @@ import { BECKET_PREFIX, becketPreset } from './preset';
 export default defineConfig({
   preflight: true,
   include: ['../react/src/**/*.{js,ts,jsx,tsx}'],
+  // Tests aren't shipped, so their JSX shouldn't add CSS: the extractor reads component props
+  // such as Tooltip's `content` as style props and emits empty or test-only rules.
+  exclude: ['../react/src/**/*.test.{js,ts,jsx,tsx}'],
   prefix: BECKET_PREFIX,
   jsxFramework: 'react',
   // Becket exports its own Box and Container components. Rename Panda's built-in

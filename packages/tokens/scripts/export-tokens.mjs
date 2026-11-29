@@ -233,6 +233,7 @@ const colorUsage = {
   'colors.border': 'Default border.',
   'colors.warning': 'Warning state.',
   'colors.success': 'Success state.',
+  'colors.info': 'Informational state.',
   'colors.background': 'Page background.',
   'colors.text': 'Body text on background.',
   'colors.muted': 'Secondary text on background.',
