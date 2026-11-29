@@ -116,7 +116,7 @@ Lock files, binaries and images, `dist/`, `styled-system/`, `__markup__/` snapsh
 
 - Status context `bere`; placeholders `@bere summary` (description) and `@bere` (title); `@bere ignore` in the
   description skips the review; titles with the word `wip` or `[skip bere]` and Dependabot or Renovate PRs are skipped.
-- `post_as: ["mkolmena"]`, `ci_post_as: ["github-actions[bot]"]`.
+- `post_as: ["mkolmena"]`, from the repo's `.bere.json` (the code's default is empty), and `ci_post_as: ["github-actions[bot]"]`.
 - At most 20 inline comments, 10 on a lite review.
 - Learnings file `.cursor/skills/becket-reviewer/learnings.md` (tracked, so CI uses it too).
 - Workspace and archive under `~/.bere/` (`BERE_HOME` overrides).

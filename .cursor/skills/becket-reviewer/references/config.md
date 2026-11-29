@@ -20,7 +20,7 @@ Contents
 | `tone_instructions` | direct, names the guide section | Tone of the review, in a sentence. |
 | `profile` | `"chill"` | `chill` drops nitpicks; `assertive` posts them. |
 | `post` | `false` | Send the writes to the pull request. Off means dry run. The user can also say so per run. |
-| `post_as` | `["mkolmena"]` | GitHub logins Bere may post as, outside CI. Checked with `gh api user` in every run before its first write. An empty list refuses every login. |
+| `post_as` | `[]` | GitHub logins Bere may post as, outside CI. Checked with `gh api user` in every run before its first write. An empty list refuses every login. No login is in the code: Becket UI's `.bere.json` at the repo root sets `["mkolmena"]`, and like every key outside the presentation ones it is read from `--config` or the base commit, never from the reviewed head. |
 | `ci_post_as` | `["github-actions[bot]"]` | The same, in GitHub Actions. The workflow's `GITHUB_TOKEN` cannot read `/user`, so a failed lookup counts as the bot. |
 | `fail_status_on_error_checks` | `true` | A failed `error` check sets the commit status to failure, even when the review is a plain comment. |
 | `request_changes_workflow` | `false` | Request changes while comments are open, approve when none are. Needed for an `error` check to block. |
@@ -50,8 +50,8 @@ Contents
 | `auto_review` | see below (skips `wip`, `[skip bere]`, Dependabot, Renovate) | Skip rules (title keywords match whole words): `drafts`, `ignore_title_keywords`, `labels`, `base_branches`, `ignore_usernames`, and `auto_incremental_review`. |
 | `becket_checks` | see below | Becket's shipping checks (step 20.3): `branch_name`, `changeset`, `pr_size` (with `max_files`), `tree_hygiene` (with `forbidden_terms`), `a11y_tests`, each with a `mode` (`off`, `warning`, `error`). |
 | `guides_check` | see below | The becket-guides checker (step 20.1): `enabled`, `inline` (levels posted inline), `timeout_s`, `script`. |
-| `pre_merge_checks` | see below | Built-in checks `title`, `description`, `docstrings`, `issue_assessment`, each with a `mode` (`off`, `warning`, `error`), and `custom_checks`. |
-| `finishing_touches` | see below | Action checkboxes in the walkthrough: `docstrings`, `unit_tests`. |
+| `pre_merge_checks` | see below | Built-in checks `title`, `description`, `issue_assessment`, each with a `mode` (`off`, `warning`, `error`), and `custom_checks`. A `docstrings` key is ignored: CODING-STYLE forbids docstrings, so Bere has no docstring-coverage check. |
+| `finishing_touches` | see below | Action checkboxes in the walkthrough: `unit_tests`. A `docstrings` key is ignored, for the same reason. |
 | `guideline_files` | `[]` | Extra files whose text goes into every review prompt. The Becket guides go in by file group without this (`becket.md` §1). |
 | `learnings_file` | `".cursor/skills/becket-reviewer/learnings.md"` | Path of the learnings file in the repository. |
 | `risk_paths` | Becket's, `becket.md` §3 | Globs of files that are always reviewed at the risk setting. `{a,b}` alternatives work. |
@@ -89,9 +89,6 @@ Longer defaults:
  "description": {
   "mode": "off"
  },
- "docstrings": {
-  "mode": "off"
- },
  "issue_assessment": {
   "mode": "off"
  },
@@ -103,9 +100,6 @@ Longer defaults:
 
 ```json
 {
- "docstrings": {
-  "enabled": false
- },
  "unit_tests": {
   "enabled": false
  }
@@ -161,11 +155,14 @@ Longer defaults:
 
 ## 2. An example
 
-`.cursor/skills/becket-reviewer/config.json` that makes the branch rule blocking, posts `prefer` findings inline
-too, keeps a first-party product name out of the READMEs, and adds one judgment check:
+The repo's root `.bere.json`, which makes the branch rule blocking, posts `prefer` findings inline too, keeps a
+first-party product name out of the READMEs, and adds one judgment check. Bere reads the first config file it
+finds and doesn't merge them, so these keys go into the existing `.bere.json` next to `post_as`, not into the
+skill's `config.json`:
 
 ```json
 {
+  "post_as": ["mkolmena"],
   "becket_checks": {
     "branch_name": {"mode": "error"},
     "tree_hygiene": {"forbidden_terms": ["<product name>"]}

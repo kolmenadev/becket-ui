@@ -1,5 +1,8 @@
 include = [".cursor/skills/**/*.py"]
 line-length = 120
+# The oldest Python Bere runs on (str.removesuffix is 3.9): the python3 of a Mac with only the Xcode command line
+# tools. Fixes and f-strings stay within it.
+target-version = "py39"
 
 [lint]
 select = ["E", "F", "W", "B", "UP", "N", "SIM", "C4", "RET", "D"]
