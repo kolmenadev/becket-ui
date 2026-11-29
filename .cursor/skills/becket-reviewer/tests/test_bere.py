@@ -419,6 +419,20 @@ class MoreChecks(unittest.TestCase):
         self.assertIn("wip", json.loads((tmp / "b/pr.json").read_text()).get("skip_reason") or "")
 
 
+    def test_only_the_author_s_own_opt_out_skips_the_review(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-optout-"))
+        (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
+        bodies = {"plain": "Not ready.\n\n@bere ignore\n", "quoted": "Write `@bere ignore` in a description to skip.\n",
+                  "summary": "Docs.\n\n<!-- bere:summary:start -->\n- ci.md: @bere ignore skips review.\n<!-- bere:summary:end -->\n"}
+        for name, body in bodies.items():
+            (tmp / (name + ".md")).write_text(body)
+            run("intake", "--ws", str(tmp / name), "--diff", str(tmp / "pr.diff"), "--title", "t", "--body-file", str(tmp / (name + ".md")))
+        reasons = {name: json.loads((tmp / name / "pr.json").read_text()).get("skip_reason") for name in bodies}
+        self.assertIn("@bere ignore", reasons["plain"] or "")
+        self.assertFalse(reasons["quoted"], "a quote of the phrase is not an opt-out")
+        self.assertFalse(reasons["summary"], "Bere's own summary block is not an opt-out")
+
+
 class SafetyMore(unittest.TestCase):
     def test_exports_are_compared_at_the_merge_base(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-mb-"))
