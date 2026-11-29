@@ -129,8 +129,8 @@ Measured against WCAG 2.2.
 ### Brand colors and component tokens
 
 These colors are for brand surfaces. Inside an app, use the tokens: `--beckui--colors-primary`
-(`becketYellow`, `#E1A01D`) is a deeper honey than the logo's Honey, tuned so filled controls pass
-AA in both themes. See [Theming](./THEMING.md).
+(`becketYellow`, `#E1A01D`) is a deeper honey than the logo's Honey, tuned so the labels on filled
+controls are tested at 4.5:1 in both themes. See [Theming](./THEMING.md).
 
 ## Typography
 

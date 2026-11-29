@@ -60,7 +60,7 @@ Changing `primary` alone rarely passes contrast: filled buttons put dark `neutra
 import { defineBecketTheme, deriveBecketTheme } from '@becket-ui/tokens/theme';
 
 const { theme, notes, contrast } = deriveBecketTheme({ brand: ['#0a3d91', '#f5a623'] });
-// contrast.passes: every required pair reaches its threshold; advisories (listed in contrast.advisories) are not yet met.
+// contrast.passes: every required pair reaches its threshold; contrast.knownGaps lists the tracked pairs not yet met.
 // notes: why each value is what it is ("lightened from L 0.39 to 0.62 so labels reach 4.5:1").
 const themeCss = defineBecketTheme(theme);
 ```
