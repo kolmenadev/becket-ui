@@ -54,6 +54,11 @@ reason.
   - [Prefer unions and `as const` over enums](#prefer-unions-and-as-const-over-enums)
   - [Prefer inference inside, explicit types at boundaries](#prefer-inference-inside-explicit-types-at-boundaries)
   - [Must explain when ignoring a lint or TypeScript rule](#must-explain-when-ignoring-a-lint-or-typescript-rule)
+- [Python](#python)
+  - [Must use PEP 8 names](#must-use-pep-8-names)
+  - [Prefer keyword-only parameters past two](#prefer-keyword-only-parameters-past-two)
+  - [Must not write docstrings](#must-not-write-docstrings)
+  - [Must pass ruff format and ruff check](#must-pass-ruff-format-and-ruff-check)
 - [Testing](#testing)
   - [Test behavior the way a user sees it](#test-behavior-the-way-a-user-sees-it)
 
@@ -755,6 +760,102 @@ Every `eslint-disable`, `@ts-expect-error` or `biome-ignore` has a comment sayin
 // `toast` is a stable design-system utility; re-running on it would duplicate toasts.
 // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [hasValidationError]);
+```
+
+# Python
+
+The Python in this repo is the agent tooling under `.cursor/skills/` (Bere's `bere.py` and its
+tests). Every rule above applies to it, translated to Python: the Rule of 3 for every name, no
+`get` prefix, descriptive names, no argument mutation (`sorted(users)`, not `users.sort()`), early
+returns, and comments that say why. A keep reason is written `# style-check keep: <reason>`. The
+rules below are the ones Python changes.
+
+## Must use PEP 8 names
+
+Functions, variables and modules are snake_case, classes are CapWords, and module-level constants
+are UPPER_SNAKE_CASE. This is the one exception to
+[Name consistency](#environment-variables): in Python, UPPER_SNAKE marks a module constant, not only
+an environment variable. Initialisms stay one case: `pr_url` in snake_case, `HTTPError` in CapWords.
+
+**Why?** PEP 8 is what every Python reader, linter and standard library module expects. camelCase
+in Python reads as a port from another language, and it hides which names are constants.
+
+```py
+# Avoid: TypeScript names in Python
+maxRetries = 3
+def fetchThreads(repo, number): ...
+class review_run: ...
+
+# Prefer
+MAX_RETRIES = 3
+def fetch_threads(repo, number): ...
+class ReviewRun: ...
+```
+
+## Prefer keyword-only parameters past two
+
+[Object parameters past two](#prefer-object-parameters-when-there-are-more-than-2), the Python
+way: after the first parameter or two, put a bare `*`, so every later argument has to be passed by
+name.
+
+**Why?** Call sites say what each value is, and the order stops mattering, without a dict whose keys
+nothing checks.
+
+```py
+# Avoid: which string is the step and which is the key?
+def new_task(ws, tid, step, skills, key): ...
+new_task(ws, "13.6-01", "13.6", ["13-6-pr-artefacts"], "13.6")
+
+# Prefer
+def new_task(ws, *, tid, step, skills, key): ...
+new_task(ws, tid="13.6-01", step="13.6", skills=["13-6-pr-artefacts"], key="13.6")
+```
+
+## Must not write docstrings
+
+No module, class or function docstrings: they're
+[documentation comments](#avoid-documentation-comments), and they cost the same tokens on every
+read. There is no exception, because none of this Python is a published API. A script's usage text
+goes in `argparse` (`description=`, `help=`), where `--help` shows it.
+
+**Why?** The same as for JSDoc: the name and the code already say what a function does, and a
+docstring drifts from it. A why the code can't say goes in a `#` comment at the line it explains.
+
+```py
+# Avoid
+def fetch_threads(repo, number):
+    """Fetch the review threads of a pull request."""
+    return gh_graphql(Q_THREADS, repo=repo, number=number)
+
+# Prefer
+def fetch_threads(repo, number):
+    # GraphQL, because REST doesn't say whether a thread is resolved.
+    return gh_graphql(Q_THREADS, repo=repo, number=number)
+```
+
+## Must pass ruff format and ruff check
+
+`ruff.toml` at the repo root sets the format and the lint rules, and CI runs both on
+`.cursor/skills/**/*.py`. Run them before you commit, with the version `.github/workflows/ci.yml`
+pins: `pipx run ruff==<version> format` and `pipx run ruff==<version> check`. ruff can't tell that a
+docstring shouldn't exist, so reviewers check that rule.
+
+**Why?** A formatter ends layout debates, and the linter catches unused names, ambiguous names
+(`l`, `O`) and bugs a reviewer would miss.
+
+```py
+# Avoid: two statements on one line, and an index the loop never reads
+keys = []; total = 0
+for i, task in enumerate(tasks):
+    keys.append(task["key"])
+    total += task["tokens"]
+
+# Prefer
+keys = []
+total = 0
+for task in tasks:
+    keys.append(task["key"])
+    total += task["tokens"]
 ```
 
 # Testing

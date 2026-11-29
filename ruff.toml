@@ -1,0 +1,9 @@
+include = [".cursor/skills/**/*.py"]
+line-length = 120
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "N", "SIM", "C4", "RET", "D"]
+# CODING-STYLE § Must not write docstrings forbids them, and ruff has no rule that does, so
+# reviewers check it. D1xx (missing docstring) would ask for them. The rest of D stays on for any
+# that slip in. D203 and D213 conflict with D211 and D212, and ruff needs one of each pair off.
+ignore = ["D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107", "D203", "D213"]
