@@ -5215,7 +5215,12 @@ def s_18_17(ws):
         for m in [re.search(r"_([^_]+)_ \| _([A-Za-z]+)_", t.get("body") or "")]
         if m and m.group(2).lower() in SEVERITIES
     ]
-    blocking = [x for x in open_items if x["blocks"] and SEVERITIES.index(x["severity"]) <= SEVERITIES.index(at)]
+    # A security finding blocks at any severity, so a High merge risk always blocks too.
+    blocking = [
+        x
+        for x in open_items
+        if x["blocks"] and (x["security"] or SEVERITIES.index(x["severity"]) <= SEVERITIES.index(at))
+    ]
     # Merge risk, from facts alone: High for a critical or security finding, or a major one in a risk file;
     # Moderate for any other major one or a failed error check; Low otherwise.
     drivers = [x for x in open_items if SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"]]

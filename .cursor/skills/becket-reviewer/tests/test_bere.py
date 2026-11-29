@@ -1872,6 +1872,11 @@ class MergeRisk(unittest.TestCase):
             self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], level, kw)
             self.assertIn(f"**Merge risk:** {level} · covers `bbbbbbbbbb`", (ws / "out/merge-risk.md").read_text())
 
+    def test_a_security_finding_blocks_whatever_its_severity(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "minor", "type": "security"}])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High")
+
     def test_it_says_why_and_what_would_lower_it(self):
         ws = event_ws(
             findings=[{"id": "F1", "severity": "major", "title": "Loose check"}],
