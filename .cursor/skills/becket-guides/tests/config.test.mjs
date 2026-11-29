@@ -81,13 +81,18 @@ describe('config', () => {
   it('asks for a story next to a component of any extension the config names', () => {
     const { findings } = check({
       repo: repoWith({
-        'becket.config.json': '{ "preset": "becket-library", "components": ["src/**/*.js"] }',
+        'becket.config.json':
+          '{ "preset": "becket-library", "components": ["src/**/*.js", "src/**/*.jsx"] }',
         'src/Button.js': 'export const Button = () => null;\n',
+        'src/Card.jsx': 'export const Card = () => <article />;\n',
       }),
     });
     assert.deepEqual(
       findings.map((line) => line.split('  — ')[0]),
-      ['src/Button.js:1  [must] no Button.stories.js next to the component'],
+      [
+        'src/Button.js:1  [must] no Button.stories.js next to the component',
+        'src/Card.jsx:1  [must] no Card.stories.jsx next to the component',
+      ],
     );
   });
 

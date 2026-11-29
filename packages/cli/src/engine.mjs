@@ -66,7 +66,7 @@ export function check({ repo, mode, base, paths = [], config }) {
   // Generated or vendored code isn't written by hand, so the guides don't apply to it.
   for (const file of scope.keys()) {
     if (
-      !/\.(tsx?|mjs|cjs|js)$/.test(file) ||
+      !/\.([jt]sx?|mjs|cjs)$/.test(file) ||
       file.endsWith('.d.ts') ||
       /(^|\/)(dist|styled-system|node_modules|storybook-static|\.next)\//.test(file)
     )
