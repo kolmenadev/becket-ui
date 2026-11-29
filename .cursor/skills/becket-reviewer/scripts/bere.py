@@ -5232,8 +5232,19 @@ def s_18_17(ws):
         )
     ]
     # Merge risk, from facts alone: High for a critical or security finding, or a major one in a risk file;
-    # Moderate for any other major one or a failed error check; Low otherwise.
-    drivers = [x for x in open_items if SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"]]
+    # Moderate for any other major one or a failed error check; Low otherwise. It rates only what can block, so a
+    # High always blocks: findings outside the diff have no thread to track a fix, so they're named, not rated.
+    drivers = [
+        x
+        for x in open_items
+        if x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
+    ]
+    # style-check keep: tested for emptiness, then listed; inlined, the scan would run twice
+    unrated = [
+        x
+        for x in open_items
+        if not x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
+    ]
     errs = enf.get("error_failures") or []
     level = (
         "🔴 High"
@@ -5265,6 +5276,13 @@ def s_18_17(ws):
             if drivers or errs
             else "Nothing at major or above is open, and no error check failed."
             + (f" {len(open_items):d} lesser findings stay open." if open_items else ""),
+        )
+        + (
+            "\n\nOutside the diff, unrated: {}.".format(
+                "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
+            )
+            if unrated
+            else ""
         ),
     )
     rcw = bool(cfg.get("request_changes_workflow"))

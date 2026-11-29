@@ -1913,6 +1913,17 @@ class MergeRisk(unittest.TestCase):
                 json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES", finding
             )
 
+    def test_findings_outside_the_diff_are_named_but_neither_rate_nor_block(self):
+        ws = followup_ws(cfg={"request_changes_workflow": True, "request_changes_at": "critical"})
+        (ws / "findings.json").write_text(
+            json.dumps([{"id": "F1", "severity": "major", "risk_file": True, "path": "x.ts", "title": "Loose check"}])
+        )
+        (ws / "filtered.json").write_text(json.dumps({"inline": [], "outside": ["F1"]}))
+        run("run", "18.17", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🟢 Low")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+        self.assertIn("Outside the diff, unrated: Loose check (`x.ts`, major)", (ws / "out/merge-risk.md").read_text())
+
     def test_it_says_why_and_what_would_lower_it(self):
         ws = event_ws(
             findings=[{"id": "F1", "severity": "major", "title": "Loose check"}],

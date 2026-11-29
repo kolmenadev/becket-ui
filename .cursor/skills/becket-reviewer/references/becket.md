@@ -117,7 +117,11 @@ The walkthrough opens with a merge risk line, decided by script from what is ope
 | 🟡 Moderate | any other major finding is open, or an `error` shipping check failed |
 | 🟢 Low | nothing at major or above is open, and no `error` check failed |
 
-Under the level, it lists what drives it: each finding with its file and severity (earlier threads linked), and each failed check. It also says that fixing or justifying those lowers the level, and names the commit it covers. A follow-up-only run recomputes it in place, so it never describes an older commit. With `request_changes_at` at `major`, the default, High and Moderate from findings on changed lines are exactly what blocks the merge (MAV-283): whatever rates High blocks at any threshold: a security finding, or a major one in a risk file.
+Under the level, it lists what drives it: each finding with its file and severity (earlier threads linked), and each failed check. It also says that fixing or justifying those lowers the level, and names the commit it covers. A follow-up-only run recomputes it in place, so it never describes an older commit.
+
+With `request_changes_at` at `major`, the default, every High or Moderate item blocks the merge (MAV-283): a finding on changed lines, or one of Bere's earlier threads still open. Whatever rates High blocks at any threshold: a security finding, or a major finding in a risk file.
+
+Findings outside the diff are named on their own line, "Outside the diff, unrated", and neither set the level nor block: no thread can track their fix, so a later run couldn't tell when they're gone.
 
 ## 6. Never reviewed (`BUILTIN_EXCLUDES`)
 
