@@ -38,9 +38,11 @@ Bere merged on the base branch first, because it runs the base branch's copy of 
 Setup, once:
 
 1. Merge the skill (`.cursor/skills/becket-reviewer/`) into `main` in its own PR.
-2. Locally, run `claude setup-token` while signed in to the Claude subscription that pays for reviews, and save
-   the token as the repository secret `CLAUDE_CODE_OAUTH_TOKEN` (`gh secret set CLAUDE_CODE_OAUTH_TOKEN`). For API
-   billing instead, save `ANTHROPIC_API_KEY` and swap the `claude_code_oauth_token` input for `anthropic_api_key`.
+2. Create an API key in the Claude Console, ideally in a workspace of its own with a monthly spend limit, and
+   save it as the repository secret `ANTHROPIC_API_KEY` (`gh secret set ANTHROPIC_API_KEY`). Reviews then bill
+   to the Console's API credits. To bill a Claude subscription instead, run `claude setup-token` while signed in
+   to it, save the token as `CLAUDE_CODE_OAUTH_TOKEN`, and swap the `anthropic_api_key` input for
+   `claude_code_oauth_token`.
 3. Merge `.github/workflows/bere.yml` in a second PR. That PR is the first one Bere reviews.
 4. After a few good reviews, make `bere` a required status check on `main` if a failed `error` check should block
    merging.
@@ -138,7 +140,7 @@ jobs:
       - name: Review (dry run, read-only token)
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # This job's read-only token instead of a Claude GitHub App token, which could post.
           github_token: ${{ github.token }}
           prompt: |
@@ -246,8 +248,9 @@ Check before relying on it:
 - A workflow changed in a PR runs as the PR changed it (`pull_request` uses the PR's copy). Only people who can push
   branches to the repository trigger it with secrets, and they could edit the workflow anyway: that's the trust
   boundary. Fork PRs never reach it.
-- On a subscription token, reviews draw on the same usage limits as your own Claude use. A review of a medium PR
-  ran about eight model tasks (three Haiku, four Sonnet, one Opus); re-reviews of new commits are smaller.
+- With an API key, reviews bill to the key's Console workspace, and its spend limit caps them. A review of a
+  medium PR ran about eight model tasks (three Haiku, four Sonnet, one Opus); re-reviews of new commits are
+  smaller. On a subscription token instead, reviews draw on the same usage limits as your own Claude use.
 - With `github.token`, writes come from `github-actions[bot]`. The token cannot read `/user`, so `bere.py`
   counts a failed lookup as the bot and checks it against `ci_post_as`. Using a personal token instead means
   adding that login to `ci_post_as`.
