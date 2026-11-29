@@ -10,13 +10,22 @@
 
 ## 1. Mission
 
-Tell the author, on the thread itself, that a comment was dealt with, and clear it out of the way.
+Tell the author, on the thread itself and in a glance, that a comment was dealt with. The author already said what changed, so Bere reacts and adds one line rather than retelling the fix. Resolving the thread is the author's job.
 
 ## 2. What the script does
 
-1. For each comment judged `addressed`, prepare a reply on its thread: `Addressed in commit <sha>.` followed by the evidence.
-2. With `follow_up.resolve` on, the default, also resolve the thread. With it off, the reply is posted and the thread stays open.
-3. Comments judged `not_addressed` or `unclear`, and comments with no verdict, are left exactly as they are.
+1. Prepare one action per thread, by verdict. The reaction goes on the author's last reply; when nobody replied, there is only the reply.
+
+   | Verdict | Reaction | Reply |
+   |---|---|---|
+   | `addressed`, nothing left | 🚀 | `🐝 🫰 Fixed in <sha>.` |
+   | `addressed`, with a `follow_up` | 👍 | `🐝 Fixed in <sha>. One more thing: <follow_up>` |
+   | `justified` | 👍 | `✅ 🐝 Fair point, dropping this.` |
+   | `not_addressed`, and the author replied | none | `🐝 This still applies: <evidence>` |
+
+   GitHub's reactions are only 👍 👎 😄 🎉 😕 ❤️ 🚀 👀, so 🐝, 🫰 and ✅ live in the reply text.
+2. Threads stay open: the author resolves them. A repo that wants Bere to resolve an addressed or justified thread sets `follow_up.resolve` to true.
+3. Comments judged `not_addressed` with no reply from the author, `unclear`, or with no verdict, are left exactly as they are.
 4. Write the counts to `followup/summary.json`. The review details and the report show them.
 5. In a dry run, the default, the actions are written to `out/followup.json` and listed in `out/POSTING-PLAN.md`. They are sent when posting is on, or later by `send`. Sending twice does nothing the second time.
 
@@ -28,13 +37,14 @@ python3 scripts/bere.py run 19.3 --ws <workspace>
 
 ## 4. Done when
 
-- [ ] Every addressed comment has one prepared reply.
-- [ ] No action is prepared for a comment that is not addressed or unclear.
+- [ ] Every addressed or justified comment has one prepared reply, and a reaction when the author replied.
+- [ ] A comment not addressed gets a reply only when the author argued it; an unclear one gets nothing.
 
 ## 5. Never
 
-- Resolve a thread without a verdict of `addressed`.
-- Reply on a thread that stays open, to say it is still open.
+- Resolve a thread unless `follow_up.resolve` is on and the verdict is `addressed` or `justified`.
+- Reply on a thread that stays open and nobody answered, to say it is still open.
+- React to a comment outside the thread, or with anything but a GitHub reaction.
 - Resolve another reviewer's thread.
 
 ## 6. Model and effort

@@ -5,21 +5,23 @@
 | Step | 19.2 of the review pipeline, in pass 19: follow up on earlier comments |
 | Runs as | A model task. |
 | Stage | review |
-| Reads | `followup/input.md`: one section per earlier comment, with the changes since and the current code |
+| Reads | `followup/input.md`: one section per earlier comment, with the author's last reply, the changes since and the current code |
 | Writes | `followup/verdicts-<n>.json` |
 
 ## 1. Mission
 
-Close what was fixed and leave open what was not. A thread resolved by mistake hides a real problem, so `addressed` needs clear evidence.
+Say what was fixed, accept a reasoned "Invalid", and leave the rest open. A finding waved through by mistake hides a real problem, so `addressed` and `justified` need clear evidence.
 
 ## 2. What you do
 
 1. Take each comment named in the brief on its own. Read what it asked for, then the changes and the current code.
 2. `addressed`: the current code clearly removes the problem the comment describes. A different fix from the one suggested counts, if the problem is gone.
-3. `not_addressed`: the problem is still there. Code that was only moved, renamed or reformatted is not a fix.
-4. `unclear`: you cannot tell from what you are given. Unclear threads are left alone, so prefer it to a guess.
-5. Judge only the earlier comment. A new problem in the changed code is the review's job, not yours.
-6. Give evidence in at most 40 words: what changed, or what is still there. It is posted as the reply on the thread, so write it for the author.
+3. `justified`: the author's reply gives a reason the comment doesn't apply, and the code shown bears it out. A reply that only disagrees, or a reason the code contradicts, is `not_addressed`.
+4. `not_addressed`: the problem is still there. Code that was only moved, renamed or reformatted is not a fix.
+5. `unclear`: you cannot tell from what you are given. Unclear threads are left alone, so prefer it to a guess.
+6. Judge only the earlier comment. A new problem in the changed code is the review's job, not yours.
+7. Give evidence in at most 40 words: what changed, or what is still there. When the author argued and the problem is still there, the evidence is posted as the reply, so write it for the author.
+8. `follow_up`, only on `addressed`: what the fix still misses, in at most 30 words. Leave it out when nothing is left.
 
 ## 3. How you are called
 
@@ -32,7 +34,9 @@ On its own: Give it an earlier review comment and the current code and it says w
 ```text
 {"threads": [
   {"id": "T01", "verdict": "addressed", "evidence": "The missing-user branch now returns false, so an unauthenticated request no longer passes."},
-  {"id": "T02", "verdict": "not_addressed", "evidence": "The loose comparison with \"admin\" is unchanged on line 3."}
+  {"id": "T02", "verdict": "not_addressed", "evidence": "The loose comparison with \"admin\" is unchanged on line 3."},
+  {"id": "T03", "verdict": "justified", "evidence": "The URL is built at deploy time, as the author says; line 12 reads it from the environment."},
+  {"id": "T04", "verdict": "addressed", "evidence": "The guard now runs before the fetch.", "follow_up": "A test for the empty-list case would keep it fixed."}
 ]}
 ```
 
@@ -40,6 +44,7 @@ On its own: Give it an earlier review comment and the current code and it says w
 
 - [ ] Every id named in the task has exactly one verdict.
 - [ ] `addressed` is given only when the current code clearly removes the problem.
+- [ ] `justified` is given only when the author's reason holds against the code shown.
 - [ ] Each verdict has evidence that names what changed, or what is still there.
 
 ## 6. Never

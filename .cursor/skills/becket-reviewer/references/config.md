@@ -59,7 +59,7 @@ Contents
 | `max_inline_comments` | `20` | Cap on inline comments; the rest are listed in the review body. 10 on a lite review. |
 | `verify` | see below | Verification: `enabled`, `max_rounds` per finding, `timeout_s`, `max_output_bytes`, `min_severity` (verify everything at or above it), `batch` (findings per task), `post_inconclusive` (post a finding the check could not settle; off by default, critical and security findings, and major findings on a risk file, are always posted as something to verify). |
 | `budgets` | see below | Per-call token budgets: `summary_batch_tokens`, `review_batch_tokens`, `file_max_tokens`, `reserve_tokens`, `margin_tokens`, `rules_inline_tokens`. |
-| `follow_up` | `{"enabled": true, "resolve": true, "batch": 8}` | Follow-up on this reviewer's earlier comments at each re-review: `enabled`, `resolve` (resolve an addressed thread, or only reply), `batch` (comments per task). |
+| `follow_up` | `{"enabled": true, "resolve": false, "batch": 8}` | Follow-up on this reviewer's earlier comments at each re-review: `enabled`, `resolve` (also resolve an addressed or justified thread; off, because the author resolves), `batch` (comments per task). |
 | `only_changed_lines` | `true` | Drop a finding that is not on a line the pull request changed (on a re-review: changed since the last review). |
 | `status_context` | `"bere"` | Name of the commit status. |
 | `routing_overrides` | `{}` | Model and effort per routing row; see `model-routing.md` section 8. |
@@ -194,6 +194,6 @@ Learnings are used twice: every review prompt carries them (step 14.2), and step
 
 ## 4. What differs from the reference tool's defaults
 
-Follow-up on earlier comments (pass 19) is on by default and resolves the threads it judges addressed; set `follow_up.resolve` to false to reply only.
+Follow-up on earlier comments (pass 19) is on by default. It reacts and replies on threads that were fixed or that the author showed don't apply, and leaves resolving to the author; set `follow_up.resolve` to true to have Bere resolve them too.
 
 To save tokens and noise, these start switched off here: sequence diagrams, suggested labels, suggested reviewers, and every pre-merge check. The poem and the "possibly related issues and PRs" sections are not part of this pack. Posting itself is off until `post` is true or the user says to post.
