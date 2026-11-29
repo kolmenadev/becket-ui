@@ -6,16 +6,23 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-for (const [sentence, isClaim] of [
-  ['The theme passes WCAG 2.2 AA.', true],
-  ['Labels that are not disabled pass WCAG 2.2 AA.', true],
-  ["Text that isn't decorative passes AA.", true],
-  ['Themes not only pass AA but also AAA.', true],
-  ['The theme does not yet pass WCAG 2.2 AA.', false],
-  ['It cannot pass AA with the brand color.', false],
-  ["It doesn't fully pass AA.", false],
+// Each text maps to the lines the guard must report; an empty list means it must pass.
+for (const [text, claimLines] of [
+  ['The theme passes WCAG 2.2 AA.', [1]],
+  ['Labels that are not disabled pass WCAG 2.2 AA.', [1]],
+  ["Text that isn't decorative passes AA.", [1]],
+  ['Themes not only pass AA but also AAA.', [1]],
+  ['Labels pass\nWCAG 2.2 AA.', [1]],
+  ['Checks that pass\n\nThemes pass WCAG 2.2 AA.', [3]],
+  ['Themes pass [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/).', [1]],
+  ['The theme does not yet pass WCAG 2.2 AA.', []],
+  ['It cannot pass AA with the brand color.', []],
+  ["It doesn't fully pass AA.", []],
+  ['It doesn’t yet pass WCAG 2.2 AA.', []],
+  ['It can’t pass AA.', []],
+  ['Themes do not **pass AA** contrast checks.', []],
 ]) {
-  test(`${isClaim ? 'reports' : 'allows'} "${sentence}"`, () => {
+  test(`${claimLines.length ? 'reports' : 'allows'} ${JSON.stringify(text)}`, () => {
     // The guard reads the tree around its own file, so each case runs a copy in a scratch repo.
     const root = mkdtempSync(join(tmpdir(), 'becket-wcag-claims-'));
     try {
@@ -27,11 +34,18 @@ for (const [sentence, isClaim] of [
         join(root, 'scripts/assert-no-wcag-claims.mjs'),
       );
       writeFileSync(join(root, 'README.md'), '# Becket UI\n');
-      writeFileSync(join(root, 'docs/guide.md'), `${sentence}\n`);
+      writeFileSync(join(root, 'docs/guide.md'), `${text}\n`);
       const result = spawnSync(process.execPath, [join(root, 'scripts/assert-no-wcag-claims.mjs')], {
         encoding: 'utf8',
       });
-      assert.equal(result.status, isClaim ? 1 : 0, result.stdout + result.stderr);
+      assert.equal(result.status, claimLines.length ? 1 : 0, result.stdout + result.stderr);
+      assert.deepEqual(
+        result.stdout
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => Number(line.split(':')[1])),
+        claimLines,
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

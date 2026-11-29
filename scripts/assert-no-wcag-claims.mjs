@@ -39,7 +39,7 @@ if (grep.status !== 0 && grep.status !== 1) {
 // full stop followed by a space, so "WCAG 2.2" stays whole, and at a blank line, so a match can't swallow a real
 // claim in the next paragraph. A negation right before "pass", or before up to two qualifiers ("does not yet pass
 // AA", "cannot pass"), is guidance, not a claim. Only qualifiers: in "labels that are not disabled pass AA" the
-// negation belongs to another word, and the sentence is still a claim.
+// negation belongs to another word, and the sentence is still a claim. "n’t" takes the typographic apostrophe too.
 const claims = (grep.stdout ?? '')
   .split('\n')
   .filter(Boolean)
@@ -47,7 +47,7 @@ const claims = (grep.stdout ?? '')
     const text = readFileSync(join(root, file), 'utf8');
     return [
       ...text.matchAll(
-        /(?<!(?:\b(?:not|never|cannot)|n't)(?:[^\w.!?]+(?:yet|currently|always|fully|necessarily)){0,2}[^\w.!?]+)\bpass(?:es|ed)?\b(?:[^.!?\n]|[.!?](?!\s)|\n(?![^\S\n]*\n))*?\b(?:WCAG|AA)\b/gi,
+        /(?<!(?:\b(?:not|never|cannot)|n['’]t)(?:[^\w.!?]+(?:yet|currently|always|fully|necessarily)){0,2}[^\w.!?]+)\bpass(?:es|ed)?\b(?:[^.!?\n]|[.!?](?!\s)|\n(?![^\S\n]*\n))*?\b(?:WCAG|AA)\b/gi,
       ),
     ].map(
         ({ 0: match, index }) =>
