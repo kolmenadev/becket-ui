@@ -15,7 +15,7 @@ Make the consequence of a failed check predictable: a warning informs, an error 
 ## 2. What the script does
 
 1. A failed check in `warning` mode informs and never blocks.
-2. A failed check in `error` mode blocks only when `request_changes_workflow` is on.
+2. A failed check in `error` mode blocks the review only when `request_changes_workflow` is on. With `fail_status_on_error_checks`, the default, it fails the `bere` status either way.
 3. When it blocks, step 18.17 requests changes and step 18.21 sets the commit status to failure.
 4. When errors failed but blocking is off, record a note that says so.
 

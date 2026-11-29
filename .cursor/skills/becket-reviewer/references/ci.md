@@ -27,8 +27,8 @@ keeps no token (`persist-credentials: false`). Text inside a PR, which Bere trea
 nothing to post with. The workspace moves to the `send` job as an artifact. `send` runs no model and sends only the
 payloads the dry run left in `out/`. The model could have edited those, so `send` takes the PR, its head commit
 and the config from the event and the base checkout, and sends nothing if one staged write isn't a call a review
-makes on that PR: another endpoint or PR, extra payload keys, an `APPROVE`, a status on another commit, or a
-follow-up on a thread Bere didn't start. It also refuses if the PR closed or got new commits meanwhile.
+makes on that PR: another endpoint or PR, extra payload keys, an `APPROVE`, a dismissal of a review that isn't
+Bere's own changes-requested one, a status on another commit, or a follow-up on a thread Bere didn't start. It also refuses if the PR closed or got new commits meanwhile.
 
 ## 2. The workflow
 
@@ -257,7 +257,9 @@ Check before relying on it:
 - The bot is not the PR's author, so with `request_changes_workflow` on it can request changes on the
   maintainer's own PRs. Locally, as `mkolmena`, GitHub only allows a comment there; the `bere` commit status
   carries the result.
-- Make `bere` a required status in branch protection if a failed `error` check should block merging.
+- Make `bere` a required status check (Settings → Rules → Rulesets) for Bere's blocks to hold. With 0 required
+  approvals, GitHub doesn't enforce a changes-requested review, so the failed `bere` status is what blocks: it
+  fails on a failed `error` check and, with `request_changes_workflow` on, while a blocking finding is open.
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the `if:` above. To review one locally, run Bere from a copy of main, not from the

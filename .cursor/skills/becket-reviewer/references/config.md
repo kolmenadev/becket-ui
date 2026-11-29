@@ -23,7 +23,8 @@ Contents
 | `post_as` | `[]` | GitHub logins Bere may post as, outside CI. Checked with `gh api user` in every run before its first write. An empty list refuses every login. No login is in the code: Becket UI's `.bere.json` at the repo root sets `["mkolmena"]`, and like every key outside the presentation ones it is read from `--config` or the base commit, never from the reviewed head. |
 | `ci_post_as` | `["github-actions[bot]"]` | The same, in GitHub Actions. The workflow's `GITHUB_TOKEN` cannot read `/user`, so a failed lookup counts as the bot. |
 | `fail_status_on_error_checks` | `true` | A failed `error` check sets the commit status to failure, even when the review is a plain comment. |
-| `request_changes_workflow` | `false` | Request changes while comments are open, approve when none are. Needed for an `error` check to block. |
+| `request_changes_workflow` | `false` | Request changes while a finding at `request_changes_at` or above is open (new, or an earlier thread not fixed or justified) or an `error` check failed, and fail the `bere` status meanwhile. Once nothing blocks, dismiss Bere's own changes-requested review. Never approves. Becket UI's `.bere.json` turns it on. |
+| `request_changes_at` | `"major"` | The lowest severity that blocks: `critical`, `major`, `minor`, `trivial`. |
 | `high_level_summary` | `true` | Put a summary block in the PR description. |
 | `high_level_summary_placeholder` | `"@bere summary"` | Text in the description that the summary replaces. |
 | `high_level_summary_instructions` | release-note voice for consumers | Custom wording rules for the summary. |
@@ -48,7 +49,7 @@ Contents
 | `abort_on_close` | `true` | Stop posting when the pull request is closed or merged during the review. |
 | `review_simple_changes` | `false` | Review every file, even trivial ones. Switches triage off. |
 | `auto_review` | see below (skips `wip`, `[skip bere]`, Dependabot, Renovate) | Skip rules (title keywords match whole words): `drafts`, `ignore_title_keywords`, `labels`, `base_branches`, `ignore_usernames`, and `auto_incremental_review`. |
-| `becket_checks` | see below | Becket's shipping checks (step 20.3): `branch_name`, `changeset`, `pr_size` (with `max_files`), `tree_hygiene` (with `forbidden_terms`), `a11y_tests`, each with a `mode` (`off`, `warning`, `error`). |
+| `becket_checks` | see below | Becket's shipping checks (step 20.3): `branch_name`, `changeset`, `pr_size` (with `max_files`), `tree_hygiene` (with `forbidden_terms`), `a11y_tests`, `bere_version`, each with a `mode` (`off`, `warning`, `error`). |
 | `guides_check` | see below | The becket-guides checker (step 20.1): `enabled`, `inline` (levels posted inline), `timeout_s`, `script`. |
 | `pre_merge_checks` | see below | Built-in checks `title`, `description`, `issue_assessment`, each with a `mode` (`off`, `warning`, `error`), and `custom_checks`. A `docstrings` key is ignored: CODING-STYLE forbids docstrings, so Bere has no docstring-coverage check. |
 | `finishing_touches` | see below | Action checkboxes in the walkthrough: `unit_tests`. A `docstrings` key is ignored, for the same reason. |
@@ -114,7 +115,8 @@ Longer defaults:
  "changeset": {"mode": "error"},
  "pr_size": {"mode": "error", "max_files": 100},
  "tree_hygiene": {"mode": "error", "forbidden_terms": []},
- "a11y_tests": {"mode": "warning"}
+ "a11y_tests": {"mode": "warning"},
+ "bere_version": {"mode": "error"}
 }
 ```
 

@@ -16,8 +16,9 @@ Close the status opened by step 18.1, with a state a required check can act on.
 
 1. `success` when the review completed, with the count of actionable comments.
 2. `failure` when a failed `error` check blocks (step 17.6).
-3. `failure` when the review could not be posted and `fail_commit_status` is on.
-4. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.
+3. With `request_changes_workflow` on, `failure` while a finding at `request_changes_at` or above is open (step 18.17), the author's own PR included.
+4. `failure` when the review could not be posted and `fail_commit_status` is on.
+5. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.
 
 ## 3. How to run it
 
