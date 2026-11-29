@@ -37,6 +37,11 @@ export function loadConfig(repo, revision) {
   for (const [id, level] of Object.entries(config.rules)) {
     if (!rules.some((rule) => rule.id === id))
       throw new Error(`becket.config.json: unknown rule "${id}"`);
+    // A level doesn't turn a rule on, so one for a rule the preset skips would check nothing.
+    if (!presets[config.preset].includes(id))
+      throw new Error(
+        `becket.config.json: rule "${id}" isn't in the ${config.preset} preset, so its level changes nothing; use a preset that runs it`,
+      );
     if (!['off', 'must', 'prefer', 'review'].includes(level))
       throw new Error(
         `becket.config.json: rule "${id}" is "${level}"; use off, must, prefer or review`,

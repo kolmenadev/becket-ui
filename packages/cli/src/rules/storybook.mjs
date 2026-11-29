@@ -20,7 +20,7 @@ export default {
             .at(-1)
             .replace(/\.([cm]?[jt]sx?)$/, '.stories.$1')} next to the component`,
         });
-      if (!file.endsWith('.stories.tsx')) return;
+      if (!/\.stories\.[cm]?[jt]sx?$/.test(file)) return;
       const title = source.getFullText().match(/title:\s*['"]([^'"/]+)\//);
       if (
         title &&

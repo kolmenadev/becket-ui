@@ -96,6 +96,33 @@ describe('config', () => {
     );
   });
 
+  it('checks the story group in stories of any extension', () => {
+    const { findings } = check({
+      repo: repoWith({
+        'becket.config.json': '{ "preset": "becket-library", "components": ["src/**/*.jsx"] }',
+        'src/Card.jsx': 'export const Card = () => <article />;\n',
+        'src/Card.stories.jsx': "export default { title: 'Other/Card' };\n",
+      }),
+    });
+    assert.deepEqual(
+      findings.map((line) => line.split('  — ')[0]),
+      [
+        'src/Card.stories.jsx:1  [prefer] story group "Other" isn\'t one of Layout, Typography, Buttons, Forms, Overlays, Disclosure, Feedback, Data Display, Navigation',
+      ],
+    );
+  });
+
+  it('fails loudly on a level for a rule its preset does not run', () => {
+    const { status, output } = check({
+      repo: repoWith({
+        'becket.config.json': '{ "rules": { "storybook": "must" } }',
+        'src/a.ts': 'export const a = 1;\n',
+      }),
+    });
+    assert.equal(status, 1);
+    assert.match(output, /becket\.config\.json: rule "storybook" isn't in the coding-style preset/);
+  });
+
   it('fails loudly on an unknown preset or rule', () => {
     for (const config of ['{ "preset": "becket-app" }', '{ "rules": { "no-gets": "off" } }']) {
       const { status, output } = check({
