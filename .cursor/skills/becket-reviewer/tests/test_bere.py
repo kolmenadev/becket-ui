@@ -292,7 +292,7 @@ elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
     print((d / "replies.json").read_text())
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
-        "pageInfo": {{"hasNextPage": False, "endCursor": None}},
+        "pageInfo": {{"hasNextPage": (d / "more-pages").exists(), "endCursor": "c"}},
         "nodes": json.loads((d / "threads.json").read_text()) if (d / "threads.json").exists() else []}}}}}}}}}}))
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/reviews"):
     for r in json.loads((d / "reviews.json").read_text()) if (d / "reviews.json").exists() else []:
@@ -530,11 +530,13 @@ class Verification(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def review(self, author, state, latest=None, earlier=None, reviews=()):
+    def review(self, author, state, latest=None, earlier=None, reviews=(), cfg=None, more_pages=False):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
-            tmp, {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})}, {"docs/a.md": "b\n"}
+            tmp,
+            {"docs/a.md": "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
+            {"docs/a.md": "b\n"},
         )
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
@@ -609,6 +611,8 @@ class Markers(unittest.TestCase):
             )
         )
         (tmp / "gh/reviews.json").write_text(json.dumps(list(reviews)))
+        if more_pages:
+            (tmp / "gh/more-pages").write_text("")
         (tmp / "gh/threads.json").write_text(
             json.dumps(
                 [
@@ -749,9 +753,18 @@ class Markers(unittest.TestCase):
             {"id": 4, "user": {"login": "mkolmena"}, "state": "COMMENTED"},
             {"id": 5, "user": {"login": "github-actions[bot]"}, "state": "DISMISSED"},
         ]
-        out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews)
+        on = {"request_changes_workflow": True}
+        out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews, cfg=on)
         self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [{"id": 1, "login": "mkolmena"}])
         self.assertIn("FOLLOW-UP ONLY", out, "a thread resolved since starts no run: a rerun re-checks the block")
+        out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews)
+        self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [], "the workflow is off")
+        self.assertIn("no new commits", out)
+
+    def test_threads_past_the_last_page_read_are_not_a_complete_list(self):
+        self.assertTrue(json.loads((self.review("mkolmena", {})[1] / "pr.json").read_text())["threads_complete"])
+        ws = self.review("mkolmena", {}, more_pages=True)[1]
+        self.assertFalse(json.loads((ws / "pr.json").read_text())["threads_complete"])
 
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
@@ -1171,6 +1184,8 @@ if a[:2] == ["pr", "view"]:
     print(json.dumps({{"state": "OPEN", "headRefOid": {head!r}}}))
 elif a[:2] == ["api", "graphql"] and any("resolveReviewThread" in x for x in a):
     sys.exit(1)
+elif a[:2] == ["api", "graphql"] and {threads == "fails"!r}:
+    print("{{}}")
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
         "pageInfo": {{"hasNextPage": False, "endCursor": None}}, "nodes": {threads or []!r}}}}}}}}}}}))
@@ -1601,6 +1616,17 @@ class Sending(unittest.TestCase):
             json.loads((tmp / "ws/out/followup.response.json").read_text()), {"T1": {"replied": True, "reacted": False}}
         )
 
+    def test_a_failed_thread_read_refuses_the_follow_ups(self):
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {},
+            threads="fails",
+            followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
+        )
+        self.assertIn("follow-up: thread T1 is not one of Bere's threads", r.stderr)
+        self.assertEqual(calls, [])
+
+    def test_a_thread_bere_already_answered_is_not_followed_up_again(self):
         ws = followup_ws(
             threads=[
                 {
