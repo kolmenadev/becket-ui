@@ -202,6 +202,8 @@ elif a[:2] == ["pr", "diff"] and (d / "pr.diff").exists():
     sys.stdout.write((d / "pr.diff").read_text())
 elif a[:2] == ["pr", "checks"]:
     print("[]")
+elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
+    print((d / "replies.json").read_text())
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
         "pageInfo": {"hasNextPage": False, "endCursor": None},
@@ -302,7 +304,9 @@ class Verification(unittest.TestCase):
                        "echo $HOME", "cat README.md > out.txt", "cat README.md; id", "cat link.txt",
                        "grep -f/etc/hosts x README.md", "grep -f../outside.txt x README.md", "jq -n -L/etc 'null'",
                        "echo /etc/hostX | tr X s | tr '\\n' '\\0' | sort --files0-from=-",
-                       "echo /etc | tr '\\n' '\\0' | find -files0-from - -name hosts", "wc --files0=- README.md"]:
+                       "echo /etc | tr '\\n' '\\0' | find -files0-from - -name hosts", "wc --files0=- README.md",
+                       "grep -flink.txt x README.md", "jq -n -Llink 'null'", "jq -n --library-path=src 'null'", "ls -LR .",
+                       "ls --dereference ."]:
             finding, printed, output = self.verify(script)
             self.assertIn("REFUSED", printed, script)
             self.assertIsNone(output, script)
@@ -326,7 +330,7 @@ class Verification(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def review(self, author, state, latest=None):
+    def review(self, author, state, latest=None, earlier=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-"))
         repo, base, diff = git_repo(tmp, {"docs/a.md": "a\n"}, {"docs/a.md": "b\n"})
         head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -342,10 +346,13 @@ class Markers(unittest.TestCase):
             % base64.b64encode(json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()).decode())}]))
         (tmp / "gh/review-comments.json").write_text(json.dumps([{"id": 7, "user": {"login": author}, "path": "docs/a.md", "line": 1,
                                                                   "body": "**Broken link**\n\n<!-- bere:finding:abcdef123456 -->"}]))
+        (tmp / "gh/replies.json").write_text(json.dumps({"data": {"node": {"comments": {
+            "pageInfo": {"hasPreviousPage": False, "startCursor": None}, "nodes": earlier or []}}}}))
         (tmp / "gh/threads.json").write_text(json.dumps([
             {"id": "T%d" % i, "isResolved": False, "isOutdated": False, "path": "docs/a.md", "line": 1, "originalLine": 1,
              "comments": {"nodes": [{"databaseId": i, "body": "<!-- bere:finding:abcdef12345%d -->" % i,
-                                     "author": {"login": login, "__typename": kind}}]}, "latest": {"nodes": latest or []}}
+                                     "author": {"login": login, "__typename": kind}}]},
+             "latest": {"pageInfo": {"hasPreviousPage": earlier is not None, "startCursor": "c1"}, "nodes": latest or []}}
             for i, (login, kind) in enumerate([(author, "User"), ("mkolmena", "Bot"), ("github-actions", "Bot")])]))
         return subprocess.run([sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / "ws"), "--pr", "5", "--repo", "o/r",
                                "--repo-dir", str(repo)], capture_output=True, text=True, env=env, check=True).stdout, tmp / "ws"
@@ -379,6 +386,14 @@ class Markers(unittest.TestCase):
         thanks = {"body": "Thanks", "author": {"login": "someone-else", "__typename": "User"}}
         self.assertEqual(answered([forged]), [False, False])
         self.assertEqual(answered([bere, thanks]), [True, True], "a later reply doesn't undo Bere's answer")
+        self.assertEqual(answered([bere] + [thanks] * 25), [True, True], "nor do 25 of them")
+
+        def paged(earlier, latest):
+            ws = self.review("mkolmena", {}, latest=latest, earlier=earlier)[1]
+            return [t["answered"] for t in json.loads((ws / "context/review-threads.json").read_text())]
+
+        self.assertEqual(paged([bere], [thanks] * 25), [True, True], "Bere's reply on an earlier page still counts")
+        self.assertEqual(paged([thanks], [thanks] * 25), [False, False])
 
 
 class MoreChecks(unittest.TestCase):
@@ -645,6 +660,12 @@ class Sending(unittest.TestCase):
         self.assertIn("apply-labels: the labels are not a list of names", r.stderr)
         self.assertEqual(r.stderr.count("is not an action on a thread"), 2)
         self.assertEqual(calls, [])
+
+    def test_a_follow_up_with_no_comment_on_an_unknown_thread_is_refused(self):
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), GOOD_WRITES, followup=[{"thread_id": "T9", "body": "x"}])
+        self.assertIn("follow-up: thread T9 is not one of Bere's threads", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(calls, [], "refused before the first write")
 
     def test_follow_up_answers_a_thread_any_bere_login_started(self):
         threads = [{"id": "T1", "isResolved": False, "isOutdated": False, "path": "x.ts", "line": 1, "originalLine": 1,
