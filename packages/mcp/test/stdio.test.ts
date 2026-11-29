@@ -42,7 +42,7 @@ describe('stdio server', () => {
       await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }),
     );
     expect(text).toContain(
-      'All 34 required pairs reach their threshold in dark and light. Advisory pairs below threshold: neutral.900 / tertiary in dark, neutral.900 / tertiary in light, primary / background in light, primary / surface in light.',
+      'All 54 required pairs reach their threshold in dark and light. Advisory pairs below threshold: neutral.900 / tertiary in dark, neutral.900 / tertiary in light, primary / background in light, primary / surface in light.',
     );
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
   });
