@@ -13,7 +13,17 @@ const fibonacci = ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55'];
 export function findScaleProblems(css) {
   // The first `@layer recipes {` is the layer-order statement at the top of the file; the last
   // one opens the recipe rules, and `@layer recipes.slots` follows it before the utilities.
-  const recipes = css.slice(css.lastIndexOf('@layer recipes {'), css.indexOf('@layer utilities {'));
+  // style-check keep: each index is checked for -1 before the slice reads it; a missing marker
+  // would otherwise slice to an empty or cut-short string, and every check below would pass.
+  const recipesStart = css.lastIndexOf('@layer recipes {');
+  // style-check keep: as above.
+  const utilitiesStart = css.indexOf('@layer utilities {');
+  if (recipesStart === -1 || utilitiesStart <= recipesStart) {
+    throw new Error(
+      'index.css has no recipes layer before the utilities layer, so the scale checks cannot run.',
+    );
+  }
+  const recipes = css.slice(recipesStart, utilitiesStart);
   // One variable per scale is enough to resize Becket: spacing, text spacing and type.
   const root = Object.fromEntries(
     [
@@ -153,5 +163,16 @@ if (import.meta.main !== false) {
     assert.deepEqual(fixture.offScaleKeys, ['var(--beckui--spacing-6)', 'var(--beckui--sizes-10)']);
     assert.deepEqual(fixture.missingTokens, ['--beckui--nope']);
     assert.deepEqual(fixture.rawLengths, ['width: 21px', 'height: 11px', 'top: 0.1px']);
+  });
+
+  test('recipe checks refuse CSS without both layer markers instead of passing on nothing', () => {
+    const rule = '.fixture { width: 21px; }';
+    for (const css of [
+      `${rule}\n@layer utilities {}`,
+      `@layer recipes { ${rule} }`,
+      `@layer utilities {}\n@layer recipes { ${rule} }`,
+    ]) {
+      assert.throws(() => findScaleProblems(css), /no recipes layer before the utilities layer/);
+    }
   });
 }
