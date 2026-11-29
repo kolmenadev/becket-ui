@@ -54,7 +54,7 @@ describe('stdio server', () => {
       expect(textOf(result)).toContain('Input validation error');
     }
     expect(textOf(await client.callTool({ name: 'set_theme', arguments: { brand: ['#0a3d91'] } }))).toContain(
-      'required pairs pass WCAG 2.2 AA',
+      'required pairs reach their threshold in dark and light',
     );
   });
 
