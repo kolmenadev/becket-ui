@@ -4035,6 +4035,17 @@ def cmd_send(a):
     out, pr = ws.f("out"), ws.pr
     if not pr.get("repo") or not pr.get("number"):
         sys.exit("This workspace has no pull request number or repository, so there is nowhere to send to.")
+    # In CI the model wrote this workspace and could have edited any file in it, the target and the settings
+    # included. So the target comes from the triggering event, the settings from the base branch, and every
+    # write is checked against both before the first one is sent.
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not (a.repo and a.pr and a.head_sha and a.repo_dir):
+        sys.exit("In GitHub Actions, send needs --repo, --pr and --head-sha from the event and --repo-dir with the "
+                 "base branch's Bere. Nothing was sent.")
+    wrong = [k for k, v in (("repo", a.repo), ("number", a.pr), ("head_sha", a.head_sha)) if v and str(pr.get(k) or "") != str(v)]
+    if wrong:
+        sys.exit("This workspace names a different %s than the one given. Nothing was sent." % " and ".join(wrong))
+    if a.repo_dir:
+        ws.cfg = load_config(None, a.repo_dir)
     if ws.state.get("stage", 0) < len(stages(ws)):
         sys.exit("The review in this workspace is not finished. Run `next` until it says done, then send.")
     login = require_poster(ws)
@@ -4048,22 +4059,88 @@ def cmd_send(a):
     if pr.get("head_sha") and lj.get("headRefOid") and lj["headRefOid"] != pr["head_sha"] and not a.force:
         sys.exit("New commits were pushed since this review (%s, reviewed %s). Nothing was sent: review again, or add --force."
                  % (lj["headRefOid"][:10], pr["head_sha"][:10]))
-    sent = already = failed = 0
+    cfg, issue, pull = ws.cfg, "repos/%s/issues/%s" % (pr["repo"], pr["number"]), "repos/%s/pulls/%s" % (pr["repo"], pr["number"])
+    # style-check keep: built once, not on every pass of the loop below. The one call each name may make, as
+    # (method, path, payload keys); a name missing here, or switched off in the trusted config, sends nothing.
+    shapes = {"skip-comment": ("POST", issue + "/comments", {"body"}),
+              "description": ("PATCH", pull, {"body"}),
+              "title": ("PATCH", pull, {"title"}),
+              "review": ("POST", pull + "/reviews", {"commit_id", "event", "body", "comments"}),
+              "status-final": ("POST", "repos/%s/statuses/%s" % (pr["repo"], pr.get("head_sha")), {"state", "context", "description"})}
+    if cfg.get("auto_apply_labels"):
+        shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
+    if cfg.get("auto_assign_reviewers"):
+        shapes["request-reviewers"] = ("POST", pull + "/requested_reviewers", {"reviewers"})
+    calls, refused = [], []
     for name in SEND_ORDER:
         f, r = out / (name + ".json"), out / (name + ".response.json")
         if not f.exists():
             continue
         if r.exists() and "error" not in (rj(r) or {}) and not a.force:
-            already += 1
+            calls.append((name, r, None))
             continue
         j = rj(f)
         if not isinstance(j, dict) or "method" not in j:
+            continue
+        method, path, keys = shapes.get(name, (None, None, set()))
+        payload, why = j.get("payload"), ""
+        if name == "walkthrough" and j.get("method") == "PATCH":
+            # Bere edits its own walkthrough in place: the comment must be on this PR and written by this login.
+            c = gh_api("GET", str(j.get("path")), ok_fail=True) if re.fullmatch(r"repos/%s/issues/comments/\d+" % re.escape(pr["repo"]), str(j.get("path"))) else None
+            method, path, keys = "PATCH", j["path"], {"body"}
+            if not c or not str(c.get("issue_url", "")).endswith("/" + issue) or (c.get("user") or {}).get("login") != login:
+                why = "%s is not this login's comment on this PR" % j.get("path")
+        elif name == "walkthrough":
+            method, path, keys = "POST", issue + "/comments", {"body"}
+        if not why and not method:
+            why = "%s is not a call this review may make" % name
+        if not why and (j.get("method"), j.get("path")) != (method, path):
+            why = "%s %s is not %s %s" % (j.get("method"), j.get("path"), method, path)
+        if not why and (not isinstance(payload, dict) or not set(payload) <= keys):
+            why = "the payload is not an object with only %s" % ", ".join(sorted(keys))
+        if not why and name == "review":
+            events = {"COMMENT", "REQUEST_CHANGES"} | ({"APPROVE"} if cfg.get("request_changes_workflow") else set())
+            inline = payload.get("comments") or []
+            if payload.get("commit_id") != pr.get("head_sha"):
+                why = "the review is for commit %s, not %s" % (str(payload.get("commit_id"))[:10], str(pr.get("head_sha"))[:10])
+            elif payload.get("event") not in events:
+                why = "the review event %s is not one of %s" % (payload.get("event"), ", ".join(sorted(events)))
+            elif not isinstance(inline, list) or any(not isinstance(c, dict) or not set(c) <= {"path", "line", "side", "start_line", "start_side", "body"} for c in inline):
+                why = "an inline comment has keys other than path, line, side, start_line, start_side and body"
+        if not why and name == "status-final":
+            if payload.get("context") != cfg.get("status_context"):
+                why = "the status context is %s, not %s" % (payload.get("context"), cfg.get("status_context"))
+            elif payload.get("state") not in ("pending", "success", "failure", "error"):
+                why = "the status state %s is not pending, success, failure or error" % payload.get("state")
+        if not why and name == "apply-labels":
+            known = [x.get("label") for x in cfg.get("labeling_instructions", [])]
+            if known and not set(payload.get("labels") or []) <= set(known):
+                why = "a label is not in labeling_instructions"
+        if why:
+            refused.append("%s: %s" % (name, why))
+        calls.append((name, r, j))
+    acts = (rj(out / "followup.json", {}) or {}).get("actions") or []
+    if acts:
+        # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
+        # config says so.
+        own = {t["thread_id"]: t["comment_id"] for t in fetch_threads(pr["repo"], pr["number"], {login})}
+        resolve = (cfg.get("follow_up") or {}).get("resolve", True)
+        refused += ["follow-up: thread %s is not one of Bere's threads on this PR" % x.get("thread_id")
+                    for x in acts if not isinstance(x, dict) or own.get(x.get("thread_id")) != x.get("comment_id")
+                    or not isinstance(x.get("body"), str) or (x.get("resolve") and not resolve)]
+    if refused:
+        sys.exit("REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing was sent.\n  "
+                 + "\n  ".join(refused))
+    sent = already = failed = 0
+    for name, r, j in calls:
+        if j is None:
+            already += 1
             continue
         resp = gh_api(j["method"], j["path"], j["payload"], ok_fail=True)
         if resp is None and name == "review" and j["payload"].get("comments"):
             ok = bad = 0  # the single review call was rejected: post the comments one by one (step 18.19)
             for c in j["payload"]["comments"]:
-                one = gh_api("POST", "repos/%s/pulls/%s/comments" % (pr["repo"], pr["number"]), dict(c, commit_id=j["payload"]["commit_id"]), ok_fail=True)
+                one = gh_api("POST", pull + "/comments", dict(c, commit_id=j["payload"]["commit_id"]), ok_fail=True)
                 ok += one is not None
                 bad += one is None
             gh_api("POST", j["path"], {"commit_id": j["payload"]["commit_id"], "event": "COMMENT", "body": j["payload"]["body"]}, ok_fail=True)
@@ -4078,7 +4155,7 @@ def cmd_send(a):
             wj(r, resp)
             print("sent    %s  %s %s" % (name, j["method"], j["path"]))
             sent += 1
-    if (rj(out / "followup.json", {}) or {}).get("actions"):
+    if acts:
         ok, bad = do_followup(ws)
         print("%s follow-up: %d earlier comments answered%s, %d failed" % ("sent   " if not bad else "FAILED ", ok,
               " and resolved" if (ws.cfg.get("follow_up") or {}).get("resolve", True) else "", bad))
@@ -4123,6 +4200,10 @@ def main():
     p.add_argument("task"); p.add_argument("--ws", required=True); p.set_defaults(fn=cmd_check)
     p = sub.add_parser("send", help="send the payloads of a finished dry run to the pull request")
     p.add_argument("--ws", required=True); p.add_argument("--force", action="store_true", help="send again, or send although new commits were pushed")
+    p.add_argument("--repo", help="the repository the review must be for; required in GitHub Actions, from the event")
+    p.add_argument("--pr", help="the pull request number the review must be for; required in GitHub Actions")
+    p.add_argument("--head-sha", help="the head commit the review must be for; required in GitHub Actions")
+    p.add_argument("--repo-dir", help="a trusted checkout whose config send uses instead of the workspace's; required in GitHub Actions")
     p.set_defaults(fn=cmd_send)
     p = sub.add_parser("whoami", help="the GitHub login posting would use, and whether Bere may post as it")
     p.add_argument("--config"); p.add_argument("--repo-dir"); p.add_argument("--ws", help="use the config of this review")

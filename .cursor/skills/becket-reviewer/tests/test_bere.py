@@ -519,6 +519,116 @@ class SafetyMore(unittest.TestCase):
         self.assertIn("REFUSED TO POST", r.stderr + r.stdout)
 
 
+def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None):
+    head, repo = "a" * 40, "kolmenadev/becket-ui"
+    ws = tmp / "ws"
+    (ws / "out").mkdir(parents=True)
+    (ws / "pr.json").write_text(json.dumps({"repo": repo, "number": 7, "head_sha": head}))
+    (ws / "config.json").write_text(json.dumps(cfg or {}))
+    (ws / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "stage": 999, "log": []}))
+    for name, j in writes.items():
+        (ws / "out" / (name + ".json")).write_text(json.dumps(j))
+    if followup:
+        (ws / "out/followup.json").write_text(json.dumps({"actions": followup}))
+    b = tmp / "bin"
+    b.mkdir()
+    (b / "gh").write_text("""#!/usr/bin/env python3
+import json, sys
+a, d = sys.argv[1:], %r
+if a[:2] == ["pr", "view"]:
+    print(json.dumps({"state": "OPEN", "headRefOid": %r}))
+elif a[:2] == ["api", "graphql"]:
+    print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
+        "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": %r}}}}}))
+elif a[:3] == ["api", "-X", "GET"]:
+    c = %r.get(a[3])
+    print(json.dumps(c)) if c else sys.exit(1)
+elif a[:2] == ["api", "-X"]:
+    with open(d + "/calls.jsonl", "a") as fh:
+        fh.write(json.dumps([a[2], a[3], json.loads(sys.stdin.read() or "null")]) + "\\n")
+    print("{}")
+else:
+    sys.exit(1)
+""" % (str(tmp), head, threads or [], comments or {}))
+    (b / "gh").chmod(0o755)
+    env = dict(os.environ, PATH=str(b) + ":" + os.environ["PATH"], GITHUB_ACTIONS="true")
+    (tmp / "base").mkdir()
+    r = subprocess.run([sys.executable, "-I", str(BERE), "send", "--ws", str(ws), "--repo", repo, "--pr", "7",
+                        "--head-sha", head, "--repo-dir", str(tmp / "base")], capture_output=True, text=True, env=env)
+    calls = [json.loads(x) for x in (tmp / "calls.jsonl").read_text().splitlines()] if (tmp / "calls.jsonl").exists() else []
+    return r, calls
+
+
+GOOD_WRITES = {
+    "walkthrough": {"method": "POST", "path": "repos/kolmenadev/becket-ui/issues/7/comments", "payload": {"body": "w"}},
+    "review": {"method": "POST", "path": "repos/kolmenadev/becket-ui/pulls/7/reviews",
+               "payload": {"commit_id": "a" * 40, "event": "COMMENT", "body": "r",
+                           "comments": [{"path": "x.ts", "line": 3, "side": "RIGHT", "body": "c"}]}},
+    "status-final": {"method": "POST", "path": "repos/kolmenadev/becket-ui/statuses/" + "a" * 40,
+                     "payload": {"state": "success", "context": "bere", "description": "d"}},
+}
+
+
+class Sending(unittest.TestCase):
+    def test_a_finished_review_is_sent_to_its_pr(self):
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), GOOD_WRITES)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual([c[:2] for c in calls], [[j["method"], j["path"]] for j in GOOD_WRITES.values()])
+
+    def test_an_edited_workspace_sends_nothing(self):
+        tampered = {
+            "description": {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/pulls/8", "payload": {"body": "x"}},
+            "title": {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/pulls/7", "payload": {"title": "x", "state": "closed"}},
+            "review": dict(GOOD_WRITES["review"], payload=dict(GOOD_WRITES["review"]["payload"], event="APPROVE")),
+            "status-final": dict(GOOD_WRITES["status-final"], path="repos/kolmenadev/becket-ui/statuses/" + "b" * 40),
+            "walkthrough": {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/issues/comments/55", "payload": {"body": "w"}},
+            "request-reviewers": {"method": "POST", "path": "repos/kolmenadev/becket-ui/pulls/7/requested_reviewers",
+                                  "payload": {"reviewers": ["someone"]}},
+        }
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), tampered, cfg={"auto_assign_reviewers": True},
+                             comments={"repos/kolmenadev/becket-ui/issues/comments/55": {
+                                 "issue_url": "https://api.github.com/repos/kolmenadev/becket-ui/issues/7", "user": {"login": "mkolmena"}}})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("REFUSED TO SEND", r.stderr)
+        for name in tampered:
+            self.assertIn(name + ":", r.stderr, "%s is refused" % name)
+        self.assertEqual(calls, [], "nothing was sent")
+
+    def test_the_workspace_cannot_retarget_the_pr(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-send-"))
+        r, calls = send_case(tmp, GOOD_WRITES)
+        pr = json.loads((tmp / "ws/pr.json").read_text())
+        (tmp / "ws/pr.json").write_text(json.dumps(dict(pr, number=8)))
+        for f in (tmp / "ws/out").glob("*.response.json"):
+            f.unlink()
+        (tmp / "calls.jsonl").unlink()
+        r = subprocess.run([sys.executable, "-I", str(BERE), "send", "--ws", str(tmp / "ws"), "--repo", pr["repo"], "--pr", "7",
+                            "--head-sha", pr["head_sha"], "--repo-dir", str(tmp / "base")], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=str(tmp / "bin") + ":" + os.environ["PATH"], GITHUB_ACTIONS="true"))
+        self.assertIn("different number", r.stderr)
+        self.assertFalse((tmp / "calls.jsonl").exists())
+
+    def test_ci_needs_the_event_and_the_base_checkout(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-send-"))
+        send_case(tmp, {})
+        r = subprocess.run([sys.executable, "-I", str(BERE), "send", "--ws", str(tmp / "ws")], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=str(tmp / "bin") + ":" + os.environ["PATH"], GITHUB_ACTIONS="true"))
+        self.assertIn("send needs --repo", r.stderr)
+
+    def test_follow_up_answers_only_bere_s_threads_on_the_pr(self):
+        threads = [{"id": "T1", "isResolved": False, "isOutdated": False, "path": "x.ts", "line": 1, "originalLine": 1,
+                    "comments": {"nodes": [{"databaseId": 11, "body": "x\n<!-- bere:finding:abcdef -->",
+                                            "author": {"login": "github-actions", "__typename": "Bot"}}]}}]
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {}, threads=threads,
+                             followup=[{"thread_id": "T9", "comment_id": 99, "body": "Addressed.", "resolve": True}])
+        self.assertIn("follow-up: thread T9", r.stderr)
+        self.assertEqual(calls, [])
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {}, threads=threads,
+                             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/pulls/7/comments/11/replies", {"body": "Addressed."}]])
+
+
 class Posting(unittest.TestCase):
     def test_whoami_refuses_without_gh(self):
         out = json.loads(subprocess.run([sys.executable, "-I", str(BERE), "whoami"], capture_output=True, text=True,
