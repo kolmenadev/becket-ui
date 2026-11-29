@@ -24,6 +24,8 @@ Tell the author, on the thread itself and in a glance, that a comment was dealt 
    | `not_addressed`, and the author replied | none | `🐝 This still applies: <evidence>` |
 
    GitHub's reactions are only 👍 👎 😄 🎉 😕 ❤️ 🚀 👀, so 🐝, 🫰 and ✅ live in the reply text.
+
+   Every reply but "still applies" ends the follow-up on that thread. "Still applies" names the reply it answered in a hidden marker, so that reply isn't weighed again, while a later reply or a fix is. A reaction that fails counts the action as failed; a later `send` retries the reaction without a second reply.
 2. Threads stay open: the author resolves them. A repo that wants Bere to resolve an addressed or justified thread sets `follow_up.resolve` to true.
 3. Comments judged `not_addressed` with no reply from the author, `unclear`, or with no verdict, are left exactly as they are.
 4. Write the counts to `followup/summary.json`. The review details and the report show them.

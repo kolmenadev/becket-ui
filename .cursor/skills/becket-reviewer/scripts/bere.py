@@ -863,11 +863,20 @@ def fetch_threads(repo, number, *, logins):
                             in logins
                             for x in replies
                         ),
+                        # Bere's "still applies" names the reply it answered: that one isn't weighed again, a later
+                        # reply or a fix is.
                         "reply": {
                             "comment_id": others[-1].get("databaseId"),
                             "body": str(others[-1].get("body"))[:1500],
                         }
                         if others
+                        and str(others[-1].get("databaseId"))
+                        not in {
+                            n
+                            for x in replies
+                            if x not in others
+                            for n in re.findall(r"<!-- bere:followup-open:(\d+) -->", str(x.get("body")))
+                        }
                         else None,
                         "reply_ids": [x.get("databaseId") for x in others],
                     }
@@ -1436,14 +1445,16 @@ def cmd_intake(args):
     if not pr.get("skip_reason"):
         pr["skip_reason"] = skip_reason(pr, cfg, selected=len(sel), total=ntotal)
     pr["changed_since"] = {k: (sorted(v) if v is not None else None) for k, v in (changed or {}).items()}
-    waiting = [t for t in review_threads if not t["resolved"] and (t["outdated"] or t["path"] in pr["changed_since"])]
-    if (
-        incremental
-        and pr.get("skip_reason") == "no reviewable files after the filters"
-        and waiting
-        and (cfg.get("follow_up") or {}).get("enabled", True)
+    # An author's reply ("Invalid: …") changes no code, so it needs a follow-up even with no new commit.
+    replied = [t for t in review_threads if not t["resolved"] and not t.get("answered") and t.get("reply")]
+    waiting = [
+        t for t in review_threads if not t["resolved"] and (t["outdated"] or t["path"] in pr["changed_since"])
+    ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
+    if (cfg.get("follow_up") or {}).get("enabled", True) and (
+        (incremental and pr.get("skip_reason") == "no reviewable files after the filters" and waiting)
+        or ((pr.get("skip_reason") or "").startswith("no new commits") and replied)
     ):
-        # Nothing new to review, but code under earlier comments changed: run the follow-up alone.
+        # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
 
     # context that later steps read
@@ -1600,7 +1611,8 @@ def cmd_intake(args):
         print("        SKIP: " + pr["skip_reason"])
     if pr.get("mode") == "followup":
         print(
-            f"        FOLLOW-UP ONLY: nothing new to review; {len(waiting)} earlier comments sit on code that changed"
+            f"        FOLLOW-UP ONLY: nothing new to review; {len(waiting)} earlier comments sit on changed code or"
+            " have an answer from the author"
         )
     print(f"NEXT    python3 {Path(__file__).resolve()} plan --ws {ws}")
 
@@ -4926,7 +4938,7 @@ def do_followup(ws, *, answered=()):
         # resolve without write access to the contents, which send doesn't get. A person resolves it then.
         if st.get("replied") and a.get("resolve") and not st.get("resolved"):
             print(f"NOTE    replied to thread {a['thread_id']} but could not resolve it; it stays open for a person")
-        good = bool(st.get("replied"))
+        good = bool(st.get("replied")) and (bool(st.get("reacted")) or not a.get("reaction"))
         ok += good
         bad += not good
     write_json(ws.f("out", "followup.response.json"), done)
@@ -4969,7 +4981,13 @@ def s_19_3(ws):
                     "path": c["path"],
                     "title": c["title"],
                     "resolve": vd != "not_addressed" and bool(fu.get("resolve", False)),
-                    "body": body + "\n\n<!-- bere:followup -->",
+                    # "Still applies" isn't the last word: the open marker lets a later reply or fix be followed up.
+                    "body": body
+                    + (
+                        f"\n\n<!-- bere:followup-open:{c['reply_id']} -->"
+                        if vd == "not_addressed"
+                        else "\n\n<!-- bere:followup -->"
+                    ),
                 }
                 | ({"reaction": reaction, "reaction_to": c["reply_id"]} if reaction and c.get("reply_id") else {})
             )

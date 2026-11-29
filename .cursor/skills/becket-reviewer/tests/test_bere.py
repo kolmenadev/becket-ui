@@ -713,6 +713,30 @@ class Markers(unittest.TestCase):
         self.assertEqual(paged([thanks], [thanks] * 25), [False, False])
         self.assertEqual(paged("fails", [thanks] * 25), [True, True], "an unread page is not proof of no answer")
 
+    def test_an_author_reply_with_no_new_commit_runs_the_follow_up_alone(self):
+        reply = {"databaseId": 31, "body": "Invalid: x", "author": {"login": "someone-else", "__typename": "User"}}
+        out = self.review("mkolmena", {"head_sha": "this PR's head"}, latest=[reply])[0]
+        self.assertIn("FOLLOW-UP ONLY", out)
+        self.assertNotIn("SKIP", out)
+        self.assertIn("no new commits", self.review("mkolmena", {"head_sha": "this PR's head"})[0])
+
+    def test_an_open_follow_up_waits_for_the_author_s_next_reply(self):
+        def threads(latest):
+            ws = self.review("mkolmena", {}, latest=latest)[1]
+            return [
+                (t["answered"], t.get("reply")) for t in json.loads((ws / "context/review-threads.json").read_text())
+            ]
+
+        argued = {"databaseId": 31, "body": "Invalid: x", "author": {"login": "someone-else", "__typename": "User"}}
+        still = {
+            "databaseId": 40,
+            "body": "🐝 This still applies: y\n\n<!-- bere:followup-open:31 -->",
+            "author": {"login": "github-actions", "__typename": "Bot"},
+        }
+        again = {"databaseId": 41, "body": "Fixed now.", "author": {"login": "someone-else", "__typename": "User"}}
+        self.assertEqual(threads([argued, still]), [(False, None)] * 2, "open, and that reply was already weighed")
+        self.assertEqual(threads([argued, still, again]), [(False, {"comment_id": 41, "body": "Fixed now."})] * 2)
+
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
             ws = self.review("mkolmena", {}, latest=latest)[1]
@@ -1094,7 +1118,7 @@ class SafetyMore(unittest.TestCase):
         self.assertIn("this PR changes Bere", r.stderr + r.stdout, "refused by the self-review gate, not the allowlist")
 
 
-def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None, base_cfg=None):
+def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None, base_cfg=None, failing=()):
     head, repo = "a" * 40, "kolmenadev/becket-ui"
     ws = tmp / "ws"
     (ws / "out").mkdir(parents=True)
@@ -1122,6 +1146,8 @@ elif a[:3] == ["api", "-X", "GET"]:
     c = {comments or {}!r}.get(a[3])
     print(json.dumps(c)) if c else sys.exit(1)
 elif a[:2] == ["api", "-X"]:
+    if any(x in a[3] for x in {list(failing)!r}):
+        sys.exit(1)
     with open(d + "/calls.jsonl", "a") as fh:
         fh.write(json.dumps([a[2], a[3], json.loads(sys.stdin.read() or "null")]) + "\\n")
     print("{{}}")
@@ -1496,7 +1522,53 @@ class Sending(unittest.TestCase):
             ],
         )
 
-    def test_a_thread_bere_already_answered_is_not_followed_up_again(self):
+    def test_a_reaction_that_fails_fails_the_action_and_keeps_the_reply(self):
+        threads = [
+            {
+                "id": "T1",
+                "isResolved": False,
+                "isOutdated": False,
+                "path": "x.ts",
+                "line": 1,
+                "originalLine": 1,
+                "comments": {
+                    "nodes": [
+                        {
+                            "databaseId": 11,
+                            "body": "x\n<!-- bere:finding:abcdef -->",
+                            "author": {"login": "mkolmena", "__typename": "User"},
+                        }
+                    ]
+                },
+                "latest": {
+                    "pageInfo": {"hasPreviousPage": False},
+                    "nodes": [{"databaseId": 31, "body": "Fixed", "author": {"login": "dev", "__typename": "User"}}],
+                },
+            }
+        ]
+        tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
+        r, calls = send_case(
+            tmp,
+            {},
+            threads=threads,
+            followup=[
+                {
+                    "thread_id": "T1",
+                    "comment_id": 11,
+                    "body": "🐝 🫰 Fixed.",
+                    "resolve": False,
+                    "reaction": "rocket",
+                    "reaction_to": 31,
+                }
+            ],
+            base_cfg={"post_as": ["mkolmena"]},
+            failing=["reactions"],
+        )
+        self.assertIn("1 failed", r.stdout)
+        self.assertEqual(
+            json.loads((tmp / "ws/out/followup.response.json").read_text()), {"T1": {"replied": True, "reacted": False}}
+        )
+
         ws = followup_ws(
             threads=[
                 {
@@ -1580,7 +1652,10 @@ class FollowUp(unittest.TestCase):
         self.assertTrue(acts["PT03"]["body"].startswith("✅ 🐝"))
         self.assertIn("still 404s", acts["PT04"]["body"])
         self.assertFalse(any(a["resolve"] for a in acts.values()), "the authors resolve threads, not Bere")
-        self.assertTrue(all(a["body"].endswith("<!-- bere:followup -->") for a in acts.values()))
+        self.assertTrue(
+            all(acts[t]["body"].endswith("<!-- bere:followup -->") for t in ("PT01", "PT02", "PT03", "PT06"))
+        )
+        self.assertTrue(acts["PT04"]["body"].endswith("<!-- bere:followup-open:34 -->"), "the thread stays in play")
         self.assertEqual(json.loads((ws / "followup/summary.json").read_text())["justified"], 1)
 
 
