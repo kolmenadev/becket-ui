@@ -37,8 +37,9 @@ if (grep.status !== 0 && grep.status !== 1) {
 // A claim is "pass" followed by WCAG or AA in the same sentence, whatever sits between them: words, Markdown
 // marks, a link, quotes or commas ("passes [WCAG 2.2 AA](…)"), across a soft line break too. A sentence ends at a
 // full stop followed by a space, so "WCAG 2.2" stays whole, and at a blank line, so a match can't swallow a real
-// claim in the next paragraph. A negation up to two words before "pass" ("does not yet pass AA", "cannot pass")
-// is guidance, not a claim.
+// claim in the next paragraph. A negation right before "pass", or before up to two qualifiers ("does not yet pass
+// AA", "cannot pass"), is guidance, not a claim. Only qualifiers: in "labels that are not disabled pass AA" the
+// negation belongs to another word, and the sentence is still a claim.
 const claims = (grep.stdout ?? '')
   .split('\n')
   .filter(Boolean)
@@ -46,7 +47,7 @@ const claims = (grep.stdout ?? '')
     const text = readFileSync(join(root, file), 'utf8');
     return [
       ...text.matchAll(
-        /(?<!(?:\b(?:not|never|cannot)|n't)(?:[^\w.!?]+\w+){0,2}[^\w.!?]+)\bpass(?:es|ed)?\b(?:[^.!?\n]|[.!?](?!\s)|\n(?![^\S\n]*\n))*?\b(?:WCAG|AA)\b/gi,
+        /(?<!(?:\b(?:not|never|cannot)|n't)(?:[^\w.!?]+(?:yet|currently|always|fully|necessarily)){0,2}[^\w.!?]+)\bpass(?:es|ed)?\b(?:[^.!?\n]|[.!?](?!\s)|\n(?![^\S\n]*\n))*?\b(?:WCAG|AA)\b/gi,
       ),
     ].map(
         ({ 0: match, index }) =>

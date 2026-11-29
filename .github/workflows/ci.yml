@@ -42,6 +42,7 @@ jobs:
       - run: pipx run ruff==0.17.6 format --check
       - run: pipx run ruff==0.17.6 check
       - run: pnpm test:api-report
+      - run: pnpm test:wcag-claims
       - run: pnpm pack:check
       - run: pnpm example:build
       - run: node scripts/assert-next-example.mjs
