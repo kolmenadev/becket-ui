@@ -581,18 +581,26 @@ class Sending(unittest.TestCase):
             "title": {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/pulls/7", "payload": {"title": "x", "state": "closed"}},
             "review": dict(GOOD_WRITES["review"], payload=dict(GOOD_WRITES["review"]["payload"], event="APPROVE")),
             "status-final": dict(GOOD_WRITES["status-final"], path="repos/kolmenadev/becket-ui/statuses/" + "b" * 40),
-            "walkthrough": {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/issues/comments/55", "payload": {"body": "w"}},
             "request-reviewers": {"method": "POST", "path": "repos/kolmenadev/becket-ui/pulls/7/requested_reviewers",
                                   "payload": {"reviewers": ["someone"]}},
         }
-        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), tampered, cfg={"auto_assign_reviewers": True},
-                             comments={"repos/kolmenadev/becket-ui/issues/comments/55": {
-                                 "issue_url": "https://api.github.com/repos/kolmenadev/becket-ui/issues/7", "user": {"login": "mkolmena"}}})
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), tampered, cfg={"auto_assign_reviewers": True})
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("REFUSED TO SEND", r.stderr)
         for name in tampered:
             self.assertIn(name + ":", r.stderr, "%s is refused" % name)
         self.assertEqual(calls, [], "nothing was sent")
+
+    def test_a_walkthrough_bere_cannot_edit_goes_out_as_a_new_comment(self):
+        walk = {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/issues/comments/55", "payload": {"body": "w"}}
+        theirs = {"issue_url": "https://api.github.com/repos/kolmenadev/becket-ui/issues/7", "user": {"login": "mkolmena"}}
+        ours = dict(theirs, user={"login": "github-actions[bot]"})
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {"walkthrough": walk},
+                             comments={walk["path"]: theirs})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/issues/7/comments", {"body": "w"}]])
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {"walkthrough": walk}, comments={walk["path"]: ours})
+        self.assertEqual(calls, [["PATCH", walk["path"], {"body": "w"}]])
 
     def test_the_workspace_cannot_retarget_the_pr(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-send-"))

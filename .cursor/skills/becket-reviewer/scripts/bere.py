@@ -4087,9 +4087,12 @@ def cmd_send(a):
         if name == "walkthrough" and j.get("method") == "PATCH":
             # Bere edits its own walkthrough in place: the comment must be on this PR and written by this login.
             c = gh_api("GET", str(j.get("path")), ok_fail=True) if re.fullmatch(r"repos/%s/issues/comments/\d+" % re.escape(pr["repo"]), str(j.get("path"))) else None
-            method, path, keys = "PATCH", j["path"], {"body"}
+            method, path, keys = "PATCH", j.get("path"), {"body"}
             if not c or not str(c.get("issue_url", "")).endswith("/" + issue) or (c.get("user") or {}).get("login") != login:
-                why = "%s is not this login's comment on this PR" % j.get("path")
+                # Another login's walkthrough, such as one posted from a laptop: a new comment instead.
+                print("NOTE    %s is not %s's comment on this PR, so the walkthrough goes out as a new comment" % (j.get("path"), login))
+                j = dict(j, method="POST", path=issue + "/comments")
+                method, path = "POST", issue + "/comments"
         elif name == "walkthrough":
             method, path, keys = "POST", issue + "/comments", {"body"}
         if not why and not method:
