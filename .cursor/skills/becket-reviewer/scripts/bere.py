@@ -666,7 +666,9 @@ def require_poster(ws):
 
 Q_THREADS = ("query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){"
              "reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line "
-             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:20){nodes{body author{login __typename}}}}}}}}")
+             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:100){pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}}}")
+Q_REPLIES = ("query($id:ID!,$c:String){node(id:$id){... on PullRequestReviewThread{comments(last:100,before:$c){"
+             "pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}")
 Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
 
 
@@ -688,6 +690,13 @@ def fetch_threads(repo, number, logins):
             # GraphQL drops the `[bot]` that REST and post_as carry; adding it back by type keeps a user, or an app
             # named after one, from passing for the other.
             if m and author.get("login", "") + ("[bot]" if author.get("__typename") == "Bot" else "") in logins:
+                replies, more = (t.get("latest") or {}).get("nodes") or [], (t.get("latest") or {}).get("pageInfo") or {}
+                for _ in range(20):  # 100 replies a page: an older Bere reply still counts after a long discussion
+                    if not more.get("hasPreviousPage"):
+                        break
+                    older = (((gh_graphql(Q_REPLIES, id=t["id"], c=more.get("startCursor")) or {}).get("data") or {})
+                             .get("node") or {}).get("comments") or {}
+                    replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
                 out.append({"thread_id": t["id"], "resolved": bool(t.get("isResolved")), "outdated": bool(t.get("isOutdated")),
                             "path": t.get("path"), "line": t.get("line"), "original_line": t.get("originalLine"),
                             "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1),
@@ -695,7 +704,7 @@ def fetch_threads(repo, number, logins):
                             # Bere login's reply counts, and a later reply from someone else doesn't undo it.
                             "answered": any("<!-- bere:followup -->" in str(x.get("body")) and (x.get("author") or {}).get("login", "")
                                             + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "") in logins
-                                            for x in (t.get("latest") or {}).get("nodes") or [])})
+                                            for x in replies)})
         if not page["pageInfo"]["hasNextPage"]:
             break
         cur = page["pageInfo"]["endCursor"]
@@ -2142,10 +2151,18 @@ def run_readonly(text, *, repo, timeout_s):
                                   "--edit-description", "--track", "--create-reflog")
                     or (any(not a.startswith("-") for a in rest) and not {"--list", "-l"} & set(rest))):
                 why = "git branch may only list branches (add --list before a pattern or a commit)"
-            elif (outside := next((x for x in (a.split("=", 1)[1] if a.startswith("-") else a
-                                              for a in args if not a.startswith("-") or "=" in a)
-                                   if x.startswith("~") or (os.path.lexists(os.path.join(repo, x)) and os.path.commonpath(
-                                       [root, os.path.realpath(os.path.join(repo, x))]) != root)), None)) is not None:
+            elif cmd == "ls" and ("L" in letters or has_long(args, "--dereference")):
+                why = "ls may not follow symbolic links"
+            elif cmd == "jq" and ("L" in letters or has_long(args, "--library-path")):
+                why = "jq may not load modules: their files are never checked"
+            # Every argument a command may open: bare ones, `--opt=value`, and each tail of a short option, since
+            # `-flink.txt` is `-f link.txt` to grep. Tails that name nothing in the checkout are harmless, and a lone
+            # `/` tail is a delimiter (`cut -d/`), not a file.
+            elif (outside := next((x for a in args
+                                   for x in (a.split("=", 1)[1:] if a.startswith("--") else [a[i:] for i in range(2, len(a))]
+                                             if a.startswith("-") else [a])
+                                   if x and not (x == "/" and a != "/") and (x.startswith("~") or (os.path.lexists(os.path.join(repo, x)) and os.path.commonpath(
+                                       [root, os.path.realpath(os.path.join(repo, x))]) != root))), None)) is not None:
                 why = "`%s` is outside the repository (paths must resolve inside the checkout, links included)" % outside
             if why:
                 bad.append("line %d: %s" % (ln, why))
@@ -4158,7 +4175,7 @@ def cmd_send(a):
         for x in acts:
             if not isinstance(x, dict) or not isinstance(x.get("thread_id"), str):
                 refused.append("follow-up: %r is not an action on a thread" % (x,))
-            elif own.get(x["thread_id"]) != x.get("comment_id"):
+            elif x["thread_id"] not in own or own[x["thread_id"]] != x.get("comment_id"):
                 refused.append("follow-up: thread %s is not one of Bere's threads on this PR" % x["thread_id"])
             elif not isinstance(x.get("body"), str):
                 refused.append("follow-up: the reply on thread %s has no text" % x["thread_id"])
