@@ -537,6 +537,8 @@ import json, sys
 a, d = sys.argv[1:], %r
 if a[:2] == ["pr", "view"]:
     print(json.dumps({"state": "OPEN", "headRefOid": %r}))
+elif a[:2] == ["api", "graphql"] and any("resolveReviewThread" in x for x in a):
+    sys.exit(1)
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
         "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": %r}}}}}))
@@ -632,9 +634,21 @@ class Sending(unittest.TestCase):
         self.assertIn("follow-up: thread T9", r.stderr)
         self.assertEqual(calls, [])
         r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {}, threads=threads,
-                             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}])
+                             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": True}])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/pulls/7/comments/11/replies", {"body": "Addressed."}]])
+        self.assertIn("could not resolve it", r.stdout, "the Actions token can reply but not resolve")
+
+    def test_a_thread_bere_already_answered_is_not_followed_up_again(self):
+        ws = Path(tempfile.mkdtemp(prefix="bere-answered-")) / "ws"
+        (ws / "context").mkdir(parents=True)
+        for name, j in (("pr.json", {"repo": "kolmenadev/becket-ui", "number": 7}), ("config.json", {}), ("files.json", []),
+                        ("hunks.json", {}), ("state.json", {"steps": {}, "tasks": {}, "stage": 0, "log": []})):
+            (ws / name).write_text(json.dumps(j))
+        (ws / "context/review-threads.json").write_text(json.dumps([{"thread_id": "T1", "resolved": False, "outdated": True,
+                                                                     "path": "x.ts", "body": "b", "comment_id": 11, "answered": True}]))
+        run("run", "19.1", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "followup/candidates.json").read_text())["open"], 0)
 
 
 class Posting(unittest.TestCase):

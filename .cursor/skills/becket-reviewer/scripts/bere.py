@@ -666,7 +666,7 @@ def require_poster(ws):
 
 Q_THREADS = ("query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){"
              "reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line "
-             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}}}}}}}")
+             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:1){nodes{body}}}}}}}")
 Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
 
 
@@ -690,7 +690,9 @@ def fetch_threads(repo, number, logins):
             if m and author.get("login", "") + ("[bot]" if author.get("__typename") == "Bot" else "") in logins:
                 out.append({"thread_id": t["id"], "resolved": bool(t.get("isResolved")), "outdated": bool(t.get("isOutdated")),
                             "path": t.get("path"), "line": t.get("line"), "original_line": t.get("originalLine"),
-                            "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1)})
+                            "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1),
+                            # Bere's "Addressed" reply is the last word: answered, though the token couldn't resolve it.
+                            "answered": "<!-- bere:followup -->" in str((((t.get("latest") or {}).get("nodes") or [{}])[0]).get("body"))})
         if not page["pageInfo"]["hasNextPage"]:
             break
         cur = page["pageInfo"]["endCursor"]
@@ -2965,7 +2967,7 @@ def thread_text(body):
 
 def s_19_1(ws):
     fu = ws.cfg.get("follow_up") or {}
-    threads = [t for t in rj(ws.f("context", "review-threads.json"), []) if not t["resolved"]]
+    threads = [t for t in rj(ws.f("context", "review-threads.json"), []) if not t["resolved"] and not t.get("answered")]
     res = {"open": len(threads), "candidates": [], "unchanged": []}
     if not threads or not fu.get("enabled", True):
         wj(ws.f("followup", "candidates.json"), res)
@@ -3371,7 +3373,11 @@ def do_followup(ws):
             r = gh_graphql(Q_RESOLVE, id=a["thread_id"])
             st["resolved"] = bool(r) and not r.get("errors")
         done[a["thread_id"]] = st
-        good = bool(st.get("replied")) and (bool(st.get("resolved")) or not a.get("resolve"))
+        # The reply answers the thread even when resolving fails: GitHub lets the Actions token reply but not
+        # resolve without write access to the contents, which send doesn't get. A person resolves it then.
+        if st.get("replied") and a.get("resolve") and not st.get("resolved"):
+            print("NOTE    replied to thread %s but could not resolve it; it stays open for a person" % a["thread_id"])
+        good = bool(st.get("replied"))
         ok += good
         bad += not good
     wj(ws.f("out", "followup.response.json"), done)
