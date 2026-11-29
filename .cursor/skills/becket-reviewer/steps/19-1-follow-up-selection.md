@@ -10,14 +10,14 @@
 
 ## 1. Mission
 
-Find the earlier comments worth a second look. A comment whose code has not changed cannot have been addressed, so it stays open without any model call.
+Find the earlier comments worth a second look. A comment whose code has not changed and that nobody answered cannot have been addressed, so it stays open without any model call.
 
 ## 2. What the script does
 
 1. Intake fetched this reviewer's own review threads, with GitHub's resolved and outdated flags. Take the unresolved ones.
-2. A thread is a candidate when GitHub marks it outdated (the lines it sits on changed), or when its file is among those changed since the last review.
-3. Every other thread sits on unchanged code. It is recorded as still open and nothing more is done with it.
-4. For each candidate, write one section to `followup/input.md`: the earlier comment, the changes to that file since the last review, and the current code around the comment's line, read from the checkout.
+2. A thread is a candidate when GitHub marks it outdated (the lines it sits on changed), when its file is among those changed since the last review, or when the author replied on it and Bere hasn't answered that reply yet. A reply such as "Invalid: …" changes no code and still needs a verdict, so intake runs the follow-up alone when it is the only thing new.
+3. Every other thread sits on unchanged code with no answer. It is recorded as still open and nothing more is done with it.
+4. For each candidate, write one section to `followup/input.md`: the earlier comment, the author's last reply, the changes to that file since the last review, and the current code around the comment's line, read from the checkout.
 5. Mark a candidate as critical when its comment was critical or a security finding, or its file is a risk file. That raises the setting of its verdict task.
 
 ## 3. How to run it
