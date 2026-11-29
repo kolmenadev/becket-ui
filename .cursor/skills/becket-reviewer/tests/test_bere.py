@@ -346,7 +346,7 @@ class Markers(unittest.TestCase):
             % base64.b64encode(json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()).decode())}]))
         (tmp / "gh/review-comments.json").write_text(json.dumps([{"id": 7, "user": {"login": author}, "path": "docs/a.md", "line": 1,
                                                                   "body": "**Broken link**\n\n<!-- bere:finding:abcdef123456 -->"}]))
-        (tmp / "gh/replies.json").write_text(json.dumps({"data": {"node": {"comments": {
+        (tmp / "gh/replies.json").write_text("{}" if earlier == "fails" else json.dumps({"data": {"node": {"comments": {
             "pageInfo": {"hasPreviousPage": False, "startCursor": None}, "nodes": earlier or []}}}}))
         (tmp / "gh/threads.json").write_text(json.dumps([
             {"id": "T%d" % i, "isResolved": False, "isOutdated": False, "path": "docs/a.md", "line": 1, "originalLine": 1,
@@ -394,6 +394,7 @@ class Markers(unittest.TestCase):
 
         self.assertEqual(paged([bere], [thanks] * 25), [True, True], "Bere's reply on an earlier page still counts")
         self.assertEqual(paged([thanks], [thanks] * 25), [False, False])
+        self.assertEqual(paged("fails", [thanks] * 25), [True, True], "an unread page is not proof of no answer")
 
 
 class MoreChecks(unittest.TestCase):

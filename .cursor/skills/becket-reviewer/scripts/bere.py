@@ -695,14 +695,17 @@ def fetch_threads(repo, number, logins):
                     if not more.get("hasPreviousPage"):
                         break
                     older = (((gh_graphql(Q_REPLIES, id=t["id"], c=more.get("startCursor")) or {}).get("data") or {})
-                             .get("node") or {}).get("comments") or {}
+                             .get("node") or {}).get("comments")
+                    if not isinstance(older, dict):
+                        break
                     replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
                 out.append({"thread_id": t["id"], "resolved": bool(t.get("isResolved")), "outdated": bool(t.get("isOutdated")),
                             "path": t.get("path"), "line": t.get("line"), "original_line": t.get("originalLine"),
                             "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1),
                             # Bere's "Addressed" reply answers the thread, though the token couldn't resolve it. Only a
-                            # Bere login's reply counts, and a later reply from someone else doesn't undo it.
-                            "answered": any("<!-- bere:followup -->" in str(x.get("body")) and (x.get("author") or {}).get("login", "")
+                            # Bere login's reply counts, and a later reply from someone else doesn't undo it. A history
+                            # that couldn't be read to the start counts as answered: no follow-up beats a second one.
+                            "answered": bool(more.get("hasPreviousPage")) or any("<!-- bere:followup -->" in str(x.get("body")) and (x.get("author") or {}).get("login", "")
                                             + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "") in logins
                                             for x in replies)})
         if not page["pageInfo"]["hasNextPage"]:
