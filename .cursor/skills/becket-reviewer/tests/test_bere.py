@@ -1787,6 +1787,57 @@ class RequestChanges(unittest.TestCase):
             )
 
 
+class MergeRisk(unittest.TestCase):
+    def test_the_level_follows_what_is_open(self):
+        for kw, level in (
+            ({}, "🟢 Low"),
+            ({"findings": [{"id": "F1", "severity": "minor"}]}, "🟢 Low"),
+            ({"findings": [{"id": "F1", "severity": "major"}]}, "🟡 Moderate"),
+            ({"errors": ["Changeset"]}, "🟡 Moderate"),
+            ({"findings": [{"id": "F1", "severity": "critical"}]}, "🔴 High"),
+            ({"findings": [{"id": "F1", "severity": "minor", "type": "security"}]}, "🔴 High"),
+            ({"findings": [{"id": "F1", "severity": "major", "risk_file": True}]}, "🔴 High"),
+            ({"threads": [open_thread("Major")]}, "🟡 Moderate"),
+            ({"threads": [open_thread("Major")], "verdicts": [{"thread_id": "T1", "verdict": "addressed"}]}, "🟢 Low"),
+        ):
+            ws = event_ws(**kw)
+            self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], level, kw)
+            self.assertIn(f"**Merge risk:** {level} · covers `bbbbbbbbbb`", (ws / "out/merge-risk.md").read_text())
+
+    def test_it_says_why_and_what_would_lower_it(self):
+        ws = event_ws(
+            findings=[{"id": "F1", "severity": "major", "title": "Loose check"}],
+            threads=[open_thread("Critical")],
+            errors=["Changeset"],
+        )
+        md = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("Loose check (`x.ts`, major)", md)
+        self.assertIn(
+            "[Loose check](https://github.com/kolmenadev/becket-ui/pull/7#discussion_r11) (`x.ts`, critical)", md
+        )
+        self.assertIn("the Changeset check failed", md)
+        self.assertIn("Fixing or justifying these lowers it.", md)
+
+    def test_the_walkthrough_opens_with_it_and_a_follow_up_run_refreshes_it(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major"}])
+        run("run", "18.7", "--ws", str(ws))
+        walk = (ws / "out/walkthrough.md").read_text()
+        self.assertTrue(walk.split("\n\n", 1)[1].startswith("<!-- bere:risk -->"), walk[:200])
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n<!-- bere:risk -->\n**Merge risk:** 🟡 Moderate · covers `aaaaaaaaaa`\n"
+            "<!-- bere:risk-end -->\n\nText.\n"
+        )
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        state = json.loads((ws / "state.json").read_text())
+        (ws / "state.json").write_text(json.dumps(dict(state, walk_id=9)))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertIn("**Merge risk:** 🟢 Low · covers `bbbbbbbbbb`", body)
+        self.assertNotIn("aaaaaaaaaa", body)
+        self.assertIn("Text.", body)
+
+
 class FollowUp(unittest.TestCase):
     def test_a_thread_the_author_answered_is_checked_though_its_code_is_unchanged(self):
         ws = followup_ws(
