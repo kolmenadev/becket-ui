@@ -176,7 +176,7 @@ if (!(delta.L <= 0.005) || !(delta.C <= 0.005) || !(delta.h <= 0.5))
 
 const failures = [];
 let requiredChecked = 0;
-let advisoryBelow = 0;
+let knownGapsBelow = 0;
 for (const mode of ['dark', 'light']) {
   for (const pair of contrastPairs) {
     const ratio = contrastRatio(
@@ -184,8 +184,8 @@ for (const mode of ['dark', 'light']) {
         formatHex(colors.get(`colors.${key}`)?.[mode] ?? fail(`contrast pair needs colors.${key}`)),
       ),
     );
-    if (pair.level === 'advisory') {
-      if (ratio < pair.minimum) advisoryBelow += 1;
+    if (pair.level === 'known-gap') {
+      if (ratio < pair.minimum) knownGapsBelow += 1;
       continue;
     }
     requiredChecked += 1;
@@ -333,7 +333,7 @@ console.log(
 );
 console.log(
   `contrast: ${requiredChecked} required pair checks pass after hex rounding; ` +
-    `${advisoryBelow} advisory checks sit below their minimum`,
+    `${knownGapsBelow} known-gap checks sit below their minimum`,
 );
 for (const [path, contents] of [
   [options['tokens-json'], list],
