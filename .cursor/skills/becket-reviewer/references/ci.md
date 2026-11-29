@@ -24,8 +24,11 @@ The model-driven part holds no write token. claude-code-action exports its GitHu
 (`GH_TOKEN`, `GITHUB_TOKEN` and git's credentials), so the `review` job gets only read permissions and hands the
 action that read-only `github.token` instead of letting it exchange one from the Claude GitHub App. The checkout
 keeps no token (`persist-credentials: false`). Text inside a PR, which Bere treats as data anyway, then has
-nothing to post with. The workspace moves to the `send` job as an artifact. `send` runs no model, writes only the
-payloads the dry run left in `out/`, and refuses if the PR closed or got new commits meanwhile.
+nothing to post with. The workspace moves to the `send` job as an artifact. `send` runs no model and sends only the
+payloads the dry run left in `out/`. The model could have edited those, so `send` takes the PR, its head commit
+and the config from the event and the base checkout, and sends nothing if one staged write isn't a call a review
+makes on that PR: another endpoint or PR, extra payload keys, an `APPROVE`, a status on another commit, or a
+follow-up on a thread Bere didn't start. It also refuses if the PR closed or got new commits meanwhile.
 
 ## 2. The workflow
 
@@ -178,10 +181,16 @@ jobs:
           name: bere-workspace
           path: ${{ runner.temp }}/bere
 
+      # The model wrote the workspace, so the target comes from the event and the config from the base
+      # checkout; send refuses any write the workspace stages that doesn't fit them.
       - name: Send
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .bere-base/.cursor/skills/becket-reviewer/scripts/bere.py send --ws "$RUNNER_TEMP/bere"
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 .bere-base/.cursor/skills/becket-reviewer/scripts/bere.py send --ws "$RUNNER_TEMP/bere"
+          --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir .bere-base
 ```
 
 Check before relying on it:

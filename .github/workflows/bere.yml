@@ -133,7 +133,13 @@ jobs:
           name: bere-workspace
           path: ${{ runner.temp }}/bere
 
+      # The model wrote the workspace, so the target comes from the event and the config from the base
+      # checkout; send refuses any write the workspace stages that doesn't fit them.
       - name: Send
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .bere-base/.cursor/skills/becket-reviewer/scripts/bere.py send --ws "$RUNNER_TEMP/bere"
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 .bere-base/.cursor/skills/becket-reviewer/scripts/bere.py send --ws "$RUNNER_TEMP/bere"
+          --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir .bere-base
