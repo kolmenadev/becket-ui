@@ -38,6 +38,11 @@ jobs:
       - run: pnpm --filter @becket-ui/mcp test
       - run: pnpm test:style-check
       - run: python3 -I .cursor/skills/becket-reviewer/tests/test_bere.py
+      # Warn mode until refactor/repo/bere-style lands; then drop continue-on-error.
+      - run: pipx run ruff==0.17.6 format --check
+        continue-on-error: true
+      - run: pipx run ruff==0.17.6 check
+        continue-on-error: true
       - run: pnpm test:api-report
       - run: pnpm pack:check
       - run: pnpm example:build

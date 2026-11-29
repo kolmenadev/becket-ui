@@ -81,6 +81,17 @@ in the guide, because the guide wins over this summary. Rules marked ⚙ are als
   `import type` for type-only imports. Every `as` and `!` says why ⚙.
 - Every lint or TS ignore says why ⚙. Use `@ts-expect-error`, not `@ts-ignore`.
 
+**Python** (`.cursor/skills/**/*.py`; the checker doesn't read Python, so all of this is by hand)
+- Every rule above applies, translated: Rule of 3 for every name, no `get_` prefix, descriptive
+  names, no argument mutation (`sorted()`, not `.sort()` on a parameter), early returns, comments
+  that say why. Keep reasons are `# style-check keep: <reason>`.
+- PEP 8 names: snake_case functions, variables and modules, CapWords classes, UPPER_SNAKE module
+  constants (the documented exception to Name consistency). Initialisms keep one case (`pr_url`,
+  `HTTPError`).
+- Keyword-only parameters past two: a bare `*` after the first one or two.
+- No docstrings, module, class or function. Usage text goes in `argparse`. ruff can't flag this.
+- `ruff format --check` and `ruff check` pass with the version CI pins.
+
 **Testing**
 - Test what the user sees. Query by role and name, interact with `user-event`, assert visible
   results.

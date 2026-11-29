@@ -202,6 +202,8 @@ elif a[:2] == ["pr", "diff"] and (d / "pr.diff").exists():
     sys.stdout.write((d / "pr.diff").read_text())
 elif a[:2] == ["pr", "checks"]:
     print("[]")
+elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
+    print((d / "replies.json").read_text())
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
         "pageInfo": {"hasNextPage": False, "endCursor": None},
@@ -299,7 +301,12 @@ class Verification(unittest.TestCase):
         for script in ["rg --pre sh -n x README.md", "git grep --open-files-in-pager=sh -e x", "git diff --output=out.txt",
                        "sed -n '1e id' README.md", "sed -n 'w out.txt' README.md", "sort -o out.txt README.md",
                        "find . -fprint out.txt", "cat /etc/hosts", "cat ~/.gitconfig", "cat ../outside.txt", "grep -R x .",
-                       "echo $HOME", "cat README.md > out.txt", "cat README.md; id", "cat link.txt"]:
+                       "echo $HOME", "cat README.md > out.txt", "cat README.md; id", "cat link.txt",
+                       "grep -f/etc/hosts x README.md", "grep -f../outside.txt x README.md", "jq -n -L/etc 'null'",
+                       "echo /etc/hostX | tr X s | tr '\\n' '\\0' | sort --files0-from=-",
+                       "echo /etc | tr '\\n' '\\0' | find -files0-from - -name hosts", "wc --files0=- README.md",
+                       "grep -flink.txt x README.md", "jq -n -Llink 'null'", "jq -n --library-path=src 'null'", "ls -LR .",
+                       "ls --dereference ."]:
             finding, printed, output = self.verify(script)
             self.assertIn("REFUSED", printed, script)
             self.assertIsNone(output, script)
@@ -310,6 +317,7 @@ class Verification(unittest.TestCase):
     def test_read_only_scripts_run_in_the_checkout(self):
         self.assertIn("src/a.ts:1:const needle = 1;", self.verify("grep -rn needle src | head -1")[2])
         self.assertIn("\n\ntwo\nthree\n", self.verify("sed -n '2,3p' README.md")[2])
+        self.assertIn("src\n", self.verify("echo src/a.ts | cut -d/ -f1")[2], "a one-character value is not a path")
         self.assertEqual(self.verify("git show HEAD:README.md | wc -l")[2].split("\n\n", 1)[1].strip(), "4")
         log = self.verify("git log --oneline -1")[2]
         self.assertIn("exit code: 0", log)
@@ -322,7 +330,7 @@ class Verification(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def review(self, author, state):
+    def review(self, author, state, latest=None, earlier=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-"))
         repo, base, diff = git_repo(tmp, {"docs/a.md": "a\n"}, {"docs/a.md": "b\n"})
         head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -338,10 +346,13 @@ class Markers(unittest.TestCase):
             % base64.b64encode(json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()).decode())}]))
         (tmp / "gh/review-comments.json").write_text(json.dumps([{"id": 7, "user": {"login": author}, "path": "docs/a.md", "line": 1,
                                                                   "body": "**Broken link**\n\n<!-- bere:finding:abcdef123456 -->"}]))
+        (tmp / "gh/replies.json").write_text("{}" if earlier == "fails" else json.dumps({"data": {"node": {"comments": {
+            "pageInfo": {"hasPreviousPage": False, "startCursor": None}, "nodes": earlier or []}}}}))
         (tmp / "gh/threads.json").write_text(json.dumps([
             {"id": "T%d" % i, "isResolved": False, "isOutdated": False, "path": "docs/a.md", "line": 1, "originalLine": 1,
              "comments": {"nodes": [{"databaseId": i, "body": "<!-- bere:finding:abcdef12345%d -->" % i,
-                                     "author": {"login": login, "__typename": kind}}]}}
+                                     "author": {"login": login, "__typename": kind}}]},
+             "latest": {"pageInfo": {"hasPreviousPage": earlier is not None, "startCursor": "c1"}, "nodes": latest or []}}
             for i, (login, kind) in enumerate([(author, "User"), ("mkolmena", "Bot"), ("github-actions", "Bot")])]))
         return subprocess.run([sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / "ws"), "--pr", "5", "--repo", "o/r",
                                "--repo-dir", str(repo)], capture_output=True, text=True, env=env, check=True).stdout, tmp / "ws"
@@ -363,6 +374,27 @@ class Markers(unittest.TestCase):
         self.assertEqual([t["comment_id"] for t in threads], [2], "only the Actions bot: not a user, nor an app named mkolmena")
         threads = json.loads((self.review("mkolmena", {})[1] / "context/review-threads.json").read_text())
         self.assertEqual([t["comment_id"] for t in threads], [0, 2])
+
+
+    def test_only_bere_s_reply_marks_a_thread_answered(self):
+        def answered(latest):
+            ws = self.review("mkolmena", {}, latest=latest)[1]
+            return [t["answered"] for t in json.loads((ws / "context/review-threads.json").read_text())]
+
+        bere = {"body": "Addressed.\n\n<!-- bere:followup -->", "author": {"login": "github-actions", "__typename": "Bot"}}
+        forged = dict(bere, author={"login": "someone-else", "__typename": "User"})
+        thanks = {"body": "Thanks", "author": {"login": "someone-else", "__typename": "User"}}
+        self.assertEqual(answered([forged]), [False, False])
+        self.assertEqual(answered([bere, thanks]), [True, True], "a later reply doesn't undo Bere's answer")
+        self.assertEqual(answered([bere] + [thanks] * 25), [True, True], "nor do 25 of them")
+
+        def paged(earlier, latest):
+            ws = self.review("mkolmena", {}, latest=latest, earlier=earlier)[1]
+            return [t["answered"] for t in json.loads((ws / "context/review-threads.json").read_text())]
+
+        self.assertEqual(paged([bere], [thanks] * 25), [True, True], "Bere's reply on an earlier page still counts")
+        self.assertEqual(paged([thanks], [thanks] * 25), [False, False])
+        self.assertEqual(paged("fails", [thanks] * 25), [True, True], "an unread page is not proof of no answer")
 
 
 class MoreChecks(unittest.TestCase):
@@ -401,6 +433,20 @@ class MoreChecks(unittest.TestCase):
         run("intake", "--ws", str(tmp / "b"), "--diff", str(tmp / "pr.diff"), "--title", "WIP: drawer")
         self.assertFalse(json.loads((tmp / "a/pr.json").read_text()).get("skip_reason"))
         self.assertIn("wip", json.loads((tmp / "b/pr.json").read_text()).get("skip_reason") or "")
+
+
+    def test_only_the_author_s_own_opt_out_skips_the_review(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-optout-"))
+        (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
+        bodies = {"plain": "Not ready.\n\n@bere ignore\n", "quoted": "Write `@bere ignore` in a description to skip.\n",
+                  "summary": "Docs.\n\n<!-- bere:summary:start -->\n- ci.md: @bere ignore skips review.\n<!-- bere:summary:end -->\n"}
+        for name, body in bodies.items():
+            (tmp / (name + ".md")).write_text(body)
+            run("intake", "--ws", str(tmp / name), "--diff", str(tmp / "pr.diff"), "--title", "t", "--body-file", str(tmp / (name + ".md")))
+        reasons = {name: json.loads((tmp / name / "pr.json").read_text()).get("skip_reason") for name in bodies}
+        self.assertIn("@bere ignore", reasons["plain"] or "")
+        self.assertFalse(reasons["quoted"], "a quote of the phrase is not an opt-out")
+        self.assertFalse(reasons["summary"], "Bere's own summary block is not an opt-out")
 
 
 class SafetyMore(unittest.TestCase):
@@ -519,7 +565,7 @@ class SafetyMore(unittest.TestCase):
         self.assertIn("REFUSED TO POST", r.stderr + r.stdout)
 
 
-def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None):
+def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None, base_cfg=None):
     head, repo = "a" * 40, "kolmenadev/becket-ui"
     ws = tmp / "ws"
     (ws / "out").mkdir(parents=True)
@@ -555,6 +601,8 @@ else:
     (b / "gh").chmod(0o755)
     env = dict(os.environ, PATH=str(b) + ":" + os.environ["PATH"], GITHUB_ACTIONS="true")
     (tmp / "base").mkdir()
+    if base_cfg:
+        (tmp / "base/.bere.json").write_text(json.dumps(base_cfg))
     r = subprocess.run([sys.executable, "-I", str(BERE), "send", "--ws", str(ws), "--repo", repo, "--pr", "7",
                         "--head-sha", head, "--repo-dir", str(tmp / "base")], capture_output=True, text=True, env=env)
     calls = [json.loads(x) for x in (tmp / "calls.jsonl").read_text().splitlines()] if (tmp / "calls.jsonl").exists() else []
@@ -592,6 +640,42 @@ class Sending(unittest.TestCase):
         for name in tampered:
             self.assertIn(name + ":", r.stderr, "%s is refused" % name)
         self.assertEqual(calls, [], "nothing was sent")
+
+    def test_writes_the_trusted_config_switches_off_are_refused(self):
+        writes = dict(GOOD_WRITES, description={"method": "PATCH", "path": "repos/kolmenadev/becket-ui/pulls/7", "payload": {"body": "d"}},
+                      review=dict(GOOD_WRITES["review"], payload=dict(GOOD_WRITES["review"]["payload"], event="REQUEST_CHANGES")))
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), writes,
+                             base_cfg={"high_level_summary": False, "commit_status": False})
+        for name in ("description", "status-final", "review"):
+            self.assertIn(name + ":", r.stderr, name)
+        self.assertEqual(calls, [])
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), writes, base_cfg={"request_changes_workflow": True})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_malformed_labels_and_actions_are_refused_not_crashed(self):
+        labels = {"method": "POST", "path": "repos/kolmenadev/becket-ui/issues/7/labels", "payload": {"labels": [{"x": 1}]}}
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {"apply-labels": labels},
+                             base_cfg={"auto_apply_labels": True}, followup=["T1", {"thread_id": ["T1"]}])
+        self.assertIn("REFUSED TO SEND", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("apply-labels: the labels are not a list of names", r.stderr)
+        self.assertEqual(r.stderr.count("is not an action on a thread"), 2)
+        self.assertEqual(calls, [])
+
+    def test_a_follow_up_with_no_comment_on_an_unknown_thread_is_refused(self):
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), GOOD_WRITES, followup=[{"thread_id": "T9", "body": "x"}])
+        self.assertIn("follow-up: thread T9 is not one of Bere's threads", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(calls, [], "refused before the first write")
+
+    def test_follow_up_answers_a_thread_any_bere_login_started(self):
+        threads = [{"id": "T1", "isResolved": False, "isOutdated": False, "path": "x.ts", "line": 1, "originalLine": 1,
+                    "comments": {"nodes": [{"databaseId": 11, "body": "x\n<!-- bere:finding:abcdef -->",
+                                            "author": {"login": "mkolmena", "__typename": "User"}}]}}]
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-")), {}, threads=threads,
+                             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/pulls/7/comments/11/replies", {"body": "Addressed."}]])
 
     def test_a_walkthrough_bere_cannot_edit_goes_out_as_a_new_comment(self):
         walk = {"method": "PATCH", "path": "repos/kolmenadev/becket-ui/issues/comments/55", "payload": {"body": "w"}}
