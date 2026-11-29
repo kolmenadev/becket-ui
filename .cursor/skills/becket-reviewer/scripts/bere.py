@@ -901,7 +901,10 @@ def skip_reason(pr, cfg, nsel, ntotal):
     bb = ar.get("base_branches") or []
     if bb and pr.get("base") and pr["base"] not in ("main", "master") and not any(re.fullmatch(b, pr["base"]) for b in bb):
         return "base branch `%s` is not reviewed" % pr["base"]
-    if "@bere ignore" in (pr.get("body") or ""):
+    # Bere's own summary block and quoted text (code spans and blocks) mention the phrase without meaning it:
+    # a summary of a PR that documents the opt-out would otherwise skip every later review of it.
+    if "@bere ignore" in re.sub(r"```.*?```|`[^`\n]*`", "", re.sub(re.escape(MARK_SUM_A) + ".*?" + re.escape(MARK_SUM_B), "",
+                                                                  pr.get("body") or "", flags=re.S), flags=re.S):
         return "`@bere ignore` is in the description"
     if ntotal > cfg.get("max_files", 150):
         return "%d files changed, over the limit of %d" % (ntotal, cfg["max_files"])
