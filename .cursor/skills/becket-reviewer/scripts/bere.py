@@ -838,10 +838,13 @@ def fetch_threads(repo, number, *, logins):
                         break
                     replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
                 # The author's last word, so a reasoned "Invalid" is weighed, and a fix gets its reaction there.
+                # Bere's own replies come from a Bere login and carry its marker. The author often signs in as the
+                # login Bere posts as locally, so a reply from it without the marker is the author's.
                 others = [
                     x
                     for x in replies
-                    if (x.get("author") or {}).get("login", "")
+                    if "<!-- bere:" not in str(x.get("body"))
+                    or (x.get("author") or {}).get("login", "")
                     + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
                     not in logins
                 ]
@@ -1341,10 +1344,12 @@ def cmd_intake(args):
         # GitHub counts each reviewer's last approve, request or dismissal. A Bere login whose last one requested
         # changes still blocks: a later run lifts it once nothing does, for each login (laptop and CI apart).
         last = {}
-        for r in (
-            gh_api("GET", "repos/{}/pulls/{}/reviews".format(pr["repo"], pr["number"]), ok_fail=True, paginate=True)
-            or []
-        ):
+        reviews = gh_api(
+            "GET", "repos/{}/pulls/{}/reviews".format(pr["repo"], pr["number"]), ok_fail=True, paginate=True
+        )
+        # Unread reviews can't show that no block stands, so they don't pass for an empty list.
+        pr["reviews_complete"] = reviews is not None
+        for r in reviews or []:
             if (r.get("user") or {}).get("login") in bere_logins and r.get("state") not in ("COMMENTED", "PENDING"):
                 last[r["user"]["login"]] = r
         # Only the workflow lifts a block, so with it off a standing one is nothing to re-check.
@@ -5199,8 +5204,8 @@ def s_18_17(ws):
         if m and m.group(1).lower() in SEVERITIES and SEVERITIES.index(m.group(1).lower()) <= SEVERITIES.index(at)
     ]
     rcw = bool(cfg.get("request_changes_workflow"))
-    # Threads that couldn't all be read can't show that a block is gone.
-    unread = not pr.get("threads_complete", True)
+    # Threads that couldn't all be read can't show that a block is gone, and unread reviews can't show none stands.
+    unread = not pr.get("threads_complete", True) or not pr.get("reviews_complete", True)
     standing = read_json(ws.f("context", "bere-blocks.json"), [])
     event, why = "COMMENT", "default: a plain comment review"
     if rcw and (blocking or enf.get("blocking")):
@@ -5214,7 +5219,13 @@ def s_18_17(ws):
         event, why = "COMMENT", "GitHub does not let an author request changes on their own pull request"
     write_json(
         ws.f("out", "review-event.json"),
-        {"event": event, "why": why, "at": at, "blocking": blocking, "unread": unread and bool(standing)},
+        {
+            "event": event,
+            "why": why,
+            "at": at,
+            "blocking": blocking,
+            "unread": unread and (bool(standing) or not pr.get("reviews_complete", True)),
+        },
     )
     # A plain comment doesn't replace a "changes requested", so once nothing blocks Bere dismisses its own, one per
     # login, rather than approving with comments still open.
@@ -5468,7 +5479,7 @@ def s_18_21(ws):
     if enf.get("blocking") or (enf.get("error_failures") and ws.cfg.get("fail_status_on_error_checks")):
         state, desc = "failure", "Pre-merge check failed: " + ", ".join(enf.get("error_failures", []))[:100]
     elif ws.cfg.get("request_changes_workflow") and ev.get("unread"):
-        state, desc = "failure", "Bere's earlier threads couldn't be read, so its block stands"
+        state, desc = "failure", "Bere's earlier threads or reviews couldn't be read, so a block may stand"
     elif ws.cfg.get("request_changes_workflow") and ev.get("blocking"):
         state, desc = (
             "failure",
