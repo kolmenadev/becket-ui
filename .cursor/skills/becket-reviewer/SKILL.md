@@ -70,7 +70,7 @@ Budget: <n> haiku · <n> sonnet · <n> opus (name the opus calls) · <n> script 
 This turn's own model: designed for Sonnet at low effort.
 ```
 
-**Step 4 — Confirm.** In one message, unless already answered: "Proceed?" and "Dry run, or post to the PR?" Dry run is the default. If the user says post, run `python3 K whoami` and show the login before going on.
+**Step 4 — Confirm.** In one message, unless already answered: "Proceed?" and "Dry run, or post to the PR?" Dry run is the default. If the user says post, run `python3 K whoami --ws <workspace>` and show the login before going on: the workspace holds the config from the base branch, which is what posting uses. If it allows no login, ask the user for a trusted `--config` at intake; never edit the reviewed checkout.
 
 **Step 5 — Loop.** `python3 K next --ws <workspace>`, with `--post` on every call only if the user chose to post. It runs script steps until model tasks are pending, then prints JSON:
 
@@ -96,7 +96,7 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 | "Review PR 77", "bere 77", "review my branch" | Section 2, all six steps |
 | "What would a review cost?", "plan only" | Intake and plan. Stop. |
 | "Review again", new commits pushed | Intake again in the same workspace: only the new commits. `--full` starts over. |
-| "Post it", after a dry run | Run `python3 K whoami`, confirm the PR and the login once, then `python3 K send --ws <workspace>`. No model runs again. It refuses if the PR closed or has new commits. |
+| "Post it", after a dry run | Run `python3 K whoami --ws <workspace>`, confirm the PR and the login once, then `python3 K send --ws <workspace>`. No model runs again. It refuses if the PR closed or has new commits. |
 | "Did they fix what you flagged?" | Nothing extra: every re-review follows up on Bere's own open comments (pass 19) and resolves the addressed ones. |
 | "Where are we?" | Read `<workspace>/00_STATE.md`. No tasks. |
 | "Why Opus there?", "use a cheaper model" | `references/model-routing.md`; changes go in `routing_overrides`. |

@@ -155,11 +155,14 @@ Longer defaults:
 
 ## 2. An example
 
-`.cursor/skills/becket-reviewer/config.json` that makes the branch rule blocking, posts `prefer` findings inline
-too, keeps a first-party product name out of the READMEs, and adds one judgment check:
+The repo's root `.bere.json`, which makes the branch rule blocking, posts `prefer` findings inline too, keeps a
+first-party product name out of the READMEs, and adds one judgment check. Bere reads the first config file it
+finds and doesn't merge them, so these keys go into the existing `.bere.json` next to `post_as`, not into the
+skill's `config.json`:
 
 ```json
 {
+  "post_as": ["mkolmena"],
   "becket_checks": {
     "branch_name": {"mode": "error"},
     "tree_hygiene": {"forbidden_terms": ["<product name>"]}

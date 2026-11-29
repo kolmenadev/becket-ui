@@ -14,6 +14,8 @@ from pathlib import Path
 BERE = Path(__file__).resolve().parents[1] / "scripts" / "bere.py"
 # Every test makes its folders in here, and the whole tree is removed when the run ends.
 ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
+# Every Bere the tests start writes its review archive here, not into the developer's ~/.bere.
+os.environ["BERE_HOME"] = os.path.join(ROOT.name, "home")
 
 
 def tearDownModule():
@@ -308,6 +310,8 @@ class Safety(unittest.TestCase):
     def test_refusal_rolls_back_to_a_dry_run(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-safe-", dir=ROOT.name))
         (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
+        # Posting on, and allowed for a login other than the one gh is signed in as.
+        (tmp / "trusted.json").write_text(json.dumps({"post": True, "post_as": ["mkolmena"]}))
         env = dict(__import__("os").environ, PATH=fake_gh(tmp, "someone-else") + ":" + __import__("os").environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
 
@@ -326,7 +330,10 @@ class Safety(unittest.TestCase):
             "kolmenadev/becket-ui",
             "--title",
             "t",
+            "--config",
+            str(tmp / "trusted.json"),
         )
+        self.assertTrue(json.loads((tmp / "ws/state.json").read_text())["post"], "the trusted config turned posting on")
         r = call("next", "--ws", str(tmp / "ws"), "--post")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("REFUSED TO POST", r.stderr + r.stdout)
@@ -1031,7 +1038,12 @@ class SafetyMore(unittest.TestCase):
 
     def test_a_pr_that_changes_bere_cannot_be_posted_by_its_own_copy(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-self-", dir=ROOT.name))
-        repo, base, diff = git_repo(tmp, {"docs/a.md": "a\n"}, {".cursor/skills/becket-reviewer/SKILL.md": "x\n"})
+        # The base trusts mkolmena, so only the self-review gate can refuse.
+        repo, base, diff = git_repo(
+            tmp,
+            {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})},
+            {".cursor/skills/becket-reviewer/SKILL.md": "x\n"},
+        )
         import shutil as sh
 
         sh.copytree(BERE.parents[1], repo / ".cursor/skills/becket-reviewer", dirs_exist_ok=True)
@@ -1063,6 +1075,7 @@ class SafetyMore(unittest.TestCase):
         self.assertIn("this PR changes Bere", out)
         r = call("next", "--ws", str(tmp / "ws"), "--post")
         self.assertIn("REFUSED TO POST", r.stderr + r.stdout)
+        self.assertIn("this PR changes Bere", r.stderr + r.stdout, "refused by the self-review gate, not the allowlist")
 
 
 def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None, base_cfg=None):
@@ -1233,6 +1246,46 @@ class Sending(unittest.TestCase):
         self.assertIn("follow-up: thread T9 is not one of Bere's threads", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(calls, [], "refused before the first write")
+
+    def test_a_thread_answered_after_intake_gets_no_second_reply(self):
+        threads = [
+            {
+                "id": "T1",
+                "isResolved": False,
+                "isOutdated": False,
+                "path": "x.ts",
+                "line": 1,
+                "originalLine": 1,
+                "comments": {
+                    "nodes": [
+                        {
+                            "databaseId": 11,
+                            "body": "x\n<!-- bere:finding:abcdef -->",
+                            "author": {"login": "mkolmena", "__typename": "User"},
+                        }
+                    ]
+                },
+                "latest": {
+                    "pageInfo": {"hasPreviousPage": False},
+                    "nodes": [
+                        {
+                            "body": "Addressed.\n\n<!-- bere:followup -->",
+                            "author": {"login": "github-actions", "__typename": "Bot"},
+                        }
+                    ],
+                },
+            }
+        ]
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {},
+            threads=threads,
+            followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
+            base_cfg={"post_as": ["mkolmena"]},
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("answered since intake", r.stdout)
+        self.assertEqual(calls, [])
 
     def test_follow_up_answers_a_thread_any_bere_login_started(self):
         threads = [

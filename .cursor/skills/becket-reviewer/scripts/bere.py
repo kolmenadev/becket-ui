@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Forked from crkit 1.6.0 (the code-review pack) and fitted to Becket UI. Everything with one right answer is a
-# script, so no model tokens are spent on it. Standard library only, so it runs on any Python 3 with no install;
+# script, so no model tokens are spent on it. Standard library only, so it runs on Python 3.9 or later with no install;
 # PyYAML is used for a YAML config if it is there.
 import argparse
 import base64
@@ -4845,7 +4845,7 @@ def s_18_15(ws):
 
 # Safe to run twice: a reply or a resolve that went through is recorded and never sent again.
 # style-check keep: two callers (19.3, send); inlined, send would pass 130 lines
-def do_followup(ws):
+def do_followup(ws, *, answered=()):
     acts = (read_json(ws.f("out", "followup.json"), {}) or {}).get("actions", [])
     if acts:
         require_poster(ws)
@@ -4855,6 +4855,10 @@ def do_followup(ws):
         st = done.get(a["thread_id"], {})
         if st.get("replied") and (st.get("resolved") or not a.get("resolve")):
             continue  # already done by an earlier send
+        if not st.get("replied") and a["thread_id"] in answered:
+            # Another run answered this thread after this review's intake: a second reply would repeat it.
+            print(f"NOTE    thread {a['thread_id']} was answered since intake, so it gets no second reply")
+            continue
         if not st.get("replied"):
             r = gh_api(
                 "POST",
@@ -6230,12 +6234,10 @@ def cmd_send(args):
         # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
         # config says so.
         # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
-        own = {
-            t["thread_id"]: t["comment_id"]
-            for t in fetch_threads(
-                pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
-            )
-        }
+        live = fetch_threads(
+            pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        )
+        own = {t["thread_id"]: t["comment_id"] for t in live}
         resolve = (cfg.get("follow_up") or {}).get("resolve", True)
         for x in acts:
             if not isinstance(x, dict) or not isinstance(x.get("thread_id"), str):
@@ -6287,7 +6289,7 @@ def cmd_send(args):
             print("sent    {}  {} {}".format(name, request["method"], request["path"]))
             sent += 1
     if acts:
-        ok, bad = do_followup(ws)
+        ok, bad = do_followup(ws, answered={t["thread_id"] for t in live if t["answered"]})
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "
             f"comments answered{' and resolved' if (ws.cfg.get('follow_up') or {}).get('resolve', True) else ''}"
