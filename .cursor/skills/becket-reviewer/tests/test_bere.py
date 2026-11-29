@@ -295,6 +295,8 @@ elif a[:2] == ["api", "graphql"]:
         "pageInfo": {{"hasNextPage": (d / "more-pages").exists(), "endCursor": "c"}},
         "nodes": json.loads((d / "threads.json").read_text()) if (d / "threads.json").exists() else []}}}}}}}}}}))
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/reviews"):
+    if (d / "reviews-fail").exists():
+        sys.exit(1)
     for r in json.loads((d / "reviews.json").read_text()) if (d / "reviews.json").exists() else []:
         print(json.dumps(r))
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/comments"):
@@ -610,9 +612,11 @@ class Markers(unittest.TestCase):
                 }
             )
         )
-        (tmp / "gh/reviews.json").write_text(json.dumps(list(reviews)))
+        (tmp / "gh/reviews.json").write_text(json.dumps([] if reviews == "fails" else list(reviews)))
         if more_pages:
             (tmp / "gh/more-pages").write_text("")
+        if reviews == "fails":
+            (tmp / "gh/reviews-fail").write_text("")
         (tmp / "gh/threads.json").write_text(
             json.dumps(
                 [
@@ -761,6 +765,10 @@ class Markers(unittest.TestCase):
         self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [], "the workflow is off")
         self.assertIn("no new commits", out)
 
+    def test_a_failed_reviews_read_is_not_an_empty_list(self):
+        ws = self.review("mkolmena", {}, reviews="fails", cfg={"request_changes_workflow": True})[1]
+        self.assertFalse(json.loads((ws / "pr.json").read_text())["reviews_complete"])
+
     def test_threads_past_the_last_page_read_are_not_a_complete_list(self):
         self.assertTrue(json.loads((self.review("mkolmena", {})[1] / "pr.json").read_text())["threads_complete"])
         ws = self.review("mkolmena", {}, more_pages=True)[1]
@@ -773,7 +781,7 @@ class Markers(unittest.TestCase):
 
         bere = {
             "databaseId": 30,
-            "body": "Still there.",
+            "body": "Still there.\n\n<!-- bere:followup -->",
             "author": {"login": "github-actions", "__typename": "Bot"},
         }
         first = {"databaseId": 31, "body": "Will fix.", "author": {"login": "someone-else", "__typename": "User"}}
@@ -781,6 +789,9 @@ class Markers(unittest.TestCase):
         self.assertEqual(replies([]), [None, None])
         self.assertEqual(replies([bere]), [None, None], "Bere's own reply is not the author's")
         self.assertEqual(replies([first, bere, last]), [{"comment_id": 32, "body": "Invalid: x"}] * 2)
+        # On Becket the author often signs in as the login Bere posts as locally: no marker, so a person wrote it.
+        mine = {"databaseId": 33, "body": "Invalid: y", "author": {"login": "mkolmena", "__typename": "User"}}
+        self.assertEqual(replies([bere, mine]), [{"comment_id": 33, "body": "Invalid: y"}] * 2)
 
 
 class MoreChecks(unittest.TestCase):
@@ -1662,7 +1673,18 @@ def followup_ws(threads=(), candidates=(), verdicts=(), cfg=None):
     return ws
 
 
-def event_ws(*, findings=(), threads=(), verdicts=(), standing=(), errors=(), cfg=None, author=None, unread=False):
+def event_ws(
+    *,
+    findings=(),
+    threads=(),
+    verdicts=(),
+    standing=(),
+    errors=(),
+    cfg=None,
+    author=None,
+    unread=False,
+    unread_reviews=False,
+):
     ws = followup_ws(
         threads=threads,
         cfg=dict(
@@ -1687,6 +1709,7 @@ def event_ws(*, findings=(), threads=(), verdicts=(), standing=(), errors=(), cf
                 "author": author,
                 "viewer": "mkolmena",
                 "threads_complete": not unread,
+                "reviews_complete": not unread_reviews,
             }
         )
     )
@@ -1744,6 +1767,11 @@ class RequestChanges(unittest.TestCase):
     def test_unread_threads_keep_the_block(self):
         ws = event_ws(standing=[{"id": 55, "login": "github-actions[bot]"}], unread=True)
         self.assertEqual(list((ws / "out").glob("dismissal-*")), [], "an empty list from a failed read proves nothing")
+        run("run", "18.21", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_unread_reviews_keep_the_status_failed(self):
+        ws = event_ws(unread_reviews=True)
         run("run", "18.21", "--ws", str(ws))
         self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
 
@@ -1876,6 +1904,14 @@ class MergeRisk(unittest.TestCase):
         ws = event_ws(findings=[{"id": "F1", "severity": "minor", "type": "security"}])
         self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
         self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High")
+
+    def test_whatever_rates_high_blocks_at_any_threshold(self):
+        for finding in ({"severity": "major", "risk_file": True}, {"severity": "minor", "type": "security"}):
+            ws = event_ws(findings=[dict(finding, id="F1")], cfg={"request_changes_at": "critical"})
+            self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High", finding)
+            self.assertEqual(
+                json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES", finding
+            )
 
     def test_it_says_why_and_what_would_lower_it(self):
         ws = event_ws(

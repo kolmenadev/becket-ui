@@ -117,7 +117,7 @@ The walkthrough opens with a merge risk line, decided by script from what is ope
 | 🟡 Moderate | any other major finding is open, or an `error` shipping check failed |
 | 🟢 Low | nothing at major or above is open, and no `error` check failed |
 
-Under the level, it lists what drives it: each finding with its file and severity (earlier threads linked), and each failed check. It also says that fixing or justifying those lowers the level, and names the commit it covers. A follow-up-only run recomputes it in place, so it never describes an older commit. With `request_changes_at` at `major`, the default, High and Moderate from findings on changed lines are exactly what blocks the merge (MAV-283): a security finding blocks at any severity.
+Under the level, it lists what drives it: each finding with its file and severity (earlier threads linked), and each failed check. It also says that fixing or justifying those lowers the level, and names the commit it covers. A follow-up-only run recomputes it in place, so it never describes an older commit. With `request_changes_at` at `major`, the default, High and Moderate from findings on changed lines are exactly what blocks the merge (MAV-283): whatever rates High blocks at any threshold: a security finding, or a major one in a risk file.
 
 ## 6. Never reviewed (`BUILTIN_EXCLUDES`)
 
