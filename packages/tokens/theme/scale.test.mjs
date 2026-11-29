@@ -73,10 +73,12 @@ export function findScaleProblems(css) {
           .filter(
             ([property, value]) => !/^min-(width|height): 24px$/.test(`${property}: ${value}`),
           )
-          // Only a whole 1px, -1px or +1px is a hairline; 21px, 0.1px, +5px or 1e2px is a raw length.
+          // Only a whole 1px, -1px or +1px is a hairline; 21px, 0.1px, +5px, 1e2px or 1e+1px is a
+          // raw length. Each dimension is matched whole first, so the exemption can't eat the
+          // `1px` at the end of `1e+1px`.
           .filter(([, value]) =>
-            /(^|[\s(,+-])\d*\.?\d+(e[+-]?\d+)?(r?em|px)\b/i.test(
-              value.replace(/(?<![\w.])[-+]?1px\b/g, ''),
+            [...value.matchAll(/(?<![\w.])[-+]?\d*\.?\d+(e[-+]?\d+)?(r?em|px)\b/gi)].some(
+              ([dimension]) => !/^[-+]?1px$/i.test(dimension),
             ),
           )
           .map(([property, value]) => `${property}: ${value}`),
@@ -162,6 +164,8 @@ if (import.meta.main !== false) {
     bottom: +1px;
     padding-top: +5px;
     max-width: 1e2px;
+    min-width: 1e+1px;
+    max-height: 1e-1px;
   }
 }
 @layer utilities {}`);
@@ -173,6 +177,8 @@ if (import.meta.main !== false) {
       'top: 0.1px',
       'padding-top: +5px',
       'max-width: 1e2px',
+      'min-width: 1e+1px',
+      'max-height: 1e-1px',
     ]);
   });
 
