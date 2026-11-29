@@ -131,12 +131,16 @@ jobs:
             --max-turns 80
             --allowedTools "Bash(python3 ${{ env.BERE }} *),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/bere/**),Agent"
 
+      # The model wrote the workspace, so the target comes from the event and the config from the base copy.
       - name: Send
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
-          python3 "$BERE" send --ws "$WS"
+          python3 "$BERE" send --ws "$WS" --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" \
+            --repo-dir "$RUNNER_TEMP/bere-base"
 ```
 
 Check before relying on it:
@@ -166,8 +170,9 @@ Check before relying on it:
 - Fork PRs are skipped by the `if:` above. To review one locally, run Bere from a copy of main, not from the
   fork's checkout (`git worktree add ../maverick-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
-  and skips the guides check when the fork changes the checker or its dependencies. Don't `pnpm install` a fork
-  you don't trust; without it the guides check reports "not run".
+  and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
+  `node_modules`. Don't `pnpm install` a fork you don't trust; without it the guides check reports "not run"
+  (the dependencies are not installed by pnpm).
 
 ## 4. Keeping Bere's own tests in CI
 

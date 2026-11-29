@@ -2,7 +2,7 @@
 
 Bere's built-in defaults are Becket's configuration: nothing needs a config file.
 
-**A pull request can't loosen its own review.** The reviewed checkout may set only the keys that shape how the review reads: `language`, `tone_instructions`, `profile`, `path_instructions`, `high_level_summary_instructions`, `auto_title_instructions`, `collapse_walkthrough`, `changed_files_summary`, `sequence_diagrams`, `estimate_code_review_effort` and `high_level_summary_in_walkthrough`. Every other key is about what Bere writes, runs, reads, reports or lets pass: posting and who may post, the status context, checks and their modes, skip rules, files, verification, budgets, routing. Those come from `--config` when given, else from the config file as it is at the base commit, else from the defaults. When the checkout sets them differently, intake prints a NOTE and ignores them. File keys (`guideline_files`, `learnings_file`) are read at the base commit and never outside the repository.
+**A pull request can't loosen its own review.** The reviewed checkout may set only presentation keys: `language` (an ISO code such as `en` or `pt-BR`; anything else is ignored), `collapse_walkthrough`, `changed_files_summary`, `sequence_diagrams`, `estimate_code_review_effort` and `high_level_summary_in_walkthrough`. Every other key is about what the models are told, what is flagged, or what Bere writes, runs, reads, reports or lets pass: the instruction keys (`tone_instructions`, `path_instructions`, `high_level_summary_instructions`, `auto_title_instructions`), `profile`, posting and who may post, the status context, checks and their modes, skip rules, files, verification, budgets, routing. Those come from `--config` when given, else from the config file as it is at the base commit, else from the defaults. When the checkout sets them differently, intake prints a NOTE and ignores them. File keys (`guideline_files`, `learnings_file`) are read at the base commit and never outside the repository.
 
 Contents
 1. Keys and defaults
@@ -57,7 +57,7 @@ Contents
 | `risk_paths` | Becket's, `becket.md` §3 | Globs of files that are always reviewed at the risk setting. `{a,b}` alternatives work. |
 | `max_files` | `150` | Above this many changed files the review is skipped with a reason. |
 | `max_inline_comments` | `20` | Cap on inline comments; the rest are listed in the review body. 10 on a lite review. |
-| `verify` | see below | Verification: `enabled`, `max_rounds` per finding, `timeout_s`, `max_output_bytes`, `min_severity` (verify everything at or above it), `allow_network`, `batch` (findings per task), `post_inconclusive` (post a finding the check could not settle; off by default, critical and security findings, and major findings on a risk file, are always posted as something to verify). |
+| `verify` | see below | Verification: `enabled`, `max_rounds` per finding, `timeout_s`, `max_output_bytes`, `min_severity` (verify everything at or above it), `batch` (findings per task), `post_inconclusive` (post a finding the check could not settle; off by default, critical and security findings, and major findings on a risk file, are always posted as something to verify). |
 | `budgets` | see below | Per-call token budgets: `summary_batch_tokens`, `review_batch_tokens`, `file_max_tokens`, `reserve_tokens`, `margin_tokens`, `rules_inline_tokens`. |
 | `follow_up` | `{"enabled": true, "resolve": true, "batch": 8}` | Follow-up on this reviewer's earlier comments at each re-review: `enabled`, `resolve` (resolve an addressed thread, or only reply), `batch` (comments per task). |
 | `only_changed_lines` | `true` | Drop a finding that is not on a line the pull request changed (on a re-review: changed since the last review). |
@@ -139,7 +139,6 @@ Longer defaults:
  "timeout_s": 20,
  "max_output_bytes": 6000,
  "min_severity": "",
- "allow_network": false,
  "batch": 6,
  "post_inconclusive": false
 }

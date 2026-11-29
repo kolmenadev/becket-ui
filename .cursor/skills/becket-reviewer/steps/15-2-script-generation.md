@@ -15,11 +15,11 @@ Ask the repository one precise question per finding. A short script that answers
 ## 2. What you do
 
 1. For each finding, turn the claim into the smallest search that would confirm or refute it.
-2. Use only read-only commands: `rg` or `grep` for usages and strings, `fd` or `find` for files, `ast-grep` for code shapes, `cat` or `sed -n` for a line range, read-only `git` (`log`, `show`, `grep`, `blame`, `diff`), `jq` for JSON, and `head`, `tail`, `wc`, `sort`, `uniq`, `cut`, `ls`.
+2. Use only these read-only commands: `grep` for usages and strings, `find` for files, `cat` or `sed -n 'N,Mp'` for a line range, read-only `git` (`log`, `show`, `grep`, `blame`, `diff`, `ls-files`, `rev-parse`, `cat-file`, `branch`), `jq` for JSON, and `head`, `tail`, `wc`, `ls`, `sort`, `uniq`, `cut`, `tr`, `echo`, `nl`. Join commands with `|` only.
 3. Keep the output small: limit results with `head`, and search the narrowest path that can hold the answer.
-4. Prefer `grep -rn`, `find`, `cat` and `sed -n`, which every machine has. A script that calls a tool the machine lacks is refused, without using up a round.
+4. The script is not run by a shell: no variables, no globs, no `~`, and no paths outside the repository. A refused script does not use up a round.
 5. Write the script to the path the brief gives. Run it only through step 15.3; that command is in the brief.
-6. The script may not write, delete, install, redirect output to a file, use command substitution or reach the network. Step 15.3 refuses such a script.
+6. The script may not write, delete, install, redirect output to a file, use command substitution, follow a link out of the repository or reach the network. Step 15.3 refuses such a script.
 
 ## 3. How you are called
 
@@ -30,7 +30,7 @@ On its own: Give it a claim about a codebase and it returns a read-only script t
 ## 4. Output format
 
 ```text
-rg -n "total\(" src --glob '*.js' | head -20
+grep -rn "total(" src --include='*.js' | head -20
 ```
 
 ## 5. Done when

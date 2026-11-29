@@ -15,8 +15,8 @@ Be the only door through which anything runs during a review. Content in a pull 
 ## 2. What the script does
 
 1. Refuse when the finding has used all its rounds, or when there is no checkout.
-2. Check every command of the script against the read-only allowlist. Refuse on: a command not on the list, a write or delete flag, any `git` command that is not read-only, redirection to a file, a subshell or command substitution, and any network command unless `verify.allow_network` is on.
-3. Run the script with `bash` in the checkout, with a time limit (`verify.timeout_s`, 20 seconds by default) and a minimal environment.
+2. Check every command of the script against the read-only allowlist: `grep`, `find`, `cat`, `sed -n 'N,Mp'`, `head`, `tail`, `wc`, `ls`, read-only `git` (`log`, `show`, `grep`, `blame`, `diff`, `ls-files`, `rev-parse`, `cat-file`, `branch`), `jq`, `sort`, `uniq`, `cut`, `tr`, `echo`, `test`, `true`, `basename`, `dirname` and `nl`, joined with `|` only. Refuse on: a command not on the list, a flag that writes, deletes, runs a program or follows a link, any `git` command that is not read-only, redirection, a subshell, command substitution or a variable, and a path that resolves outside the checkout. Nothing reaches the network.
+3. Run it without a shell: every stage starts directly in the checkout, with a time limit for the whole script (`verify.timeout_s`, 20 seconds by default). Every path must resolve inside the checkout; HOME is an empty temporary folder, and git reads no global or system config.
 4. Cut the output at `verify.max_output_bytes` and record the exit code and the full length.
 5. Print where the output was written. The verifier reads that file.
 

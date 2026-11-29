@@ -26,6 +26,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -137,7 +138,7 @@ DEFAULTS = {
     "max_files": 150,
     "max_inline_comments": 20,
     "verify": {"enabled": True, "max_rounds": 2, "timeout_s": 20, "max_output_bytes": 6000,
-               "min_severity": "", "allow_network": False, "batch": 6, "post_inconclusive": False},
+               "min_severity": "", "batch": 6, "post_inconclusive": False},
     "budgets": {"summary_batch_tokens": 16000, "review_batch_tokens": 26000, "file_max_tokens": 60000,
                 "reserve_tokens": 6000, "margin_tokens": 1000, "rules_inline_tokens": 1500},
     "follow_up": {"enabled": True, "resolve": True, "batch": 8},
@@ -480,12 +481,12 @@ def deep_merge(a, b):
 
 
 CONFIG_NAMES = (".bere.json", ".bere.yml", ".bere.yaml", ".cursor/skills/becket-reviewer/config.json")
-# The only keys the reviewed checkout may set: how the review reads, never what Bere writes, runs, reads from disk,
-# where it reports, or whether the PR passes. Every other key comes from the defaults, an explicit --config file,
-# or the config as it is at the base commit, so a pull request cannot loosen its own review.
-PR_KEYS = ("language", "tone_instructions", "profile", "path_instructions", "high_level_summary_instructions",
-           "auto_title_instructions", "collapse_walkthrough", "changed_files_summary", "sequence_diagrams",
-           "estimate_code_review_effort", "high_level_summary_in_walkthrough")
+# The only keys the reviewed checkout may set: presentation only; never text that reaches a prompt as an instruction,
+# nor anything that changes what is flagged, what Bere writes, runs, reads from disk, where it reports, or whether the
+# PR passes. Every other key comes from the defaults, an explicit --config file, or the config as it is at the base
+# commit, so a pull request cannot loosen its own review.
+PR_KEYS = ("language", "collapse_walkthrough", "changed_files_summary", "sequence_diagrams", "estimate_code_review_effort",
+           "high_level_summary_in_walkthrough")
 
 
 def parse_config(txt, name):
@@ -535,7 +536,7 @@ def known_base(repo, pr):
 
 def harden_config(cfg, explicit, repo_dir, base):
     """Rebuild the config from trusted sources, keeping only PR_KEYS from the reviewed checkout. Returns the keys the
-    checkout tried to set outside PR_KEYS."""
+    checkout tried to set outside PR_KEYS or to a value it may not use."""
     trusted, src = {}, "defaults"
     if explicit and Path(explicit).exists():
         trusted, src = parse_config(Path(explicit).read_text(encoding="utf-8"), explicit), "--config"
@@ -550,6 +551,10 @@ def harden_config(cfg, explicit, repo_dir, base):
     for k in DEFAULTS:
         if k not in PR_KEYS:
             cfg[k] = safe[k]
+    # The language goes into the prompts ("Write the review in language `%s`."), so only a language code may.
+    if cfg.get("language") != safe["language"] and not re.fullmatch(r"[a-z]{2,3}(-[A-Z]{2})?", str(cfg.get("language"))):
+        cfg["language"] = safe["language"]
+        changed = sorted(changed + ["language"])
     cfg["_safety_source"] = src
     return changed
 
@@ -661,11 +666,13 @@ def require_poster(ws):
 
 Q_THREADS = ("query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){"
              "reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line "
-             "originalLine comments(first:1){nodes{databaseId body}}}}}}}")
+             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:100){pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}}}")
+Q_REPLIES = ("query($id:ID!,$c:String){node(id:$id){... on PullRequestReviewThread{comments(last:100,before:$c){"
+             "pageInfo{hasPreviousPage startCursor} nodes{body author{login __typename}}}}}}")
 Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
 
 
-def fetch_threads(repo, number):
+def fetch_threads(repo, number, logins):
     """This reviewer's own review threads on the pull request, with their resolved and outdated flags."""
     o, r = repo.split("/", 1)
     out, cur = [], None
@@ -679,10 +686,28 @@ def fetch_threads(repo, number):
             c = ((t.get("comments") or {}).get("nodes") or [{}])[0]
             body = c.get("body") or ""
             m = RE_MARK_FIND.search(body)
-            if m:
+            author = c.get("author") or {}
+            # GraphQL drops the `[bot]` that REST and post_as carry; adding it back by type keeps a user, or an app
+            # named after one, from passing for the other.
+            if m and author.get("login", "") + ("[bot]" if author.get("__typename") == "Bot" else "") in logins:
+                replies, more = (t.get("latest") or {}).get("nodes") or [], (t.get("latest") or {}).get("pageInfo") or {}
+                for _ in range(20):  # 100 replies a page: an older Bere reply still counts after a long discussion
+                    if not more.get("hasPreviousPage"):
+                        break
+                    older = (((gh_graphql(Q_REPLIES, id=t["id"], c=more.get("startCursor")) or {}).get("data") or {})
+                             .get("node") or {}).get("comments")
+                    if not isinstance(older, dict):
+                        break
+                    replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
                 out.append({"thread_id": t["id"], "resolved": bool(t.get("isResolved")), "outdated": bool(t.get("isOutdated")),
                             "path": t.get("path"), "line": t.get("line"), "original_line": t.get("originalLine"),
-                            "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1)})
+                            "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1),
+                            # Bere's "Addressed" reply answers the thread, though the token couldn't resolve it. Only a
+                            # Bere login's reply counts, and a later reply from someone else doesn't undo it. A history
+                            # that couldn't be read to the start counts as answered: no follow-up beats a second one.
+                            "answered": bool(more.get("hasPreviousPage")) or any("<!-- bere:followup -->" in str(x.get("body")) and (x.get("author") or {}).get("login", "")
+                                            + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "") in logins
+                                            for x in replies)})
         if not page["pageInfo"]["hasNextPage"]:
             break
         cur = page["pageInfo"]["endCursor"]
@@ -888,7 +913,10 @@ def skip_reason(pr, cfg, nsel, ntotal):
     bb = ar.get("base_branches") or []
     if bb and pr.get("base") and pr["base"] not in ("main", "master") and not any(re.fullmatch(b, pr["base"]) for b in bb):
         return "base branch `%s` is not reviewed" % pr["base"]
-    if "@bere ignore" in (pr.get("body") or ""):
+    # Bere's own summary block and quoted text (code spans and blocks) mention the phrase without meaning it:
+    # a summary of a PR that documents the opt-out would otherwise skip every later review of it.
+    if "@bere ignore" in re.sub(r"```.*?```|`[^`\n]*`", "", re.sub(re.escape(MARK_SUM_A) + ".*?" + re.escape(MARK_SUM_B), "",
+                                                                  pr.get("body") or "", flags=re.S), flags=re.S):
         return "`@bere ignore` is in the description"
     if ntotal > cfg.get("max_files", 150):
         return "%d files changed, over the limit of %d" % (ntotal, cfg["max_files"])
@@ -963,14 +991,21 @@ def cmd_intake(a):
             it = gh_api("GET", "repos/%s/issues/%s" % (repo, ref.get("number")), ok_fail=True)
             if it:
                 issues.append({"number": it.get("number"), "title": it.get("title", ""), "body": (it.get("body") or "")[:4000]})
-        review_threads = fetch_threads(repo, j["number"])
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
 
     untrusted = harden_config(cfg, a.config, repo_dir if is_git else "", known_base(repo_dir, pr) if is_git else None)
+    # Anyone can paste Bere's markers into a comment, so they count only in comments by a login Bere posts as, taken
+    # from the hardened config.
+    # style-check keep: read for the walkthrough, the review threads and the review comments
+    bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
+    if pr.get("source") == "gh":
+        review_threads = fetch_threads(pr["repo"], pr["number"], bere_logins)
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     for c in issue_comments if isinstance(issue_comments, list) else []:
+        if (c.get("user") or {}).get("login") not in bere_logins:
+            continue
         body = c.get("body", "") or ""
         if MARK_WALK in body:
             walk_id, walk_body = c.get("id"), body
@@ -1064,7 +1099,7 @@ def cmd_intake(a):
         m = RE_MARK_FIND.search(body)
         own.append({"id": c.get("id"), "path": c.get("path"), "line": c.get("line") or c.get("original_line"),
                     "start_line": c.get("start_line"), "user": (c.get("user") or {}).get("login", ""),
-                    "body": body[:1500], "fingerprint": m.group(1) if m else None,
+                    "body": body[:1500], "fingerprint": m.group(1) if m and (c.get("user") or {}).get("login") in bere_logins else None,
                     "in_reply_to": c.get("in_reply_to_id")})
     wj(ctx / "threads.json", own)
     wj(ctx / "review-threads.json", review_threads)
@@ -1976,8 +2011,10 @@ def t_15_2(ws):
                  "     It checks the script against the read-only allowlist, runs it in the checkout with a time",
                  "     limit, and prints the output file path. It refuses when the rounds are used up.",
                  "  3. %s run 15.4 --ws %s --finding <finding id>   prints the rounds left." % (me, ws.p),
-                 "     Use grep -rn, find, cat and sed -n. Use rg, fd, jq or ast-grep only if this machine has them:",
-                 "     a script that calls a missing tool is refused without using up a round.",
+                 "     Allowed: grep, find, cat, sed -n 'N,Mp', head, tail, wc, ls, read-only git (log, show, grep, blame,",
+                 "     diff, ls-files, rev-parse, cat-file, branch), jq, sort, uniq, cut, tr, echo, nl. Pipes with `|` only.",
+                 "     No variables, no globs (the script is not run by a shell), no paths outside the repository.",
+                 "     A refused script does not use up a round.",
                  "THE VERDICT IS ABOUT THE PROBLEM, NOT ABOUT WHAT YOU SEARCHED FOR",
                  "  real         the check shows the defect the comment describes exists.",
                  "  not_real     the check shows the thing the comment worried about is fine: the export exists, the rule",
@@ -2023,50 +2060,158 @@ def v_15_2(ws, t):
     return fails
 
 
-ALLOW_CMDS = {"rg", "grep", "fd", "find", "cat", "sed", "head", "tail", "wc", "ls", "git", "jq", "ast-grep", "sg",
-              "sort", "uniq", "cut", "tr", "echo", "test", "true", "basename", "dirname", "nl"}
-GIT_OK = {"log", "show", "grep", "blame", "diff", "ls-files", "rev-parse", "cat-file", "status", "branch"}
+# style-check keep: one caller (s_15_3), but inlined it would push that step past 150 lines
+def run_readonly(text, *, repo, timeout_s):
+    # Never through a shell: every stage starts directly, so nothing in the script can expand, redirect or chain
+    # beyond `|`.
+    # style-check keep: read on every argument of every stage
+    root = os.path.realpath(repo)
 
+    # style-check keep: grep, tail, sort and git use it
+    def has_long(args, *options):
+        # GNU tools and git accept any unique prefix of a long option, so `--out` is `--output`.
+        return any(len(k) > 2 and (k.startswith(o) or o.startswith(k))
+                   for k in (a.split("=", 1)[0] for a in args if a.startswith("--")) for o in options)
 
-def check_script(text, allow_network=False):
-    """Read-only allowlist. Returns a list of reasons the script is refused; empty means allowed."""
-    bad = []
-    allowed = set(ALLOW_CMDS) | ({"curl"} if allow_network else set())
+    bad, lines, stop_on_error = [], [], False
     for ln, raw in enumerate(text.split("\n"), 1):
         line = raw.strip()
-        if not line or line.startswith("#") or line in ("set -e", "set -eu", "set -u"):
+        if line in ("set -e", "set -eu"):
+            stop_on_error = True
             continue
-        if "`" in line or "$(" in line or "<(" in line:
-            bad.append("line %d: command substitution is not allowed" % ln); continue
-        line = line.replace("2>/dev/null", " ").replace("2>&1", " ")
+        if not line or line.startswith("#") or line == "set -u":
+            continue
+        if any(x in line for x in ("`", "$(", "<(", ">(")) or line.endswith("\\"):
+            bad.append("line %d: command substitution and line continuations are not allowed" % ln)
+            continue
         try:
-            lx = shlex.shlex(line, posix=True, punctuation_chars=True)
+            lx = shlex.shlex(line.replace("2>/dev/null", " ").replace("2>&1", " "), posix=True, punctuation_chars=True)
             lx.whitespace_split = True
             toks = list(lx)
         except ValueError:
-            bad.append("line %d: cannot be parsed" % ln); continue
-        first = True
-        for i, tk in enumerate(toks):
-            if tk in ("|", "||", "&&", ";"):
-                first = True; continue
-            if set(tk) <= set("<>&()") and tk:
-                bad.append("line %d: redirection or subshell `%s` is not allowed" % (ln, tk)); break
-            if first:
-                first = False
-                if tk not in allowed:
-                    bad.append("line %d: command `%s` is not on the read-only allowlist" % (ln, tk)); break
-                if tk not in ("test", "true", "echo") and shutil.which(tk) is None:
-                    bad.append("line %d: `%s` is not installed on this machine; use grep -rn, find, cat or sed -n" % (ln, tk)); break
-                if tk == "git" and (i + 1 >= len(toks) or toks[i + 1] not in GIT_OK):
-                    bad.append("line %d: only read-only git commands are allowed" % ln); break
-                rest = toks[i + 1:]
-                if tk == "sed" and any(r.startswith("-i") or r == "--in-place" for r in rest):
-                    bad.append("line %d: sed -i is not allowed" % ln); break
-                if tk in ("find", "fd") and any(r in ("-delete", "-exec", "-execdir", "-ok", "-x", "--exec", "-X") for r in rest):
-                    bad.append("line %d: %s may not delete or execute" % (ln, tk)); break
-                if tk == "curl" and any(r in ("-X", "-d", "--data", "-F", "-T", "-o", "-O", "--upload-file") for r in rest):
-                    bad.append("line %d: curl may only fetch" % ln); break
-    return bad
+            bad.append("line %d: cannot be parsed" % ln)
+            continue
+        op = next((t for t in toks if set(t) <= set("();<>|&") and t != "|"), None)
+        if op:
+            bad.append("line %d: `%s` is not allowed: only `|` joins commands, and nothing is redirected" % (ln, op))
+            continue
+        # A trailing `$p` is sed's last-line address, not a variable.
+        var = next((t for t in toks if re.search(r"\$[\w{?@*#!-]", t.removesuffix("$p"))), None)
+        if var:
+            bad.append("line %d: `%s` is a variable, and nothing expands: the script is not run by a shell" % (ln, var))
+            continue
+        stages = [[]]
+        for t in toks:
+            if t == "|":
+                stages.append([])
+            else:
+                stages[-1].append(t)
+        if not all(stages):
+            bad.append("line %d: a `|` needs a command on both sides" % ln)
+            continue
+        argvs = []
+        for cmd, *args in stages:
+            exe = shutil.which(cmd) or {"echo": "/bin/echo", "test": "/usr/bin/test", "true": "/usr/bin/true"}.get(cmd)
+            # Short flags can be bundled (`-rnR`), so a forbidden letter counts anywhere in a bundle.
+            letters = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+            sub, rest = (args[0], args[1:]) if args else ("", [])
+            why = None
+            if cmd not in {"grep", "find", "cat", "sed", "head", "tail", "wc", "ls", "git", "jq", "sort", "uniq", "cut",
+                           "tr", "echo", "test", "true", "basename", "dirname", "nl"}:
+                why = "command `%s` is not on the read-only allowlist" % cmd
+            elif not exe:
+                why = "`%s` is not installed on this machine; use grep -rn, find, cat or sed -n" % cmd
+            elif any(re.match(r"-[^-][^/~]*(~|/.)", a) for a in args):
+                # `-L/dir` or `-f/abs/file`: the path check below only sees a value in its own argument.
+                why = "a short option may not carry a path in the same argument: give the value as its own argument"
+            elif "-files0-from" in args or has_long(args, "--files0-from"):
+                why = "no command may read its list of files from a file or stdin (--files0-from)"
+            elif cmd == "grep" and ("R" in letters or has_long(args, "--dereference-recursive", "--devices")):
+                why = "grep may not follow symbolic links or read devices: use -r, not -R"
+            elif cmd == "find" and {"-L", "-H", "-follow", "-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint",
+                                    "-fprint0", "-fprintf", "-fls"} & set(args):
+                why = "find may not follow links, run commands, delete or write files"
+            elif cmd == "sed" and not (all(re.fullmatch(r"-[nEr]+", a) for a in args if a.startswith("-"))
+                                       and re.fullmatch(r"(\d+|\$)(,(\d+|\$))?p|/[^/]*/p|/[^/]*/,/[^/]*/p",
+                                                        next((a for a in args if not a.startswith("-")), ""))):
+                why = "sed takes only -n, -E or -r and one script that prints lines: 'N,Mp', '/re/p' or '/a/,/b/p'"
+            elif cmd == "tail" and ("f" in letters or "F" in letters or has_long(args, "--follow")):
+                why = "tail may not follow a file"
+            elif cmd == "sort" and ("o" in letters or "T" in letters
+                                    or has_long(args, "--output", "--temporary-directory", "--compress-program")):
+                why = "sort may not write files or run a compressor"
+            elif cmd == "uniq" and sum(1 for i, a in enumerate(args) if (a == "-" or not a.startswith("-"))
+                                       and (i == 0 or args[i - 1] not in ("-f", "-s", "-w"))) > 1:
+                why = "uniq takes at most one file: a second one is where it writes"
+            elif cmd == "git" and sub not in {"log", "show", "grep", "blame", "diff", "ls-files", "rev-parse", "cat-file", "branch"}:
+                why = "only read-only git commands are allowed: log, show, grep, blame, diff, ls-files, rev-parse, cat-file, branch"
+            elif cmd == "git" and ("-c" in rest or any(a.startswith("-O") for a in rest) or (sub == "grep" and "O" in letters)
+                                   or has_long(rest, "--output", "--open-files-in-pager", "--ext-diff", "--textconv")):
+                why = "git may not write files, open a pager, or run an external diff or textconv"
+            elif cmd == "git" and sub == "branch" and (
+                    set(letters) & set("dDmMCuf")
+                    or has_long(rest, "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--unset-upstream",
+                                  "--edit-description", "--track", "--create-reflog")
+                    or (any(not a.startswith("-") for a in rest) and not {"--list", "-l"} & set(rest))):
+                why = "git branch may only list branches (add --list before a pattern or a commit)"
+            elif cmd == "ls" and ("L" in letters or has_long(args, "--dereference")):
+                why = "ls may not follow symbolic links"
+            elif cmd == "jq" and ("L" in letters or has_long(args, "--library-path")):
+                why = "jq may not load modules: their files are never checked"
+            # Every argument a command may open: bare ones, `--opt=value`, and each tail of a short option, since
+            # `-flink.txt` is `-f link.txt` to grep. Tails that name nothing in the checkout are harmless, and a lone
+            # `/` tail is a delimiter (`cut -d/`), not a file.
+            elif (outside := next((x for a in args
+                                   for x in (a.split("=", 1)[1:] if a.startswith("--") else [a[i:] for i in range(2, len(a))]
+                                             if a.startswith("-") else [a])
+                                   if x and not (x == "/" and a != "/") and (x.startswith("~") or (os.path.lexists(os.path.join(repo, x)) and os.path.commonpath(
+                                       [root, os.path.realpath(os.path.join(repo, x))]) != root))), None)) is not None:
+                why = "`%s` is outside the repository (paths must resolve inside the checkout, links included)" % outside
+            if why:
+                bad.append("line %d: %s" % (ln, why))
+                break
+            if cmd == "git":
+                argvs.append([exe, "-c", "core.pager=cat", "-c", "core.fsmonitor=false", "-c", "diff.external=",
+                              "-c", "core.hooksPath=/dev/null", "--no-pager", sub]
+                             + (["--no-ext-diff", "--no-textconv"] if sub in ("log", "show", "diff") else []) + rest)
+            else:
+                argvs.append([exe] + args)
+        else:
+            lines.append(argvs)
+    if bad:
+        return bad
+    home = tempfile.mkdtemp(prefix="bere-verify-")
+    # style-check keep: built once, passed to every process of every line
+    env = {"PATH": os.environ.get("PATH", ""), "LC_ALL": "C", "HOME": home, "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "PAGER": "cat"}
+    deadline, out, code = time.monotonic() + timeout_s, [], 0
+    try:
+        # One file for the stderr of every stage: a pipe per stage could fill up and stall the pipeline.
+        with tempfile.TemporaryFile(mode="w+", errors="replace") as err:
+            for argvs in lines:
+                procs = []
+                for argv in argvs:
+                    procs.append(subprocess.Popen(argv, cwd=repo, stdin=procs[-1].stdout if procs else subprocess.DEVNULL,
+                                                  stdout=subprocess.PIPE, stderr=err, env=env, text=True, errors="replace"))
+                    if len(procs) > 1:
+                        procs[-2].stdout.close()  # the next stage holds it now; an early stage then stops when a later one exits
+                try:
+                    out.append(procs[-1].communicate(timeout=max(0, deadline - time.monotonic()))[0])
+                    for p in procs[:-1]:
+                        p.wait(timeout=max(0, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    for p in procs:
+                        p.kill()
+                        p.wait()
+                    return "[timed out after %d seconds]" % timeout_s, 124
+                code = procs[-1].returncode
+                if code and stop_on_error:
+                    break
+            err.seek(0)
+            stderr = err.read()
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+    return "".join(out) + (("\n[stderr]\n" + stderr) if stderr.strip() else ""), code
 
 
 def rounds_used(ws, fid):
@@ -2090,17 +2235,11 @@ def s_15_3(ws, finding=None, script=None):
     if not script.is_file():
         print("REFUSED: no script at %s" % script)
         return None
-    text = rt(script)
-    bad = check_script(text, v.get("allow_network"))
-    if bad:
-        print("REFUSED: the script is not read-only.\n  " + "\n  ".join(bad[:6]))
+    ran = run_readonly(rt(script), repo=repo, timeout_s=v["timeout_s"])
+    if isinstance(ran, list):
+        print("REFUSED: the script is not read-only.\n  " + "\n  ".join(ran[:6]))
         return None
-    try:
-        r = subprocess.run(["bash", str(script)], cwd=repo, capture_output=True, text=True, timeout=v["timeout_s"],
-                           env={"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "LC_ALL": "C"})
-        out, code = (r.stdout or "") + (("\n[stderr]\n" + r.stderr) if r.stderr.strip() else ""), r.returncode
-    except subprocess.TimeoutExpired:
-        out, code = "[timed out after %d seconds]" % v["timeout_s"], 124
+    out, code = ran
     full = len(out)
     if full > v["max_output_bytes"]:
         out = out[:v["max_output_bytes"]] + "\n[truncated: %d of %d characters shown]" % (v["max_output_bytes"], full)
@@ -2556,6 +2695,15 @@ def s_20_1(ws):
             res["reason"] = "the base commit is not in the checkout (git fetch origin %s)" % (pr.get("base") or "main")
         elif touched:
             res["reason"] = "the PR changes the guides checker or its dependencies, so it is not run here (CI runs it)"
+        # Node looks for the checker's TypeScript in every node_modules up the tree, and `git add -f` gets a committed
+        # one past .gitignore: only a copy pnpm installed may load.
+        elif subprocess.run(["git", "-C", repo, "ls-files", "--", ":(glob)**/node_modules", ":(glob)**/node_modules/**"],
+                            capture_output=True, text=True).stdout.strip():
+            res["reason"] = "the checkout tracks files under node_modules, so the checker is not run"
+        # style-check keep: resolved once, read twice (whether it is there, and where it really is)
+        elif not (typescript := (Path(repo) / "packages/tokens/node_modules/@typescript/typescript6").resolve()).is_dir() \
+                or (Path(repo) / "node_modules/.pnpm").resolve() not in typescript.parents:
+            res["reason"] = "dependencies are not installed by pnpm (run pnpm install on a trusted checkout), so the checker is not run"
         else:
             env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "LC_ALL": "C"}  # no tokens
             try:
@@ -2850,7 +2998,7 @@ def thread_text(body):
 
 def s_19_1(ws):
     fu = ws.cfg.get("follow_up") or {}
-    threads = [t for t in rj(ws.f("context", "review-threads.json"), []) if not t["resolved"]]
+    threads = [t for t in rj(ws.f("context", "review-threads.json"), []) if not t["resolved"] and not t.get("answered")]
     res = {"open": len(threads), "candidates": [], "unchanged": []}
     if not threads or not fu.get("enabled", True):
         wj(ws.f("followup", "candidates.json"), res)
@@ -3256,7 +3404,11 @@ def do_followup(ws):
             r = gh_graphql(Q_RESOLVE, id=a["thread_id"])
             st["resolved"] = bool(r) and not r.get("errors")
         done[a["thread_id"]] = st
-        good = bool(st.get("replied")) and (bool(st.get("resolved")) or not a.get("resolve"))
+        # The reply answers the thread even when resolving fails: GitHub lets the Actions token reply but not
+        # resolve without write access to the contents, which send doesn't get. A person resolves it then.
+        if st.get("replied") and a.get("resolve") and not st.get("resolved"):
+            print("NOTE    replied to thread %s but could not resolve it; it stays open for a person" % a["thread_id"])
+        good = bool(st.get("replied"))
         ok += good
         bad += not good
     wj(ws.f("out", "followup.response.json"), done)
@@ -3920,11 +4072,22 @@ def cmd_send(a):
     out, pr = ws.f("out"), ws.pr
     if not pr.get("repo") or not pr.get("number"):
         sys.exit("This workspace has no pull request number or repository, so there is nowhere to send to.")
+    # In CI the model wrote this workspace and could have edited any file in it, the target and the settings
+    # included. So the target comes from the triggering event, the settings from the base branch, and every
+    # write is checked against both before the first one is sent.
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not (a.repo and a.pr and a.head_sha and a.repo_dir):
+        sys.exit("In GitHub Actions, send needs --repo, --pr and --head-sha from the event and --repo-dir with the "
+                 "base branch's Bere. Nothing was sent.")
+    wrong = [k for k, v in (("repo", a.repo), ("number", a.pr), ("head_sha", a.head_sha)) if v and str(pr.get(k) or "") != str(v)]
+    if wrong:
+        sys.exit("This workspace names a different %s than the one given. Nothing was sent." % " and ".join(wrong))
+    if a.repo_dir:
+        ws.cfg = load_config(None, a.repo_dir)
     if ws.state.get("stage", 0) < len(stages(ws)):
         sys.exit("The review in this workspace is not finished. Run `next` until it says done, then send.")
     login = require_poster(ws)
     print("POSTING AS  %s" % login)
-    live = gh(["pr", "view", str(pr["number"]), "--repo", pr["repo"], "--json", "state,headRefOid"], ok_fail=True)
+    live = gh(["pr", "view", str(pr["number"]), "--repo", pr["repo"], "--json", "state,headRefOid,title"], ok_fail=True)
     if live is None:
         sys.exit("Could not read the pull request with gh. Nothing was sent.")
     lj = json.loads(live)
@@ -3933,22 +4096,107 @@ def cmd_send(a):
     if pr.get("head_sha") and lj.get("headRefOid") and lj["headRefOid"] != pr["head_sha"] and not a.force:
         sys.exit("New commits were pushed since this review (%s, reviewed %s). Nothing was sent: review again, or add --force."
                  % (lj["headRefOid"][:10], pr["head_sha"][:10]))
-    sent = already = failed = 0
+    cfg, issue, pull = ws.cfg, "repos/%s/issues/%s" % (pr["repo"], pr["number"]), "repos/%s/pulls/%s" % (pr["repo"], pr["number"])
+    # style-check keep: built once, not on every pass of the loop below. The one call each name may make, as
+    # (method, path, payload keys); a name missing here, or switched off in the trusted config, sends nothing.
+    shapes = {"review": ("POST", pull + "/reviews", {"commit_id", "event", "body", "comments"})}
+    if cfg.get("review_status"):
+        shapes["skip-comment"] = ("POST", issue + "/comments", {"body"})
+    if cfg.get("high_level_summary"):
+        shapes["description"] = ("PATCH", pull, {"body"})
+    # The title is rewritten only while it still holds the placeholder the author typed.
+    if cfg.get("auto_title_placeholder") and cfg["auto_title_placeholder"] in str(lj.get("title")):
+        shapes["title"] = ("PATCH", pull, {"title"})
+    if cfg.get("commit_status"):
+        shapes["status-final"] = ("POST", "repos/%s/statuses/%s" % (pr["repo"], pr.get("head_sha")), {"state", "context", "description"})
+    if cfg.get("auto_apply_labels"):
+        shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
+    if cfg.get("auto_assign_reviewers"):
+        shapes["request-reviewers"] = ("POST", pull + "/requested_reviewers", {"reviewers"})
+    calls, refused = [], []
     for name in SEND_ORDER:
         f, r = out / (name + ".json"), out / (name + ".response.json")
         if not f.exists():
             continue
         if r.exists() and "error" not in (rj(r) or {}) and not a.force:
-            already += 1
+            calls.append((name, r, None))
             continue
         j = rj(f)
         if not isinstance(j, dict) or "method" not in j:
+            continue
+        method, path, keys = shapes.get(name, (None, None, set()))
+        payload, why = j.get("payload"), ""
+        if name == "walkthrough" and j.get("method") == "PATCH":
+            # Bere edits its own walkthrough in place: the comment must be on this PR and written by this login.
+            c = gh_api("GET", str(j.get("path")), ok_fail=True) if re.fullmatch(r"repos/%s/issues/comments/\d+" % re.escape(pr["repo"]), str(j.get("path"))) else None
+            method, path, keys = "PATCH", j.get("path"), {"body"}
+            if not c or not str(c.get("issue_url", "")).endswith("/" + issue) or (c.get("user") or {}).get("login") != login:
+                # Another login's walkthrough, such as one posted from a laptop: a new comment instead.
+                print("NOTE    %s is not %s's comment on this PR, so the walkthrough goes out as a new comment" % (j.get("path"), login))
+                j = dict(j, method="POST", path=issue + "/comments")
+                method, path = "POST", issue + "/comments"
+        elif name == "walkthrough":
+            method, path, keys = "POST", issue + "/comments", {"body"}
+        if not why and not method:
+            why = "%s is not a call this review may make" % name
+        if not why and (j.get("method"), j.get("path")) != (method, path):
+            why = "%s %s is not %s %s" % (j.get("method"), j.get("path"), method, path)
+        if not why and (not isinstance(payload, dict) or not set(payload) <= keys):
+            why = "the payload is not an object with only %s" % ", ".join(sorted(keys))
+        if not why and name == "review":
+            events = {"COMMENT"} | ({"REQUEST_CHANGES", "APPROVE"} if cfg.get("request_changes_workflow") else set())
+            inline = payload.get("comments") or []
+            if payload.get("commit_id") != pr.get("head_sha"):
+                why = "the review is for commit %s, not %s" % (str(payload.get("commit_id"))[:10], str(pr.get("head_sha"))[:10])
+            elif payload.get("event") not in events:
+                why = "the review event %s is not one of %s" % (payload.get("event"), ", ".join(sorted(events)))
+            elif not isinstance(inline, list) or any(not isinstance(c, dict) or not set(c) <= {"path", "line", "side", "start_line", "start_side", "body"} for c in inline):
+                why = "an inline comment has keys other than path, line, side, start_line, start_side and body"
+        if not why and name == "status-final":
+            if payload.get("context") != cfg.get("status_context"):
+                why = "the status context is %s, not %s" % (payload.get("context"), cfg.get("status_context"))
+            elif payload.get("state") not in ("pending", "success", "failure", "error"):
+                why = "the status state %s is not pending, success, failure or error" % payload.get("state")
+        if not why and name in ("apply-labels", "request-reviewers"):
+            names = payload.get("labels" if name == "apply-labels" else "reviewers")
+            known = [x.get("label") for x in cfg.get("labeling_instructions", [])] if name == "apply-labels" else []
+            if not isinstance(names, list) or not all(isinstance(x, str) for x in names):
+                why = "the %s are not a list of names" % ("labels" if name == "apply-labels" else "reviewers")
+            elif known and not set(names) <= set(known):
+                why = "a label is not in labeling_instructions"
+        if why:
+            refused.append("%s: %s" % (name, why))
+        calls.append((name, r, j))
+    acts = (rj(out / "followup.json", {}) or {}).get("actions") or []
+    if acts:
+        # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
+        # config says so.
+        # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
+        own = {t["thread_id"]: t["comment_id"]
+               for t in fetch_threads(pr["repo"], pr["number"], set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []))}
+        resolve = (cfg.get("follow_up") or {}).get("resolve", True)
+        for x in acts:
+            if not isinstance(x, dict) or not isinstance(x.get("thread_id"), str):
+                refused.append("follow-up: %r is not an action on a thread" % (x,))
+            elif x["thread_id"] not in own or own[x["thread_id"]] != x.get("comment_id"):
+                refused.append("follow-up: thread %s is not one of Bere's threads on this PR" % x["thread_id"])
+            elif not isinstance(x.get("body"), str):
+                refused.append("follow-up: the reply on thread %s has no text" % x["thread_id"])
+            elif x.get("resolve") and not resolve:
+                refused.append("follow-up: thread %s may not be resolved: follow_up.resolve is off" % x["thread_id"])
+    if refused:
+        sys.exit("REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing was sent.\n  "
+                 + "\n  ".join(refused))
+    sent = already = failed = 0
+    for name, r, j in calls:
+        if j is None:
+            already += 1
             continue
         resp = gh_api(j["method"], j["path"], j["payload"], ok_fail=True)
         if resp is None and name == "review" and j["payload"].get("comments"):
             ok = bad = 0  # the single review call was rejected: post the comments one by one (step 18.19)
             for c in j["payload"]["comments"]:
-                one = gh_api("POST", "repos/%s/pulls/%s/comments" % (pr["repo"], pr["number"]), dict(c, commit_id=j["payload"]["commit_id"]), ok_fail=True)
+                one = gh_api("POST", pull + "/comments", dict(c, commit_id=j["payload"]["commit_id"]), ok_fail=True)
                 ok += one is not None
                 bad += one is None
             gh_api("POST", j["path"], {"commit_id": j["payload"]["commit_id"], "event": "COMMENT", "body": j["payload"]["body"]}, ok_fail=True)
@@ -3963,7 +4211,7 @@ def cmd_send(a):
             wj(r, resp)
             print("sent    %s  %s %s" % (name, j["method"], j["path"]))
             sent += 1
-    if (rj(out / "followup.json", {}) or {}).get("actions"):
+    if acts:
         ok, bad = do_followup(ws)
         print("%s follow-up: %d earlier comments answered%s, %d failed" % ("sent   " if not bad else "FAILED ", ok,
               " and resolved" if (ws.cfg.get("follow_up") or {}).get("resolve", True) else "", bad))
@@ -4008,6 +4256,10 @@ def main():
     p.add_argument("task"); p.add_argument("--ws", required=True); p.set_defaults(fn=cmd_check)
     p = sub.add_parser("send", help="send the payloads of a finished dry run to the pull request")
     p.add_argument("--ws", required=True); p.add_argument("--force", action="store_true", help="send again, or send although new commits were pushed")
+    p.add_argument("--repo", help="the repository the review must be for; required in GitHub Actions, from the event")
+    p.add_argument("--pr", help="the pull request number the review must be for; required in GitHub Actions")
+    p.add_argument("--head-sha", help="the head commit the review must be for; required in GitHub Actions")
+    p.add_argument("--repo-dir", help="a trusted checkout whose config send uses instead of the workspace's; required in GitHub Actions")
     p.set_defaults(fn=cmd_send)
     p = sub.add_parser("whoami", help="the GitHub login posting would use, and whether Bere may post as it")
     p.add_argument("--config"); p.add_argument("--repo-dir"); p.add_argument("--ws", help="use the config of this review")
