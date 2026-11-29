@@ -8,10 +8,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: bere-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   review:
     # Same-repo PRs only (forks get no secrets and their code must not run here), no drafts, no bots
@@ -22,6 +18,10 @@ jobs:
       github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # A new push cancels the review it makes stale. Only this job: send is never cut off mid-post.
+    concurrency:
+      group: bere-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     # Read-only: claude-code-action exports its GitHub token to Claude's tools, so the token this job holds
     # must not be able to post. Writing happens in the send job, after the model is gone.
     permissions:
@@ -139,6 +139,10 @@ jobs:
     needs: review
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One send per PR at a time, each run to the end. A send for an older head refuses on its own.
+    concurrency:
+      group: bere-send-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: write # the review, its inline comments, the summary in the description
