@@ -666,7 +666,7 @@ def require_poster(ws):
 
 Q_THREADS = ("query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){pullRequest(number:$n){"
              "reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line "
-             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:1){nodes{body}}}}}}}")
+             "originalLine comments(first:1){nodes{databaseId body author{login __typename}}} latest:comments(last:20){nodes{body author{login __typename}}}}}}}}")
 Q_RESOLVE = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
 
 
@@ -691,8 +691,11 @@ def fetch_threads(repo, number, logins):
                 out.append({"thread_id": t["id"], "resolved": bool(t.get("isResolved")), "outdated": bool(t.get("isOutdated")),
                             "path": t.get("path"), "line": t.get("line"), "original_line": t.get("originalLine"),
                             "comment_id": c.get("databaseId"), "body": body[:2500], "fingerprint": m.group(1),
-                            # Bere's "Addressed" reply is the last word: answered, though the token couldn't resolve it.
-                            "answered": "<!-- bere:followup -->" in str((((t.get("latest") or {}).get("nodes") or [{}])[0]).get("body"))})
+                            # Bere's "Addressed" reply answers the thread, though the token couldn't resolve it. Only a
+                            # Bere login's reply counts, and a later reply from someone else doesn't undo it.
+                            "answered": any("<!-- bere:followup -->" in str(x.get("body")) and (x.get("author") or {}).get("login", "")
+                                            + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "") in logins
+                                            for x in (t.get("latest") or {}).get("nodes") or [])})
         if not page["pageInfo"]["hasNextPage"]:
             break
         cur = page["pageInfo"]["endCursor"]
@@ -2103,6 +2106,11 @@ def run_readonly(text, *, repo, timeout_s):
                 why = "command `%s` is not on the read-only allowlist" % cmd
             elif not exe:
                 why = "`%s` is not installed on this machine; use grep -rn, find, cat or sed -n" % cmd
+            elif any(re.match(r"-[^-][^/~]*(~|/.)", a) for a in args):
+                # `-L/dir` or `-f/abs/file`: the path check below only sees a value in its own argument.
+                why = "a short option may not carry a path in the same argument: give the value as its own argument"
+            elif "-files0-from" in args or has_long(args, "--files0-from"):
+                why = "no command may read its list of files from a file or stdin (--files0-from)"
             elif cmd == "grep" and ("R" in letters or has_long(args, "--dereference-recursive", "--devices")):
                 why = "grep may not follow symbolic links or read devices: use -r, not -R"
             elif cmd == "find" and {"-L", "-H", "-follow", "-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint",
@@ -4056,7 +4064,7 @@ def cmd_send(a):
         sys.exit("The review in this workspace is not finished. Run `next` until it says done, then send.")
     login = require_poster(ws)
     print("POSTING AS  %s" % login)
-    live = gh(["pr", "view", str(pr["number"]), "--repo", pr["repo"], "--json", "state,headRefOid"], ok_fail=True)
+    live = gh(["pr", "view", str(pr["number"]), "--repo", pr["repo"], "--json", "state,headRefOid,title"], ok_fail=True)
     if live is None:
         sys.exit("Could not read the pull request with gh. Nothing was sent.")
     lj = json.loads(live)
@@ -4068,11 +4076,16 @@ def cmd_send(a):
     cfg, issue, pull = ws.cfg, "repos/%s/issues/%s" % (pr["repo"], pr["number"]), "repos/%s/pulls/%s" % (pr["repo"], pr["number"])
     # style-check keep: built once, not on every pass of the loop below. The one call each name may make, as
     # (method, path, payload keys); a name missing here, or switched off in the trusted config, sends nothing.
-    shapes = {"skip-comment": ("POST", issue + "/comments", {"body"}),
-              "description": ("PATCH", pull, {"body"}),
-              "title": ("PATCH", pull, {"title"}),
-              "review": ("POST", pull + "/reviews", {"commit_id", "event", "body", "comments"}),
-              "status-final": ("POST", "repos/%s/statuses/%s" % (pr["repo"], pr.get("head_sha")), {"state", "context", "description"})}
+    shapes = {"review": ("POST", pull + "/reviews", {"commit_id", "event", "body", "comments"})}
+    if cfg.get("review_status"):
+        shapes["skip-comment"] = ("POST", issue + "/comments", {"body"})
+    if cfg.get("high_level_summary"):
+        shapes["description"] = ("PATCH", pull, {"body"})
+    # The title is rewritten only while it still holds the placeholder the author typed.
+    if cfg.get("auto_title_placeholder") and cfg["auto_title_placeholder"] in str(lj.get("title")):
+        shapes["title"] = ("PATCH", pull, {"title"})
+    if cfg.get("commit_status"):
+        shapes["status-final"] = ("POST", "repos/%s/statuses/%s" % (pr["repo"], pr.get("head_sha")), {"state", "context", "description"})
     if cfg.get("auto_apply_labels"):
         shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
     if cfg.get("auto_assign_reviewers"):
@@ -4108,7 +4121,7 @@ def cmd_send(a):
         if not why and (not isinstance(payload, dict) or not set(payload) <= keys):
             why = "the payload is not an object with only %s" % ", ".join(sorted(keys))
         if not why and name == "review":
-            events = {"COMMENT", "REQUEST_CHANGES"} | ({"APPROVE"} if cfg.get("request_changes_workflow") else set())
+            events = {"COMMENT"} | ({"REQUEST_CHANGES", "APPROVE"} if cfg.get("request_changes_workflow") else set())
             inline = payload.get("comments") or []
             if payload.get("commit_id") != pr.get("head_sha"):
                 why = "the review is for commit %s, not %s" % (str(payload.get("commit_id"))[:10], str(pr.get("head_sha"))[:10])
@@ -4121,9 +4134,12 @@ def cmd_send(a):
                 why = "the status context is %s, not %s" % (payload.get("context"), cfg.get("status_context"))
             elif payload.get("state") not in ("pending", "success", "failure", "error"):
                 why = "the status state %s is not pending, success, failure or error" % payload.get("state")
-        if not why and name == "apply-labels":
-            known = [x.get("label") for x in cfg.get("labeling_instructions", [])]
-            if known and not set(payload.get("labels") or []) <= set(known):
+        if not why and name in ("apply-labels", "request-reviewers"):
+            names = payload.get("labels" if name == "apply-labels" else "reviewers")
+            known = [x.get("label") for x in cfg.get("labeling_instructions", [])] if name == "apply-labels" else []
+            if not isinstance(names, list) or not all(isinstance(x, str) for x in names):
+                why = "the %s are not a list of names" % ("labels" if name == "apply-labels" else "reviewers")
+            elif known and not set(names) <= set(known):
                 why = "a label is not in labeling_instructions"
         if why:
             refused.append("%s: %s" % (name, why))
@@ -4132,11 +4148,19 @@ def cmd_send(a):
     if acts:
         # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
         # config says so.
-        own = {t["thread_id"]: t["comment_id"] for t in fetch_threads(pr["repo"], pr["number"], {login})}
+        # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
+        own = {t["thread_id"]: t["comment_id"]
+               for t in fetch_threads(pr["repo"], pr["number"], set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []))}
         resolve = (cfg.get("follow_up") or {}).get("resolve", True)
-        refused += ["follow-up: thread %s is not one of Bere's threads on this PR" % x.get("thread_id")
-                    for x in acts if not isinstance(x, dict) or own.get(x.get("thread_id")) != x.get("comment_id")
-                    or not isinstance(x.get("body"), str) or (x.get("resolve") and not resolve)]
+        for x in acts:
+            if not isinstance(x, dict) or not isinstance(x.get("thread_id"), str):
+                refused.append("follow-up: %r is not an action on a thread" % (x,))
+            elif own.get(x["thread_id"]) != x.get("comment_id"):
+                refused.append("follow-up: thread %s is not one of Bere's threads on this PR" % x["thread_id"])
+            elif not isinstance(x.get("body"), str):
+                refused.append("follow-up: the reply on thread %s has no text" % x["thread_id"])
+            elif x.get("resolve") and not resolve:
+                refused.append("follow-up: thread %s may not be resolved: follow_up.resolve is off" % x["thread_id"])
     if refused:
         sys.exit("REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing was sent.\n  "
                  + "\n  ".join(refused))

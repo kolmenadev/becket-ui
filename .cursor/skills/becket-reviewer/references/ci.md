@@ -131,12 +131,16 @@ jobs:
             --max-turns 80
             --allowedTools "Bash(python3 ${{ env.BERE }} *),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/bere/**),Agent"
 
+      # The model wrote the workspace, so the target comes from the event and the config from the base copy.
       - name: Send
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
-          python3 "$BERE" send --ws "$WS"
+          python3 "$BERE" send --ws "$WS" --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" \
+            --repo-dir "$RUNNER_TEMP/bere-base"
 ```
 
 Check before relying on it:
