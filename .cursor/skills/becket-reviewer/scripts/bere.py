@@ -886,9 +886,9 @@ def fetch_threads(repo, number, *, logins):
                     }
                 )
         if not page["pageInfo"]["hasNextPage"]:
-            break
+            return out
         cur = page["pageInfo"]["endCursor"]
-    return out
+    return None  # more pages than were read: not the whole list
 
 
 class Workspace:
@@ -1347,7 +1347,12 @@ def cmd_intake(args):
         ):
             if (r.get("user") or {}).get("login") in bere_logins and r.get("state") not in ("COMMENTED", "PENDING"):
                 last[r["user"]["login"]] = r
-        standing = [{"id": r.get("id"), "login": k} for k, r in last.items() if r.get("state") == "CHANGES_REQUESTED"]
+        # Only the workflow lifts a block, so with it off a standing one is nothing to re-check.
+        standing = [
+            {"id": r.get("id"), "login": k}
+            for k, r in last.items()
+            if r.get("state") == "CHANGES_REQUESTED" and cfg.get("request_changes_workflow")
+        ]
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     for c in issue_comments if isinstance(issue_comments, list) else []:
@@ -6470,8 +6475,12 @@ def cmd_send(args):
         # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
         # config says so.
         # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
-        live = fetch_threads(
-            pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        # An unreadable thread list leaves no thread to answer, so every follow-up is refused below.
+        live = (
+            fetch_threads(
+                pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+            )
+            or []
         )
         own = {t["thread_id"]: t["comment_id"] for t in live}
         # style-check keep: read once per action in the loop below; built once instead of a scan of every thread
