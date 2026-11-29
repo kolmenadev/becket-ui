@@ -15,8 +15,8 @@ Tell the user what the review's verdict will do in practice. A request for chang
 ## 2. What the script does
 
 1. Read the rulesets that apply to the base branch, which need no admin rights, and its classic branch protection, which does. Both calls are read-only.
-2. Report whether a changes-requested review blocks merging (GitHub enforces one only where approving reviews are required), whether the `bere` status is a required check, and whether review threads must be resolved.
-3. With neither readable, report `unknown` and say why.
+2. Report whether a changes-requested review blocks merging (it does wherever a pull-request rule or required reviews apply, with 0 required approvals too), whether the `bere` status is a required check, and whether review threads must be resolved.
+3. With classic protection unreadable, a requirement the rulesets don't confirm is `unknown`, not `false`. With neither readable, all three are `unknown`, with the reason.
 
 ## 3. How to run it
 

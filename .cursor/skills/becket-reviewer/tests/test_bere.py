@@ -741,18 +741,17 @@ class Markers(unittest.TestCase):
         self.assertEqual(threads([argued, still]), [(False, None)] * 2, "open, and that reply was already weighed")
         self.assertEqual(threads([argued, still, again]), [(False, {"comment_id": 41, "body": "Fixed now."})] * 2)
 
-    def test_intake_keeps_only_bere_s_reviews(self):
-        ws = self.review(
-            "mkolmena",
-            {},
-            reviews=[
-                {"id": 1, "user": {"login": "mkolmena"}, "state": "CHANGES_REQUESTED"},
-                {"id": 2, "user": {"login": "someone-else"}, "state": "CHANGES_REQUESTED"},
-            ],
-        )[1]
-        self.assertEqual(
-            json.loads((ws / "context/bere-reviews.json").read_text()), [{"id": 1, "state": "CHANGES_REQUESTED"}]
-        )
+    def test_intake_keeps_each_bere_login_s_standing_block(self):
+        reviews = [
+            {"id": 1, "user": {"login": "mkolmena"}, "state": "CHANGES_REQUESTED"},
+            {"id": 2, "user": {"login": "someone-else"}, "state": "CHANGES_REQUESTED"},
+            {"id": 3, "user": {"login": "github-actions[bot]"}, "state": "CHANGES_REQUESTED"},
+            {"id": 4, "user": {"login": "mkolmena"}, "state": "COMMENTED"},
+            {"id": 5, "user": {"login": "github-actions[bot]"}, "state": "DISMISSED"},
+        ]
+        out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews)
+        self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [{"id": 1, "login": "mkolmena"}])
+        self.assertIn("FOLLOW-UP ONLY", out, "a thread resolved since starts no run: a rerun re-checks the block")
 
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
@@ -778,6 +777,9 @@ class MoreChecks(unittest.TestCase):
             ([file_diff(bere, ["x = 1"], removed=["x = 0"])], "fail"),
             ([file_diff(".cursor/skills/becket-reviewer/steps/19-3-follow-up-actions.md", ["New rule."])], "fail"),
             ([file_diff(bere, ['VERSION = "0.4.0"', "x = 1"], removed=['VERSION = "0.3.0"', "x = 0"])], "pass"),
+            ([file_diff(bere, ["VERSION = '0.10.0'"], removed=["VERSION = '0.9.0'"])], "pass"),
+            ([file_diff(bere, ['VERSION = "0.3.0"  # same'], removed=['VERSION = "0.3.0"'])], "fail"),
+            ([file_diff(bere, ['VERSION = "0.2.0"'], removed=['VERSION = "0.3.0"'])], "fail"),
             ([file_diff(".cursor/skills/becket-reviewer/tests/test_bere.py", ["x = 1"])], "pass"),
             ([file_diff(".cursor/skills/becket-reviewer/learnings.md", ["- Stop flagging X."])], "pass"),
             ([file_diff("docs/a.md", ["b"])], "pass"),
@@ -1634,7 +1636,7 @@ def followup_ws(threads=(), candidates=(), verdicts=(), cfg=None):
     return ws
 
 
-def event_ws(*, findings=(), threads=(), verdicts=(), reviews=(), errors=(), cfg=None, author=None):
+def event_ws(*, findings=(), threads=(), verdicts=(), standing=(), errors=(), cfg=None, author=None, unread=False):
     ws = followup_ws(
         threads=threads,
         cfg=dict(
@@ -1647,12 +1649,19 @@ def event_ws(*, findings=(), threads=(), verdicts=(), reviews=(), errors=(), cfg
         ("filtered.json", {"inline": [f["id"] for f in findings], "actionable": len(findings)}),
         ("enforcement.json", {"error_failures": list(errors), "blocking": bool(errors)}),
         ("followup/summary.json", {"threads": list(verdicts)}),
-        ("context/bere-reviews.json", list(reviews)),
+        ("context/bere-blocks.json", list(standing)),
     ):
         (ws / name).write_text(json.dumps(j))
     (ws / "pr.json").write_text(
         json.dumps(
-            {"repo": "kolmenadev/becket-ui", "number": 7, "head_sha": "b" * 40, "author": author, "viewer": "mkolmena"}
+            {
+                "repo": "kolmenadev/becket-ui",
+                "number": 7,
+                "head_sha": "b" * 40,
+                "author": author,
+                "viewer": "mkolmena",
+                "threads_complete": not unread,
+            }
         )
     )
     run("run", "18.17", "--ws", str(ws))
@@ -1694,19 +1703,47 @@ class RequestChanges(unittest.TestCase):
         ws = event_ws(threads=[dict(open_thread("Major"), resolved=True)])
         self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
 
-    def test_bere_lifts_its_own_block_once_nothing_blocks(self):
-        blocked = [{"id": 55, "state": "CHANGES_REQUESTED"}, {"id": 56, "state": "COMMENTED"}]
-        ws = event_ws(reviews=blocked)
-        dismissal = json.loads((ws / "out/dismissal.json").read_text())
+    def test_bere_lifts_each_of_its_blocks_once_nothing_blocks(self):
+        standing = [{"id": 55, "login": "github-actions[bot]"}, {"id": 54, "login": "mkolmena"}]
+        ws = event_ws(standing=standing)
+        for i in (54, 55):
+            dismissal = json.loads((ws / f"out/dismissal-{i}.json").read_text())
+            self.assertEqual(
+                (dismissal["method"], dismissal["path"], dismissal["payload"]["event"]),
+                ("PUT", f"repos/kolmenadev/becket-ui/pulls/7/reviews/{i}/dismissals", "DISMISS"),
+            )
+        ws = event_ws(standing=standing, findings=[{"id": "F1", "severity": "critical"}])
+        self.assertEqual(list((ws / "out").glob("dismissal-*")), [])
+
+    def test_unread_threads_keep_the_block(self):
+        ws = event_ws(standing=[{"id": 55, "login": "github-actions[bot]"}], unread=True)
+        self.assertEqual(list((ws / "out").glob("dismissal-*")), [], "an empty list from a failed read proves nothing")
+        run("run", "18.21", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_outside_and_guides_findings_do_not_block(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major", "source": "guides"}])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+        ws = followup_ws(cfg={"request_changes_workflow": True})
+        (ws / "findings.json").write_text(json.dumps([{"id": "F1", "severity": "major", "path": "x.ts", "title": "t"}]))
+        (ws / "filtered.json").write_text(json.dumps({"inline": [], "outside": ["F1"]}))
+        run("run", "18.17", "--ws", str(ws))
         self.assertEqual(
-            (dismissal["method"], dismissal["path"]),
-            ("PUT", "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals"),
+            json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT", "no thread could settle it"
         )
-        self.assertEqual(dismissal["payload"]["event"], "DISMISS")
-        self.assertFalse(
-            (event_ws(reviews=blocked, findings=[{"id": "F1", "severity": "critical"}]) / "out/dismissal.json").exists()
+
+    def test_a_follow_up_that_clears_the_last_blocker_drops_the_notice(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n\n<!-- bere:block -->\n🐝 **Blocks the merge until fixed or justified** "
+            "(major or above): Loose check (`x.ts`)\n<!-- bere:block-end -->\n\nText.\n"
         )
-        self.assertFalse((event_ws(reviews=[{"id": 55, "state": "DISMISSED"}]) / "out/dismissal.json").exists())
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        (ws / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "stage": 0, "log": [], "walk_id": 9}))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertNotIn("Blocks the merge", body)
+        self.assertIn("Text.", body)
 
     def test_the_walkthrough_names_what_blocks(self):
         ws = event_ws(findings=[{"id": "F1", "severity": "major", "title": "Loose check"}])
@@ -1744,9 +1781,10 @@ class RequestChanges(unittest.TestCase):
         effect = json.loads((ws / "out/merge-effect.json").read_text())
         self.assertEqual(
             [effect[k] for k in ("reviews_block_merge", "status_is_required", "threads_must_be_resolved")],
-            [False, True, True],
-            "0 required approvals: a changes-requested review alone doesn't block, the required status does",
+            [True, True, True],
+            "a pull-request rule makes a changes-requested review block, with 0 required approvals too",
         )
+        self.assertIn("branch protection unreadable", effect["note"])
 
     def test_on_the_author_s_own_pr_the_status_still_blocks(self):
         ws = event_ws(findings=[{"id": "F1", "severity": "major"}], author="mkolmena")
@@ -1759,7 +1797,7 @@ class RequestChanges(unittest.TestCase):
             r, calls = send_case(
                 Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
                 {
-                    "dismissal": {
+                    "dismissal-55": {
                         "method": "PUT",
                         "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
                         "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
@@ -1775,6 +1813,7 @@ class RequestChanges(unittest.TestCase):
                 base_cfg={"request_changes_workflow": True},
             )
             self.assertEqual(r.returncode == 0, sent, r.stdout + r.stderr)
+            self.assertEqual("dismissal-55:" in r.stderr, not sent)
             self.assertEqual(
                 calls,
                 [
