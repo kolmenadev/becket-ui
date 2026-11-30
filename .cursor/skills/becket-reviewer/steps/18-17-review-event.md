@@ -5,18 +5,21 @@
 | Step | 18.17 of the review pipeline, in pass 18: post to the pull request |
 | Runs as | A script. No model tokens. |
 | Stage | post |
-| Reads | `filtered.json`, `enforcement.json`, `request_changes_workflow`, the author and the signed-in user in `pr.json` |
-| Writes | `out/review-event.json` |
+| Reads | `filtered.json`, `findings.json`, `enforcement.json`, `context/review-threads.json`, `followup/summary.json`, `context/bere-blocks.json`, `request_changes_workflow` and `request_changes_at`, the author and the signed-in user in `pr.json` |
+| Writes | `out/review-event.json`, `out/dismissal-<review id>.json` for each block Bere lifts |
 
 ## 1. Mission
 
-Say with the right weight what the review found.
+Say with the right weight what the review found: block the merge for what matters, comment on the rest, and lift the block once it's dealt with.
 
 ## 2. What the script does
 
 1. By default the review is a plain comment.
-2. With `request_changes_workflow` on: request changes while there are actionable comments or a failed `error` check; approve when nothing is open.
-3. GitHub does not let an author approve or request changes on their own pull request. When the signed-in user is the author, the event falls back to a plain comment, and blocking rests on the commit status of step 18.21.
+2. List what blocks: this review's inline findings at `request_changes_at` (default `major`) or above, and Bere's earlier threads at that severity that are still open, meaning not resolved, not answered for good, and not judged fixed or justified by step 19.3 in this run. Findings outside the diff don't block, since no thread can settle them, and neither do the guides checker's findings, whose levels aren't severities.
+3. With `request_changes_workflow` on: request changes while something blocks or an `error` check failed. Otherwise it stays a comment. Bere never approves, because lesser comments may still be open.
+4. GitHub keeps each reviewer's last approve, request or dismissal, and a plain comment doesn't replace it. Intake records, for each Bere login (laptop and CI apart), a last review that requested changes (`context/bere-blocks.json`). When nothing blocks, prepare a dismissal for each. It runs in follow-up-only runs too, and intake starts one when a block stands with no new commit, because resolving a thread starts no run.
+5. When Bere's earlier threads couldn't all be read, or its reviews couldn't be read, nothing is dismissed, and step 18.21 keeps the status failed while a block may stand. An empty list from a failed read proves nothing.
+6. GitHub does not let an author request changes on their own pull request. When the signed-in user is the author, the event falls back to a plain comment, and blocking rests on the `bere` status of step 18.21, which fails while something blocks.
 
 ## 3. How to run it
 
@@ -26,11 +29,12 @@ python3 scripts/bere.py run 18.17 --ws <workspace>
 
 ## 4. Done when
 
-- [ ] The event is one of `COMMENT`, `REQUEST_CHANGES`, `APPROVE`, with its reason.
+- [ ] The event is `COMMENT` or `REQUEST_CHANGES`, with its reason and the list of what blocks.
 
 ## 5. Never
 
-- Approve while a comment is open.
+- Approve.
+- Dismiss a review that isn't Bere's own changes-requested one.
 
 ## 6. Model and effort
 

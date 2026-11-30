@@ -102,6 +102,7 @@ failed `error` check sets the `bere` commit status to failure (`fail_status_on_e
 | `pr_size` | error, 100 files | the PR changes more files than the limit | CLAUDE.md (CodeRabbit's limit) |
 | `tree_hygiene` | error | `docs/BACKLOG.md`, `docs/PUBLISH.md` or a maintainer ABOUT page is added, or a README or a shipped guide gains a Jira key, an Atlassian link, "Jira", "Confluence" or a `forbidden_terms` entry | remotes.mdc |
 | `a11y_tests` | warning | a changed interactive component (a native control, a handler, `role`, `tabIndex` or a state ARIA attribute) has no `<Name>.test.tsx` or `.test.ts`, the test doesn't use `@becket-ui/a11y`, or an APG widget's test doesn't use user-event | becket.mdc § Accessibility tests |
+| `bere_version` | error | a file under `.cursor/skills/becket-reviewer/` changes, other than its tests, evals or `learnings.md`, and the `VERSION` value in `scripts/bere.py` doesn't go up: the minor for a change to what Bere posts or reads, the patch for a fix | Bere's own versioning (0.x) |
 
 "Consumer-facing" excludes tests, stories, examples, visual tests, `__markup__`, `dist`, package `scripts/`
 and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts.
