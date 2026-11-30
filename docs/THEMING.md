@@ -44,7 +44,7 @@ Prefer writing `themeCss` to a `.css` file (or copying [theme.example.css](../pa
 
 Colors are written back out in OKLCH, the same color within rounding (at most one step of 255 on a channel): `#0a3d91` becomes `oklch(0.3856 0.1483 260.54)`, and an alpha below 1 stays (`#11223380` becomes `oklch(0.2462 0.0398 249.73 / 0.502)`). `var()`, `calc()` and other functions aren't accepted; set those in your own CSS after `index.css`. Empty values are skipped.
 
-Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` on `<html>`. Dark is the default. `background` / `text` / `muted` / `danger` are semantic: one name, two values via `data-theme`. Filled brand controls use `neutral.900` ink so yellow/sage fills stay AA. The violet in the Button **Brand Theme** story is a `defineBecketTheme({ colors: { primary } })` demo (hue 280), not the default primary.
+Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` on `<html>`; any element can carry its own (see [Theme scope](#theme-scope)). Dark is the default. `background` / `text` / `muted` / `danger` are semantic: one name, two values via `data-theme`. Filled brand controls use `neutral.900` ink so yellow/sage fills stay AA. The violet in the Button **Brand Theme** story is a `defineBecketTheme({ colors: { primary } })` demo (hue 280), not the default primary.
 
 Public names: `primary` / `secondary` / `tertiary` / `primaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
@@ -59,6 +59,27 @@ Three semantic colors carry the non-text contrast (WCAG 1.4.11), each with a dar
 | `textOnIndicator` | `neutral.900` | `white` | Check mark, radio dot and switch thumb on an `indicator` fill |
 
 `focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light. Fills that carry `neutral.900` text (filled Button, Pagination current page) keep `primary`.
+
+## Theme scope
+
+`data-theme="dark"` and `data-theme="light"` work on any element, nested in either order. The semantic colors are CSS custom properties, so the nearest ancestor with a `data-theme` wins: a dark band inside a light page, or a light card inside a dark one.
+
+```html
+<html data-theme="light">
+  <body>
+    <section data-theme="dark" style="background: var(--beckui--colors-background); color: var(--beckui--colors-text)">
+      …
+    </section>
+  </body>
+</html>
+```
+
+- A nested `data-theme` changes variables only. The page background is painted on `html body`, so give the region its own `background` and `color` as above.
+- `defineBecketTheme()` follows the same scope. A plain string is that color in every theme; `{ dark }` and `{ light }` values apply under `[data-theme='dark']` (and `:root`) and `[data-theme='light']`. The light block is now `[data-theme='light']` (specificity 0,1,0) instead of `html[data-theme='light']` (0,1,1): a rule of your own on `html[data-theme='light']` now beats it whatever the order, and one on `:root` or `[data-theme='light']` that used to lose now wins when it comes after the theme CSS.
+- Portals such as Tooltip render in `document.body`, outside the region, so they take the page theme.
+- The theme is still plain CSS: no React provider is involved.
+
+Until the recipes drop their remaining light-theme blocks (MAV-212), these components follow the page theme (`<html>`), not the nearest `data-theme`, wherever those blocks apply: Avatar, Box, Button, Card, Checkbox, Dialog, Drawer, Kbd, Menu, Pagination, Prose, Radio, Select, Separator, Spinner, Steps, Switch, Table, Tabs, TextField, Textarea and Tooltip. Their colors that read the semantic variables flip correctly in a nested region; the rules that don't stay on the page theme.
 
 Do **not** shrink Stack gaps to make only buttons denser. Override `--beckui-button-px-md` (and friends), not `--beckui--spacing-md`. To make everything denser, change `--beckui--spacing-unit`.
 

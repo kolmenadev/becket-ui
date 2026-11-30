@@ -30,16 +30,19 @@ export const colors = {
   lightText: { value: '{colors.neutral.900}' },
 };
 
+// `_dark` repeats `base` so Panda also emits a [data-theme='dark'] block: a dark region nested in a light page has to reset what the light block set above it.
 export const semanticColors = {
   background: {
     value: {
       base: '{colors.neutral.900}',
+      _dark: '{colors.neutral.900}',
       _light: '{colors.neutral.50}',
     },
   },
   text: {
     value: {
       base: '{colors.neutral.50}',
+      _dark: '{colors.neutral.50}',
       _light: '{colors.neutral.900}',
     },
   },
@@ -47,6 +50,7 @@ export const semanticColors = {
   muted: {
     value: {
       base: '{colors.neutral.300}',
+      _dark: '{colors.neutral.300}',
       _light: 'oklch(0.53 0.014 62)',
     },
   },
@@ -54,6 +58,7 @@ export const semanticColors = {
   surface: {
     value: {
       base: '{colors.neutral.800}',
+      _dark: '{colors.neutral.800}',
       _light: '{colors.white}',
     },
   },
@@ -64,6 +69,7 @@ export const semanticColors = {
   danger: {
     value: {
       base: 'oklch(0.76 0.16 25)',
+      _dark: 'oklch(0.76 0.16 25)',
       _light: 'oklch(0.48 0.20 25)',
     },
   },
@@ -76,6 +82,7 @@ export const semanticColors = {
   warning: {
     value: {
       base: 'oklch(0.72 0.16 42)',
+      _dark: 'oklch(0.72 0.16 42)',
       _light: 'oklch(0.52 0.14 42)',
     },
   },
@@ -83,6 +90,7 @@ export const semanticColors = {
   success: {
     value: {
       base: 'oklch(0.68 0.14 165)',
+      _dark: 'oklch(0.68 0.14 165)',
       _light: 'oklch(0.50 0.12 165)',
     },
   },
@@ -90,6 +98,7 @@ export const semanticColors = {
   info: {
     value: {
       base: 'oklch(0.72 0.12 250)',
+      _dark: 'oklch(0.72 0.12 250)',
       _light: 'oklch(0.50 0.13 250)',
     },
   },
@@ -100,6 +109,7 @@ export const semanticColors = {
   accent: {
     value: {
       base: 'oklch(0.86 0.12 125)',
+      _dark: 'oklch(0.86 0.12 125)',
       _light: 'oklch(0.38 0.14 125)',
     },
   } /**
@@ -109,6 +119,7 @@ export const semanticColors = {
   link: {
     value: {
       base: '{colors.primary}',
+      _dark: '{colors.primary}',
       _light: 'oklch(0.54 0.12 70)',
     },
   },
@@ -116,6 +127,7 @@ export const semanticColors = {
     value: {
       // Same as primaryHover (88% primary + white), written out so contrast can be checked.
       base: 'oklch(0.78 0.13 78)',
+      _dark: 'oklch(0.78 0.13 78)',
       _light: 'oklch(0.46 0.11 70)',
     },
   },
@@ -123,6 +135,7 @@ export const semanticColors = {
     value: {
       // A step lighter than secondary so it also clears 4.5:1 on the dark surface.
       base: 'oklch(0.72 0.12 125)',
+      _dark: 'oklch(0.72 0.12 125)',
       _light: 'oklch(0.52 0.09 125)',
     },
   },
@@ -134,12 +147,14 @@ export const semanticColors = {
   focusRing: {
     value: {
       base: '{colors.primary}',
+      _dark: '{colors.primary}',
       _light: 'oklch(0.54 0.12 70)',
     },
   },
   indicator: {
     value: {
       base: '{colors.primary}',
+      _dark: '{colors.primary}',
       _light: 'oklch(0.54 0.12 70)',
     },
   },
@@ -147,6 +162,7 @@ export const semanticColors = {
   textOnIndicator: {
     value: {
       base: '{colors.neutral.900}',
+      _dark: '{colors.neutral.900}',
       _light: '{colors.white}',
     },
   },

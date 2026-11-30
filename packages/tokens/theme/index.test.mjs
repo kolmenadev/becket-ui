@@ -18,7 +18,7 @@ test('defineBecketTheme maps primary and sizes.field to public CSS vars', () => 
     colors: { primary: 'oklch(0.55 0.22 280)' },
     sizes: { field: '16rem' },
   });
-  assert.match(css, /^:root \{/);
+  assert.match(css, /^:root, \[data-theme\] \{/);
   assert.match(css, /--beckui--colors-primary: oklch\(0\.55 0\.22 280\);/);
   assert.match(css, /--beckui--sizes-field: 16rem;/);
   assert.doesNotMatch(css, /brand-becket-yellow/);
@@ -30,10 +30,10 @@ test('defineBecketTheme maps background { dark, light } onto one semantic var', 
       background: { dark: 'oklch(0.2 0.02 260)', light: 'oklch(0.98 0.01 260)' },
     },
   });
-  assert.match(css, /:root \{[\s\S]*--beckui--colors-background: oklch\(0\.2 0\.02 260\);/);
+  assert.match(css, /:root, \[data-theme='dark'\] \{[\s\S]*--beckui--colors-background: oklch\(0\.2 0\.02 260\);/);
   assert.match(
     css,
-    /html\[data-theme='light'\] \{[\s\S]*--beckui--colors-background: oklch\(0\.98 0\.01 260\);/,
+    /\[data-theme='light'\] \{[\s\S]*--beckui--colors-background: oklch\(0\.98 0\.01 260\);/,
   );
   assert.doesNotMatch(css, /light-background/);
 });
@@ -44,22 +44,51 @@ test('defineBecketTheme maps danger { dark, light } onto one semantic var', () =
       danger: { dark: 'oklch(0.76 0.16 25)', light: 'oklch(0.48 0.20 25)' },
     },
   });
-  assert.match(css, /:root \{[\s\S]*--beckui--colors-danger: oklch\(0\.76 0\.16 25\);/);
+  assert.match(css, /:root, \[data-theme='dark'\] \{[\s\S]*--beckui--colors-danger: oklch\(0\.76 0\.16 25\);/);
   assert.match(
     css,
     // Colors are re-serialised, so `0.20` comes back as `0.2`.
-    /html\[data-theme='light'\] \{[\s\S]*--beckui--colors-danger: oklch\(0\.48 0\.2 25\);/,
+    /\[data-theme='light'\] \{[\s\S]*--beckui--colors-danger: oklch\(0\.48 0\.2 25\);/,
   );
 });
 
-test('defineBecketTheme writes a plain string for a themed color to both themes', () => {
+test('defineBecketTheme writes a plain string for a themed color to the block every theme shares', () => {
   const css = defineBecketTheme({ colors: { warning: 'oklch(0.6 0.15 60)', primary: '#000' } });
-  const light = css.match(/html\[data-theme='light'\] \{[^}]*\}/)?.[0] ?? '';
-  for (const block of [css.match(/:root \{[^}]*\}/)?.[0] ?? '', light]) {
-    assert.match(block, /--beckui--colors-warning: oklch\(0\.6 0\.15 60\);/);
-  }
-  // primary isn't themed: its one value stays in :root.
-  assert.doesNotMatch(light, /colors-primary/);
+  assert.match(
+    css.match(/^:root, \[data-theme\] \{[^}]*\}/)?.[0] ?? '',
+    /--beckui--colors-warning: oklch\(0\.6 0\.15 60\);/,
+  );
+  assert.doesNotMatch(css, /data-theme='(?:dark|light)'/);
+});
+
+test('defineBecketTheme writes selectors in the order that lets each theme win', () => {
+  const css = defineBecketTheme({
+    colors: {
+      primary: '#7c3aed',
+      background: { dark: '#111', light: '#fafafa' },
+    },
+  });
+  assert.deepEqual(
+    [...css.matchAll(/^(.+) \{$/gm)].map(([, selector]) => selector),
+    [':root, [data-theme]', ":root, [data-theme='dark']", "[data-theme='light']"],
+  );
+  const [shared, dark, light] = css.split('}\n').filter(Boolean);
+  assert.match(shared, /--beckui--colors-primary:/);
+  assert.doesNotMatch(shared, /colors-background/);
+  assert.match(dark, /--beckui--colors-background: oklch\(0\.1776 0 0\);/);
+  assert.match(light, /--beckui--colors-background: oklch\(0\.9851 0 0\);/);
+});
+
+test('defineBecketTheme keeps a { dark } value in the light theme, nested or not', () => {
+  const css = defineBecketTheme({ colors: { background: { dark: '#111' } } });
+  assert.match(css, /^:root, \[data-theme\] \{[^}]*--beckui--colors-background:/);
+  assert.doesNotMatch(css, /data-theme='(?:dark|light)'/);
+});
+
+test('defineBecketTheme writes a { light } value only to the light block', () => {
+  const css = defineBecketTheme({ colors: { background: { light: '#fafafa' } } });
+  assert.doesNotMatch(css, /:root/);
+  assert.match(css, /^\[data-theme='light'\] \{[^}]*--beckui--colors-background:/);
 });
 
 test('defineBecketTheme density vars do not touch spacing tokens', () => {
@@ -158,11 +187,11 @@ test('defineBecketTheme maps surface and link colors so a rebrand reaches light 
       linkVisited: { light: 'oklch(0.45 0.12 300)' },
     },
   });
-  assert.match(css, /:root \{[\s\S]*--beckui--colors-link: oklch\(0\.8 0\.1 255\);/);
-  assert.match(css, /:root \{[\s\S]*--beckui--colors-link-hover: oklch\(0\.5 0\.15 255\);/);
-  assert.match(css, /html\[data-theme='light'\] \{[\s\S]*--beckui--colors-link: oklch\(0\.45 0\.15 255\);/);
-  assert.match(css, /html\[data-theme='light'\] \{[\s\S]*--beckui--colors-link-visited: oklch\(0\.45 0\.12 300\);/);
-  assert.match(css, /html\[data-theme='light'\] \{[\s\S]*--beckui--colors-surface: oklch\(1 0 0\);/);
+  assert.match(css, /:root, \[data-theme='dark'\] \{[\s\S]*--beckui--colors-link: oklch\(0\.8 0\.1 255\);/);
+  assert.match(css, /:root, \[data-theme\] \{[\s\S]*--beckui--colors-link-hover: oklch\(0\.5 0\.15 255\);/);
+  assert.match(css, /\[data-theme='light'\] \{[\s\S]*--beckui--colors-link: oklch\(0\.45 0\.15 255\);/);
+  assert.match(css, /\[data-theme='light'\] \{[\s\S]*--beckui--colors-link-visited: oklch\(0\.45 0\.12 300\);/);
+  assert.match(css, /\[data-theme='light'\] \{[\s\S]*--beckui--colors-surface: oklch\(1 0 0\);/);
 });
 
 test('defineBecketTheme accepts lengths and rejects anything else, naming the path', () => {
@@ -219,14 +248,16 @@ test('defineBecketTheme writes every color from the parsed value, alpha included
       },
     }),
     [
-      ':root {',
+      ':root, [data-theme] {',
       '  --beckui--colors-primary: oklch(0.5 0.1 200 / 0.4);',
       '  --beckui--colors-secondary: oklch(0.2462 0.0398 249.73 / 0.502);',
       '  --beckui--colors-tertiary: oklch(0.0823 0.008 240.75 / 0.4);',
-      '  --beckui--colors-background: oklch(0 0 0);',
       '  --beckui--colors-neutral-900: oklch(1 0 0);',
       '}',
-      "html[data-theme='light'] {",
+      ":root, [data-theme='dark'] {",
+      '  --beckui--colors-background: oklch(0 0 0);',
+      '}',
+      "[data-theme='light'] {",
       '  --beckui--colors-background: oklch(1 0 0);',
       '}',
       '',

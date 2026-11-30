@@ -80,7 +80,7 @@ test('the output passes straight to defineBecketTheme', () => {
   const { theme } = deriveBecketTheme({ brand: ['#0a3d91', '#f5a623'] });
   const css = defineBecketTheme(theme);
   assert.match(css, /--beckui--colors-primary: oklch\(/);
-  assert.match(css, /html\[data-theme='light'\] \{[\s\S]*--beckui--colors-link: oklch\(/);
+  assert.match(css, /\[data-theme='light'\] \{[\s\S]*--beckui--colors-link: oklch\(/);
 });
 
 test('same input, same output', () => {

@@ -195,7 +195,7 @@ export function setTheme(input: SetThemeInput): string {
       .filter(Boolean)
       .join('\n\n'),
     '## Theme CSS',
-    `Write this to a file such as \`src/becket-theme.css\` and import it right after \`@becket-ui/tokens/index.css\`. It's unlayered, so it wins over Becket's defaults. Keep \`data-theme\` on <html>.\n\n\`\`\`css\n${defineBecketTheme(theme)}\`\`\``,
+    `Write this to a file such as \`src/becket-theme.css\` and import it right after \`@becket-ui/tokens/index.css\`. It's unlayered, so it wins over Becket's defaults. Set \`data-theme\` on <html>; an element inside can carry its own \`data-theme\` to flip that region.\n\n\`\`\`css\n${defineBecketTheme(theme)}\`\`\``,
     '## Same theme in code',
     `\`\`\`ts\nimport { defineBecketTheme } from '@becket-ui/tokens/theme';\n\nexport const becketTheme = defineBecketTheme(${JSON.stringify(theme, null, 2)});\n\`\`\`\nPrefer the CSS file above; injecting \`becketTheme\` in a <style> tag after index.css works too. Use one, not both.`,
     notes.length
