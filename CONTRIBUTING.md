@@ -61,7 +61,7 @@ claude mcp add becket-ui -- node /absolute/path/to/becket-ui/packages/mcp/dist/s
 
 ```bash
 pnpm build
-pnpm --filter @becket-ui/react exec tsc --noEmit -p tsconfig.build.json
+pnpm typecheck
 pnpm --filter @becket-ui/a11y test
 pnpm --filter @becket-ui/react test
 pnpm --filter @becket-ui/react test:browser

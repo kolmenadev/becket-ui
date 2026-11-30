@@ -38,6 +38,7 @@
     "build": "tsup && node scripts/build-data.mjs",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "prepack": "node ../../scripts/assert-built.mjs dist/server.js dist/data/catalog.json"
   },
   "dependencies": {

@@ -12,6 +12,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "lint:style": "node .cursor/skills/becket-guides/scripts/style-check.mjs",
+    "typecheck": "turbo run typecheck",
     "test": "turbo run test && pnpm test:style-check && pnpm test:api-report && pnpm test:wcag-claims && pnpm test:package-readmes",
     "test:style-check": "node --test '.cursor/skills/becket-guides/tests/*.test.mjs'",
     "test:api-report": "node --test scripts/api-report.test.mjs",

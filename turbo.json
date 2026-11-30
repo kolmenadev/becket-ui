@@ -1,14 +1,20 @@
 {
   "$schema": "https://turborepo.org/schema.json",
+  "globalDependencies": ["tsconfig.base.json"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/CHANGELOG.md"],
       "outputs": ["dist/**", "styled-system/**", "index.css", ".next/**", "storybook-static/**"]
     },
     "dev": {
       "cache": false
     },
     "lint": {
+      "outputs": []
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "test": {

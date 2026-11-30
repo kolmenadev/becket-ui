@@ -14,7 +14,8 @@
   },
   "files": [],
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "axe-core": "^4.10.3"
