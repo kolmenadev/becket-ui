@@ -15,7 +15,7 @@ export function ClientIsland() {
         onCheckedChange={setEnabled}
         aria-label="Demo switch"
       />
-      <Button type="button" visual="primary" onClick={() => setOpen(true)}>
+      <Button type="button" variant="primary" onClick={() => setOpen(true)}>
         Open dialog
       </Button>
       <Dialog
@@ -24,10 +24,10 @@ export function ClientIsland() {
         title="Confirm"
         footer={
           <>
-            <Button type="button" visual="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="button" visual="primary" onClick={() => setOpen(false)}>
+            <Button type="button" variant="primary" onClick={() => setOpen(false)}>
               Confirm
             </Button>
           </>

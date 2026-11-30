@@ -3715,6 +3715,9 @@
   .beckui--bd-w_2px {
     border-width: 2px;
   }
+  .beckui--columns_1 {
+    columns: 1;
+  }
   .beckui--columns_3 {
     columns: 3;
   }
@@ -4165,6 +4168,9 @@
     }
   }
   @media (width >= 48rem) {
+    .md\:beckui--columns_2 {
+      columns: 2;
+    }
     .md\:beckui--gap_0 {
       gap: var(--beckui--spacing-0);
     }
@@ -4287,6 +4293,12 @@
     }
   }
   @media (width >= 62rem) {
+    .lg\:beckui--columns_2 {
+      columns: 2;
+    }
+    .lg\:beckui--columns_4 {
+      columns: 4;
+    }
     .lg\:beckui--gap_0 {
       gap: var(--beckui--spacing-0);
     }

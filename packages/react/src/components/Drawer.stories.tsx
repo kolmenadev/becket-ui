@@ -40,7 +40,7 @@ export const Default: Story = {
     const [open, setOpen] = useState(false);
     return (
       <>
-        <Button visual="primary" onClick={() => setOpen(true)}>
+        <Button variant="primary" onClick={() => setOpen(true)}>
           Open drawer
         </Button>
         <Drawer
@@ -49,7 +49,7 @@ export const Default: Story = {
           onOpenChange={setOpen}
           title="Filters"
           footer={
-            <Button visual="primary" onClick={() => setOpen(false)}>
+            <Button variant="primary" onClick={() => setOpen(false)}>
               Done
             </Button>
           }
@@ -81,7 +81,7 @@ export const Open: Story = {
     const [open, setOpen] = useState(true);
     return (
       <>
-        <Button visual="primary" onClick={() => setOpen(true)}>
+        <Button variant="primary" onClick={() => setOpen(true)}>
           Open drawer
         </Button>
         <Drawer
@@ -90,7 +90,7 @@ export const Open: Story = {
           onOpenChange={setOpen}
           title="Filters"
           footer={
-            <Button visual="primary" onClick={() => setOpen(false)}>
+            <Button variant="primary" onClick={() => setOpen(false)}>
               Done
             </Button>
           }

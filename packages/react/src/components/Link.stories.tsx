@@ -10,17 +10,17 @@ const meta: Meta<typeof Link> = {
   args: {
     children: 'Becket docs',
     href: '#',
-    visual: 'default',
+    variant: 'default',
     visited: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: linkRecipe.variantMap.variant },
+    variant: { control: { type: 'select' }, options: linkRecipe.variantMap.variant },
     visited: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
     href: { control: { type: 'text' } },
   },
   parameters: {
-    controls: { include: ['visual', 'visited', 'children', 'href'] },
+    controls: { include: ['variant', 'visited', 'children', 'href'] },
   },
 };
 export default meta;
@@ -32,7 +32,7 @@ export const Default: Story = {};
 export const ForcedColors: Story = { ...Default, parameters: { forcedColors: true } };
 
 export const Muted: Story = {
-  args: { visual: 'muted', children: 'Muted link' },
+  args: { variant: 'muted', children: 'Muted link' },
 };
 
 export const InText: Story = {

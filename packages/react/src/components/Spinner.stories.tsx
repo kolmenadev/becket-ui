@@ -67,14 +67,14 @@ export const LoadingRegion: Story = {
           </Text>
           <HStack gap="sm">
             <Button
-              visual="primary"
+              variant="primary"
               aria-label="Load (persistent region)"
               onClick={() => setIsPersistentLoading(true)}
             >
               Load
             </Button>
             <Button
-              visual="outline"
+              variant="outline"
               aria-label="Reset (persistent region)"
               onClick={() => setIsPersistentLoading(false)}
             >
@@ -89,14 +89,14 @@ export const LoadingRegion: Story = {
           </Text>
           <HStack gap="sm">
             <Button
-              visual="primary"
+              variant="primary"
               aria-label="Load (inserted Spinner)"
               onClick={() => setIsInsertedLoading(true)}
             >
               Load
             </Button>
             <Button
-              visual="outline"
+              variant="outline"
               aria-label="Reset (inserted Spinner)"
               onClick={() => setIsInsertedLoading(false)}
             >

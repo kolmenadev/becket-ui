@@ -21,17 +21,7 @@ export const flexBasisOptions = ['auto', '0', 'full', '8', '13', '21', '34', '1/
 
 export const gradientBorderOptions = ['primary', 'secondary', 'neutral'];
 
-export const breakpointOptions = [
-  'sm',
-  'md',
-  'lg',
-  'xl',
-  '2xl',
-  'mobile',
-  'tablet',
-  'desktop',
-  'largeDesktop',
-];
+export const breakpointOptions = ['sm', 'md', 'lg', 'xl', '2xl'];
 
 export function knobs(include: string[]) {
   return { controls: { include } };

@@ -57,6 +57,23 @@ Follow the “prefer ≥3 items per folder” and “prefer colocation” guidel
 - Pass **only defined props** into the pattern (conditional spread); do not pass `undefined` for omitted props.
 - No business logic in UI components; UI state is allowed when it directly affects visuals/interaction.
 
+### Vocabulary
+
+Names freeze at 1.0, and Figma component properties use the same ones. Use these names for props, recipe keys and Storybook controls; a new name needs a row here first.
+
+| What | Name | Values / form | Not |
+| --- | --- | --- | --- |
+| Style axis (one per component) | `variant` | Button, Tag, Badge `primary \| secondary \| neutral \| outline` (Tag and Badge add `success \| warning \| danger \| info`); Card `outline \| subtle \| elevated`; Link `default \| muted` | `visual`, `appearance`, `kind`, `type` |
+| Scale step | `size` | `sm \| md \| lg \| xl` (a component uses the steps it needs) | `scale`, device words |
+| Corner radius | `radius` | a `radii` token step: `none \| sm \| md \| lg \| xl \| full` | `borderRadius` (the Panda style prop, which takes any value; `Box` and `Image` keep it as that style prop) |
+| Breakpoints | `base`, `sm`, `md`, `lg`, `xl`, `2xl` | the Panda token keys, in props and responsive objects | `mobile`, `tablet`, `desktop`, `largeDesktop` |
+| Booleans | `is`/`has`/`should`/`can` prefix, or the native name | `fullWidth`, `withGradient`, `contents`; native `disabled`, `invalid`, `checked`, `open` | negatives (`noWrap`), `asContents` |
+| Accessible name | the native attribute | `aria-label`, `aria-labelledby`; visible text through `label` only on form controls (`TextField`, `Checkbox`, `Switch`, `Radio`, `Menu`) | `label` on non-form parts (`Icon`) |
+| Callbacks | `on<Event>` | `onOpenChange`, `onValueChange`, `onCheckedChange` | `handle*` props, `change` |
+| Controlled state | `<state>` + `default<State>` + `on<State>Change` | `open`/`defaultOpen`/`onOpenChange`, `value`/`defaultValue`/`onValueChange` | `isOpen`, `initialValue` |
+| Compound parts | `<Component><Part>` | `FieldLabel`, `FieldInput`, `FieldHelper`, `FieldError`; `CardHeader`, `CardBody` | `FieldControl`, generic `Content` |
+| CSS variables | `--beckui-<component>-<property>[-<size>]` | `--beckui-switch-height`, `--beckui-button-px-md`, `--beckui-label-bg` | `--becket-*`, `--mav-*` |
+
 Component template (consumption of a Panda recipe):
 
 ```tsx
@@ -145,7 +162,7 @@ Use `@becket-ui/tokens/jsx` primitives (e.g., `VisuallyHidden`) when needed for 
 
 - Define styles via recipes in `@becket-ui/tokens` and consume them in components.
 - Do not inline literal color values in components; use tokens (e.g., `primary`, `neutral.600`).
-- Variants (e.g., `visual`, `size`) come from recipes. Use `variantMap` to drive Storybook controls.
+- Variants (e.g., `variant`, `size`, `radius`) come from recipes. Use `variantMap` to drive Storybook controls.
 - Shared style behavior that is reused by multiple React components should live in `packages/react/src/helpers`, not under `packages/react/src/components`.
 
 ### Sizing and spacing: pick the scale before the number
@@ -157,7 +174,7 @@ Every length in a recipe comes from one of these scales. Choose the scale first,
 | Gaps, padding, margins, insets | Spacing: semantic first, else Fibonacci | `xs sm md lg xl 2xl`, or `0 1 2 3 5 8 13 21 34` (× 0.25rem) |
 | Boxes that stand on their own (avatar, textarea height, menu min width) | Sizes, Fibonacci | `5 8 13 21 34 55`: one size per step, consecutive steps for `sm/md/lg/xl` |
 | Things that sit in a line of text (icon, spinner, checkbox/radio box, switch height) | Type scale | `{fontSizes.md}`, `{fontSizes.lg}`…, so the glyph matches the text next to it |
-| Proportions inside a component (switch track, thumb, avatar initials, aspect ratios) | Fibonacci ratios | `3:2 5:3 8:5 13:8` and inverses, via `calc(var(--becket-…) * 8 / 5)` from one token |
+| Proportions inside a component (switch track, thumb, avatar initials, aspect ratios) | Fibonacci ratios | `3:2 5:3 8:5 13:8` and inverses, via `calc(var(--beckui-…) * 8 / 5)` from one token |
 | Panels and containers (dialog, drawer, container) | Named layout sizes | `xs`–`8xl`, `prose`, `field` |
 | Rhythm inside running text (prose, code, kbd, list indent) | Text spacing, em | `text-1 text-2 text-3 text-5 text-8 text-13` (× 0.25em) and relative font sizes `text-xs`…`text-2xl`, so it scales with `Prose size` |
 
@@ -171,7 +188,7 @@ Allowed exceptions, and nothing else:
 - `24px` minimum target size on icon-only buttons (WCAG 2.5.8).
 - `16:9` / `9:16` aspect ratios, because video is produced at those sizes.
 
-Derive a component's internal geometry from one custom property (`--becket-<component>-<dimension>`) that each `size` variant sets from a token. See `switch.recipe.ts` (height on the type scale; track `8/5`, thumb `5/8`, inset `3/16`) and `avatar.slot-recipe.ts` (Fibonacci sizes, initials at `2/5`).
+Derive a component's internal geometry from one custom property (`--beckui-<component>-<dimension>`) that each `size` variant sets from a token. See `switch.recipe.ts` (height on the type scale; track `8/5`, thumb `5/8`, inset `3/16`) and `avatar.slot-recipe.ts` (Fibonacci sizes, initials at `2/5`).
 
 Reference tokens with braces when they sit inside a value: `calc(100% - {spacing.8})`, `right {spacing.3} center`. A key that doesn't exist (for example `sizes.2xs`) is dropped without an error, so check the built `index.css`.
 
@@ -225,11 +242,11 @@ export const checkbox = defineRecipe({
       sm: { '--box-size': '1rem' },
       md: { '--box-size': '1.25rem' },
     },
-    visual: {
+    variant: {
       default: {},
     },
   },
-  defaultVariants: { size: 'md', visual: 'default' },
+  defaultVariants: { size: 'md', variant: 'default' },
 });
 ```
 
@@ -278,7 +295,7 @@ Requirements:
 - Wrap with a clickable label area; support both controlled and uncontrolled usage.
 - Expose `checked`, `defaultChecked`, `onChange`, `disabled`, `required`, `name`, `value`.
 - Forward ref to the native `input` element (`HTMLInputElement`).
-- Support `size` (sm, md) and optional `visual` variant via recipe.
+- Support `size` (sm, md) and an optional `variant` via recipe.
 - Keyboard: Space toggles when focused; label click toggles.
 - a11y: WCAG 2.2 AA on the Default (and interactive) states. Proper `id`/`htmlFor`, `aria-checked` mirrors `checked` when needed, visible focus ring. Ship a Vitest axe test with the component (see **Accessibility tests** below).
 
@@ -301,7 +318,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const inputId = id ?? autoId;
     const descriptionId = description ? `${inputId}-desc` : undefined;
     return (
-      <label className={checkboxRecipe({ /* size/visual props */ })} htmlFor={inputId}>
+      <label className={checkboxRecipe({ /* size/variant props */ })} htmlFor={inputId}>
         <input
           ref={ref}
           id={inputId}

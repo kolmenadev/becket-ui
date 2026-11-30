@@ -11,20 +11,20 @@ const meta: Meta<typeof Hide> = {
   argTypes: {
     below: { control: { type: 'select' }, options: [...breakpointOptions] },
     from: { control: { type: 'select' }, options: [...breakpointOptions] },
-    asContents: { control: { type: 'boolean' } },
+    contents: { control: { type: 'boolean' } },
   },
-  args: { asContents: true },
-  parameters: knobs(['below', 'from', 'asContents']),
+  args: { contents: true },
+  parameters: knobs(['below', 'from', 'contents']),
 };
 
 export default meta;
 type Story = StoryObj<HideProps>;
 
 export const Default: Story = {
-  args: { below: 'desktop' },
+  args: { below: 'lg' },
   render: (args: HideProps) => (
     <Hide {...args}>
-      <Text>Hidden below the selected breakpoint (desktop = lg).</Text>
+      <Text>Hidden below the selected breakpoint.</Text>
     </Hide>
   ),
 };
@@ -34,18 +34,18 @@ export const HideBelowDesktop: Story = {
     docs: {
       description: {
         story:
-          'Use the viewport toolbar. Below `lg` (desktop) only the mobile-only line should show; from desktop up only the first line should show.',
+          'Use the viewport toolbar. Below `lg` only the narrow-only line should show; from `lg` up only the first line should show.',
       },
     },
     controls: { disable: true },
   },
   render: () => (
-    <SimpleGrid columns={{ mobile: 1, desktop: 2 }} gap="md">
-      <Hide below="desktop">
-        <Text>Visible from desktop up (hidden on mobile)</Text>
+    <SimpleGrid columns={{ base: 1, lg: 2 }} gap="md">
+      <Hide below="lg">
+        <Text>Visible from lg up (hidden below lg)</Text>
       </Hide>
-      <Hide from="desktop">
-        <Text>Mobile-only (hidden from desktop up)</Text>
+      <Hide from="lg">
+        <Text>Narrow-only (hidden from lg up)</Text>
       </Hide>
     </SimpleGrid>
   ),

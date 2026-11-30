@@ -48,6 +48,17 @@ Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` o
 
 Public names: `primary` / `secondary` / `tertiary` / `primaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
+Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass; until 1.0-rc.1 the recipe still reads the old name when you set it:
+
+| Variable | Was | Sets |
+| --- | --- | --- |
+| `--beckui-switch-height` | `--becket-switch-height` | Switch track height; track, thumb and inset are ratios of it |
+| `--beckui-avatar-size` | `--becket-avatar-size` | Avatar box; initials are `2/5` of it |
+| `--beckui-steps-marker` | `--becket-steps-marker` | Steps marker circle and its connector offsets |
+| `--beckui-pagination-py` | `--becket-pagination-py` | Pagination link padding and its square minimum width |
+
+Tag and Badge set `--beckui-label-bg`, `--beckui-label-border`, `--beckui-label-color` and `--beckui-label-gradient` inline (they were `--mav-label-*`). Change those colors with the `customColors` prop, not the variables.
+
 Setting `primary` retints hover and gradients, and the focus ring and checked marks on dark. You do not also set `--beckui--colors-brand-becket-yellow`.
 
 Three semantic colors carry the non-text contrast (WCAG 1.4.11), each with a dark and a light value. They aren't `defineBecketTheme` keys; set `--beckui--colors-focus-ring`, `--beckui--colors-indicator` and `--beckui--colors-text-on-indicator` in your own CSS after `index.css`. `checkBecketThemeContrast` reads them as `focusRing`, `indicator` and `textOnIndicator`.
@@ -140,7 +151,7 @@ Hover and focus feedback stays for everyone else. Your own CSS in the document i
 ## Instance override
 
 ```tsx
-<Button visual="primary" style={{ background: 'rebeccapurple', borderRadius: '9999px' }}>
+<Button variant="primary" style={{ background: 'rebeccapurple', borderRadius: '9999px' }}>
   One-off
 </Button>
 ```
