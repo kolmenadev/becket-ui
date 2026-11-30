@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor. 0.1.0 is #103-#110.
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -5187,22 +5187,103 @@ def s_18_17(ws):
         for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
         if t.get("verdict") in ("addressed", "justified")
     }
-    # What blocks: this review's inline findings at the threshold or above, and Bere's earlier threads at it that
-    # are still open: not resolved, not answered for good, and not judged fixed or justified in this run. Findings
-    # outside the diff have no thread to settle them, and the guides checker's levels aren't severities.
-    blocking = [
-        {"title": fs[i].get("title", ""), "path": fs[i].get("path", ""), "severity": fs[i].get("severity")}
-        for i in flt.get("inline", [])
-        if i in fs
-        and fs[i].get("source") != "guides"
-        and SEVERITIES.index(fs[i].get("severity", "none")) <= SEVERITIES.index(at)
+    # What is open: this review's findings, and Bere's earlier threads that are not resolved, not answered for
+    # good, and not judged fixed or justified in this run. The merge risk reads all of it; only what a thread can
+    # settle blocks, so not findings outside the diff. The guides checker's levels aren't severities.
+    risky = {f["path"] for f in ws.files() if f.get("risk")}
+    open_items = [
+        {
+            "title": fs[i].get("title", ""),
+            "path": fs[i].get("path", ""),
+            "severity": fs[i].get("severity", "none"),
+            "security": fs[i].get("type") == "security",
+            "risk": bool(fs[i].get("risk_file")),
+            "url": "",
+            "blocks": i in flt.get("inline", []),
+        }
+        for i in flt.get("inline", []) + flt.get("outside", [])
+        if i in fs and fs[i].get("source") != "guides" and fs[i].get("severity", "none") in SEVERITIES
     ] + [
-        {"title": thread_title(t["body"]), "path": t.get("path", ""), "severity": m.group(1).lower()}
+        {
+            "title": thread_title(t["body"]),
+            "path": t.get("path", ""),
+            "severity": m.group(2).lower(),
+            "security": m.group(1).lower() == "security",
+            "risk": t.get("path") in risky,
+            "url": "https://github.com/{}/pull/{}#discussion_r{}".format(
+                pr.get("repo"), pr.get("number"), t.get("comment_id")
+            ),
+            "blocks": True,
+        }
         for t in read_json(ws.f("context", "review-threads.json"), [])
         if not t["resolved"] and not t.get("answered") and t.get("thread_id") not in done
-        for m in [re.search(r"_[^_]+_ \| _([A-Za-z]+)_", t.get("body") or "")]
-        if m and m.group(1).lower() in SEVERITIES and SEVERITIES.index(m.group(1).lower()) <= SEVERITIES.index(at)
+        for m in [re.search(r"_([^_]+)_ \| _([A-Za-z]+)_", t.get("body") or "")]
+        if m and m.group(2).lower() in SEVERITIES
     ]
+    # Whatever rates the merge risk High blocks at any threshold: a security finding, or a major one in a risk file.
+    blocking = [
+        x
+        for x in open_items
+        if x["blocks"]
+        and (
+            x["security"]
+            or (x["risk"] and x["severity"] == "major")
+            or SEVERITIES.index(x["severity"]) <= SEVERITIES.index(at)
+        )
+    ]
+    # Merge risk, from facts alone: High for a critical or security finding, or a major one in a risk file;
+    # Moderate for any other major one or a failed error check; Low otherwise. It rates only what can block, so a
+    # High always blocks: findings outside the diff have no thread to track a fix, so they're named, not rated.
+    drivers = [
+        x
+        for x in open_items
+        if x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
+    ]
+    # style-check keep: tested for emptiness, then listed; inlined, the scan would run twice
+    unrated = [
+        x
+        for x in open_items
+        if not x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
+    ]
+    errs = enf.get("error_failures") or []
+    level = (
+        "🔴 High"
+        if any(x["severity"] == "critical" or x["security"] or x["risk"] for x in drivers)
+        else "🟡 Moderate"
+        if drivers or errs
+        else "🟢 Low"
+    )
+    write_json(
+        ws.f("out", "merge-risk.json"),
+        {"level": level, "covers": pr.get("head_sha", ""), "drivers": drivers, "failed_checks": errs},
+    )
+    write_text(
+        ws.f("out", "merge-risk.md"),
+        # Everything between the markers, so a follow-up run replaces all of it for the new head.
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}\n<!-- bere:risk-end -->\n".format(
+            level,
+            (pr.get("head_sha") or "head")[:10],
+            "Open: {}. Fixing or justifying these lowers it.".format(
+                "; ".join(
+                    [
+                        "{} (`{}`, {})".format(
+                            f"[{x['title']}]({x['url']})" if x["url"] else x["title"], x["path"], x["severity"]
+                        )
+                        for x in drivers
+                    ]
+                    + [f"the {e} check failed" for e in errs]
+                )
+            )
+            if drivers or errs
+            else "Nothing at major or above is open, and no error check failed."
+            + (f" {len(open_items):d} lesser findings stay open." if open_items else ""),
+            "\n\nOutside the diff, unrated: {}.".format(
+                "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
+            )
+            if unrated
+            else "",
+        ),
+    )
     rcw = bool(cfg.get("request_changes_workflow"))
     # Threads that couldn't all be read can't show that a block is gone, and unread reviews can't show none stands.
     unread = not pr.get("threads_complete", True) or not pr.get("reviews_complete", True)
@@ -5301,7 +5382,7 @@ def s_18_18(ws):
 
 
 def s_18_7(ws):
-    parts = [MARK_WALK]
+    parts = [MARK_WALK, *filter(None, [read_text(ws.f("out", "merge-risk.md")).strip()])]
     for n in ("walkthrough-sections.md", "walkthrough-checks.md", "walkthrough-actions.md"):
         t = read_text(ws.f("out", n)).strip()
         if t:
@@ -5364,6 +5445,10 @@ def s_18_7_state(ws):
     if not body or not wid or not new_state:
         return "no walkthrough comment to update"
     nb = RE_STATE.sub(lambda m: new_state, body) if RE_STATE.search(body) else body.rstrip() + "\n\n" + new_state + "\n"
+    # The merge risk is recomputed for this head: one left from an older commit would no longer be true.
+    risk = read_text(ws.f("out", "merge-risk.md")).strip()
+    if risk:
+        nb = re.sub(r"<!-- bere:risk -->.*?<!-- bere:risk-end -->", lambda m: risk, nb, flags=re.S)
     # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
     if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
         nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
