@@ -14,6 +14,7 @@ export {
   FieldLabel,
   FieldHelper,
   FieldError,
+  FieldInput,
   FieldControl,
   FieldSelect,
   FieldTextarea,
@@ -139,7 +140,7 @@ export { AspectRatio } from './components/AspectRatio';
 export type { AspectRatioProps } from './components/AspectRatio';
 export type { ProseProps } from './components/Prose';
 export { Separator } from './components/Separator';
-export type { LabelCustomColors, LabelVisual } from './helpers/labelColors';
+export type { LabelCustomColors, LabelVariant, LabelVisual } from './helpers/labelColors';
 export type {
   Breakpoint,
   BreakpointAlias,

@@ -16,7 +16,7 @@ export type LabelCustomColors = {
 };
 
 /** `success`, `warning`, `danger` and `info` are status: they never use a brand color. */
-export type LabelVisual =
+export type LabelVariant =
   | 'primary'
   | 'secondary'
   | 'neutral'
@@ -26,7 +26,12 @@ export type LabelVisual =
   | 'danger'
   | 'info';
 
-const VISUAL_DEFAULTS: Record<LabelVisual, LabelCustomColors> = {
+/** @deprecated Use `LabelVariant`. Removed in 1.0. */
+// style-check keep: public API alias, removed in MAV-288
+export type LabelVisual = LabelVariant;
+
+// style-check keep: inlined, the table would be rebuilt on every render
+const variantDefaults: Record<LabelVariant, LabelCustomColors> = {
   primary: {
     background: 'var(--beckui--colors-primary)',
     color: 'var(--beckui--colors-neutral-900)',
@@ -71,7 +76,8 @@ const VISUAL_DEFAULTS: Record<LabelVisual, LabelCustomColors> = {
   },
 };
 
-const GRADIENT_DEFAULTS: Record<LabelVisual, string> = {
+// style-check keep: inlined, the table would be rebuilt on every render
+const gradientDefaults: Record<LabelVariant, string> = {
   primary: 'var(--beckui--gradients-primary)',
   secondary: 'var(--beckui--gradients-secondary)',
   neutral: 'var(--beckui--gradients-neutral)',
@@ -84,12 +90,11 @@ const GRADIENT_DEFAULTS: Record<LabelVisual, string> = {
 };
 
 export function resolveLabelColorVars(
-  visual: LabelVisual,
+  variant: LabelVariant,
   withGradient: boolean,
   customColors?: LabelCustomColors,
 ): CSSProperties {
-  const defaults = VISUAL_DEFAULTS[visual];
-  const merged: LabelCustomColors = { ...defaults, ...customColors };
+  const merged: LabelCustomColors = { ...variantDefaults[variant], ...customColors };
 
   const vars: Record<string, string | undefined> = {
     [LABEL_COLOR_VARS.background]: merged.background,
@@ -98,8 +103,7 @@ export function resolveLabelColorVars(
   };
 
   if (withGradient) {
-    vars[LABEL_COLOR_VARS.gradient] =
-      customColors?.gradient ?? GRADIENT_DEFAULTS[visual];
+    vars[LABEL_COLOR_VARS.gradient] = customColors?.gradient ?? gradientDefaults[variant];
   }
 
   return Object.fromEntries(

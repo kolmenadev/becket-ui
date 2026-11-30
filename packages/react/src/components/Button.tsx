@@ -2,21 +2,25 @@ import { forwardRef } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ElementType, ReactElement } from 'react';
 import { button } from '@becket-ui/tokens/recipes';
 
-type ButtonVisual = 'outline' | 'primary' | 'secondary' | 'neutral';
-type ButtonSize = 'sm' | 'md';
-type ButtonBorderRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+import { warnDeprecated } from '../helpers/deprecate';
 
-const VISUAL_TO_RECIPE: Record<ButtonVisual, ButtonVisual> = {
-  primary: 'primary',
-  secondary: 'secondary',
-  neutral: 'neutral',
-  outline: 'outline',
-};
+// style-check keep: public API, the prop type is named in the published .d.ts
+type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+// style-check keep: public API, the prop type is named in the published .d.ts
+type ButtonSize = 'sm' | 'md';
+// style-check keep: public API, the prop type is named in the published .d.ts
+type ButtonRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 type ButtonOwnProps = {
-  visual?: ButtonVisual;
+  variant?: ButtonVariant;
+  /** @deprecated Use `variant`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
+  visual?: ButtonVariant;
   size?: ButtonSize;
-  borderRadius?: ButtonBorderRadius;
+  radius?: ButtonRadius;
+  /** @deprecated Use `radius`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
+  borderRadius?: ButtonRadius;
   withGradient?: boolean;
   /** Stretch to the parent width. Default is token `sizes.field` (12.5rem). */
   fullWidth?: boolean;
@@ -42,9 +46,11 @@ function mergeClassName(...classes: (string | undefined)[]): string {
 export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementType; className?: string }>(
   (
     {
-      visual = 'outline',
+      variant,
+      visual,
       size = 'md',
-      borderRadius = 'md',
+      radius,
+      borderRadius,
       withGradient = false,
       fullWidth = false,
       as: ButtonComponent = 'button',
@@ -53,10 +59,22 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
     },
     ref,
   ) => {
+    if (visual !== undefined) {
+      warnDeprecated(
+        'Button.visual',
+        '`Button` prop `visual` is deprecated; use `variant`. Removed in 1.0.',
+      );
+    }
+    if (borderRadius !== undefined) {
+      warnDeprecated(
+        'Button.borderRadius',
+        '`Button` prop `borderRadius` is deprecated; use `radius`. Removed in 1.0.',
+      );
+    }
     const recipeClassName = (button)({
-      visual: VISUAL_TO_RECIPE[visual],
+      visual: variant ?? visual ?? 'outline',
       size,
-      borderRadius,
+      borderRadius: radius ?? borderRadius ?? 'md',
       withGradient,
       fullWidth,
     });

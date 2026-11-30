@@ -155,7 +155,7 @@ describe('Tooltip', () => {
     {
       name: 'Icon',
       trigger: (
-        <Icon label="Info">
+        <Icon aria-label="Info">
           <svg />
         </Icon>
       ),
@@ -225,7 +225,7 @@ describe('Tooltip', () => {
     render(
       <>
         <Tooltip content="Hint" disabled>
-          <Icon label="Info">
+          <Icon aria-label="Info">
             <svg />
           </Icon>
         </Tooltip>
@@ -472,7 +472,7 @@ describe('Tooltip', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
       <fresh.Tooltip content="Hint">
-        <Icon label="">
+        <Icon aria-label="">
           <svg />
         </Icon>
       </fresh.Tooltip>,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
@@ -6,6 +6,10 @@ import { CloseIcon, SearchIcon } from './Glyphs';
 import { Icon } from './Icon';
 
 describe('Icon', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('is decorative without a label', async () => {
     const { container } = render(
       <button type="button">
@@ -19,7 +23,7 @@ describe('Icon', () => {
   });
 
   it('becomes a named image with a label', async () => {
-    const { container } = render(<SearchIcon label="Search" />);
+    const { container } = render(<SearchIcon aria-label="Search" />);
     const icon = screen.getByRole('img', { name: 'Search' });
     expect(icon.hasAttribute('aria-hidden')).toBe(false);
     await assertNoAxeViolations(container);
@@ -27,7 +31,7 @@ describe('Icon', () => {
 
   it('applies the size variant and keeps consumer classes last', () => {
     render(
-      <Icon size="xl" className="extra" label="Custom">
+      <Icon size="xl" className="extra" aria-label="Custom">
         <svg viewBox="0 0 24 24" />
       </Icon>,
     );
@@ -41,5 +45,28 @@ describe('Icon', () => {
     const svg = container.querySelector('svg');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
     expect(svg?.getAttribute('focusable')).toBe('false');
+  });
+
+  it('renders `label` like `aria-label` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <SearchIcon label="Old" />
+        <SearchIcon label="Again" />
+        <SearchIcon aria-label="New" />
+      </>,
+    );
+    const old = screen.getByRole('img', { name: 'Old' });
+    expect(old.className).toBe(screen.getByRole('img', { name: 'New' }).className);
+    expect(old.hasAttribute('aria-hidden')).toBe(false);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
+  });
+
+  it('lets a consumer aria-label win over the deprecated label', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<SearchIcon label="Old name" aria-label="Search" />);
+    expect(screen.getByRole('img', { name: 'Search' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Old name' })).toBeNull();
   });
 });

@@ -27,10 +27,10 @@ function ConfirmDialog({
       aria-label={ariaLabel}
       footer={
         <>
-          <Button visual="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button visual="primary" onClick={() => onOpenChange(false)}>
+          <Button variant="primary" onClick={() => onOpenChange(false)}>
             Confirm
           </Button>
         </>

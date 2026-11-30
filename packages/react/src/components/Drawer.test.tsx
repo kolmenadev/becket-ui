@@ -20,7 +20,7 @@ function FiltersDrawer({
       onOpenChange={onOpenChange}
       title="Filters"
       footer={
-        <Button visual="primary" onClick={() => onOpenChange(false)}>
+        <Button variant="primary" onClick={() => onOpenChange(false)}>
           Done
         </Button>
       }

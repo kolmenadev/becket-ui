@@ -10,15 +10,17 @@ import {
 } from 'react';
 import { card } from '@becket-ui/tokens/recipes';
 
+import { warnDeprecated } from '../helpers/deprecate';
+
 type CardSize = 'sm' | 'md' | 'lg';
-type CardVisual = 'outline' | 'subtle' | 'elevated';
+type CardVariant = 'outline' | 'subtle' | 'elevated';
 
 type CardContextValue = {
   size: CardSize;
-  visual: CardVisual;
+  variant: CardVariant;
 };
 
-const CardContext = createContext<CardContextValue>({ size: 'md', visual: 'subtle' });
+const CardContext = createContext<CardContextValue>({ size: 'md', variant: 'subtle' });
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
@@ -26,7 +28,10 @@ function mergeClassName(...classes: (string | undefined)[]): string {
 
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
   size?: CardSize;
-  visual?: CardVisual;
+  variant?: CardVariant;
+  /** @deprecated Use `variant`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
+  visual?: CardVariant;
   /** Stretch to the parent width. Default wraps to content (`fit-content`). */
   fullWidth?: boolean;
   as?: ElementType;
@@ -36,7 +41,8 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
   (
     {
       size = 'md',
-      visual = 'subtle',
+      variant,
+      visual,
       fullWidth = false,
       as: Component = 'div',
       className,
@@ -45,11 +51,22 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     },
     ref,
   ) => {
-    const styles = card({ size, visual, fullWidth });
-
+    if (visual !== undefined) {
+      warnDeprecated(
+        'Card.visual',
+        '`Card` prop `visual` is deprecated; use `variant`. Removed in 1.0.',
+      );
+    }
     return (
-      <CardContext.Provider value={{ size, visual }}>
-        <Component ref={ref} {...props} className={mergeClassName(styles.root, className)}>
+      <CardContext.Provider value={{ size, variant: variant ?? visual ?? 'subtle' }}>
+        <Component
+          ref={ref}
+          {...props}
+          className={mergeClassName(
+            card({ size, visual: variant ?? visual ?? 'subtle', fullWidth }).root,
+            className,
+          )}
+        >
           {children}
         </Component>
       </CardContext.Provider>
@@ -60,8 +77,8 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
 Card.displayName = 'Card';
 
 function useCardStyles() {
-  const { size, visual } = useContext(CardContext);
-  return card({ size, visual });
+  const { size, variant } = useContext(CardContext);
+  return card({ size, visual: variant });
 }
 
 type CardSlotProps = ComponentPropsWithoutRef<'div'> & {

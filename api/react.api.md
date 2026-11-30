@@ -102,25 +102,29 @@ type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';
 // @public (undocumented)
 export const Badge: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
 size?: BadgeSize;
-visual?: LabelVisual;
-borderRadius?: BadgeBorderRadius;
+variant?: LabelVariant;
+visual?: LabelVariant;
+radius?: BadgeRadius;
+borderRadius?: BadgeRadius;
 withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
 } & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
-type BadgeBorderRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-// @public (undocumented)
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
     size?: BadgeSize;
-    visual?: LabelVisual;
-    borderRadius?: BadgeBorderRadius;
+    variant?: LabelVariant;
+    visual?: LabelVariant;
+    radius?: BadgeRadius;
+    borderRadius?: BadgeRadius;
     withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
+
+// @public (undocumented)
+type BadgeRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public (undocumented)
 type BadgeSize = 'sm' | 'md' | 'lg';
@@ -206,7 +210,7 @@ export type BreadcrumbProps = ComponentPropsWithoutRef<'nav'> & {
 // @public
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 
 // @public
@@ -224,13 +228,12 @@ export const BREAKPOINTS: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
 export const Button: PolymorphicButton;
 
 // @public (undocumented)
-type ButtonBorderRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-// @public (undocumented)
 type ButtonOwnProps = {
-    visual?: ButtonVisual;
+    variant?: ButtonVariant;
+    visual?: ButtonVariant;
     size?: ButtonSize;
-    borderRadius?: ButtonBorderRadius;
+    radius?: ButtonRadius;
+    borderRadius?: ButtonRadius;
     withGradient?: boolean;
     fullWidth?: boolean;
 };
@@ -243,15 +246,19 @@ type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 } & Omit<ComponentPropsWithoutRef<T>, keyof ButtonOwnProps | 'as'>;
 
 // @public (undocumented)
+type ButtonRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+
+// @public (undocumented)
 type ButtonSize = 'sm' | 'md';
 
 // @public (undocumented)
-type ButtonVisual = 'outline' | 'primary' | 'secondary' | 'neutral';
+type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 
 // @public (undocumented)
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 size?: CardSize;
-visual?: CardVisual;
+variant?: CardVariant;
+visual?: CardVariant;
 fullWidth?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -288,7 +295,7 @@ as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
 
 // @public (undocumented)
-type CardVisual = 'outline' | 'subtle' | 'elevated';
+type CardVariant = 'outline' | 'subtle' | 'elevated';
 
 // @public (undocumented)
 export const Center: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -506,19 +513,22 @@ export type FieldContextValue = {
     describedBy?: string;
 };
 
-// Warning: (ae-forgotten-export) The symbol "FieldControlProps" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "FieldInputProps" needs to be exported by the entry point index.d.ts
 //
-// @public
-export const FieldControl: ForwardRefExoticComponent<FieldControlProps & RefAttributes<HTMLInputElement>>;
-
-// @public (undocumented)
-type FieldControlProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
+// @public @deprecated (undocumented)
+export const FieldControl: ForwardRefExoticComponent<FieldInputProps & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
 export const FieldError: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
 export const FieldHelper: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & RefAttributes<HTMLSpanElement>>;
+
+// @public
+export const FieldInput: ForwardRefExoticComponent<FieldInputProps & RefAttributes<HTMLInputElement>>;
+
+// @public (undocumented)
+type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
 
 // Warning: (ae-forgotten-export) The symbol "FieldLabelProps" needs to be exported by the entry point index.d.ts
 //
@@ -675,6 +685,7 @@ type HeadingSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '
 export const Hide: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 below?: BreakpointAlias;
 from?: BreakpointAlias;
+contents?: boolean;
 asContents?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -683,6 +694,7 @@ as?: ElementType;
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
     below?: BreakpointAlias;
     from?: BreakpointAlias;
+    contents?: boolean;
     asContents?: boolean;
     as?: ElementType;
 };
@@ -751,11 +763,15 @@ export type LabelCustomColors = {
 };
 
 // @public
-export type LabelVisual = 'primary' | 'secondary' | 'neutral' | 'outline' | 'success' | 'warning' | 'danger' | 'info';
+export type LabelVariant = 'primary' | 'secondary' | 'neutral' | 'outline' | 'success' | 'warning' | 'danger' | 'info';
+
+// @public @deprecated (undocumented)
+export type LabelVisual = LabelVariant;
 
 // @public (undocumented)
 export const Link: ForwardRefExoticComponent<Omit<DetailedHTMLProps<AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, "ref"> & {
-visual?: LinkVisual;
+variant?: LinkVariant;
+visual?: LinkVariant;
 visited?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLAnchorElement>>;
@@ -764,7 +780,7 @@ as?: ElementType;
 export const LinkIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
-type LinkVisual = 'default' | 'muted';
+type LinkVariant = 'default' | 'muted';
 
 // @public (undocumented)
 export const List: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLUListElement>, HTMLUListElement>, "ref"> & {
@@ -949,7 +965,7 @@ export const SEMANTIC_TO_BREAKPOINT: {
     readonly largeDesktop: 'xl';
 };
 
-// @public
+// @public @deprecated (undocumented)
 export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop';
 
 // @public (undocumented)
@@ -1140,25 +1156,29 @@ type TabsProps = ComponentPropsWithoutRef<'div'> & {
 // @public (undocumented)
 export const Tag: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
 size?: TagSize;
-visual?: LabelVisual;
-borderRadius?: TagBorderRadius;
+variant?: LabelVariant;
+visual?: LabelVariant;
+radius?: TagRadius;
+borderRadius?: TagRadius;
 withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
 } & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
-type TagBorderRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-// @public (undocumented)
 export type TagProps = ComponentPropsWithoutRef<'span'> & {
     size?: TagSize;
-    visual?: LabelVisual;
-    borderRadius?: TagBorderRadius;
+    variant?: LabelVariant;
+    visual?: LabelVariant;
+    radius?: TagRadius;
+    borderRadius?: TagRadius;
     withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
+
+// @public (undocumented)
+type TagRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public (undocumented)
 type TagSize = 'sm' | 'md' | 'lg';
@@ -1288,15 +1308,15 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 //
 // src/components/AspectRatio.tsx - (ae-forgotten-export) The symbol "AspectRatioValue" needs to be exported by the entry point index.d.ts
 // src/components/Avatar.tsx - (ae-forgotten-export) The symbol "AvatarSize" needs to be exported by the entry point index.d.ts
-// src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeBorderRadius" needs to be exported by the entry point index.d.ts
+// src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeRadius" needs to be exported by the entry point index.d.ts
 // src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeSize" needs to be exported by the entry point index.d.ts
 // src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxBackground" needs to be exported by the entry point index.d.ts
 // src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxRadius" needs to be exported by the entry point index.d.ts
 // src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxSpacing" needs to be exported by the entry point index.d.ts
-// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonVisual" needs to be exported by the entry point index.d.ts
+// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonVariant" needs to be exported by the entry point index.d.ts
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonSize" needs to be exported by the entry point index.d.ts
-// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonBorderRadius" needs to be exported by the entry point index.d.ts
-// src/components/Card.tsx - (ae-forgotten-export) The symbol "CardVisual" needs to be exported by the entry point index.d.ts
+// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonRadius" needs to be exported by the entry point index.d.ts
+// src/components/Card.tsx - (ae-forgotten-export) The symbol "CardVariant" needs to be exported by the entry point index.d.ts
 // src/components/Card.tsx - (ae-forgotten-export) The symbol "CardSize" needs to be exported by the entry point index.d.ts
 // src/components/Checkbox.tsx - (ae-forgotten-export) The symbol "CheckboxSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerSize" needs to be exported by the entry point index.d.ts
@@ -1313,7 +1333,7 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Icon.tsx - (ae-forgotten-export) The symbol "IconSize" needs to be exported by the entry point index.d.ts
 // src/components/Image.tsx - (ae-forgotten-export) The symbol "ImageFit" needs to be exported by the entry point index.d.ts
 // src/components/Image.tsx - (ae-forgotten-export) The symbol "ImageRadius" needs to be exported by the entry point index.d.ts
-// src/components/Link.tsx - (ae-forgotten-export) The symbol "LinkVisual" needs to be exported by the entry point index.d.ts
+// src/components/Link.tsx - (ae-forgotten-export) The symbol "LinkVariant" needs to be exported by the entry point index.d.ts
 // src/components/List.tsx - (ae-forgotten-export) The symbol "ListSpacing" needs to be exported by the entry point index.d.ts
 // src/components/List.tsx - (ae-forgotten-export) The symbol "ListMarker" needs to be exported by the entry point index.d.ts
 // src/components/Prose.tsx - (ae-forgotten-export) The symbol "ProseSize" needs to be exported by the entry point index.d.ts
@@ -1326,7 +1346,7 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Stack.tsx - (ae-forgotten-export) The symbol "BorderProp_2" needs to be exported by the entry point index.d.ts
 // src/components/Switch.tsx - (ae-forgotten-export) The symbol "SwitchSize" needs to be exported by the entry point index.d.ts
 // src/components/Table.tsx - (ae-forgotten-export) The symbol "TableSize" needs to be exported by the entry point index.d.ts
-// src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagBorderRadius" needs to be exported by the entry point index.d.ts
+// src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagRadius" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagSize" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
