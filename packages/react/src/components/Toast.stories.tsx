@@ -2,14 +2,14 @@ import { useEffect } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 
 import { Button } from './Button';
-import { HStack } from './Stack';
+import { Flex } from './Flex';
 import { ToastProvider, useToast, type ToastProviderProps } from './Toast';
 
 // style-check keep: useToast needs the provider above it, so it runs in a child component.
 function ToastButtons() {
   const toast = useToast();
   return (
-    <HStack gap="sm" style={{ flexWrap: 'wrap' }}>
+    <Flex gap="sm" wrap="wrap">
       <Button
         size="sm"
         onClick={() =>
@@ -58,7 +58,7 @@ function ToastButtons() {
       >
         Danger (stays)
       </Button>
-    </HStack>
+    </Flex>
   );
 }
 

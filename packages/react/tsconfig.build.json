@@ -7,5 +7,7 @@
     "emitDeclarationOnly": true,
     "noEmit": false
   },
-  "exclude": ["src/**/*.stories.tsx", "src/**/*.test.ts", "src/**/*.test.tsx"]
+  // tsup ships only `src/helpers/*.ts`, so a `.tsx` helper there is for stories only and gets no
+  // declaration either.
+  "exclude": ["src/**/*.stories.tsx", "src/**/*.test.ts", "src/**/*.test.tsx", "src/helpers/*.tsx"]
 }

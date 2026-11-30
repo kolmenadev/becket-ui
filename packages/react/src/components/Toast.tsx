@@ -60,7 +60,17 @@ export function ToastProvider({
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
   const count = useRef(0);
+  const items = useRef(new Map<string, HTMLLIElement>());
+  // Where focus was before it entered the region, so a dismissed toast can give it back.
+  const returnFocus = useRef<HTMLElement | null>(null);
   const dismiss = useCallback((id: string) => {
+    // Removing the focused element drops focus to the page, and browsers don't all fire blur
+    // then, which would leave hasFocus set and every other toast paused. Move focus out first.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && items.current.get(id)?.contains(focused)) {
+      if (returnFocus.current?.isConnected) returnFocus.current.focus();
+      else focused.blur();
+    }
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
   const show = useCallback((toast: ToastOptions) => {
@@ -86,7 +96,12 @@ export function ToastProvider({
         className={styles.region}
         onPointerEnter={() => setIsHovered(true)}
         onPointerLeave={() => setIsHovered(false)}
-        onFocus={() => setHasFocus(true)}
+        onFocus={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget))
+            returnFocus.current =
+              event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+          setHasFocus(true);
+        }}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
         }}
@@ -97,7 +112,14 @@ export function ToastProvider({
             {toasts
               .filter((toast) => (toast.status === 'danger') === (politeness === 'assertive'))
               .map((toast) => (
-                <li key={toast.id} className={styles.item}>
+                <li
+                  key={toast.id}
+                  ref={(node) => {
+                    if (node) items.current.set(toast.id, node);
+                    else items.current.delete(toast.id);
+                  }}
+                  className={styles.item}
+                >
                   <ToastTimer
                     key={toast.version}
                     id={toast.id}
