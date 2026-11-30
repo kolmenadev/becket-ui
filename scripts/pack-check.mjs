@@ -127,9 +127,9 @@ function assertConsumer() {
       join(consumer, 'preset.ts'),
       [
         "import { defineConfig, type Preset } from '@pandacss/dev';",
-        "import { becketPreset, BECKET_PREFIX } from '@becket-ui/tokens/preset';",
+        "import { becketPreset, becketPrefix } from '@becket-ui/tokens/preset';",
         'export const preset: Preset = becketPreset;',
-        "export default defineConfig({ presets: ['@pandacss/preset-base', becketPreset], prefix: BECKET_PREFIX });",
+        "export default defineConfig({ presets: ['@pandacss/preset-base', becketPreset], prefix: becketPrefix });",
         '',
       ].join('\n'),
     );

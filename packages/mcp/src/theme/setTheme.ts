@@ -1,5 +1,5 @@
 import {
-  BECKET_PUBLIC_COLOR_KEYS,
+  becketPublicColorKeys,
   checkBecketThemeContrast,
   defineBecketTheme,
   deriveBecketTheme,
@@ -128,7 +128,7 @@ export function setTheme(input: SetThemeInput): string {
     if (!path) return `${message} Nothing was generated.`;
     const [group] = path.split('.');
     const keys: Record<string, readonly string[]> = {
-      colors: [...BECKET_PUBLIC_COLOR_KEYS.filter((key) => !key.startsWith('light')), 'neutral'],
+      colors: [...becketPublicColorKeys.filter((key) => !key.startsWith('light')), 'neutral'],
       fonts: ['sans', 'mono'],
       radii: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
       fontSizes: ['base', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl'],

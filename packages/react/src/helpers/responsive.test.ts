@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  breakpointNames,
+  BREAKPOINTS,
   normalizeGapValue,
   normalizeResponsiveValue,
   resolveBreakpointAlias,
   SEMANTIC_TO_BREAKPOINT,
+  SPACING_SCALE,
+  spacingSteps,
 } from './responsive';
 
 describe('responsive breakpoints', () => {
+  it('keeps the deprecated UPPER_SNAKE names as the same references', () => {
+    expect(BREAKPOINTS).toBe(breakpointNames);
+    expect(SPACING_SCALE).toBe(spacingSteps);
+  });
+
   it('maps semantic aliases to Chakra token breakpoints', () => {
     expect(SEMANTIC_TO_BREAKPOINT.mobile).toBe('base');
     expect(SEMANTIC_TO_BREAKPOINT.tablet).toBe('md');

@@ -185,6 +185,9 @@ export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 export type BreakpointMap<T> = Partial<Record<BreakpointAlias, T>>;
 
 // @public (undocumented)
+export const breakpointNames: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
+
+// @public @deprecated (undocumented)
 export const BREAKPOINTS: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
 
 // Warning: (ae-forgotten-export) The symbol "PolymorphicButton" needs to be exported by the entry point index.d.ts
@@ -797,10 +800,10 @@ invalid?: boolean;
 fullWidth?: boolean;
 } & RefAttributes<HTMLSelectElement>>;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export const SEMANTIC_BREAKPOINTS: readonly ["mobile", "tablet", "desktop", "largeDesktop"];
 
-// @public
+// @public @deprecated (undocumented)
 export const SEMANTIC_TO_BREAKPOINT: {
     readonly mobile: 'base';
     readonly tablet: 'md';
@@ -833,7 +836,7 @@ as?: ElementType;
 // @public
 export const SkipLink: ForwardRefExoticComponent<Omit<DetailedHTMLProps<AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, "ref"> & RefAttributes<HTMLAnchorElement>>;
 
-// @public
+// @public @deprecated (undocumented)
 export const SPACING_SCALE: readonly [0, 1, 2, 3, 5, 8, 13, 21, 34];
 
 // @public
@@ -843,7 +846,10 @@ export type SpacingScale = SpacingSemantic | SpacingStep | `${SpacingStep}` | (s
 export type SpacingSemantic = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 // @public (undocumented)
-export type SpacingStep = (typeof SPACING_SCALE)[number];
+export type SpacingStep = (typeof spacingSteps)[number];
+
+// @public
+export const spacingSteps: readonly [0, 1, 2, 3, 5, 8, 13, 21, 34];
 
 // @public (undocumented)
 type Span = Columns | 'full';

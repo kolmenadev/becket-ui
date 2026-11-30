@@ -210,5 +210,13 @@ export function defineBecketTheme(config = {}) {
   return css;
 }
 
-export const BECKET_PUBLIC_COLOR_KEYS = [...COLOR_FLAT, ...COLOR_THEMED];
-export const BECKET_PUBLIC_NEUTRAL_STEPS = NEUTRAL_STEPS;
+export const becketPublicColorKeys = [...COLOR_FLAT, ...COLOR_THEMED];
+export const becketPublicNeutralSteps = NEUTRAL_STEPS;
+
+/** @deprecated Use `becketPublicColorKeys`. Removed in 1.0. */
+// style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
+export const BECKET_PUBLIC_COLOR_KEYS = becketPublicColorKeys;
+
+/** @deprecated Use `becketPublicNeutralSteps`. Removed in 1.0. */
+// style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
+export const BECKET_PUBLIC_NEUTRAL_STEPS = becketPublicNeutralSteps;

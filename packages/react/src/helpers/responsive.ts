@@ -30,9 +30,15 @@ export type BreakpointMap<T> = Partial<Record<BreakpointAlias, T>>;
 export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
 
 // as const: public API; consumers get the breakpoint names as literal types, not string[].
-export const BREAKPOINTS = ['base', 'sm', 'md', 'lg', 'xl', '2xl'] as const satisfies readonly Breakpoint[];
+export const breakpointNames = ['base', 'sm', 'md', 'lg', 'xl', '2xl'] as const satisfies readonly Breakpoint[];
 
-// as const: public API, same reason as BREAKPOINTS.
+/** @deprecated Use `breakpointNames`. Removed in 1.0. */
+// style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
+export const BREAKPOINTS = breakpointNames;
+
+// as const: public API, same reason as breakpointNames.
+/** @deprecated Use the token breakpoints `base`, `md`, `lg`, `xl`. Removed in 1.0. */
+// style-check keep: public API, deprecated until 1.0 with no replacement (MAV-191, MAV-288)
 export const SEMANTIC_BREAKPOINTS = [
   'mobile',
   'tablet',
@@ -40,7 +46,9 @@ export const SEMANTIC_BREAKPOINTS = [
   'largeDesktop',
 ] as const satisfies readonly SemanticBreakpoint[];
 
-/** Semantic → token breakpoint (Chakra mobile-first scale). as const keeps each value a literal Breakpoint. */
+// as const keeps each value a literal Breakpoint.
+/** @deprecated Use the token breakpoints `base`, `md`, `lg`, `xl`. Removed in 1.0. */
+// style-check keep: public API, deprecated until 1.0 with no replacement (MAV-191, MAV-288)
 export const SEMANTIC_TO_BREAKPOINT = {
   mobile: 'base',
   tablet: 'md',
@@ -49,9 +57,13 @@ export const SEMANTIC_TO_BREAKPOINT = {
 } as const satisfies Record<SemanticBreakpoint, Breakpoint>;
 
 /** Becket-authored spacing steps (Fibonacci + zero). as const: SpacingStep below is derived from them. */
-export const SPACING_SCALE = [0, 1, 2, 3, 5, 8, 13, 21, 34] as const;
+export const spacingSteps = [0, 1, 2, 3, 5, 8, 13, 21, 34] as const;
 
-export type SpacingStep = (typeof SPACING_SCALE)[number];
+/** @deprecated Use `spacingSteps`. Removed in 1.0. */
+// style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
+export const SPACING_SCALE = spacingSteps;
+
+export type SpacingStep = (typeof spacingSteps)[number];
 
 /** Semantic aliases preferred in apps. */
 export type SpacingSemantic = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -76,7 +88,8 @@ export function isSemanticBreakpoint(key: string): key is SemanticBreakpoint {
 }
 
 export function isTokenBreakpoint(key: string): key is Breakpoint {
-  return (BREAKPOINTS as readonly string[]).includes(key);
+  // as: includes() on a literal tuple only accepts its own literals, and key is any string.
+  return (breakpointNames as readonly string[]).includes(key);
 }
 
 /** Resolve `desktop` → `lg`, leave `md` unchanged. */

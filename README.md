@@ -44,12 +44,12 @@ been verified. Text and label color pairs are tested at 4.5:1 in both themes. Se
 ### Optional: Panda already in the app
 
 ```ts
-import { becketPreset, BECKET_PREFIX } from "@becket-ui/tokens/preset";
+import { becketPreset, becketPrefix } from "@becket-ui/tokens/preset";
 
 // Panda 2 adds no base preset once `presets` is set: list it, or stack, flex and grid go missing.
 export default defineConfig({
   presets: ["@pandacss/preset-base", becketPreset],
-  prefix: BECKET_PREFIX,
+  prefix: becketPrefix,
   theme: { extend: { tokens: { colors: { primary: { value: "..." } } } } },
 });
 ```
@@ -69,7 +69,7 @@ Most apps only need `index.css` + `@becket-ui/react`. Advanced imports:
 | `@becket-ui/tokens/patterns`   | Layout patterns                       |
 | `@becket-ui/tokens/types`      | Token and style types                 |
 | `@becket-ui/tokens/jsx`        | Panda JSX factory                     |
-| `@becket-ui/tokens/preset`     | `definePreset` + `BECKET_PREFIX`      |
+| `@becket-ui/tokens/preset`     | `definePreset` + `becketPrefix`       |
 
 Numeric `gap` on layout primitives uses the Fibonacci spacing scale: `0, 1, 2, 3, 5, 8, 13, 21, 34`
 (plus `xs`–`xl`). Prefer semantic tokens (`gap="md"`).
