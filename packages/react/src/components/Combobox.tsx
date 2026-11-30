@@ -424,7 +424,13 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
           </div>
         </div>
         <VisuallyHidden role="status">
-          {isOpen ? message || (hasTyped && !isBelowMinimum ? countMessage(shownOptions.length) : '') : ''}
+          {/* Under minQueryLength only the suggestions can be on screen; they're still counted. */}
+          {isOpen
+            ? message ||
+              (hasTyped && (!isBelowMinimum || shownOptions.length > 0)
+                ? countMessage(shownOptions.length)
+                : '')
+            : ''}
         </VisuallyHidden>
         {name != null && (
           <input

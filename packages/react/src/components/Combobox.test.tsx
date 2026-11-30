@@ -282,6 +282,23 @@ describe('Combobox', () => {
     expect(screen.queryByText('No results')).toBeNull();
   });
 
+  it('still counts the suggestions it shows before a query reaches minQueryLength', async () => {
+    const onSearch = vi.fn(async () => products);
+    render(
+      <Combobox
+        label="Fruit"
+        searchDelay={0}
+        minQueryLength={3}
+        onSearch={onSearch}
+        suggestions={[fruits[0]]}
+      />,
+    );
+    await userEvent.setup().type(input(), 'ap');
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(screen.getByRole('option', { name: 'Apple' })).toBeTruthy();
+    expect(status().textContent).toBe('1 result');
+  });
+
   it('keeps its value when read-only: no list, no choosing, no clearing', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
