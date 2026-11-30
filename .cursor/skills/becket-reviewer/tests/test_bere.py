@@ -1746,6 +1746,7 @@ def event_ws(
     author=None,
     unread=False,
     unread_reviews=False,
+    files_all=None,
 ):
     ws = followup_ws(
         threads=threads,
@@ -1762,6 +1763,8 @@ def event_ws(
         ("context/bere-blocks.json", list(standing)),
     ):
         (ws / name).write_text(json.dumps(j))
+    if files_all is not None:
+        (ws / "files-all.json").write_text(json.dumps(files_all))
     (ws / "pr.json").write_text(
         json.dumps(
             {
@@ -2025,6 +2028,58 @@ class MergeRisk(unittest.TestCase):
         body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
         self.assertIn("**Merge risk:** 🟢 Low · covers `bbbbbbbbbb`", body)
         self.assertNotIn("aaaaaaaaaa", body)
+        self.assertIn("Text.", body)
+
+    def test_an_earlier_thread_on_a_risk_file_outside_this_run_keeps_its_risk(self):
+        # A follow-up run narrows files.json to the new commits; the thread's file is only in files-all.json.
+        ws = event_ws(
+            threads=[dict(open_thread("Major"), path="risky/Dialog.tsx")],
+            files_all=[{"path": "risky/Dialog.tsx", "status": "modified", "kind": "component", "hunks": []}],
+            cfg={"request_changes_at": "critical", "risk_paths": ["risky/**"]},
+        )
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+
+    def test_the_lesser_count_leaves_out_what_is_named_as_unrated(self):
+        ws = event_ws()
+        (ws / "findings.json").write_text(
+            json.dumps(
+                [
+                    {"id": "F1", "severity": "major", "path": "y.ts", "title": "Far away"},
+                    {"id": "F2", "severity": "minor", "path": "x.ts", "title": "Small"},
+                ]
+            )
+        )
+        (ws / "filtered.json").write_text(json.dumps({"inline": ["F2"], "outside": ["F1"]}))
+        run("run", "18.17", "--ws", str(ws))
+        md = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("1 lesser finding stays open.", md)
+        self.assertIn("Outside the diff, unrated: Far away (`y.ts`, major)", md)
+
+    def test_a_follow_up_run_replaces_an_old_unrated_line(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n<!-- bere:risk -->\n**Merge risk:** 🟢 Low · covers `aaaaaaaaaa`\n\n"
+            "Outside the diff, unrated: Far away (`y.ts`, major).\n<!-- bere:risk-end -->\n\nText.\n"
+        )
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        state = json.loads((ws / "state.json").read_text())
+        (ws / "state.json").write_text(json.dumps(dict(state, walk_id=9)))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertNotIn("Far away", body)
+        self.assertEqual(body.count("<!-- bere:risk -->"), 1)
+
+    def test_a_walkthrough_from_before_the_merge_risk_gets_one(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text("<!-- bere:walkthrough -->\n## Walkthrough\n\nText.\n")
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        state = json.loads((ws / "state.json").read_text())
+        (ws / "state.json").write_text(json.dumps(dict(state, walk_id=9)))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertTrue(body.startswith("<!-- bere:walkthrough -->\n\n<!-- bere:risk -->"), body[:120])
+        self.assertIn("**Merge risk:** 🟢 Low · covers `bbbbbbbbbb`", body)
         self.assertIn("Text.", body)
 
 

@@ -17,8 +17,9 @@ import tempfile
 import time
 from pathlib import Path
 
-# 0.x while what Bere posts and reads is still settling: each change to it bumps the minor. 0.1.0 is #103-#110.
-VERSION = "0.5.0"
+# 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
+# 0.1.0 is #103-#110.
+VERSION = "0.5.1"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -5212,7 +5213,15 @@ def s_18_17(ws):
     # What is open: this review's findings, and Bere's earlier threads that are not resolved, not answered for
     # good, and not judged fixed or justified in this run. The merge risk reads all of it; only what a thread can
     # settle blocks, so not findings outside the diff. The guides checker's levels aren't severities.
-    risky = {f["path"] for f in ws.files() if f.get("risk")}
+    # An earlier thread can sit on a file this run narrowed away, so risk comes from the whole PR. A file the filters
+    # skipped counts too: a risk path says what the file is, not whether Bere reviewed it.
+    # style-check keep: read once, then tested and scanned; a workspace from before files-all.json has only files.json
+    whole_pr = read_json(ws.f("files-all.json"), None)
+    risky = (
+        {f["path"] for f in ws.files() if f.get("risk")}
+        if whole_pr is None
+        else {f["path"] for f in whole_pr if risk_of(f, cfg)}
+    )
     open_items = [
         {
             "title": fs[i].get("title", ""),
@@ -5268,6 +5277,8 @@ def s_18_17(ws):
         if not x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
     ]
     errs = enf.get("error_failures") or []
+    # style-check keep: three uses in one sentence below; the unrated ones are named on their own line
+    lesser = len(open_items) - len(unrated)
     level = (
         "🔴 High"
         if any(x["severity"] == "critical" or x["security"] or x["risk"] for x in drivers)
@@ -5298,7 +5309,7 @@ def s_18_17(ws):
             )
             if drivers or errs
             else "Nothing at major or above is open, and no error check failed."
-            + (f" {len(open_items):d} lesser findings stay open." if open_items else ""),
+            + (f" {lesser:d} lesser finding{'s stay' if lesser != 1 else ' stays'} open." if lesser else ""),
             "\n\nOutside the diff, unrated: {}.".format(
                 "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
             )
@@ -5469,8 +5480,11 @@ def s_18_7_state(ws):
     nb = RE_STATE.sub(lambda m: new_state, body) if RE_STATE.search(body) else body.rstrip() + "\n\n" + new_state + "\n"
     # The merge risk is recomputed for this head: one left from an older commit would no longer be true.
     risk = read_text(ws.f("out", "merge-risk.md")).strip()
-    if risk:
+    # A walkthrough from before 0.4.0 has no risk markers: the risk goes in where 18.7 would have put it.
+    if risk and "<!-- bere:risk -->" in nb:
         nb = re.sub(r"<!-- bere:risk -->.*?<!-- bere:risk-end -->", lambda m: risk, nb, flags=re.S)
+    elif risk:
+        nb = nb.replace(MARK_WALK, f"{MARK_WALK}\n\n{risk}", 1)
     # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
     if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
         nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
