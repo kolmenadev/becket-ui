@@ -14,7 +14,8 @@ export const textareaRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
   },
   variants: {
     size: {
-      sm: { ...controlSizeVariants.sm, height: '21', minHeight: '21' },
+      // 24px, not the 21 step: WCAG 2.5.8, and a variant's minHeight outranks the base floor.
+      sm: { ...controlSizeVariants.sm, height: '21', minHeight: '24px' },
       md: { ...controlSizeVariants.md, height: '34', minHeight: '34' },
       lg: { ...controlSizeVariants.lg, height: '55', minHeight: '55' },
     },

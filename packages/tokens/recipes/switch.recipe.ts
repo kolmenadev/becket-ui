@@ -22,6 +22,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       alignItems: 'center',
       flexShrink: 0,
       height: 'var(--becket-switch-height)',
+      minHeight: '24px',
       cursor: 'pointer',
       border: 'none',
       padding: 0,

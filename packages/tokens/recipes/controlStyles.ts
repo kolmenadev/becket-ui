@@ -11,6 +11,8 @@ export const controlChrome = {
   borderColor: 'neutral.500',
   borderRadius: 'md',
   outline: 'none',
+  // WCAG 2.5.8: a literal, so density can't lower it.
+  minHeight: '24px',
   transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
   _placeholder: { color: 'muted' },
   // Forced colors repaint the border in one system color and drop the shadow, so only an outline

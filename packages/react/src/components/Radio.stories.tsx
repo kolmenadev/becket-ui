@@ -24,6 +24,12 @@ const meta: Meta<typeof RadioGroup> = {
     name: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. The label row is the target, and it is at least 24px high; `sm` with a one-line label measures 24px in Chrome and Firefox.',
+      },
+    },
     controls: { include: ['size', 'disabled', 'legend', 'name'] },
   },
 };

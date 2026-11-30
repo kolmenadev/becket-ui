@@ -28,6 +28,7 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontSize: 'sm',
       px: 3,
       py: 2,
+      minHeight: '24px',
       cursor: 'pointer',
       borderBottomWidth: '2px',
       borderBottomStyle: 'solid',

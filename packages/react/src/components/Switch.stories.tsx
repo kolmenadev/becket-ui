@@ -16,6 +16,12 @@ const meta: Meta<typeof Switch> = {
     label: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. The switch is at least 24px high at every size; `sm` measures 24px in Chrome and Firefox. With a `label`, the label row is the larger target.',
+      },
+    },
     controls: { include: ['size', 'checked', 'disabled', 'label'] },
   },
 };

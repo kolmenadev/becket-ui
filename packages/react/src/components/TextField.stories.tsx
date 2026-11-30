@@ -24,6 +24,12 @@ const meta: Meta<typeof TextField> = {
     errorText: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. The field is at least 24px high, even when density sets its vertical padding to 0; `sm` measures 24px in Chrome and Firefox.',
+      },
+    },
     controls: {
       include: [
         'size',

@@ -8,6 +8,12 @@ const meta: Meta<typeof Tabs> = {
   title: 'Disclosure/Tabs',
   component: Tabs,
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. Each tab is at least 24px high; a tab measures 39px in Chrome and Firefox.',
+      },
+    },
     controls: { disable: true },
   },
 };

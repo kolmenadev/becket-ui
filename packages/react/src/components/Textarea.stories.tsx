@@ -22,6 +22,12 @@ const meta: Meta<typeof Textarea> = {
     placeholder: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. The textarea is at least 24px high at every size; `sm` with the default rows measures 84px in Chrome and Firefox.',
+      },
+    },
     controls: { include: ['size', 'invalid', 'disabled', 'fullWidth', 'label', 'placeholder'] },
   },
 };
