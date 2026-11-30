@@ -1747,6 +1747,7 @@ def event_ws(
     unread=False,
     unread_reviews=False,
     files_all=None,
+    asked=(),
 ):
     ws = followup_ws(
         threads=threads,
@@ -1775,6 +1776,7 @@ def event_ws(
                 "viewer": "mkolmena",
                 "threads_complete": not unread,
                 "reviews_complete": not unread_reviews,
+                "second_opinion_asked": list(asked),
             }
         )
     )
@@ -2081,6 +2083,84 @@ class MergeRisk(unittest.TestCase):
         self.assertTrue(body.startswith("<!-- bere:walkthrough -->\n\n<!-- bere:risk -->"), body[:120])
         self.assertIn("**Merge risk:** 🟢 Low · covers `bbbbbbbbbb`", body)
         self.assertIn("Text.", body)
+
+
+class SecondOpinion(unittest.TestCase):
+    def test_bere_asks_coderabbit_when_it_wants_a_second_opinion(self):
+        for kw, reason in (
+            ({"findings": [{"id": "F1", "severity": "critical"}]}, "the merge risk is High"),
+            (
+                {"findings": [{"id": "F1", "severity": "major", "verified": "inconclusive"}]},
+                "a major finding could not be verified",
+            ),
+            (
+                {"threads": [open_thread("Major")], "verdicts": [{"thread_id": "T1", "verdict": "unclear"}]},
+                "a reply on a blocking thread could not be judged",
+            ),
+        ):
+            ws = event_ws(**kw)
+            ask = json.loads((ws / "out/second-opinion.json").read_text())
+            self.assertEqual((ask["method"], ask["path"]), ("POST", "repos/kolmenadev/becket-ui/issues/7/comments"))
+            self.assertTrue(ask["payload"]["body"].startswith("@coderabbitai review\n"), ask["payload"]["body"])
+            self.assertIn(reason, ask["payload"]["body"], kw)
+            self.assertIn("<!-- bere:second-opinion:" + "b" * 40 + " -->", ask["payload"]["body"])
+            self.assertIn("Asked CodeRabbit for a second opinion", (ws / "out/merge-risk.md").read_text())
+
+    def test_no_reason_no_ask(self):
+        for kw in (
+            {},
+            {"findings": [{"id": "F1", "severity": "major"}]},
+            {"findings": [{"id": "F1", "severity": "minor", "verified": "inconclusive"}]},
+            {"threads": [open_thread("Minor")], "verdicts": [{"thread_id": "T1", "verdict": "unclear"}]},
+        ):
+            ws = event_ws(**kw)
+            self.assertFalse((ws / "out/second-opinion.json").exists(), kw)
+            self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text(), kw)
+
+    def test_it_asks_once_per_commit_and_the_config_can_turn_it_off(self):
+        critical = [{"id": "F1", "severity": "critical"}]
+        ws = event_ws(findings=critical, asked=["b" * 40])
+        self.assertFalse((ws / "out/second-opinion.json").exists(), "already asked for this head")
+        self.assertIn("Asked CodeRabbit for a second opinion", (ws / "out/merge-risk.md").read_text())
+        ws = event_ws(findings=critical, asked=["a" * 40])
+        self.assertTrue((ws / "out/second-opinion.json").exists(), "a new head is asked again")
+        ws = event_ws(findings=critical, cfg={"second_opinion": []})
+        self.assertFalse((ws / "out/second-opinion.json").exists())
+        ws = event_ws(findings=critical, cfg={"second_opinion": ["unclear_blocking"]})
+        self.assertFalse((ws / "out/second-opinion.json").exists(), "High isn't a reason this config lists")
+
+    def test_no_pr_or_no_head_neither_asks_nor_says_it_did(self):
+        # A diff given with --pr but no --head has a number and no SHA to mark the ask with.
+        for missing in ({"number": None}, {"head_sha": ""}):
+            ws = event_ws(findings=[{"id": "F1", "severity": "critical"}])
+            pr = json.loads((ws / "pr.json").read_text())
+            (ws / "pr.json").write_text(json.dumps(dict(pr, **missing)))
+            (ws / "out/second-opinion.json").unlink()  # from the helper's own run, which had both
+            run("run", "18.17", "--ws", str(ws))
+            self.assertFalse((ws / "out/second-opinion.json").exists(), missing)
+            self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text(), missing)
+            self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["second_opinion"], [], missing)
+
+    def test_send_posts_only_a_well_formed_ask_for_this_head(self):
+        def ask(body):
+            return {"method": "POST", "path": "repos/kolmenadev/becket-ui/issues/7/comments", "payload": {"body": body}}
+
+        good = "@coderabbitai review\n\n🐝 why\n\n<!-- bere:second-opinion:" + "a" * 40 + " -->"
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), {"second-opinion": ask(good)})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/issues/7/comments", {"body": good}]])
+        for body in (good.replace("a" * 40, "b" * 40), "@coderabbitai approve\n" + good, "hello"):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), {"second-opinion": ask(body)}
+            )
+            self.assertIn("second-opinion:", r.stderr, body)
+            self.assertEqual(calls, [], body)
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {"second-opinion": ask(good)},
+            base_cfg={"second_opinion": []},
+        )
+        self.assertIn("second-opinion:", r.stderr, "the trusted config turned it off")
 
 
 class FollowUp(unittest.TestCase):

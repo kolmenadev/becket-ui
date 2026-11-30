@@ -19,7 +19,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -188,6 +188,8 @@ DEFAULTS = {
         "rules_inline_tokens": 1500,
     },
     "follow_up": {"enabled": True, "resolve": False, "batch": 8},
+    # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
+    "second_opinion": ["high", "inconclusive_major", "unclear_blocking"],
     "only_changed_lines": True,
     "status_context": "bere",
     "routing_overrides": {},
@@ -1385,10 +1387,12 @@ def cmd_intake(args):
         ]
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
+    pr["second_opinion_asked"] = []
     for c in issue_comments if isinstance(issue_comments, list) else []:
         if (c.get("user") or {}).get("login") not in bere_logins:
             continue
         body = c.get("body", "") or ""
+        pr["second_opinion_asked"] += re.findall(r"<!-- bere:second-opinion:([0-9a-f]{7,40}) -->", body)
         if MARK_WALK in body:
             walk_id, walk_body = c.get("id"), body
             m = RE_STATE.search(body)
@@ -5245,6 +5249,7 @@ def s_18_17(ws):
                 pr.get("repo"), pr.get("number"), t.get("comment_id")
             ),
             "blocks": True,
+            "thread_id": t.get("thread_id"),
         }
         for t in read_json(ws.f("context", "review-threads.json"), [])
         if not t["resolved"] and not t.get("answered") and t.get("thread_id") not in done
@@ -5286,14 +5291,65 @@ def s_18_17(ws):
         if drivers or errs
         else "🟢 Low"
     )
+    # A second opinion where Bere's own can't settle it: CodeRabbit reviews only when asked (MAV-287).
+    # style-check keep: tested, then written into the merge risk and the comment below
+    second = [
+        why
+        for key, why, holds in (
+            ("high", "the merge risk is High", level == "🔴 High"),
+            (
+                "inconclusive_major",
+                "a major finding could not be verified against the repository",
+                any(
+                    fs[i].get("verified") == "inconclusive"
+                    and SEVERITIES.index(fs[i].get("severity", "none")) <= SEVERITIES.index("major")
+                    for i in flt.get("inline", []) + flt.get("outside", [])
+                    if i in fs and fs[i].get("severity", "none") in SEVERITIES
+                ),
+            ),
+            (
+                "unclear_blocking",
+                "a reply on a blocking thread could not be judged",
+                {
+                    t.get("thread_id")
+                    for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
+                    if t.get("verdict") == "unclear"
+                }
+                & {x.get("thread_id") for x in blocking if x.get("thread_id")},
+            ),
+        )
+        # A local diff has no PR to comment on, and without a head SHA the ask can't be marked to send once.
+        if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or [])
+        and holds
+        and pr.get("number")
+        and re.fullmatch(r"[0-9a-f]{40}", pr.get("head_sha") or "")
+    ]
+    if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
+        emit(
+            ws,
+            "second-opinion",
+            method="POST",
+            path=repo_api_path(ws, "/issues/{}/comments".format(pr.get("number"))),
+            payload={
+                "body": "@coderabbitai review\n\n🐝 Bere would like a second opinion on this commit: {}.\n\n"
+                "<!-- bere:second-opinion:{} -->".format("; ".join(second), pr.get("head_sha"))
+            },
+            why="ask CodeRabbit for a second opinion",
+        )
     write_json(
         ws.f("out", "merge-risk.json"),
-        {"level": level, "covers": pr.get("head_sha", ""), "drivers": drivers, "failed_checks": errs},
+        {
+            "level": level,
+            "covers": pr.get("head_sha", ""),
+            "drivers": drivers,
+            "failed_checks": errs,
+            "second_opinion": second,
+        },
     )
     write_text(
         ws.f("out", "merge-risk.md"),
         # Everything between the markers, so a follow-up run replaces all of it for the new head.
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}\n<!-- bere:risk-end -->\n".format(
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -5315,6 +5371,7 @@ def s_18_17(ws):
             )
             if unrated
             else "",
+            "\n\n🐝 Asked CodeRabbit for a second opinion: {}.".format("; ".join(second)) if second else "",
         ),
     )
     rcw = bool(cfg.get("request_changes_workflow"))
@@ -6503,6 +6560,8 @@ def cmd_send(args):
             "repos/{}/statuses/{}".format(pr["repo"], pr.get("head_sha")),
             {"state", "context", "description"},
         )
+    if cfg.get("second_opinion", DEFAULTS["second_opinion"]):
+        shapes["second-opinion"] = ("POST", issue + "/comments", {"body"})
     if cfg.get("auto_apply_labels"):
         shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
     if cfg.get("auto_assign_reviewers"):
@@ -6515,6 +6574,7 @@ def cmd_send(args):
         "walkthrough",
         "review",
         *sorted(p.stem for p in out.glob("dismissal-*.json") if not p.stem.endswith(".response")),
+        "second-opinion",
         "apply-labels",
         "request-reviewers",
         "status-final",
@@ -6587,6 +6647,18 @@ def cmd_send(args):
                 for c in inline
             ):
                 why = "an inline comment has keys other than path, line, side, start_line, start_side and body"
+        # Only the one command, for this head: a comment that says anything else to CodeRabbit is refused.
+        if (
+            not why
+            and name == "second-opinion"
+            and not re.fullmatch(
+                r"@coderabbitai review\n\n[^\n<@`]*\n\n<!-- bere:second-opinion:{} -->".format(
+                    re.escape(str(pr.get("head_sha")))
+                ),
+                str(payload.get("body")),
+            )
+        ):
+            why = "the comment is not a review request for {}".format(str(pr.get("head_sha"))[:10])
         if not why and name == "status-final":
             if payload.get("context") != cfg.get("status_context"):
                 why = "the status context is {}, not {}".format(payload.get("context"), cfg.get("status_context"))

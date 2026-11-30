@@ -6,7 +6,7 @@
 | Runs as | A script. No model tokens. |
 | Stage | post |
 | Reads | `filtered.json`, `findings.json`, `enforcement.json`, `context/review-threads.json`, `followup/summary.json`, `context/bere-blocks.json`, `request_changes_workflow` and `request_changes_at`, the author and the signed-in user in `pr.json` |
-| Writes | `out/review-event.json`, `out/merge-risk.json`, `out/merge-risk.md`, `out/dismissal-<review id>.json` for each block Bere lifts |
+| Writes | `out/review-event.json`, `out/merge-risk.json`, `out/merge-risk.md`, `out/dismissal-<review id>.json` for each block Bere lifts, `out/second-opinion.json` when it asks CodeRabbit |
 
 ## 1. Mission
 
@@ -20,7 +20,8 @@ Say with the right weight what the review found: block the merge for what matter
 4. GitHub keeps each reviewer's last approve, request or dismissal, and a plain comment doesn't replace it. Intake records, for each Bere login (laptop and CI apart), a last review that requested changes (`context/bere-blocks.json`). When nothing blocks, prepare a dismissal for each. It runs in follow-up-only runs too, and intake starts one when a block stands with no new commit, because resolving a thread starts no run.
 5. When Bere's earlier threads couldn't all be read, or its reviews couldn't be read, nothing is dismissed, and step 18.21 keeps the status failed while a block may stand. An empty list from a failed read proves nothing.
 6. Rate the merge risk from what can block and the failed checks, and name outside-diff findings on their own line, unrated (`references/becket.md` §5): the level, what drives it, and the commit it covers, in `out/merge-risk.md` for the walkthrough.
-7. GitHub does not let an author request changes on their own pull request. When the signed-in user is the author, the event falls back to a plain comment, and blocking rests on the `bere` status of step 18.21, which fails while something blocks.
+7. Ask CodeRabbit for a second opinion when Bere can't settle something itself and `second_opinion` lists the reason: `high` (the merge risk is High), `inconclusive_major` (verification couldn't confirm a finding at major or above), `unclear_blocking` (a reply on a blocking thread couldn't be judged). It posts one comment, `@coderabbitai review` with the reasons and a `bere:second-opinion:<head>` marker, at most once per head commit (intake reads the markers from Bere's own comments), and names the reasons in the merge risk. CodeRabbit reviews only on request here (`.coderabbit.yaml`), so this is the only way it runs.
+8. GitHub does not let an author request changes on their own pull request. When the signed-in user is the author, the event falls back to a plain comment, and blocking rests on the `bere` status of step 18.21, which fails while something blocks.
 
 ## 3. How to run it
 
@@ -36,6 +37,7 @@ python3 scripts/bere.py run 18.17 --ws <workspace>
 
 - Approve.
 - Dismiss a review that isn't Bere's own changes-requested one.
+- Say anything to CodeRabbit beyond the one review request: `send` refuses any other comment body.
 
 ## 6. Model and effort
 
