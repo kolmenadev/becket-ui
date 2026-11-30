@@ -1,24 +1,20 @@
 # @becket-ui/tokens
 
-<h1 align="center">React components, compiled CSS</h1>
+<h1 align="center">Design tokens, compiled CSS</h1>
 
-Chakra-shaped (styled with props such as `gap="md"`, as Chakra UI components are) React components
-whose styles are **compiled CSS**, not a CSS-in-JS runtime. Install two packages, import one
-stylesheet, set `data-theme`, start building.
-
-Aimed at small and mid React apps that should not have to invent a Tailwind design system first.
+The tokens, recipes and prebuilt CSS behind Becket UI. Import one stylesheet, set `data-theme`,
+and style with CSS variables. Apps that want components add `@becket-ui/react`.
 
 **Source:** [github.com/kolmenadev/becket-ui](https://github.com/kolmenadev/becket-ui)
 
 ## Install
 
 ```bash
-pnpm add @becket-ui/react @becket-ui/tokens
+pnpm add @becket-ui/tokens
 ```
 
 ```ts
 import "@becket-ui/tokens/index.css";
-import { Button } from "@becket-ui/react";
 ```
 
 ```html

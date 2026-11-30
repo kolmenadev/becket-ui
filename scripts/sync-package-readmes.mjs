@@ -6,7 +6,18 @@ import { fileURLToPath } from 'node:url';
 // Relative links break on npm, so every one points at the repo on GitHub.
 // style-check keep: exported for sync-package-readmes.test.mjs.
 export function packageReadme({ readme, name }) {
-  return `# ${name}\n\n${readme
+  // The tokens page has no component to import, so its intro and install example differ.
+  return `# ${name}\n\n${(name === '@becket-ui/tokens'
+    ? readme
+        .replace('React components, compiled CSS', 'Design tokens, compiled CSS')
+        .replace(
+          /Chakra-shaped[\s\S]*?start building\.\n\nAimed at[^\n]*\n/,
+          'The tokens, recipes and prebuilt CSS behind Becket UI. Import one stylesheet, set `data-theme`,\nand style with CSS variables. Apps that want components add `@becket-ui/react`.\n',
+        )
+        .replace('pnpm add @becket-ui/react @becket-ui/tokens', 'pnpm add @becket-ui/tokens')
+        .replace('import { Button } from "@becket-ui/react";\n', '')
+    : readme
+  )
     .replace(/<p align="center">\s*<picture>[\s\S]*?<\/picture>\s*<\/p>\s*/, '')
     .replace(/(!?)\[([^\]]*)\]\(\.\/([^)]*)\)/g, (_, image, text, path) =>
       image

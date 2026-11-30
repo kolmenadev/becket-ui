@@ -1,6 +1,4 @@
 ---
-"@becket-ui/react": patch
-"@becket-ui/tokens": patch
 "@becket-ui/mcp": patch
 ---
 
