@@ -5318,10 +5318,10 @@ def s_18_17(ws):
                 & {x.get("thread_id") for x in blocking if x.get("thread_id")},
             ),
         )
-        if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or []) and holds
+        # A local diff has no PR to comment on, so there is no one to ask.
+        if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or []) and holds and pr.get("number")
     ]
-    # A local diff has no PR to comment on.
-    if second and pr.get("number") and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
+    if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
         emit(
             ws,
             "second-opinion",

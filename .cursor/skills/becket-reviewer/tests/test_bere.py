@@ -2129,6 +2129,16 @@ class SecondOpinion(unittest.TestCase):
         ws = event_ws(findings=critical, cfg={"second_opinion": ["unclear_blocking"]})
         self.assertFalse((ws / "out/second-opinion.json").exists(), "High isn't a reason this config lists")
 
+    def test_a_local_diff_neither_asks_nor_says_it_did(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "critical"}])
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, number=None)))
+        (ws / "out/second-opinion.json").unlink()  # from the helper's own run, which had a number
+        run("run", "18.17", "--ws", str(ws))
+        self.assertFalse((ws / "out/second-opinion.json").exists())
+        self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text())
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["second_opinion"], [])
+
     def test_send_posts_only_a_well_formed_ask_for_this_head(self):
         def ask(body):
             return {"method": "POST", "path": "repos/kolmenadev/becket-ui/issues/7/comments", "payload": {"body": body}}
