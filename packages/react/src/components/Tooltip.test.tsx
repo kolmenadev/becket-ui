@@ -252,7 +252,38 @@ describe('Tooltip', () => {
       `${screen.getByText('For 30 days').id} ${(await screen.findByRole('tooltip')).id}`,
     );
     await user.keyboard('{Escape}');
-    expect(checkbox.getAttribute('aria-describedby')).toBe(screen.getByText('For 30 days').id);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(checkbox.getAttribute('aria-describedby')).toBe(
+      `${screen.getByText('For 30 days').id} ${screen.getByText('Hint').id}`,
+    );
+  });
+
+  it('describes the trigger before the delay has passed', async () => {
+    render(
+      <Tooltip content="Short glossary hint.">
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Save' });
+    trigger.focus();
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Short glossary hint.',
+    );
+  });
+
+  it('does not describe a trigger that has nothing to show', () => {
+    render(
+      <Tooltip content="Hint" disabled>
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('aria-describedby')).toBe(
+      false,
+    );
   });
 
   it('leaves a trigger with a control inside as one tab stop', async () => {

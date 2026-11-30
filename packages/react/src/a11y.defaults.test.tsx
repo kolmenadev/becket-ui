@@ -100,12 +100,13 @@ describe('Default primitive axe gate', () => {
   });
 
   it('Tooltip wrapping Button', async () => {
-    const { container } = render(
+    render(
       <Tooltip content="Short glossary hint.">
         <Button>Hover me</Button>
       </Tooltip>,
     );
-    await assertNoAxeViolations(container);
+    // The always-rendered hidden tip is portaled out of the render container.
+    await assertNoAxeViolations(document.body);
   });
 
   it('Tooltip wrapping Icon', async () => {
