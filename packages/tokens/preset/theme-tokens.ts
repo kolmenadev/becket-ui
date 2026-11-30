@@ -102,10 +102,10 @@ export const semanticColors = {
       base: 'oklch(0.86 0.12 125)',
       _light: 'oklch(0.38 0.14 125)',
     },
-  },  /**
+  } /**
    * Link text. Brand yellow and sage read on dark, but fall to about 2:1 on the light
    * canvas, so light uses darker shades of the same hues (≥ 4.5:1 on background and surface).
-   */
+   */,
   link: {
     value: {
       base: '{colors.primary}',
@@ -124,6 +124,30 @@ export const semanticColors = {
       // A step lighter than secondary so it also clears 4.5:1 on the dark surface.
       base: 'oklch(0.72 0.12 125)',
       _light: 'oklch(0.52 0.09 125)',
+    },
+  },
+  /**
+   * Focus ring and checked-state marks (Switch track, Tabs underline, Steps ring, Spinner arc,
+   * Checkbox and Radio fills). Non-text, so 3:1 on `background` and `surface` (WCAG 1.4.11);
+   * brand yellow only gets there on dark.
+   */
+  focusRing: {
+    value: {
+      base: '{colors.primary}',
+      _light: 'oklch(0.54 0.12 70)',
+    },
+  },
+  indicator: {
+    value: {
+      base: '{colors.primary}',
+      _light: 'oklch(0.54 0.12 70)',
+    },
+  },
+  /** Check mark, radio dot and switch thumb on `indicator`: 7.65:1 on dark, 5.05:1 on light. */
+  textOnIndicator: {
+    value: {
+      base: '{colors.neutral.900}',
+      _light: '{colors.white}',
     },
   },
 };
@@ -238,8 +262,7 @@ export const shadows = {
     value: '0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)',
   },
   outline: {
-    value:
-      '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.primary}',
+    value: '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}',
   },
 };
 

@@ -93,7 +93,7 @@ test('generated index.css semantic text/background follow data-theme', () => {
   assert.match(css, /--beckui-tag-px-md:\s*var\(--beckui--spacing-3\)/);
   assert.match(
     css,
-    /--beckui--shadows-outline:\s*0 0 0 2px var\(--beckui--colors-background\), 0 0 0 4px var\(--beckui--colors-primary\)/,
+    /--beckui--shadows-outline:\s*0 0 0 2px var\(--beckui--colors-background\), 0 0 0 4px var\(--beckui--colors-focus-ring\)/,
   );
 });
 

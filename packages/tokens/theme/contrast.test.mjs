@@ -87,12 +87,7 @@ test('known-gap pairs are the known default gaps, and only those', () => {
     report.knownGaps
       .map((result) => `${result.theme}:${result.foreground}/${result.background}:${result.issue}`)
       .toSorted(),
-    [
-      'dark:neutral.900/tertiary:MAV-166',
-      'light:neutral.900/tertiary:MAV-166',
-      'light:primary/background:MAV-132',
-      'light:primary/surface:MAV-132',
-    ],
+    ['dark:neutral.900/tertiary:MAV-166', 'light:neutral.900/tertiary:MAV-166'],
   );
   assert.deepEqual(report.advisories, report.knownGaps);
   assert.equal(report.passes, true);
@@ -113,8 +108,38 @@ test('a known gap fails like a required pair once the version reaches its until'
     const expired = checkBecketThemeContrast({}, { version });
     assert.equal(expired.passes, false, version);
     assert.deepEqual(expired.knownGaps, [], version);
-    assert.equal(expired.failures.length, 4, version);
+    assert.equal(expired.failures.length, 2, version);
   }
+});
+
+test('focus ring and indicator pairs are required and pass 3:1 in dark and in light', () => {
+  const results = report.results.filter((result) =>
+    [
+      'focusRing/background',
+      'focusRing/surface',
+      'indicator/background',
+      'indicator/surface',
+      'textOnIndicator/indicator',
+    ].includes(`${result.foreground}/${result.background}`),
+  );
+  assert.equal(results.length, 10);
+  for (const result of results) {
+    assert.equal(result.level, 'required');
+    assert.ok(result.minimum === 3 && result.passes, `${result.foreground} ${result.theme}`);
+  }
+  assert.deepEqual(
+    report.knownGaps.filter((result) => result.foreground === 'primary'),
+    [],
+  );
+});
+
+test('a focus ring too light for the light canvas fails the check', () => {
+  const lowered = checkBecketThemeContrast({ colors: { focusRing: 'oklch(0.75 0.15 78)' } });
+  assert.equal(lowered.passes, false);
+  assert.deepEqual(
+    lowered.failures.map((result) => `${result.theme}:${result.foreground}/${result.background}`),
+    ['light:focusRing/background', 'light:focusRing/surface'],
+  );
 });
 
 test('every pair names tokens the resolver knows', () => {

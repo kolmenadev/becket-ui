@@ -48,7 +48,17 @@ Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` o
 
 Public names: `primary` / `secondary` / `tertiary` / `primaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
-Setting `primary` retints hover, focus outline, and gradients. You do not also set `--beckui--colors-brand-becket-yellow`.
+Setting `primary` retints hover and gradients, and the focus ring and checked marks on dark. You do not also set `--beckui--colors-brand-becket-yellow`.
+
+Three semantic colors carry the non-text contrast (WCAG 1.4.11), each with a dark and a light value. They aren't `defineBecketTheme` keys; set `--beckui--colors-focus-ring`, `--beckui--colors-indicator` and `--beckui--colors-text-on-indicator` in your own CSS after `index.css`. `checkBecketThemeContrast` reads them as `focusRing`, `indicator` and `textOnIndicator`.
+
+| Token | Dark | Light | Used by |
+| --- | --- | --- | --- |
+| `focusRing` | `primary` | `oklch(0.54 0.12 70)` | The 4px focus ring, and the focused text input border |
+| `indicator` | `primary` | `oklch(0.54 0.12 70)` | Checkbox and Radio checked fills, Switch track, Tabs underline, Steps current ring, Spinner arc |
+| `textOnIndicator` | `neutral.900` | `white` | Check mark, radio dot and switch thumb on an `indicator` fill |
+
+`focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light. Fills that carry `neutral.900` text (filled Button, Pagination current page) keep `primary`.
 
 Do **not** shrink Stack gaps to make only buttons denser. Override `--beckui-button-px-md` (and friends), not `--beckui--spacing-md`. To make everything denser, change `--beckui--spacing-unit`.
 
@@ -69,7 +79,7 @@ Becket UI is designed toward WCAG 2.2 AA and the ARIA Authoring Practices. Confo
 
 - One to three brand colors, most important first: hex, `rgb()`, `hsl()` or `oklch()`. Only lightness moves; the hue never does. A color that already passes is used exactly.
 - `pinned: { background: { dark: '…', light: '…' } }` keeps colors you must match. They're checked and never shaded (defineBecketTheme writes them in OKLCH, the same color within rounding), and anything on them is shaded to fit.
-- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. Known-gap rows (the focus ring on a light canvas, labels over the tertiary end of a gradient) are reported in `knownGaps` but not enforced, because Becket's default theme misses them too. Each names the issue that fixes it and the release it's due in (`until`). `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
+- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. Known-gap rows (labels over the tertiary end of a gradient) are reported in `knownGaps` but not enforced, because Becket's default theme misses them too. Each names the issue that fixes it and the release it's due in (`until`). `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
 
 With an agent, the Becket MCP does this for you: `suggest_theme` reads a logo or brand manual PDF and asks you one decision at a time; `set_theme` returns the CSS. See the [MCP README](../packages/mcp/README.md#brand-themes).
 

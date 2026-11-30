@@ -243,6 +243,10 @@ const colorUsage = {
   'colors.link': 'Link text.',
   'colors.linkHover': 'Link text on hover.',
   'colors.linkVisited': 'Visited link text.',
+  'colors.focusRing': 'Focus ring around a focused control.',
+  'colors.indicator':
+    'Checked or selected mark: Checkbox, Radio, Switch track, Tabs underline, Spinner arc.',
+  'colors.textOnIndicator': 'Check mark, radio dot and switch thumb on an indicator fill.',
 };
 for (const entry of entries.values()) {
   if (!entry.artifact) continue;

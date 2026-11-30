@@ -5,7 +5,7 @@ import { setTheme, type SetThemeInput } from '../src/theme/setTheme';
 describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
-    expect(text).toContain('All 54 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 64 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(/```css\n:root \{\n[\s\S]*--beckui--colors-primary: oklch\(/);
     expect(text).toContain("html[data-theme='light']");
     expect(text).toContain("import { defineBecketTheme } from '@becket-ui/tokens/theme';");
@@ -16,10 +16,9 @@ describe('set_theme', () => {
   it("reports the default theme's known gaps with the issue that fixes them", () => {
     const text = setTheme({ colors: { secondary: '#8fb339' } });
     expect(text).toMatch(
-      /\| light \| focus ring and checked controls on background \| 2\.01:1 \| 3:1 \| known gap \|/,
+      /\| light \| label over the tertiary end of a gradient fill \| 4\.13:1 \| 4\.5:1 \| known gap \|/,
     );
     expect(text).toContain("Known gaps aren't enforced yet");
-    expect(text).toContain('(MAV-132, due in 0.10.0)');
     expect(text).toContain('(MAV-166, due in 0.10.0)');
     expect(text).not.toMatch(/advisory/i);
   });
@@ -28,7 +27,7 @@ describe('set_theme', () => {
     const text = setTheme({ colors: { primary: '#0a3d91' } });
     // Re-serialised: #0a3d91 in OKLCH.
     expect(text).toContain('--beckui--colors-primary: oklch(0.3856 0.1483 260.54);');
-    expect(text).toMatch(/\d+ of 54 required pairs below threshold/);
+    expect(text).toMatch(/\d+ of 64 required pairs below threshold/);
     expect(text).toMatch(
       /\| dark \| label on a filled primary control \| 1\.\d+:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );

@@ -2,8 +2,9 @@ import { defineSlotRecipe } from '@pandacss/dev';
 
 import { checkedHighContrast } from './controlStyles';
 
+// A mask only reads the shape's alpha, so the stroke color is arbitrary; `textOnIndicator` paints it.
 const checkMark =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.2 6.6 11.2 12.5 4.8' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.2 6.6 11.2 12.5 4.8' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
 
 export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'checkbox',
@@ -31,23 +32,37 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderWidth: 0,
       _checked: {
         '& + *': {
-          backgroundColor: 'primary',
-          borderColor: 'primary',
-          backgroundImage: checkMark,
-          // Forced colors drop the image and repaint `primary` as one system color, so the checked
-          // box would match the empty one. Highlight stays, and the check is a shape, not a color.
+          backgroundColor: 'indicator',
+          borderColor: 'indicator',
+          '&::after': {
+            content: '""',
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'textOnIndicator',
+            maskImage: checkMark,
+            maskRepeat: 'no-repeat',
+            maskPosition: 'center',
+            maskSize: '80%',
+          },
+          // Forced colors repaint `indicator` as one system color, so the checked box would match
+          // the empty one. Highlight stays, and the check is a glyph, not a masked color.
           _highContrast: {
             ...checkedHighContrast,
             '&::after': {
               content: '"✓"',
+              width: 'auto',
+              height: 'auto',
+              backgroundColor: 'transparent',
+              maskImage: 'none',
               color: 'currentColor',
               fontSize: 'sm',
               lineHeight: '1',
             },
           },
           _light: {
-            backgroundColor: 'primary',
-            borderColor: 'primary',
+            backgroundColor: 'indicator',
+            borderColor: 'indicator',
             // Light's selector outranks a media query, so the same cue has to be restated here.
             _highContrast: checkedHighContrast,
           },

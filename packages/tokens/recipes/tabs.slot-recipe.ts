@@ -36,7 +36,7 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _hover: { color: 'text' },
       '&[aria-selected="true"]': {
         color: 'text',
-        borderBottomColor: 'primary',
+        borderBottomColor: 'indicator',
         // Unselected tabs stay 2px. The extra width carries the state; Highlight stays when forced
         // colors repaint both borders to one system color.
         _highContrast: {

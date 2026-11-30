@@ -16,10 +16,10 @@ export const controlChrome = {
   // Forced colors repaint the border in one system color and drop the shadow, so only an outline
   // tells the focused field apart.
   _focusVisible: {
-    borderColor: 'primary',
+    borderColor: 'focusRing',
     outline: '2px solid transparent',
     outlineOffset: '2px',
-    boxShadow: '0 0 0 2px color-mix(in srgb, {colors.primary} 45%, transparent)',
+    boxShadow: 'outline',
   },
   _disabled: {
     opacity: 0.6,
@@ -28,10 +28,10 @@ export const controlChrome = {
   _light: {
     borderColor: 'neutral.400',
     _focusVisible: {
-      borderColor: 'primary',
+      borderColor: 'focusRing',
       outline: '2px solid transparent',
       outlineOffset: '2px',
-      boxShadow: '0 0 0 2px color-mix(in srgb, {colors.primary} 35%, transparent)',
+      boxShadow: 'outline',
     },
   },
 };
