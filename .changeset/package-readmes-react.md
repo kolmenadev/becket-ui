@@ -2,7 +2,4 @@
 "@becket-ui/react": patch
 ---
 
-Components: none. The react and tokens npm pages now show the README, with links that work off
-GitHub, and the three packages ship it. The README gains a Getting started section (React, Node,
-Safari and Next.js App Router), the MCP README drops its maintainer notes, and `@becket-ui/mcp`
-ships the LICENSE file.
+Components: none. The npm page now shows a README, generated from the repo's root README with links that work off GitHub. The package description is "React components with compiled CSS", and its keywords now list `design-tokens` and `css-variables` instead of `panda-css`.

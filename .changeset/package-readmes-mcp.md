@@ -2,7 +2,4 @@
 "@becket-ui/mcp": patch
 ---
 
-Components: none. The react and tokens npm pages now show the README, with links that work off
-GitHub, and the three packages ship it. The README gains a Getting started section (React, Node,
-Safari and Next.js App Router), the MCP README drops its maintainer notes, and `@becket-ui/mcp`
-ships the LICENSE file.
+Components: none. The README uses `@latest` in its examples and no longer carries the maintainer section. The tarball now ships the LICENSE and README files.
