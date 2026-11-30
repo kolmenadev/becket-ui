@@ -5259,7 +5259,8 @@ def s_18_17(ws):
     )
     write_text(
         ws.f("out", "merge-risk.md"),
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}\n<!-- bere:risk-end -->\n".format(
+        # Everything between the markers, so a follow-up run replaces all of it for the new head.
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -5276,13 +5277,11 @@ def s_18_17(ws):
             if drivers or errs
             else "Nothing at major or above is open, and no error check failed."
             + (f" {len(open_items):d} lesser findings stay open." if open_items else ""),
-        )
-        + (
             "\n\nOutside the diff, unrated: {}.".format(
                 "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
             )
             if unrated
-            else ""
+            else "",
         ),
     )
     rcw = bool(cfg.get("request_changes_workflow"))

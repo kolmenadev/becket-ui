@@ -1912,6 +1912,12 @@ class MergeRisk(unittest.TestCase):
             self.assertEqual(
                 json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES", finding
             )
+        # A risk file raises a major finding to High, not a minor one: that stays Low and doesn't block.
+        ws = event_ws(
+            findings=[{"id": "F1", "severity": "minor", "risk_file": True}], cfg={"request_changes_at": "critical"}
+        )
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🟢 Low")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
 
     def test_findings_outside_the_diff_are_named_but_neither_rate_nor_block(self):
         ws = followup_ws(cfg={"request_changes_workflow": True, "request_changes_at": "critical"})
@@ -1922,7 +1928,9 @@ class MergeRisk(unittest.TestCase):
         run("run", "18.17", "--ws", str(ws))
         self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🟢 Low")
         self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
-        self.assertIn("Outside the diff, unrated: Loose check (`x.ts`, major)", (ws / "out/merge-risk.md").read_text())
+        md = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("Outside the diff, unrated: Loose check (`x.ts`, major)", md)
+        self.assertLess(md.index("Outside the diff"), md.index("<!-- bere:risk-end -->"), "a follow-up run replaces it")
 
     def test_it_says_why_and_what_would_lower_it(self):
         ws = event_ws(
