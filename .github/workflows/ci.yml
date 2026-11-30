@@ -27,6 +27,7 @@ jobs:
         continue-on-error: true
         run: pnpm lint:style --base origin/${{ github.base_ref }}
       - run: node scripts/assert-no-wcag-claims.mjs
+      - run: node scripts/sync-package-readmes.mjs --check
       - run: pnpm publish:check
       - run: pnpm build
       - run: pnpm api:check
@@ -43,6 +44,7 @@ jobs:
       - run: pipx run ruff==0.17.6 check
       - run: pnpm test:api-report
       - run: pnpm test:wcag-claims
+      - run: pnpm test:package-readmes
       - run: pnpm pack:check
       - run: pnpm example:build
       - run: node scripts/assert-next-example.mjs

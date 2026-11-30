@@ -9,8 +9,8 @@ It runs over stdio. All its data is generated at build time from this repo's own
 `@becket-ui/tokens/index.css` and `packages/react/guides/building-with-becket.md`. It can't drift
 from the library it ships with.
 
-It ships with the same version number as `@becket-ui/react`: `@becket-ui/mcp@0.4.0` describes
-`@becket-ui/react@0.4.0`. Needs Node 22 or later.
+It ships with the same version number as `@becket-ui/react`: `@becket-ui/mcp@latest` describes
+`@becket-ui/react@latest`. Needs Node 22 or later.
 
 ## Tools
 
@@ -61,7 +61,7 @@ claude mcp add becket-ui -- npx -y @becket-ui/mcp
 }
 ```
 
-To match an app that pins an older Becket, pin the server too: `@becket-ui/mcp@0.4.0`.
+To match an app that pins an older Becket, pin the server to the same version: `@becket-ui/mcp@<version>`.
 
 Then ask your agent something like "build a settings page with Becket UI". It should call
 `get_guidelines` and `list_components` first, and `review_usage` before it finishes. Add a line to
@@ -86,27 +86,5 @@ writes the CSS file. Already know your colors? Ask for `set_theme` with them dir
 - WebP and GIF aren't read yet; export the logo as SVG or PNG. For an image pasted in chat, the agent
   passes the colors it sees.
 
-## Develop
-
-From the repo root:
-
-```bash
-pnpm install
-pnpm -F "@becket-ui/mcp..." build   # tokens, react, then the server (tsup + scripts/build-data.mjs)
-pnpm -F @becket-ui/mcp test         # tool handlers + an end-to-end stdio test
-```
-
-The build writes `packages/mcp/dist/server.js` and its data in `dist/data`. Rebuild after changing
-components, tokens or the guide. To try unreleased changes in an agent, point it at your clone
-instead of npm:
-
-```bash
-claude mcp add becket-ui -- node /absolute/path/to/becket-ui/packages/mcp/dist/server.js
-```
-
-Releases go out with `@becket-ui/react` and `@becket-ui/tokens` (one Changesets `fixed` group); see
-CONTRIBUTING.md "Versions".
-
-`review_usage` is heuristic (line patterns, not a parser). A line containing `TODO (MAV-…)` counts
-as an acknowledged gap. Examples come from Storybook stories until per-component AI examples land
-(MAV-39).
+`review_usage` is heuristic (line patterns, not a parser). A line with a `TODO` that names a ticket
+in parentheses counts as an acknowledged gap.

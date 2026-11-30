@@ -209,17 +209,18 @@ try {
       'theme/contrast.mjs',
       'theme/derive.mjs',
       'theme.example.css',
+      'README.md',
     ],
     '@becket-ui/tokens',
   );
   assertNone(tokens, ['theme/index.test.mjs', 'theme/contrast.test.mjs', 'theme/derive.test.mjs'], '@becket-ui/tokens');
 
   const react = packedFiles('@becket-ui/react');
-  assertIncludes(react, ['dist/index.js', 'dist/index.d.ts', 'guides/building-with-becket.md'], '@becket-ui/react');
+  assertIncludes(react, ['dist/index.js', 'dist/index.d.ts', 'guides/building-with-becket.md', 'README.md'], '@becket-ui/react');
   assertNone(react, ['.test.', '.stories.', '.examples.', 'compositions', 'src/components'], '@becket-ui/react');
 
   const mcp = packedFiles('@becket-ui/mcp');
-  assertIncludes(mcp, ['dist/server.js', 'dist/data/catalog.json', 'dist/data/theme.json', 'dist/data/guidelines.md'], '@becket-ui/mcp');
+  assertIncludes(mcp, ['dist/server.js', 'dist/data/catalog.json', 'dist/data/theme.json', 'dist/data/guidelines.md', 'README.md'], '@becket-ui/mcp');
   assertNone(mcp, ['src/', 'test/', 'scripts/'], '@becket-ui/mcp');
 
   const { exportCount, toolCount } = assertConsumer();
