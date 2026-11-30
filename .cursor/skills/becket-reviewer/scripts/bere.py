@@ -5318,8 +5318,11 @@ def s_18_17(ws):
                 & {x.get("thread_id") for x in blocking if x.get("thread_id")},
             ),
         )
-        # A local diff has no PR to comment on, so there is no one to ask.
-        if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or []) and holds and pr.get("number")
+        # A local diff has no PR to comment on, and without a head SHA the ask can't be marked to send once.
+        if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or [])
+        and holds
+        and pr.get("number")
+        and re.fullmatch(r"[0-9a-f]{40}", pr.get("head_sha") or "")
     ]
     if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
         emit(
