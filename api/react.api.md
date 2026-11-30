@@ -469,8 +469,6 @@ export type FileRejection = {
     errors: FileUploadErrorCode[];
 };
 
-// Warning: (ae-forgotten-export) The symbol "TextFieldProps" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const FileUpload: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, "ref">, "accept" | "children" | "defaultValue" | "multiple" | "onChange" | "size" | "type" | "value"> & Pick<TextFieldProps, "errorText" | "helperText" | "invalid" | "label"> & {
 fullWidth?: boolean;
@@ -1101,7 +1099,7 @@ fullWidth?: boolean;
 } & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
-type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
+export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
     label?: ReactNode;
     helperText?: ReactNode;
     errorText?: ReactNode;

@@ -2421,7 +2421,7 @@
       color: var(--beckui--colors-text);
     }
     [data-theme='light'] .beckui--fileUpload__dropzone[data-dragging] {
-      border-color: var(--beckui--colors-primary);
+      border-color: var(--beckui--colors-link);
       background-color: var(--beckui--colors-neutral-100);
     }
     .beckui--fileUpload__dropzone[data-invalid], [data-theme='light'] .beckui--fileUpload__dropzone[data-invalid] {

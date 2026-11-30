@@ -113,6 +113,21 @@ describe('FileUpload', () => {
     expect(screen.getByRole('alert').textContent).toContain("photo.png wasn't added");
   });
 
+  it('puts the same rejection in the alert again, so it is announced again', () => {
+    render(<FileUpload label="Document" accept=".pdf" />);
+    // Dropped, not picked: jsdom can't reset the input's files, and picking the same file into an
+    // input that still holds it fires no change event.
+    const zone = picker().closest('div');
+    if (!zone) throw new Error('no drop zone');
+    fireEvent.drop(zone, { dataTransfer: { files: [image] } });
+    // style-check keep: inlining would change behavior: it has to be read before the second drop.
+    const first = screen.getByRole('alert').querySelector('ul');
+    fireEvent.drop(zone, { dataTransfer: { files: [image] } });
+    const second = screen.getByRole('alert').querySelector('ul');
+    expect(second?.textContent).toContain("photo.png isn't an accepted file type.");
+    expect(second).not.toBe(first);
+  });
+
   it('removes a file from the keyboard and returns focus to the picker', async () => {
     render(<FileUpload label="Document" multiple defaultFiles={[pdf, image]} />);
     screen.getByRole('button', { name: 'Remove report.pdf' }).focus();

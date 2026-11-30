@@ -21,6 +21,7 @@ export {
 } from './components/Field';
 export type { FieldSize, FieldContextValue } from './components/Field';
 export { TextField } from './components/TextField';
+export type { TextFieldProps } from './components/TextField';
 export { Checkbox } from './components/Checkbox';
 export { Radio, RadioGroup } from './components/Radio';
 export type { RadioProps, RadioGroupProps } from './components/Radio';
