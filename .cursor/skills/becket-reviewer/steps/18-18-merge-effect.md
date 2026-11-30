@@ -5,7 +5,7 @@
 | Step | 18.18 of the review pipeline, in pass 18: post to the pull request |
 | Runs as | A script. No model tokens. |
 | Stage | post |
-| Reads | branch protection of the base branch, through the GitHub CLI |
+| Reads | the rulesets and branch protection of the base branch, through the GitHub CLI |
 | Writes | `out/merge-effect.json` |
 
 ## 1. Mission
@@ -14,9 +14,9 @@ Tell the user what the review's verdict will do in practice. A request for chang
 
 ## 2. What the script does
 
-1. Read the protection rules of the base branch. This is a read-only call.
-2. Report whether required reviews are on, and whether the `bere` status is a required check.
-3. Without access to branch protection, which needs admin rights, report `unknown` and say why.
+1. Read the rulesets that apply to the base branch, which need no admin rights, and its classic branch protection, which does. Both calls are read-only.
+2. Report whether a changes-requested review blocks merging (it does wherever a pull-request rule or required reviews apply, with 0 required approvals too), whether the `bere` status is a required check, and whether review threads must be resolved.
+3. With classic protection unreadable, a requirement the rulesets don't confirm is `unknown`, not `false`. With neither readable, all three are `unknown`, with the reason.
 
 ## 3. How to run it
 

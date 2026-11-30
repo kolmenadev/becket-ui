@@ -17,8 +17,9 @@ import tempfile
 import time
 from pathlib import Path
 
-# 0.x while what Bere posts and reads is still settling: each change to it bumps the minor. 0.1.0 is #103-#110.
-VERSION = "0.2.0"
+# 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
+# 0.1.0 is #103-#110.
+VERSION = "0.6.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -68,6 +69,8 @@ DEFAULTS = {
     "post_as": [],
     "ci_post_as": ["github-actions[bot]"],
     "request_changes_workflow": False,
+    # With the workflow on, a finding at this severity or above blocks the merge until it is fixed or justified.
+    "request_changes_at": "major",
     # A failed error-mode check (a missing changeset, a PR over the size limit) sets the commit status to
     # failure even when the review itself is a plain comment, which is the case on the author's own PR.
     "fail_status_on_error_checks": True,
@@ -121,6 +124,7 @@ DEFAULTS = {
         "pr_size": {"mode": "error", "max_files": 100},
         "tree_hygiene": {"mode": "error", "forbidden_terms": []},
         "a11y_tests": {"mode": "warning"},
+        "bere_version": {"mode": "error"},
     },
     # The becket-guides checker (step 20.1): its findings cost no model tokens. Levels listed in `inline`
     # become inline comments; every level is counted in the walkthrough. CI annotates all of them anyway.
@@ -184,6 +188,8 @@ DEFAULTS = {
         "rules_inline_tokens": 1500,
     },
     "follow_up": {"enabled": True, "resolve": False, "batch": 8},
+    # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
+    "second_opinion": ["high", "inconclusive_major", "unclear_blocking"],
     "only_changed_lines": True,
     "status_context": "bere",
     "routing_overrides": {},
@@ -472,7 +478,7 @@ FOLLOWUP_STAGES = [
     # The shipping checks still run, so the new head's status reflects them and not only the follow-up.
     {
         "name": "post",
-        "scripts": ["18.22:abort", "19.3", "20.3", "17.5", "17.6", "18.11", "18.7:state", "18.21", "18.23"],
+        "scripts": ["18.22:abort", "19.3", "20.3", "17.5", "17.6", "18.17", "18.11", "18.7:state", "18.21", "18.23"],
         "models": [],
     },
 ]
@@ -797,7 +803,7 @@ def fetch_threads(repo, number, *, logins):
         try:
             page = json.loads(out_)["data"]["repository"]["pullRequest"]["reviewThreads"]
         except Exception:
-            break
+            return None  # a partial list would pass for "no open thread"
         for t in page["nodes"]:
             c = ((t.get("comments") or {}).get("nodes") or [{}])[0]
             body = c.get("body") or ""
@@ -835,10 +841,13 @@ def fetch_threads(repo, number, *, logins):
                         break
                     replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
                 # The author's last word, so a reasoned "Invalid" is weighed, and a fix gets its reaction there.
+                # Bere's own replies come from a Bere login and carry its marker. The author often signs in as the
+                # login Bere posts as locally, so a reply from it without the marker is the author's.
                 others = [
                     x
                     for x in replies
-                    if (x.get("author") or {}).get("login", "")
+                    if "<!-- bere:" not in str(x.get("body"))
+                    or (x.get("author") or {}).get("login", "")
                     + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
                     not in logins
                 ]
@@ -856,13 +865,37 @@ def fetch_threads(repo, number, *, logins):
                         # Bere's "Addressed" reply answers the thread, though the token couldn't resolve it. Only a
                         # Bere login's reply counts, and a later reply from someone else doesn't undo it. A history
                         # that couldn't be read to the start counts as answered: no follow-up beats a second one.
+                        # Answered: Bere reacted to the author's last word (its own comment when the author only
+                        # pushed), or its last final reply came after that word. A newer reply from the author
+                        # reopens the thread. A history that couldn't be read to the start counts as answered: no
+                        # follow-up beats a second one.
                         "answered": bool(more.get("hasPreviousPage"))
-                        or any(
-                            "<!-- bere:followup -->" in str(x.get("body"))
-                            and (x.get("author") or {}).get("login", "")
-                            + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
-                            in logins
-                            for x in replies
+                        or max(
+                            (
+                                k
+                                for k, x in enumerate(replies)
+                                if "<!-- bere:followup -->" in str(x.get("body"))
+                                and (x.get("author") or {}).get("login", "")
+                                + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
+                                in logins
+                            ),
+                            default=-1,
+                        )
+                        > max((k for k, x in enumerate(replies) if x in others), default=-1)
+                        or (
+                            not t.get("isResolved")
+                            and any(
+                                (r.get("user") or {}).get("login") in logins
+                                for r in gh_api(
+                                    "GET",
+                                    "repos/{}/pulls/comments/{}/reactions".format(
+                                        repo, (others[-1] if others else c).get("databaseId")
+                                    ),
+                                    ok_fail=True,
+                                )
+                                or []
+                                if isinstance(r, dict)
+                            )
                         ),
                         # Bere's "still applies" names the reply it answered: that one isn't weighed again, a later
                         # reply or a fix is.
@@ -883,9 +916,9 @@ def fetch_threads(repo, number, *, logins):
                     }
                 )
         if not page["pageInfo"]["hasNextPage"]:
-            break
+            return out
         cur = page["pageInfo"]["endCursor"]
-    return out
+    return None  # more pages than were read: not the whole list
 
 
 class Workspace:
@@ -1330,14 +1363,36 @@ def cmd_intake(args):
     # from the hardened config.
     # style-check keep: read for the walkthrough, the review threads and the review comments
     bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
+    standing = []
     if pr.get("source") == "gh":
         review_threads = fetch_threads(pr["repo"], pr["number"], logins=bere_logins)
+        pr["threads_complete"] = review_threads is not None
+        review_threads = review_threads or []
+        # GitHub counts each reviewer's last approve, request or dismissal. A Bere login whose last one requested
+        # changes still blocks: a later run lifts it once nothing does, for each login (laptop and CI apart).
+        last = {}
+        reviews = gh_api(
+            "GET", "repos/{}/pulls/{}/reviews".format(pr["repo"], pr["number"]), ok_fail=True, paginate=True
+        )
+        # Unread reviews can't show that no block stands, so they don't pass for an empty list.
+        pr["reviews_complete"] = reviews is not None
+        for r in reviews or []:
+            if (r.get("user") or {}).get("login") in bere_logins and r.get("state") not in ("COMMENTED", "PENDING"):
+                last[r["user"]["login"]] = r
+        # Only the workflow lifts a block, so with it off a standing one is nothing to re-check.
+        standing = [
+            {"id": r.get("id"), "login": k}
+            for k, r in last.items()
+            if r.get("state") == "CHANGES_REQUESTED" and cfg.get("request_changes_workflow")
+        ]
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
+    pr["second_opinion_asked"] = []
     for c in issue_comments if isinstance(issue_comments, list) else []:
         if (c.get("user") or {}).get("login") not in bere_logins:
             continue
         body = c.get("body", "") or ""
+        pr["second_opinion_asked"] += re.findall(r"<!-- bere:second-opinion:([0-9a-f]{7,40}) -->", body)
         if MARK_WALK in body:
             walk_id, walk_body = c.get("id"), body
             m = RE_STATE.search(body)
@@ -1453,7 +1508,8 @@ def cmd_intake(args):
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
         (incremental and pr.get("skip_reason") == "no reviewable files after the filters" and waiting)
-        or ((pr.get("skip_reason") or "").startswith("no new commits") and replied)
+        # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
+        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
     ):
         # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
@@ -1479,6 +1535,7 @@ def cmd_intake(args):
         )
     write_json(ctx / "threads.json", own)
     write_json(ctx / "review-threads.json", review_threads)
+    write_json(ctx / "bere-blocks.json", standing)
     write_text(ctx / "walkthrough-body.md", walk_body)
     write_json(ctx / "checks.json", checks)
     write_json(ctx / "issues.json", issues)
@@ -4247,6 +4304,43 @@ def becket_checks(ws):
             verdict="pass",
             explanation="Every changed interactive component has an axe test (and keyboard tests where APG applies).",
         )
+
+    # Bere's version: its tests, evals and the learnings people add change nothing it posts or reads. The VERSION
+    # value has to go up: the same or a lower one, in either quote style, is no bump.
+    versions = {
+        sign: [
+            tuple(int(n) for n in m.group(1).split("."))
+            for f in files
+            if f["path"] == ".cursor/skills/becket-reviewer/scripts/bere.py"
+            for h in f["hunks"]
+            for line in [x[1:] for x in h["new"]] + h["old"]
+            if line[0] == sign
+            for m in [re.match(r"""VERSION = ["'](\d+\.\d+\.\d+)["']""", line[1])]
+            if m
+        ]
+        for sign in "+-"
+    }
+    if not any(
+        f["path"].startswith(".cursor/skills/becket-reviewer/")
+        and not re.search(r"/(tests|evals)/|/learnings\.md$", f["path"])
+        for f in files
+    ):
+        record_check("bere_version", name="Bere version", verdict="pass", explanation="Bere is unchanged.")
+    elif versions["+"] and (not versions["-"] or max(versions["+"]) > max(versions["-"])):
+        record_check(
+            "bere_version", name="Bere version", verdict="pass", explanation="Bere changes and its VERSION goes up."
+        )
+    else:
+        record_check(
+            "bere_version",
+            name="Bere version",
+            verdict="fail",
+            explanation="Bere's code or step pages change, but its VERSION doesn't go up.",
+            resolution=(
+                "Bump `VERSION` in `.cursor/skills/becket-reviewer/scripts/bere.py`: the minor for a change to what "
+                "Bere posts or reads, the patch for a fix that changes neither."
+            ),
+        )
     return out
 
 
@@ -4899,7 +4993,7 @@ def do_followup(ws, *, answered=()):
             # Another run answered this thread after this review's intake: a second reply would repeat it.
             print(f"NOTE    thread {a['thread_id']} was answered since intake, so it gets no second reply")
             continue
-        if not st.get("replied"):
+        if not st.get("replied") and a.get("body"):
             r = gh_api(
                 "POST",
                 "repos/{}/pulls/{}/comments/{}/replies".format(ws.pr["repo"], ws.pr["number"], a["comment_id"]),
@@ -4907,6 +5001,8 @@ def do_followup(ws, *, answered=()):
                 ok_fail=True,
             )
             st["replied"] = r is not None
+        elif not a.get("body"):
+            st["replied"] = True  # a reaction alone: there is no reply to send
         if a.get("reaction") and st.get("replied") and not st.get("reacted"):
             st["reacted"] = (
                 gh_api(
@@ -4954,7 +5050,6 @@ def s_19_3(ws):
         for x in (read_json(p) or {}).get("threads", []):
             if isinstance(x, dict):
                 verdicts[x.get("id")] = x
-    head = (ws.pr.get("head_sha") or "")[:10]
     acts, n = [], {"addressed": 0, "justified": 0, "not_addressed": 0, "unclear": 0}
     for c in res.get("candidates", []):
         v = verdicts.get(c["id"]) or {}
@@ -4962,19 +5057,15 @@ def s_19_3(ws):
         n[vd] += 1
         c["verdict"], c["evidence"] = vd, " ".join(str(v.get("evidence") or "").split())[:300]
         more = " ".join(str(v.get("follow_up") or "").split())[:240] if vd == "addressed" else ""
-        # The author already said what changed, so a fix gets a reaction and one line, not the fix retold. A
-        # thread left open gets a reply only when the author argued it: silence otherwise, as GitHub shows it open.
+        # The author already said what they changed, so agreeing is a reaction, not a reply that retells it. A reply
+        # only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. Silence on an
+        # open thread nobody answered, as GitHub shows it open.
         body, reaction = {
-            "addressed": (
-                "🐝 {}Fixed{}.{}".format(
-                    "" if more else "🫰 ", f" in `{head}`" if head else "", f" One more thing: {more}" if more else ""
-                ),
-                "+1" if more else "rocket",
-            ),
-            "justified": ("✅ 🐝 Fair point, dropping this.", "+1"),
+            "addressed": (f"🐝 One more thing: {more}", "+1") if more else (None, "rocket"),
+            "justified": (None, "+1"),
             "not_addressed": (f"🐝 This still applies: {c['evidence']}", None) if c.get("reply_id") else (None, None),
         }.get(vd, (None, None))
-        if body and c.get("comment_id"):
+        if (body or reaction) and c.get("comment_id"):
             acts.append(
                 {
                     "thread_id": c["thread_id"],
@@ -4982,15 +5073,12 @@ def s_19_3(ws):
                     "path": c["path"],
                     "title": c["title"],
                     "resolve": vd != "not_addressed" and bool(fu.get("resolve", False)),
-                    # "Still applies" isn't the last word: the open marker lets a later reply or fix be followed up.
-                    "body": body
-                    + (
-                        f"\n\n<!-- bere:followup-open:{c['reply_id']} -->"
-                        if vd == "not_addressed"
-                        else "\n\n<!-- bere:followup -->"
-                    ),
                 }
-                | ({"reaction": reaction, "reaction_to": c["reply_id"]} if reaction and c.get("reply_id") else {})
+                # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
+                # is weighed.
+                | ({"body": f"{body}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"} if body else {})
+                # With no reply from the author, the reaction goes on Bere's own comment.
+                | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
             )
     write_json(
         ws.f("followup", "summary.json"),
@@ -5010,8 +5098,12 @@ def s_19_3(ws):
         with open(ws.f("out", "POSTING-PLAN.md"), "a", encoding="utf-8") as fh:
             for a in acts:
                 fh.write(
-                    "- {} reply to the earlier comment on `{}` ({}){} — payload: `out/followup.json`\n".format(
+                    "- {} {} on the earlier comment on `{}` ({}){} — payload: `out/followup.json`\n".format(
                         "SENT" if live else "DRY RUN",
+                        " and ".join(
+                            ([f"react {a['reaction']}"] if a.get("reaction") else [])
+                            + (["reply"] if a.get("body") else [])
+                        ),
                         a["path"],
                         a["title"],
                         " and resolve its thread" if a["resolve"] else "",
@@ -5022,8 +5114,8 @@ def s_19_3(ws):
     if not res.get("open"):
         return "no earlier comment to follow up"
     return (
-        f"{n['addressed']:d} earlier comments addressed (reply{' and resolve' if fu.get('resolve', False) else ' only'}"
-        f"), {n['justified']:d} justified by the author, "
+        f"{n['addressed']:d} earlier comments addressed{' (and resolved)' if fu.get('resolve', False) else ''}, "
+        f"{n['justified']:d} justified by the author, "
         f"{n['not_addressed']:d} not addressed, {n['unclear']:d} unclear, {len(res.get('unchanged', []))} "
         f"on unchanged code{('; ' + mode_word(ws)) if acts else ''}"
     )
@@ -5113,50 +5205,274 @@ def s_18_16(ws):
 
 
 def s_18_17(ws):
-    flt, enf, pr = read_json(ws.f("filtered.json"), {}), read_json(ws.f("enforcement.json"), {}), ws.pr
-    event, why = "COMMENT", "default: a plain comment review"
-    if ws.cfg.get("request_changes_workflow"):
-        if flt.get("actionable", 0) > 0 or enf.get("blocking"):
-            event, why = (
-                "REQUEST_CHANGES",
-                "request_changes_workflow is on and there are open comments or a failed error-mode check",
+    flt, enf, pr, cfg = read_json(ws.f("filtered.json"), {}), read_json(ws.f("enforcement.json"), {}), ws.pr, ws.cfg
+    at = cfg.get("request_changes_at") if cfg.get("request_changes_at") in SEVERITIES else "major"
+    fs = {f["id"]: f for f in read_json(ws.f("findings.json"), [])}
+    # style-check keep: built once, not for every thread in the list below
+    done = {
+        t.get("thread_id")
+        for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
+        if t.get("verdict") in ("addressed", "justified")
+    }
+    # What is open: this review's findings, and Bere's earlier threads that are not resolved, not answered for
+    # good, and not judged fixed or justified in this run. The merge risk reads all of it; only what a thread can
+    # settle blocks, so not findings outside the diff. The guides checker's levels aren't severities.
+    # An earlier thread can sit on a file this run narrowed away, so risk comes from the whole PR. A file the filters
+    # skipped counts too: a risk path says what the file is, not whether Bere reviewed it.
+    # style-check keep: read once, then tested and scanned; a workspace from before files-all.json has only files.json
+    whole_pr = read_json(ws.f("files-all.json"), None)
+    risky = (
+        {f["path"] for f in ws.files() if f.get("risk")}
+        if whole_pr is None
+        else {f["path"] for f in whole_pr if risk_of(f, cfg)}
+    )
+    open_items = [
+        {
+            "title": fs[i].get("title", ""),
+            "path": fs[i].get("path", ""),
+            "severity": fs[i].get("severity", "none"),
+            "security": fs[i].get("type") == "security",
+            "risk": bool(fs[i].get("risk_file")),
+            "url": "",
+            "blocks": i in flt.get("inline", []),
+        }
+        for i in flt.get("inline", []) + flt.get("outside", [])
+        if i in fs and fs[i].get("source") != "guides" and fs[i].get("severity", "none") in SEVERITIES
+    ] + [
+        {
+            "title": thread_title(t["body"]),
+            "path": t.get("path", ""),
+            "severity": m.group(2).lower(),
+            "security": m.group(1).lower() == "security",
+            "risk": t.get("path") in risky,
+            "url": "https://github.com/{}/pull/{}#discussion_r{}".format(
+                pr.get("repo"), pr.get("number"), t.get("comment_id")
+            ),
+            "blocks": True,
+            "thread_id": t.get("thread_id"),
+        }
+        for t in read_json(ws.f("context", "review-threads.json"), [])
+        if not t["resolved"] and not t.get("answered") and t.get("thread_id") not in done
+        for m in [re.search(r"_([^_]+)_ \| _([A-Za-z]+)_", t.get("body") or "")]
+        if m and m.group(2).lower() in SEVERITIES
+    ]
+    # Whatever rates the merge risk High blocks at any threshold: a security finding, or a major one in a risk file.
+    blocking = [
+        x
+        for x in open_items
+        if x["blocks"]
+        and (
+            x["security"]
+            or (x["risk"] and x["severity"] == "major")
+            or SEVERITIES.index(x["severity"]) <= SEVERITIES.index(at)
+        )
+    ]
+    # Merge risk, from facts alone: High for a critical or security finding, or a major one in a risk file;
+    # Moderate for any other major one or a failed error check; Low otherwise. It rates only what can block, so a
+    # High always blocks: findings outside the diff have no thread to track a fix, so they're named, not rated.
+    drivers = [
+        x
+        for x in open_items
+        if x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
+    ]
+    # style-check keep: tested for emptiness, then listed; inlined, the scan would run twice
+    unrated = [
+        x
+        for x in open_items
+        if not x["blocks"] and (SEVERITIES.index(x["severity"]) <= SEVERITIES.index("major") or x["security"])
+    ]
+    errs = enf.get("error_failures") or []
+    # style-check keep: three uses in one sentence below; the unrated ones are named on their own line
+    lesser = len(open_items) - len(unrated)
+    level = (
+        "🔴 High"
+        if any(x["severity"] == "critical" or x["security"] or x["risk"] for x in drivers)
+        else "🟡 Moderate"
+        if drivers or errs
+        else "🟢 Low"
+    )
+    # A second opinion where Bere's own can't settle it: CodeRabbit reviews only when asked (MAV-287).
+    # style-check keep: tested, then written into the merge risk and the comment below
+    second = [
+        why
+        for key, why, holds in (
+            ("high", "the merge risk is High", level == "🔴 High"),
+            (
+                "inconclusive_major",
+                "a major finding could not be verified against the repository",
+                any(
+                    fs[i].get("verified") == "inconclusive"
+                    and SEVERITIES.index(fs[i].get("severity", "none")) <= SEVERITIES.index("major")
+                    for i in flt.get("inline", []) + flt.get("outside", [])
+                    if i in fs and fs[i].get("severity", "none") in SEVERITIES
+                ),
+            ),
+            (
+                "unclear_blocking",
+                "a reply on a blocking thread could not be judged",
+                {
+                    t.get("thread_id")
+                    for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
+                    if t.get("verdict") == "unclear"
+                }
+                & {x.get("thread_id") for x in blocking if x.get("thread_id")},
+            ),
+        )
+        # A local diff has no PR to comment on, and without a head SHA the ask can't be marked to send once.
+        if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or [])
+        and holds
+        and pr.get("number")
+        and re.fullmatch(r"[0-9a-f]{40}", pr.get("head_sha") or "")
+    ]
+    if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
+        emit(
+            ws,
+            "second-opinion",
+            method="POST",
+            path=repo_api_path(ws, "/issues/{}/comments".format(pr.get("number"))),
+            payload={
+                "body": "@coderabbitai review\n\n🐝 Bere would like a second opinion on this commit: {}.\n\n"
+                "<!-- bere:second-opinion:{} -->".format("; ".join(second), pr.get("head_sha"))
+            },
+            why="ask CodeRabbit for a second opinion",
+        )
+    write_json(
+        ws.f("out", "merge-risk.json"),
+        {
+            "level": level,
+            "covers": pr.get("head_sha", ""),
+            "drivers": drivers,
+            "failed_checks": errs,
+            "second_opinion": second,
+        },
+    )
+    write_text(
+        ws.f("out", "merge-risk.md"),
+        # Everything between the markers, so a follow-up run replaces all of it for the new head.
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}\n<!-- bere:risk-end -->\n".format(
+            level,
+            (pr.get("head_sha") or "head")[:10],
+            "Open: {}. Fixing or justifying these lowers it.".format(
+                "; ".join(
+                    [
+                        "{} (`{}`, {})".format(
+                            f"[{x['title']}]({x['url']})" if x["url"] else x["title"], x["path"], x["severity"]
+                        )
+                        for x in drivers
+                    ]
+                    + [f"the {e} check failed" for e in errs]
+                )
             )
-        else:
-            event, why = "APPROVE", "request_changes_workflow is on and nothing is open"
-        if pr.get("viewer") and pr.get("viewer") == pr.get("author"):
-            event, why = "COMMENT", "GitHub does not let an author approve or request changes on their own pull request"
-    write_json(ws.f("out", "review-event.json"), {"event": event, "why": why})
+            if drivers or errs
+            else "Nothing at major or above is open, and no error check failed."
+            + (f" {lesser:d} lesser finding{'s stay' if lesser != 1 else ' stays'} open." if lesser else ""),
+            "\n\nOutside the diff, unrated: {}.".format(
+                "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
+            )
+            if unrated
+            else "",
+            "\n\n🐝 Asked CodeRabbit for a second opinion: {}.".format("; ".join(second)) if second else "",
+        ),
+    )
+    rcw = bool(cfg.get("request_changes_workflow"))
+    # Threads that couldn't all be read can't show that a block is gone, and unread reviews can't show none stands.
+    unread = not pr.get("threads_complete", True) or not pr.get("reviews_complete", True)
+    standing = read_json(ws.f("context", "bere-blocks.json"), [])
+    event, why = "COMMENT", "default: a plain comment review"
+    if rcw and (blocking or enf.get("blocking")):
+        event, why = (
+            "REQUEST_CHANGES",
+            f"{len(blocking):d} findings at {at} or above are open, or an error check failed",
+        )
+    elif rcw:
+        why = f"nothing at {at} or above is open" + ("; Bere's earlier threads couldn't all be read" if unread else "")
+    if event == "REQUEST_CHANGES" and pr.get("viewer") and pr.get("viewer") == pr.get("author"):
+        event, why = "COMMENT", "GitHub does not let an author request changes on their own pull request"
+    write_json(
+        ws.f("out", "review-event.json"),
+        {
+            "event": event,
+            "why": why,
+            "at": at,
+            "blocking": blocking,
+            "unread": unread and (bool(standing) or not pr.get("reviews_complete", True)),
+        },
+    )
+    # A plain comment doesn't replace a "changes requested", so once nothing blocks Bere dismisses its own, one per
+    # login, rather than approving with comments still open.
+    if rcw and not blocking and not enf.get("blocking") and not unread:
+        for r in standing:
+            emit(
+                ws,
+                f"dismissal-{r['id']}",
+                method="PUT",
+                path=repo_api_path(ws, "/pulls/{}/reviews/{}/dismissals".format(pr.get("number"), r["id"])),
+                payload={
+                    "message": f"🐝 Nothing at {at} or above is left open, so this no longer blocks.",
+                    "event": "DISMISS",
+                },
+                why=f"lift the changes-requested review {r['login']} left",
+            )
+        if standing:
+            why += f"; {len(standing):d} earlier changes-requested reviews are dismissed"
     return f"{event} — {why}"
 
 
 def s_18_18(ws):
     pr, res = (
         ws.pr,
-        {"reviews_block_merge": "unknown", "status_is_required": "unknown", "note": "branch protection was not read"},
+        {
+            "reviews_block_merge": "unknown",
+            "status_is_required": "unknown",
+            "threads_must_be_resolved": "unknown",
+            "note": "branch protection and rulesets were not read",
+        },
     )
     if pr.get("source") == "gh" and shutil.which("gh") and pr.get("base"):
+        # Rulesets are readable without admin rights, unlike classic branch protection; a repo can use either.
+        rules = gh_api("GET", repo_api_path(ws, "/rules/branches/{}".format(pr["base"])), ok_fail=True)
         bp = gh_api("GET", repo_api_path(ws, "/branches/{}/protection".format(pr["base"])), ok_fail=True)
-        if bp is None:
-            res["note"] = (
-                "no access to branch protection for `{}` (needs admin rights), or the branch is not protected".format(
-                    pr["base"]
+        # Every ruleset that applies returns its own rules, so a type can come back more than once: each counts.
+        rule_list = [r for r in (rules if isinstance(rules, list) else []) if isinstance(r, dict)]
+        if isinstance(rules, list) or bp is not None:
+            # A pull-request rule makes a changes-requested review block until its author approves, whatever the
+            # number of approvals it requires.
+            found = {
+                "reviews_block_merge": any(r.get("type") == "pull_request" for r in rule_list)
+                or bool((bp or {}).get("required_pull_request_reviews")),
+                "status_is_required": ws.cfg["status_context"]
+                in [
+                    c.get("context")
+                    for r in rule_list
+                    if r.get("type") == "required_status_checks"
+                    for c in (r.get("parameters") or {}).get("required_status_checks", [])
+                ]
+                + (((bp or {}).get("required_status_checks") or {}).get("contexts") or []),
+                "threads_must_be_resolved": any(
+                    (r.get("parameters") or {}).get("required_review_thread_resolution")
+                    for r in rule_list
+                    if r.get("type") == "pull_request"
                 )
+                or bool(((bp or {}).get("required_conversation_resolution") or {}).get("enabled")),
+            }
+            # Classic protection needs admin rights to read: unread, it may still require what the rulesets don't.
+            res.update({k: v if v or bp is not None else "unknown" for k, v in found.items()})
+            res["note"] = "read from the rulesets{} of `{}`".format(
+                " and branch protection" if bp is not None else " (branch protection unreadable)", pr["base"]
             )
         else:
-            res["reviews_block_merge"] = bool(bp.get("required_pull_request_reviews"))
-            ctx = ((bp.get("required_status_checks") or {}).get("contexts")) or []
-            res["status_is_required"] = ws.cfg["status_context"] in ctx
-            res["note"] = "read from branch protection of `{}`".format(pr["base"])
+            res["note"] = "no ruleset or readable branch protection for `{}`".format(pr["base"])
     write_json(ws.f("out", "merge-effect.json"), res)
-    return "a changes-requested review blocks merging: {} · the `{}` status is a required check: {}".format(
-        res["reviews_block_merge"],
-        ws.cfg["status_context"],
-        res["status_is_required"],
+    return (
+        "a changes-requested review blocks merging: {} · the `{}` status is a required check: {} · threads must be "
+        "resolved: {}"
+    ).format(
+        res["reviews_block_merge"], ws.cfg["status_context"], res["status_is_required"], res["threads_must_be_resolved"]
     )
 
 
 def s_18_7(ws):
-    parts = [MARK_WALK]
+    parts = [MARK_WALK, *filter(None, [read_text(ws.f("out", "merge-risk.md")).strip()])]
     for n in ("walkthrough-sections.md", "walkthrough-checks.md", "walkthrough-actions.md"):
         t = read_text(ws.f("out", n)).strip()
         if t:
@@ -5172,6 +5488,15 @@ def s_18_7(ws):
         d = read_text(ws.f("out", "review-details.md")).strip()
         if d:
             parts.append(d)
+    ev = read_json(ws.f("out", "review-event.json"), {}) or {}
+    if ws.cfg.get("request_changes_workflow") and ev.get("blocking"):
+        parts.append(
+            "<!-- bere:block -->\n🐝 **Blocks the merge until fixed or justified** ({} or above): {}\n"
+            "<!-- bere:block-end -->".format(
+                ev.get("at"),
+                "; ".join("{} (`{}`)".format(b["title"], b["path"]) for b in ev["blocking"][:6]),
+            )
+        )
     parts.append(
         f"<sub>Bere {VERSION} \u00b7 becket-reviewer. Disagree with a comment? Reply on it, or add a line to "
         "`.cursor/skills/becket-reviewer/learnings.md` so the next review knows.</sub>"
@@ -5210,6 +5535,16 @@ def s_18_7_state(ws):
     if not body or not wid or not new_state:
         return "no walkthrough comment to update"
     nb = RE_STATE.sub(lambda m: new_state, body) if RE_STATE.search(body) else body.rstrip() + "\n\n" + new_state + "\n"
+    # The merge risk is recomputed for this head: one left from an older commit would no longer be true.
+    risk = read_text(ws.f("out", "merge-risk.md")).strip()
+    # A walkthrough from before 0.4.0 has no risk markers: the risk goes in where 18.7 would have put it.
+    if risk and "<!-- bere:risk -->" in nb:
+        nb = re.sub(r"<!-- bere:risk -->.*?<!-- bere:risk-end -->", lambda m: risk, nb, flags=re.S)
+    elif risk:
+        nb = nb.replace(MARK_WALK, f"{MARK_WALK}\n\n{risk}", 1)
+    # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
+    if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
+        nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
     emit(
         ws,
         "walkthrough",
@@ -5318,8 +5653,18 @@ def s_18_21(ws):
         return "commit status is switched off or no head SHA is known"
     flt, enf = read_json(ws.f("filtered.json"), {}), read_json(ws.f("enforcement.json"), {})
     state, desc = "success", f"Review completed: {flt.get('actionable', 0):d} actionable comments"
+    ev = read_json(ws.f("out", "review-event.json"), {}) or {}
     if enf.get("blocking") or (enf.get("error_failures") and ws.cfg.get("fail_status_on_error_checks")):
         state, desc = "failure", "Pre-merge check failed: " + ", ".join(enf.get("error_failures", []))[:100]
+    elif ws.cfg.get("request_changes_workflow") and ev.get("unread"):
+        state, desc = "failure", "Bere's earlier threads or reviews couldn't be read, so a block may stand"
+    elif ws.cfg.get("request_changes_workflow") and ev.get("blocking"):
+        state, desc = (
+            "failure",
+            "{:d} finding{} at {} or above still open".format(
+                len(ev["blocking"]), "" if len(ev["blocking"]) == 1 else "s", ev.get("at")
+            ),
+        )
     elif ws.state.get("review_failed") and ws.cfg.get("fail_commit_status"):
         state, desc = "failure", "The review could not be posted"
     elif ws.state.get("aborted"):
@@ -6215,6 +6560,8 @@ def cmd_send(args):
             "repos/{}/statuses/{}".format(pr["repo"], pr.get("head_sha")),
             {"state", "context", "description"},
         )
+    if cfg.get("second_opinion", DEFAULTS["second_opinion"]):
+        shapes["second-opinion"] = ("POST", issue + "/comments", {"body"})
     if cfg.get("auto_apply_labels"):
         shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
     if cfg.get("auto_assign_reviewers"):
@@ -6226,6 +6573,8 @@ def cmd_send(args):
         "title",
         "walkthrough",
         "review",
+        *sorted(p.stem for p in out.glob("dismissal-*.json") if not p.stem.endswith(".response")),
+        "second-opinion",
         "apply-labels",
         "request-reviewers",
         "status-final",
@@ -6264,6 +6613,19 @@ def cmd_send(args):
                 method, path = "POST", issue + "/comments"
         elif name == "walkthrough":
             method, path, keys = "POST", issue + "/comments", {"body"}
+        elif name.startswith("dismissal-") and cfg.get("request_changes_workflow"):
+            # Only Bere's own "changes requested" on this PR may be dismissed.
+            m = re.fullmatch(rf"{re.escape(pull)}/reviews/(\d+)/dismissals", str(request.get("path")))
+            rv = gh_api("GET", f"{pull}/reviews/{m.group(1)}", ok_fail=True) if m else None
+            method, path, keys = "PUT", request.get("path"), {"message", "event"}
+            if (
+                not rv
+                or (rv.get("user") or {}).get("login")
+                not in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+                or rv.get("state") != "CHANGES_REQUESTED"
+                or (payload or {}).get("event") != "DISMISS"
+            ):
+                why = "only Bere's own changes-requested review on this PR may be dismissed"
         if not why and not method:
             why = f"{name} is not a call this review may make"
         if not why and (request.get("method"), request.get("path")) != (method, path):
@@ -6271,7 +6633,7 @@ def cmd_send(args):
         if not why and (not isinstance(payload, dict) or not set(payload) <= keys):
             why = "the payload is not an object with only {}".format(", ".join(sorted(keys)))
         if not why and name == "review":
-            events = {"COMMENT"} | ({"REQUEST_CHANGES", "APPROVE"} if cfg.get("request_changes_workflow") else set())
+            events = {"COMMENT"} | ({"REQUEST_CHANGES"} if cfg.get("request_changes_workflow") else set())
             inline = payload.get("comments") or []
             if payload.get("commit_id") != pr.get("head_sha"):
                 why = "the review is for commit {}, not {}".format(
@@ -6285,6 +6647,18 @@ def cmd_send(args):
                 for c in inline
             ):
                 why = "an inline comment has keys other than path, line, side, start_line, start_side and body"
+        # Only the one command, for this head: a comment that says anything else to CodeRabbit is refused.
+        if (
+            not why
+            and name == "second-opinion"
+            and not re.fullmatch(
+                r"@coderabbitai review\n\n[^\n<@`]*\n\n<!-- bere:second-opinion:{} -->".format(
+                    re.escape(str(pr.get("head_sha")))
+                ),
+                str(payload.get("body")),
+            )
+        ):
+            why = "the comment is not a review request for {}".format(str(pr.get("head_sha"))[:10])
         if not why and name == "status-final":
             if payload.get("context") != cfg.get("status_context"):
                 why = "the status context is {}, not {}".format(payload.get("context"), cfg.get("status_context"))
@@ -6305,8 +6679,12 @@ def cmd_send(args):
         # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
         # config says so.
         # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
-        live = fetch_threads(
-            pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        # An unreadable thread list leaves no thread to answer, so every follow-up is refused below.
+        live = (
+            fetch_threads(
+                pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+            )
+            or []
         )
         own = {t["thread_id"]: t["comment_id"] for t in live}
         # style-check keep: read once per action in the loop below; built once instead of a scan of every thread
@@ -6317,7 +6695,7 @@ def cmd_send(args):
                 refused.append(f"follow-up: {x!r} is not an action on a thread")
             elif x["thread_id"] not in own or own[x["thread_id"]] != x.get("comment_id"):
                 refused.append(f"follow-up: thread {x['thread_id']} is not one of Bere's threads on this PR")
-            elif not isinstance(x.get("body"), str):
+            elif not isinstance(x.get("body"), str) and not (x.get("body") is None and x.get("reaction")):
                 refused.append(f"follow-up: the reply on thread {x['thread_id']} has no text")
             elif x.get("reaction") and x["reaction"] not in (
                 "+1",
@@ -6330,7 +6708,7 @@ def cmd_send(args):
                 "eyes",
             ):
                 refused.append(f"follow-up: {x['reaction']!r} on thread {x['thread_id']} is not a GitHub reaction")
-            elif x.get("reaction") and x.get("reaction_to") not in replies[x["thread_id"]]:
+            elif x.get("reaction") and x.get("reaction_to") not in replies[x["thread_id"]] + [own[x["thread_id"]]]:
                 refused.append(f"follow-up: comment {x.get('reaction_to')} is not a reply on thread {x['thread_id']}")
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")

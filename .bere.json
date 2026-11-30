@@ -1,3 +1,4 @@
 {
-  "post_as": ["mkolmena"]
+  "post_as": ["mkolmena"],
+  "request_changes_workflow": true
 }
