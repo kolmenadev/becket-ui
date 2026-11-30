@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.8.1"
+VERSION = "0.9.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -2337,21 +2337,31 @@ def s_14_4(ws):
     )
 
 
+# The "system" parts are the prefix a Messages API call caches across calls and pull requests, so nothing in them
+# may depend on the pull request or on a model's output.
 # style-check keep: 14.3 budgets each call by the size of the exact text 14.2 sends; both read it here
-def prefix_text(ws):
+def prefix_parts(ws):
     cfg, pr = ws.cfg, ws.pr
-    parts = [REVIEW_ROLE, TASK_RULES, OUTPUT_CONTRACT]
+    parts = [("system", REVIEW_ROLE), ("system", TASK_RULES), ("system", OUTPUT_CONTRACT)]
     scripted = read_text(ws.f("context", "scripted-rules.md")).strip()
     if scripted and (read_json(ws.f("guides.json"), {}) or {}).get("status") == "ran":
+        # Whether the checker ran depends on the pull request (it doesn't when the PR changes the checker).
         parts.append(
-            "## Checked by a script, not by you\n\nThe becket-guides checker already ran on these lines and its "
-            "findings are reported separately. Do not report these rules, even where you see a breach:\n\n" + scripted
+            (
+                "user",
+                "## Checked by a script, not by you\n\nThe becket-guides checker already ran on these lines and "
+                "its findings are reported separately. Do not report these rules, even where you see a breach:\n\n"
+                + scripted,
+            )
         )
     if pr.get("incremental"):
         parts.append(
-            "## Re-review\n\nThis pull request was reviewed before. Each hunk names the lines changed since "
-            "the last review. "
-            "Comment only on those lines: the rest of each hunk was reviewed already."
+            (
+                "user",
+                "## Re-review\n\nThis pull request was reviewed before. Each hunk names the lines changed since "
+                "the last review. "
+                "Comment only on those lines: the rest of each hunk was reviewed already.",
+            )
         )
     tone = []
     if cfg.get("tone_instructions"):
@@ -2359,22 +2369,28 @@ def prefix_text(ws):
     if cfg.get("language") and cfg["language"] != "en-US":
         tone.append("Write the review in language `{}`.".format(cfg["language"]))
     if tone:
-        parts.append("## Tone and language\n\n" + "\n".join(tone))
+        parts.append(("system", "## Tone and language\n\n" + "\n".join(tone)))
     parts.append(
-        "## Pull request\n\nTitle: {}\nBranch: {}\n\nDescription:\n{}".format(
-            pr.get("title", ""), pr.get("branch") or "(unknown)", (pr.get("body") or "").strip()[:1500] or "(none)"
+        (
+            "user",
+            "## Pull request\n\nTitle: {}\nBranch: {}\n\nDescription:\n{}".format(
+                pr.get("title", ""), pr.get("branch") or "(unknown)", (pr.get("body") or "").strip()[:1500] or "(none)"
+            ),
         )
     )
-    parts.append("## Summary of the whole change\n\n" + (read_text(ws.f("short-summary.md")).strip() or "(none)"))
+    parts.append(
+        ("user", "## Summary of the whole change\n\n" + (read_text(ws.f("short-summary.md")).strip() or "(none)"))
+    )
     # The digest when there is one, else the guideline files themselves if they are short enough.
     if ws.f("context", "rules.md").exists():
         rules = read_text(ws.f("context", "rules.md")).strip()
     else:
         rules = read_text(ws.f("context", "rules-src.md")).strip()
         rules = rules if estimate_tokens(rules) <= ws.cfg["budgets"]["rules_inline_tokens"] else ""
+    # Team rules can be a model's digest, which differs from one review to the next.
     if rules:
-        parts.append("## Team rules\n\n" + rules)
-    return "\n\n".join(parts)
+        parts.append(("user", "## Team rules\n\n" + rules))
+    return parts
 
 
 # Each section once, in a fixed order, so the prompts of one review share a prefix that caches.
@@ -2404,7 +2420,12 @@ def s_14_3(ws):
     fm, fmt, wl = files_by_id(ws), read_json(ws.f("formatted.json"), {}), read_json(ws.f("worklist.json"), [])
     b = ws.cfg["budgets"]
     threads = read_json(ws.f("context", "threads.json"), [])
-    cap = b["review_batch_tokens"] - b["reserve_tokens"] - b["margin_tokens"] - estimate_tokens(prefix_text(ws))
+    cap = (
+        b["review_batch_tokens"]
+        - b["reserve_tokens"]
+        - b["margin_tokens"]
+        - estimate_tokens("\n\n".join(t for _p, t in prefix_parts(ws)))
+    )
     cap = max(cap, 2000)
     groups = {}
     for fid in wl:
@@ -2468,7 +2489,8 @@ def s_14_3(ws):
 
 def s_14_2(ws):
     fm, fmt, batches = files_by_id(ws), read_json(ws.f("formatted.json"), {}), read_json(ws.f("batches.json"), [])
-    prefix = prefix_text(ws)
+    # style-check keep: the same for every batch; inlined, the loop would rebuild it for each one
+    prefix = prefix_parts(ws)
     learn = read_text(ws.f("context", "learnings.md")).strip()
     checks = [
         c
@@ -2476,20 +2498,22 @@ def s_14_2(ws):
         if str(c.get("bucket", c.get("state", ""))).lower() in ("fail", "failure")
     ]
     for bt in batches:
-        parts, cur = [prefix], None
+        parts, cur = list(prefix), None
         g = guides_text(ws, {f["guide_group"] for f in fm.values() if f["path"] in bt["files"]})
         if g:
-            parts.append(g)
+            parts.append(("system", g))
         pins = []
         for pi in ws.cfg.get("path_instructions", []):
             if any(gmatch(pi.get("path", ""), p) for p in bt["files"]):
                 pins.append("- For `{}`: {}".format(pi.get("path"), str(pi.get("instructions", "")).strip()))
         if pins:
-            parts.append("## Path instructions\n\n" + "\n".join(pins))
+            parts.append(("user", "## Path instructions\n\n" + "\n".join(pins)))
         if learn:
-            parts.append("## Learnings from earlier reviews\n\n" + learn[:3000])
+            parts.append(("user", "## Learnings from earlier reviews\n\n" + learn[:3000]))
         if checks:
-            parts.append("## Failing CI checks\n\n" + "\n".join("- " + str(c.get("name")) for c in checks[:10]))
+            parts.append(
+                ("user", "## Failing CI checks\n\n" + "\n".join("- " + str(c.get("name")) for c in checks[:10]))
+            )
         body = ["## Changes to review"]
         for it in bt["items"]:
             path = fm[it["fid"]]["path"]
@@ -2501,14 +2525,20 @@ def s_14_2(ws):
             if it.get("chains"):
                 body.append("\n---comment_chains---\n" + it["chains"])
             body.append("\n---end_change_section---")
-        parts.append("\n".join(body))
-        text = "\n\n".join(parts) + "\n"
+        parts.append(("user", "\n".join(body)))
+        text = "\n\n".join(t for _p, t in parts) + "\n"
+        # The subagent reads the whole prompt as one file, as before. The split is for an API call: the system
+        # part, the same for every batch of these guide groups and every pull request, is the cached prefix.
         write_text(ws.f("prompts", bt["bid"] + ".md"), text)
+        for part in ("system", "user"):
+            write_text(ws.f("prompts", f"{bt['bid']}.{part}.md"), "\n\n".join(t for p, t in parts if p == part) + "\n")
         bt["tokens"] = estimate_tokens(text)
     write_json(ws.f("batches.json"), batches)
     return (
-        f"{len(batches)} review prompts written, stable prefix first ({estimate_tokens(prefix):d} tokens "
-        "of fixed context per call)"
+        f"{len(batches)} review prompts written, each also split into a system part and a user part "
+        + "({:d} tokens of fixed system text before the guides)".format(
+            estimate_tokens("\n\n".join(t for p, t in prefix if p == "system"))
+        )
     )
 
 

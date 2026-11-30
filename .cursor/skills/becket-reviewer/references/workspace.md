@@ -33,6 +33,7 @@ Contents
   artefacts/             13.6: walkthrough.md, pr-summary.md, changes-table.md, effort.json, diagrams.md, labels.json
   worklist.json          14.1      formatted.json  14.4     batches.json  14.3
   prompts/<batch>.md     14.2      raw/<batch>.txt  14.5
+  prompts/<batch>.system.md, prompts/<batch>.user.md   14.2: the same prompt, split into its cached and per-PR parts
   findings.json          14.7, then updated by passes 15 and 16
   verify-plan.json       15.1      verify/<finding>/  scripts, outputs, verdict.json
   learnings-suppress.json 16.3     filtered.json  16.7
