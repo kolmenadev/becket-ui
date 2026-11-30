@@ -97,7 +97,7 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 | "What would a review cost?", "plan only" | Intake and plan. Stop. |
 | "Review again", new commits pushed | Intake again in the same workspace: only the new commits. `--full` starts over. |
 | "Post it", after a dry run | Run `python3 K whoami --ws <workspace>`, confirm the PR and the login once, then `python3 K send --ws <workspace>`. No model runs again. It refuses if the PR closed or has new commits. |
-| "Did they fix what you flagged?" | Nothing extra: every re-review follows up on Bere's own open comments (pass 19): 🚀 or 👍 and one line on what was fixed or fairly argued, a reply where the author's argument doesn't hold. The author resolves the threads. |
+| "Did they fix what you flagged?" | Nothing extra: every re-review follows up on Bere's own open comments (pass 19): 🚀 on a fix, 👍 on a fair "Invalid", a short reply only for what a fix still misses or where the author's argument doesn't hold. The author resolves the threads. |
 | "Where are we?" | Read `<workspace>/00_STATE.md`. No tasks. |
 | "Why Opus there?", "use a cheaper model" | `references/model-routing.md`; changes go in `routing_overrides`. |
 | "Why did Bere flag / skip X?" | `references/becket.md`, then the finding in `findings.json` (its `dropped` reason). |

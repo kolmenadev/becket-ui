@@ -18,14 +18,14 @@ Tell the author, on the thread itself and in a glance, that a comment was dealt 
 
    | Verdict | Reaction | Reply |
    |---|---|---|
-   | `addressed`, nothing left | 🚀 | `🐝 🫰 Fixed in <sha>.` |
-   | `addressed`, with a `follow_up` | 👍 | `🐝 Fixed in <sha>. One more thing: <follow_up>` |
-   | `justified` | 👍 | `✅ 🐝 Fair point, dropping this.` |
+   | `addressed`, nothing left | 🚀 | none |
+   | `addressed`, with a `follow_up` | 👍 | `🐝 One more thing: <follow_up>` |
+   | `justified` | 👍 | none |
    | `not_addressed`, and the author replied | none | `🐝 This still applies: <evidence>` |
 
-   GitHub's reactions are only 👍 👎 😄 🎉 😕 ❤️ 🚀 👀, so 🐝, 🫰 and ✅ live in the reply text.
+   The author already said what they changed, so agreeing is a reaction. A reply only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. The reaction goes on the author's last reply, or on Bere's own comment when the author only pushed a fix.
 
-   Every reply but "still applies" ends the follow-up on that thread. "Still applies" names the reply it answered in a hidden marker, so that reply isn't weighed again, while a later reply or a fix is. A reaction that fails counts the action as failed; a later `send` retries the reaction without a second reply.
+   A Bere reaction on the author's last word answers the thread, and a newer reply from the author reopens it. A reply carries a hidden marker naming the reply it answered, so that reply isn't weighed twice. A reaction that fails counts the action as failed; a later `send` retries it.
 2. Threads stay open: the author resolves them. A repo that wants Bere to resolve an addressed or justified thread sets `follow_up.resolve` to true.
 3. Comments judged `not_addressed` with no reply from the author, `unclear`, or with no verdict, are left exactly as they are.
 4. Write the counts to `followup/summary.json`. The review details and the report show them.
