@@ -9,7 +9,7 @@ export const skipLink: ReturnType<typeof defineRecipe> = defineRecipe({
     _focusVisible: {
       position: 'fixed',
       top: 'md',
-      left: 'md',
+      insetInlineStart: 'md',
       // Above any app chrome; the theme has no z-index scale yet.
       zIndex: 1000,
       width: 'auto',

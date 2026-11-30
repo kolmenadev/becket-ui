@@ -17,7 +17,10 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     backgroundRepeat: 'no-repeat',
     backgroundPosition: 'right {spacing.3} center',
     backgroundSize: '{fontSizes.md}',
-    paddingRight: '8',
+    paddingInlineEnd: '8',
+    // background-position has no logical value, so RTL swaps the offset by hand (MAV-218).
+    // A bare length is measured from the left edge.
+    '[dir="rtl"] &': { backgroundPosition: '{spacing.3} center' },
   },
   variants: {
     size: controlSizeVariants,

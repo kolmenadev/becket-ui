@@ -1126,6 +1126,7 @@
       outline: var(--beckui--borders-none);
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
       background-position: right var(--beckui--spacing-3) center;
+      padding-inline-end: var(--beckui--spacing-8);
       font-family: var(--beckui--fonts-sans);
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
@@ -1137,7 +1138,6 @@
       background-size: var(--beckui--font-sizes-md);
       width: 100%;
       min-height: 24px;
-      padding-right: var(--beckui--spacing-8);
     }
     [data-theme='light'] .beckui--select {
       border-color: var(--beckui--colors-neutral-400);
@@ -1147,6 +1147,9 @@
       outline: 2px solid transparent;
       outline-offset: 2px;
       box-shadow: var(--beckui--shadows-outline);
+    }
+    [dir="rtl"] .beckui--select {
+      background-position: var(--beckui--spacing-3) center;
     }
     .beckui--select:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
       opacity: 0.6;
@@ -1189,6 +1192,7 @@
       border-radius: var(--beckui--radii-md);
       text-decoration: none;
       outline: 2px solid transparent;
+      inset-inline-start: var(--beckui--spacing-md);
       position: fixed;
       z-index: 1000;
       clip: auto;
@@ -1198,7 +1202,6 @@
       outline-offset: 2px;
       box-shadow: var(--beckui--shadows-outline);
       top: var(--beckui--spacing-md);
-      left: var(--beckui--spacing-md);
       width: auto;
       height: auto;
     }
@@ -1330,7 +1333,7 @@
       box-shadow: var(--beckui--shadows-md);
       pointer-events: none;
       white-space: normal;
-      text-align: left;
+      text-align: start;
       max-width: var(--beckui--sizes-55);
     }
     [data-theme='light'] .beckui--tooltip {
@@ -2489,7 +2492,7 @@
       padding-block: var(--beckui--spacing-2);
       border-radius: var(--beckui--radii-sm);
       display: block;
-      text-align: left;
+      text-align: start;
       -webkit-appearance: none;
       appearance: none;
       color: var(--beckui--colors-text);
@@ -2776,11 +2779,11 @@
       background: var(--beckui--colors-text-on-indicator);
       border-radius: var(--beckui--radii-full);
       transition: transform 0.15s ease;
+      inset-inline-start: calc(var(--becket-switch-height) * 3 / 16);
       position: absolute;
       box-shadow: var(--beckui--shadows-sm);
       width: calc(var(--becket-switch-height) * 5 / 8);
       height: calc(var(--becket-switch-height) * 5 / 8);
-      left: calc(var(--becket-switch-height) * 3 / 16);
     }
     .beckui--switch__wrap {
       gap: var(--beckui--spacing-sm);
@@ -2804,7 +2807,7 @@
       caption-side: bottom;
       color: var(--beckui--colors-muted);
       font-size: var(--beckui--font-sizes-xs);
-      text-align: left;
+      text-align: start;
       padding-top: var(--beckui--spacing-sm);
     }
     .beckui--table__thead {
@@ -2834,7 +2837,7 @@
     .beckui--table__th {
       padding-inline: var(--beckui--spacing-3);
       padding-block: var(--beckui--spacing-2);
-      text-align: left;
+      text-align: start;
       font-weight: var(--beckui--font-weights-medium);
     }
     .beckui--table__td {
@@ -3081,14 +3084,18 @@
       font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--drawer__root--placement_start {
-      margin: 0 auto 0 0;
+      margin-block: var(--beckui--spacing-0);
+      margin-inline-start: var(--beckui--spacing-0);
+      margin-inline-end: auto;
       width: var(--beckui--sizes-xs);
       max-width: 100%;
       height: 100%;
       max-height: 100%;
     }
     .beckui--drawer__root--placement_end {
-      margin: 0 0 0 auto;
+      margin-block: var(--beckui--spacing-0);
+      margin-inline-start: auto;
+      margin-inline-end: var(--beckui--spacing-0);
       width: var(--beckui--sizes-xs);
       max-width: 100%;
       height: 100%;
@@ -3226,7 +3233,7 @@
       background: var(--beckui--colors-indicator);
     }
     .beckui--switch__thumb--checked_true {
-      transform: translateX(calc(var(--becket-switch-height) * 3 / 5));
+      transform: translateX(calc(var(--becket-switch-height) * 3 / 5 * var(--becket-dir, 1)));
     }
     .beckui--table__root--size_sm {
       font-size: var(--beckui--font-sizes-xs);
@@ -4160,6 +4167,18 @@
     --beckui-tag-py-md: var(--beckui--spacing-1);
     --beckui-tag-px-lg: var(--beckui--spacing-3);
     --beckui-tag-py-lg: var(--beckui--spacing-2);
+  }
+}
+
+@layer tokens {
+  /* A recipe multiplies a physical offset (translateX) by this, so it mirrors under dir="rtl" (MAV-218). */
+  :where(:root),
+  :where([dir='ltr']) {
+    --becket-dir: 1;
+  }
+
+  :where([dir='rtl']) {
+    --becket-dir: -1;
   }
 }
 

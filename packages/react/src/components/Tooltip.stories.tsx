@@ -18,6 +18,12 @@ const meta: Meta<typeof Tooltip> = {
     content: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'RTL: inside `dir="rtl"` the text aligns to the start. `placement="left"` and `"right"` stay physical: they mean the screen side, not the inline side.',
+      },
+    },
     controls: { include: ['placement', 'delayMs', 'disabled', 'content'] },
   },
 };
@@ -77,4 +83,16 @@ export const IconTrigger: Story = {
       </Tooltip>
     </Box>
   ),
+};
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Default,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
 };

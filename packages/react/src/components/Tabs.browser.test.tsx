@@ -50,4 +50,32 @@ describe('Tabs', () => {
     await userEvent.tab();
     await expect.element(page.getByRole('tabpanel', { name: 'Settings' })).toHaveFocus();
   });
+
+  it('swaps the arrows under dir="rtl"', async () => {
+    render(
+      <div dir="rtl">
+        <Tabs defaultValue="first">
+          <TabList aria-label="Project">
+            <Tab value="first">First</Tab>
+            <Tab value="second">Second</Tab>
+          </TabList>
+          <TabPanel value="first">First panel.</TabPanel>
+          <TabPanel value="second">Second panel.</TabPanel>
+        </Tabs>
+      </div>,
+    );
+    page.getByRole('tab', { name: 'First' }).element().focus();
+
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.element(page.getByRole('tab', { name: 'Second' })).toHaveFocus();
+    await expect
+      .element(page.getByRole('tab', { name: 'Second' }))
+      .toHaveAttribute('aria-selected', 'true');
+
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.element(page.getByRole('tab', { name: 'First' })).toHaveFocus();
+    await expect
+      .element(page.getByRole('tab', { name: 'First' }))
+      .toHaveAttribute('aria-selected', 'true');
+  });
 });

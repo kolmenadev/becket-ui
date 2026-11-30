@@ -34,7 +34,7 @@ const meta: Meta<typeof Select> = {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 2.5.8 target size. The select is at least 24px high, even when density sets its vertical padding to 0; `sm` measures 24px in Chrome and Firefox.',
+          'Accessibility: WCAG 2.5.8 target size. The select is at least 24px high, even when density sets its vertical padding to 0; `sm` measures 24px in Chrome and Firefox. RTL: inside `dir="rtl"` the chevron moves to the left edge and the text padding follows.',
       },
     },
     controls: { include: ['size', 'invalid', 'disabled', 'fullWidth', 'label'] },
@@ -76,4 +76,16 @@ export const Sizes: Story = {
       </Select>
     </Stack>
   ),
+};
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Default,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
 };

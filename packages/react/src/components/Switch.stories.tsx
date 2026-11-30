@@ -19,7 +19,7 @@ const meta: Meta<typeof Switch> = {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 2.5.8 target size. The switch is at least 24px high at every size; `sm` measures 24px in Chrome and Firefox. With a `label`, the label row is the larger target. Keyboard: Space and Enter toggle.',
+          'Accessibility: WCAG 2.5.8 target size. The switch is at least 24px high at every size; `sm` measures 24px in Chrome and Firefox. With a `label`, the label row is the larger target. Keyboard: Space and Enter toggle. RTL: inside `dir="rtl"` the thumb starts on the right and moves left when checked.',
       },
     },
     controls: { include: ['size', 'checked', 'disabled', 'label'] },
@@ -94,4 +94,17 @@ export const Controlled: Story = {
       </div>
     );
   },
+};
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Default,
+  args: { ...Default.args, defaultChecked: true },
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
 };

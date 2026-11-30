@@ -2,6 +2,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import '@becket-ui/tokens/index.css';
+
 import { Switch } from './Switch';
 
 afterEach(cleanup);
@@ -19,5 +21,26 @@ describe('Switch', () => {
     await expect
       .element(page.getByRole('switch', { name: 'Notifications' }))
       .toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('slides the thumb to the left of the track when checked under dir="rtl"', async () => {
+    const { container } = render(
+      <div dir="rtl">
+        <Switch label="Notifications" defaultChecked />
+      </div>,
+    );
+    const track = container.querySelector('[aria-hidden="true"]');
+    const thumb = track?.firstElementChild;
+    if (!track || !thumb) throw new Error('The switch track and thumb did not render');
+    const { left, width } = track.getBoundingClientRect();
+
+    expect(thumb.getBoundingClientRect().left).toBeLessThan(left + width / 2);
+
+    await userEvent.click(page.getByRole('switch', { name: 'Notifications' }));
+
+    // The thumb eases across for 0.15s, so poll until it lands.
+    await expect
+      .poll(() => thumb.getBoundingClientRect().left)
+      .toBeGreaterThan(left + width / 2 - thumb.getBoundingClientRect().width / 2);
   });
 });
