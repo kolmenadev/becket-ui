@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor. 0.1.0 is #103-#110.
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -862,13 +862,37 @@ def fetch_threads(repo, number, *, logins):
                         # Bere's "Addressed" reply answers the thread, though the token couldn't resolve it. Only a
                         # Bere login's reply counts, and a later reply from someone else doesn't undo it. A history
                         # that couldn't be read to the start counts as answered: no follow-up beats a second one.
+                        # Answered: Bere reacted to the author's last word (its own comment when the author only
+                        # pushed), or its last final reply came after that word. A newer reply from the author
+                        # reopens the thread. A history that couldn't be read to the start counts as answered: no
+                        # follow-up beats a second one.
                         "answered": bool(more.get("hasPreviousPage"))
-                        or any(
-                            "<!-- bere:followup -->" in str(x.get("body"))
-                            and (x.get("author") or {}).get("login", "")
-                            + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
-                            in logins
-                            for x in replies
+                        or max(
+                            (
+                                k
+                                for k, x in enumerate(replies)
+                                if "<!-- bere:followup -->" in str(x.get("body"))
+                                and (x.get("author") or {}).get("login", "")
+                                + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
+                                in logins
+                            ),
+                            default=-1,
+                        )
+                        > max((k for k, x in enumerate(replies) if x in others), default=-1)
+                        or (
+                            not t.get("isResolved")
+                            and any(
+                                (r.get("user") or {}).get("login") in logins
+                                for r in gh_api(
+                                    "GET",
+                                    "repos/{}/pulls/comments/{}/reactions".format(
+                                        repo, (others[-1] if others else c).get("databaseId")
+                                    ),
+                                    ok_fail=True,
+                                )
+                                or []
+                                if isinstance(r, dict)
+                            )
                         ),
                         # Bere's "still applies" names the reply it answered: that one isn't weighed again, a later
                         # reply or a fix is.
@@ -4964,7 +4988,7 @@ def do_followup(ws, *, answered=()):
             # Another run answered this thread after this review's intake: a second reply would repeat it.
             print(f"NOTE    thread {a['thread_id']} was answered since intake, so it gets no second reply")
             continue
-        if not st.get("replied"):
+        if not st.get("replied") and a.get("body"):
             r = gh_api(
                 "POST",
                 "repos/{}/pulls/{}/comments/{}/replies".format(ws.pr["repo"], ws.pr["number"], a["comment_id"]),
@@ -4972,6 +4996,8 @@ def do_followup(ws, *, answered=()):
                 ok_fail=True,
             )
             st["replied"] = r is not None
+        elif not a.get("body"):
+            st["replied"] = True  # a reaction alone: there is no reply to send
         if a.get("reaction") and st.get("replied") and not st.get("reacted"):
             st["reacted"] = (
                 gh_api(
@@ -5019,7 +5045,6 @@ def s_19_3(ws):
         for x in (read_json(p) or {}).get("threads", []):
             if isinstance(x, dict):
                 verdicts[x.get("id")] = x
-    head = (ws.pr.get("head_sha") or "")[:10]
     acts, n = [], {"addressed": 0, "justified": 0, "not_addressed": 0, "unclear": 0}
     for c in res.get("candidates", []):
         v = verdicts.get(c["id"]) or {}
@@ -5027,19 +5052,15 @@ def s_19_3(ws):
         n[vd] += 1
         c["verdict"], c["evidence"] = vd, " ".join(str(v.get("evidence") or "").split())[:300]
         more = " ".join(str(v.get("follow_up") or "").split())[:240] if vd == "addressed" else ""
-        # The author already said what changed, so a fix gets a reaction and one line, not the fix retold. A
-        # thread left open gets a reply only when the author argued it: silence otherwise, as GitHub shows it open.
+        # The author already said what they changed, so agreeing is a reaction, not a reply that retells it. A reply
+        # only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. Silence on an
+        # open thread nobody answered, as GitHub shows it open.
         body, reaction = {
-            "addressed": (
-                "🐝 {}Fixed{}.{}".format(
-                    "" if more else "🫰 ", f" in `{head}`" if head else "", f" One more thing: {more}" if more else ""
-                ),
-                "+1" if more else "rocket",
-            ),
-            "justified": ("✅ 🐝 Fair point, dropping this.", "+1"),
+            "addressed": (f"🐝 One more thing: {more}", "+1") if more else (None, "rocket"),
+            "justified": (None, "+1"),
             "not_addressed": (f"🐝 This still applies: {c['evidence']}", None) if c.get("reply_id") else (None, None),
         }.get(vd, (None, None))
-        if body and c.get("comment_id"):
+        if (body or reaction) and c.get("comment_id"):
             acts.append(
                 {
                     "thread_id": c["thread_id"],
@@ -5047,15 +5068,12 @@ def s_19_3(ws):
                     "path": c["path"],
                     "title": c["title"],
                     "resolve": vd != "not_addressed" and bool(fu.get("resolve", False)),
-                    # "Still applies" isn't the last word: the open marker lets a later reply or fix be followed up.
-                    "body": body
-                    + (
-                        f"\n\n<!-- bere:followup-open:{c['reply_id']} -->"
-                        if vd == "not_addressed"
-                        else "\n\n<!-- bere:followup -->"
-                    ),
                 }
-                | ({"reaction": reaction, "reaction_to": c["reply_id"]} if reaction and c.get("reply_id") else {})
+                # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
+                # is weighed.
+                | ({"body": f"{body}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"} if body else {})
+                # With no reply from the author, the reaction goes on Bere's own comment.
+                | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
             )
     write_json(
         ws.f("followup", "summary.json"),
@@ -5075,8 +5093,12 @@ def s_19_3(ws):
         with open(ws.f("out", "POSTING-PLAN.md"), "a", encoding="utf-8") as fh:
             for a in acts:
                 fh.write(
-                    "- {} reply to the earlier comment on `{}` ({}){} — payload: `out/followup.json`\n".format(
+                    "- {} {} on the earlier comment on `{}` ({}){} — payload: `out/followup.json`\n".format(
                         "SENT" if live else "DRY RUN",
+                        " and ".join(
+                            ([f"react {a['reaction']}"] if a.get("reaction") else [])
+                            + (["reply"] if a.get("body") else [])
+                        ),
                         a["path"],
                         a["title"],
                         " and resolve its thread" if a["resolve"] else "",
@@ -5087,8 +5109,8 @@ def s_19_3(ws):
     if not res.get("open"):
         return "no earlier comment to follow up"
     return (
-        f"{n['addressed']:d} earlier comments addressed (reply{' and resolve' if fu.get('resolve', False) else ' only'}"
-        f"), {n['justified']:d} justified by the author, "
+        f"{n['addressed']:d} earlier comments addressed{' (and resolved)' if fu.get('resolve', False) else ''}, "
+        f"{n['justified']:d} justified by the author, "
         f"{n['not_addressed']:d} not addressed, {n['unclear']:d} unclear, {len(res.get('unchanged', []))} "
         f"on unchanged code{('; ' + mode_word(ws)) if acts else ''}"
     )
@@ -6587,7 +6609,7 @@ def cmd_send(args):
                 refused.append(f"follow-up: {x!r} is not an action on a thread")
             elif x["thread_id"] not in own or own[x["thread_id"]] != x.get("comment_id"):
                 refused.append(f"follow-up: thread {x['thread_id']} is not one of Bere's threads on this PR")
-            elif not isinstance(x.get("body"), str):
+            elif not isinstance(x.get("body"), str) and not (x.get("body") is None and x.get("reaction")):
                 refused.append(f"follow-up: the reply on thread {x['thread_id']} has no text")
             elif x.get("reaction") and x["reaction"] not in (
                 "+1",
@@ -6600,7 +6622,7 @@ def cmd_send(args):
                 "eyes",
             ):
                 refused.append(f"follow-up: {x['reaction']!r} on thread {x['thread_id']} is not a GitHub reaction")
-            elif x.get("reaction") and x.get("reaction_to") not in replies[x["thread_id"]]:
+            elif x.get("reaction") and x.get("reaction_to") not in replies[x["thread_id"]] + [own[x["thread_id"]]]:
                 refused.append(f"follow-up: comment {x.get('reaction_to')} is not a reply on thread {x['thread_id']}")
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
