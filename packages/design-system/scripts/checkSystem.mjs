@@ -1,0 +1,129 @@
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+// CSS named colors plus transparent and currentcolor: the page's validator rejects them in token values.
+// style-check keep: building this pattern once, not for every token value
+const namedColors = new RegExp(
+  `\\b(${(
+    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood ' +
+    'cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray ' +
+    'darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen ' +
+    'darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue ' +
+    'firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew ' +
+    'hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan ' +
+    'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray ' +
+    'lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue ' +
+    'mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred ' +
+    'midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid ' +
+    'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple ' +
+    'rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue ' +
+    'slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white ' +
+    'whitesmoke yellow yellowgreen transparent currentcolor'
+  )
+    .split(' ')
+    .join('|')})\\b`,
+  'i',
+);
+
+async function readOptional(path) {
+  return readFile(path, 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+}
+
+export async function checkSystem(outDir) {
+  const project = join(outDir, 'project');
+  const failures = [];
+  const fail = (file, message) => failures.push({ file, message });
+
+  const bundle = await readOptional(join(project, 'components', 'bundle.js'));
+  const componentNames = (await readdir(join(project, 'components'), { withFileTypes: true }).catch(() => []))
+    .filter((entry) => entry.isDirectory() && entry.name !== 'lib' && entry.name !== 'Cover')
+    .map((entry) => entry.name);
+
+  if (bundle === undefined) fail('components/bundle.js', 'is missing');
+  else {
+    const bundleFile = 'components/bundle.js';
+    if (Buffer.byteLength(bundle) > 6 * 1024 * 1024) fail(bundleFile, 'is larger than 6 MB');
+    if (bundle.includes('</script')) fail(bundleFile, 'contains "</script"');
+    if (bundle.includes('<!--')) fail(bundleFile, 'contains "<!--"');
+    const header = bundle.slice(0, bundle.indexOf('\n')).match(/^\/\* @ds-bundle: (.*) \*\/$/);
+    if (!header) fail(bundleFile, 'line 1 is not the "@ds-bundle" header');
+    else {
+      const listed = JSON.parse(header[1]).components.map((component) => component.name).toSorted();
+      if (listed.join() !== componentNames.toSorted().join())
+        fail(bundleFile, `header lists [${listed}] but the folders are [${componentNames.toSorted()}]`);
+    }
+  }
+
+  const tokensText = await readOptional(join(project, 'tokens.json'));
+  const tokens = tokensText && JSON.parse(tokensText);
+  const exportedNames = new Set(['Becket']);
+  const cssVariables = new Set();
+  if (!tokens) fail('tokens.json', 'is missing');
+  else {
+    if (Buffer.byteLength(tokensText) > 512 * 1024) fail('tokens.json', 'is larger than 512 KB');
+    const seen = new Set();
+    for (const family of ['color', 'spacing', 'size', 'radius', 'shadow', 'breakpoint']) {
+      const list = tokens[family]?.tokens ?? [];
+      if (family === 'color' && list.length > 600) fail('tokens.json', `has ${list.length} colors, the limit is 600`);
+      if (family !== 'color' && list.length > 60) fail('tokens.json', `${family} has ${list.length} tokens, the limit is 60`);
+      for (const token of list) {
+        const where = `${family} token "${token.name}"`;
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(token.name)) fail('tokens.json', `${where} has an invalid name`);
+        if (seen.has(token.name)) fail('tokens.json', `${where} is defined twice`);
+        seen.add(token.name);
+        if (!token.usage) fail('tokens.json', `${where} has no usage`);
+        for (const match of String(token.usage).matchAll(/--beckui--[a-z0-9-]+/g)) cssVariables.add(match[0]);
+        // Alias braces name another token, so a color word inside them is not a named color.
+        for (const value of typeof token.value === 'object' ? Object.values(token.value) : [token.value]) {
+          const literal = String(value).replace(/\{[^}]*\}/g, '');
+          if (literal.includes('var(')) fail('tokens.json', `${where} uses var(): ${value}`);
+          if (literal.includes('color-mix(')) fail('tokens.json', `${where} uses color-mix(): ${value}`);
+          if (namedColors.test(literal)) fail('tokens.json', `${where} uses a named color: ${value}`);
+        }
+      }
+    }
+    const { meta } = tokens;
+    const expectedSha = bundle === undefined ? undefined : createHash('sha256').update(bundle).digest('hex');
+    if (meta?.source !== 'github') fail('tokens.json', 'meta.source is not "github"');
+    if (!meta?.repo) fail('tokens.json', 'meta.repo is missing');
+    if (!/^main@[0-9a-f]{40}$/.test(meta?.ref ?? '')) fail('tokens.json', 'meta.ref is not "main@<sha>"');
+    if (!meta?.package) fail('tokens.json', 'meta.package is missing');
+    if (!meta?.synced) fail('tokens.json', 'meta.synced is missing');
+    if (expectedSha && meta?.bundleSha256 !== expectedSha) fail('tokens.json', 'meta.bundleSha256 does not match components/bundle.js');
+  }
+
+  for (const match of ((await readOptional(join(project, 'components', 'index.d.ts'))) ?? '').matchAll(/\bexport\s+(?:declare\s+)?(?:const|function|class|interface|type|enum)\s+([A-Za-z0-9_]+)/g))
+    exportedNames.add(match[1]);
+
+  for (const name of componentNames) {
+    const file = `components/${name}/preview.html`;
+    const preview = await readOptional(join(project, file));
+    if (preview === undefined) continue;
+    if (Buffer.byteLength(preview) > 256 * 1024) fail(file, 'is larger than 256 KB');
+    if (!/^<!-- @dsCard group="[^"]+" height=\d+ -->\n/.test(preview)) fail(file, 'line 1 is not the "@dsCard" marker');
+  }
+
+  const readme = await readOptional(join(project, 'README.md'));
+  if (readme === undefined) fail('README.md', 'is missing');
+  else {
+    if (Buffer.byteLength(readme) > 200 * 1024) fail('README.md', 'is larger than 200 KB');
+    if (readme.includes('theme/i18n providers')) fail('README.md', 'still has the converter paragraph ("theme/i18n providers")');
+    for (const [, span] of readme.replace(/```[\s\S]*?```/g, '').matchAll(/`([^`\n]+)`/g)) {
+      if (/^[A-Z][A-Za-z0-9]*$/.test(span) && !exportedNames.has(span)) fail('README.md', `names "${span}", which index.d.ts does not export`);
+    }
+    for (const [name] of readme.matchAll(/--beckui--[a-z0-9-]+/g)) {
+      if (tokens && !cssVariables.has(name)) fail('README.md', `names ${name}, which no token's usage defines`);
+    }
+  }
+
+  const index = await readOptional(join(project, 'design-system.json'));
+  if (index === undefined) fail('design-system.json', 'is missing');
+  else if (JSON.stringify(JSON.parse(index).docs?.sections ?? []).includes('docs/components/'))
+    fail('design-system.json', 'docs.sections has a "docs/components/" entry');
+
+  return failures;
+}

@@ -4,6 +4,9 @@
 - 2026-10-29: re-sync to 46 components. Added (graded match): AspectRatio, Avatar, Blockquote, Breadcrumb, Center, Code, Figure, Grid, Image, Kbd, List, Mark, Pagination, Prose, SkipLink, Steps, VisuallyHidden. Re-graded after story changes: Flex, Hide, Icon, SimpleGrid, Stack, Tooltip, Button. Converter: design-sync skill bundled with Claude Code 2.1.309 (pipeline churn spot-checked: Drawer, Separator, Card, Table, Badge, Textarea, Field all still match).
 - 2026-10-13: full kit synced (the 5-component pilot plus Flex, Tag, Radio, TextField, Badge, Checkbox, Switch, SimpleGrid, Heading, Select, Textarea, Separator, Link, Text, Hide, Drawer, Tooltip, Spinner, Table, Menu, Tabs). The pilot's `titleMap` null exclusions were removed.
 
+## Route
+- 2026-11-30: Route decision: `route: C` (decision D8, Miguel, 2026-11-07). Becket's own producer, `packages/design-system/scripts/to-type-layout.mjs`, builds the Design System type's files from `main`, and Claude publishes them into the existing artifact `f734fe9a-4941-49c2-a7da-9eb79c8858cc`. Publish with `via` "Claude Code · kolmenadev/becket-ui@<sha>", never a "CI" prefix (the page then shows an overwrite banner). Golden prompts and scorer: `.design-sync/golden/`.
+
 ## Repo facts
 - Monorepo (pnpm). DS package `packages/react` (@becket-ui/react); `main`/`exports` point at `src/index.ts` in the workspace, so the converter uses `--entry packages/react/dist/index.js` (unbundled ESM from tsup; tokens/recipes resolve from `@becket-ui/tokens`).
 - Storybook config lives in `apps/docs/.storybook` (not next to the package); stories are `packages/react/src/components/*.stories.tsx`.
