@@ -200,6 +200,9 @@ describe('FileUpload', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
     const zone = picker().closest('div');
     if (!zone) throw new Error('no drop zone');
+    // Inactive to assistive tech too, which also exempts its dimmed text from 4.5:1.
+    expect(zone.getAttribute('role')).toBe('group');
+    expect(zone.getAttribute('aria-disabled')).toBe('true');
     fireEvent.drop(zone, { dataTransfer: { files: [pdf] } });
     expect(onFilesChange).not.toHaveBeenCalled();
   });

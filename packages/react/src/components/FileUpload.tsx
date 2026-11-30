@@ -183,7 +183,11 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
     return (
       <Field id={inputID} invalid={invalid} fullWidth={fullWidth} className={className}>
         {label != null ? <FieldLabel>{label}</FieldLabel> : null}
+        {/* A group, because ARIA supports aria-disabled there and not on a plain div. Marked
+            inactive, its dimmed text is exempt from 4.5:1 (WCAG 1.4.3) and reads as unavailable. */}
         <div
+          role="group"
+          aria-disabled={disabled || undefined}
           className={styles.dropzone}
           data-dragging={isDragging || undefined}
           data-invalid={isInvalid || undefined}

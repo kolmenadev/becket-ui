@@ -82,6 +82,28 @@ for (const result of report.results.filter((each) => each.level === 'required'))
   });
 }
 
+test('FileUpload drag state: the border is at least 3:1 on its fill in both themes, as index.css ships it', () => {
+  // The border tells a drop target apart while dragging (WCAG 1.4.11). Each theme sets its own
+  // border and fill, so the tokens are read from the built rules, not restated here.
+  // style-check keep: resolved once; inlined, every theme and property would resolve all colors again.
+  const colors = resolveBecketColors();
+  const dragging = '.beckui--fileUpload__dropzone[data-dragging] {';
+  for (const [mode, selector] of [
+    ['dark', dragging],
+    ['light', `[data-theme='light'] ${dragging}`],
+  ]) {
+    const [border, fill] = ['border-color', 'background-color'].map((property) => {
+      const name = block(selector).match(
+        new RegExp(`${property}: var\\(--beckui--colors-([\\w-]+)\\)`),
+      )?.[1];
+      assert.ok(name, `${selector} sets no ${property} token`);
+      return colors[mode][name.replace(/-(\d+)$/, '.$1')];
+    });
+    const ratio = contrastRatio(border, fill);
+    assert.ok(ratio >= 3, `${mode}: the drag border is ${ratio.toFixed(2)}:1 on its fill`);
+  }
+});
+
 test('known-gap pairs are the known default gaps, and only those', () => {
   assert.deepEqual(
     report.knownGaps

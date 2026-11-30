@@ -178,6 +178,22 @@ test('generated index.css alias graph follows primary / tertiary / secondary', (
   );
 });
 
+test('generated index.css has no rules that only test files ask for', () => {
+  // Panda reads JSX props as style props, so a Tooltip `content` in a test once shipped rules
+  // such as `content: Info;`. panda.config.ts leaves the tests out; this keeps it that way.
+  const css = readFileSync(join(tokensRoot, 'index.css'), 'utf8');
+  const contents = [...css.matchAll(/(?<![\w-])content:\s*([^;}]*)/g)].map(([, value]) =>
+    value.trim(),
+  );
+  assert.ok(contents.length > 0, 'index.css has no content declarations to check');
+  assert.deepEqual(
+    contents.filter((value) => !/^("|counter\()/.test(value)),
+    [],
+    'every content value is a quoted string or a counter',
+  );
+  assert.doesNotMatch(css, /\{\s*\}/, 'index.css has an empty rule');
+});
+
 test('defineBecketTheme maps surface and link colors so a rebrand reaches light links', () => {
   const css = defineBecketTheme({
     colors: {
