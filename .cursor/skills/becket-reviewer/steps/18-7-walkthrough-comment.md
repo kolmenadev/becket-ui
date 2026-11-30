@@ -5,7 +5,7 @@
 | Step | 18.7 of the review pipeline, in pass 18: post to the pull request |
 | Runs as | A script. No model tokens. |
 | Stage | post |
-| Reads | `out/walkthrough-sections.md`, `out/walkthrough-checks.md`, `out/walkthrough-actions.md`, `out/walkthrough-state.md` |
+| Reads | `out/merge-risk.md`, `out/walkthrough-sections.md`, `out/walkthrough-checks.md`, `out/walkthrough-actions.md`, `out/walkthrough-state.md` |
 | Writes | `out/walkthrough.md` |
 
 ## 1. Mission
@@ -14,7 +14,8 @@ Keep one walkthrough comment per pull request that is always current.
 
 ## 2. What the script does
 
-1. Join the parts in order: marker, sections, pre-merge results, action checkboxes, hidden state.
+1. Join the parts in order: marker, merge risk (step 18.17), sections, pre-merge results, action checkboxes, hidden state.
+   In a follow-up-only run (`18.7:state`), the merge risk between its markers is replaced with the one computed for the new head.
 2. When no review will be posted because nothing was found, add a line that says so and put the review details here.
 3. Edit the comment created by step 18.2, or the one of an earlier run. Create a comment only when none exists.
 4. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.

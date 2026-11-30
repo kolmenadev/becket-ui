@@ -292,8 +292,15 @@ elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
     print((d / "replies.json").read_text())
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
-        "pageInfo": {{"hasNextPage": False, "endCursor": None}},
+        "pageInfo": {{"hasNextPage": (d / "more-pages").exists(), "endCursor": "c"}},
         "nodes": json.loads((d / "threads.json").read_text()) if (d / "threads.json").exists() else []}}}}}}}}}}))
+elif a[:3] == ["api", "-X", "GET"] and a[3].endswith("/reactions"):
+    print(json.dumps(json.loads((d / "reactions.json").read_text()).get(a[3].split("/")[-2], [])))
+elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/reviews"):
+    if (d / "reviews-fail").exists():
+        sys.exit(1)
+    for r in json.loads((d / "reviews.json").read_text()) if (d / "reviews.json").exists() else []:
+        print(json.dumps(r))
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/comments"):
     name = "issue-comments.json" if "/issues/" in a[3] else "review-comments.json"
     for c in json.loads((d / name).read_text()) if (d / name).exists() else []:
@@ -527,11 +534,13 @@ class Verification(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def review(self, author, state, latest=None, earlier=None):
+    def review(self, author, state, latest=None, earlier=None, reviews=(), cfg=None, more_pages=False, reactions=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
-            tmp, {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})}, {"docs/a.md": "b\n"}
+            tmp,
+            {"docs/a.md": "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
+            {"docs/a.md": "b\n"},
         )
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
@@ -605,6 +614,12 @@ class Markers(unittest.TestCase):
                 }
             )
         )
+        (tmp / "gh/reviews.json").write_text(json.dumps([] if reviews == "fails" else list(reviews)))
+        if more_pages:
+            (tmp / "gh/more-pages").write_text("")
+        (tmp / "gh/reactions.json").write_text(json.dumps(reactions or {}))
+        if reviews == "fails":
+            (tmp / "gh/reviews-fail").write_text("")
         (tmp / "gh/threads.json").write_text(
             json.dumps(
                 [
@@ -702,15 +717,16 @@ class Markers(unittest.TestCase):
         forged = dict(bere, author={"login": "someone-else", "__typename": "User"})
         thanks = {"body": "Thanks", "author": {"login": "someone-else", "__typename": "User"}}
         self.assertEqual(answered([forged]), [False, False])
-        self.assertEqual(answered([bere, thanks]), [True, True], "a later reply doesn't undo Bere's answer")
-        self.assertEqual(answered([bere] + [thanks] * 25), [True, True], "nor do 25 of them")
+        self.assertEqual(answered([bere]), [True, True])
+        self.assertEqual(answered([bere, thanks]), [False, False], "the author's later reply is weighed")
+        self.assertEqual(answered([thanks, bere]), [True, True])
 
         def paged(earlier, latest):
             ws = self.review("mkolmena", {}, latest=latest, earlier=earlier)[1]
             return [t["answered"] for t in json.loads((ws / "context/review-threads.json").read_text())]
 
-        self.assertEqual(paged([bere], [thanks] * 25), [True, True], "Bere's reply on an earlier page still counts")
-        self.assertEqual(paged([thanks], [thanks] * 25), [False, False])
+        self.assertEqual(paged([thanks] * 25, [bere]), [True, True], "Bere answered after the author's replies")
+        self.assertEqual(paged([bere], [thanks] * 25), [False, False], "the author answered after it")
         self.assertEqual(paged("fails", [thanks] * 25), [True, True], "an unread page is not proof of no answer")
 
     def test_an_author_reply_with_no_new_commit_runs_the_follow_up_alone(self):
@@ -737,6 +753,57 @@ class Markers(unittest.TestCase):
         self.assertEqual(threads([argued, still]), [(False, None)] * 2, "open, and that reply was already weighed")
         self.assertEqual(threads([argued, still, again]), [(False, {"comment_id": 41, "body": "Fixed now."})] * 2)
 
+    def test_intake_keeps_each_bere_login_s_standing_block(self):
+        reviews = [
+            {"id": 1, "user": {"login": "mkolmena"}, "state": "CHANGES_REQUESTED"},
+            {"id": 2, "user": {"login": "someone-else"}, "state": "CHANGES_REQUESTED"},
+            {"id": 3, "user": {"login": "github-actions[bot]"}, "state": "CHANGES_REQUESTED"},
+            {"id": 4, "user": {"login": "mkolmena"}, "state": "COMMENTED"},
+            {"id": 5, "user": {"login": "github-actions[bot]"}, "state": "DISMISSED"},
+        ]
+        on = {"request_changes_workflow": True}
+        out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews, cfg=on)
+        self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [{"id": 1, "login": "mkolmena"}])
+        self.assertIn("FOLLOW-UP ONLY", out, "a thread resolved since starts no run: a rerun re-checks the block")
+        out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews)
+        self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [], "the workflow is off")
+        self.assertIn("no new commits", out)
+
+    def test_a_failed_reviews_read_is_not_an_empty_list(self):
+        ws = self.review("mkolmena", {}, reviews="fails", cfg={"request_changes_workflow": True})[1]
+        self.assertFalse(json.loads((ws / "pr.json").read_text())["reviews_complete"])
+
+    def test_threads_past_the_last_page_read_are_not_a_complete_list(self):
+        self.assertTrue(json.loads((self.review("mkolmena", {})[1] / "pr.json").read_text())["threads_complete"])
+        ws = self.review("mkolmena", {}, more_pages=True)[1]
+        self.assertFalse(json.loads((ws / "pr.json").read_text())["threads_complete"])
+
+    def test_a_bere_reaction_answers_a_thread_until_the_author_writes_again(self):
+        def answered(latest, reactions):
+            ws = self.review("mkolmena", {}, latest=latest, reactions=reactions)[1]
+            return [
+                (t["answered"], t.get("reply")) for t in json.loads((ws / "context/review-threads.json").read_text())
+            ]
+
+        bot = [{"user": {"login": "github-actions[bot]"}, "content": "rocket"}]
+        r31 = {"databaseId": 31, "body": "Fixed it.", "author": {"login": "dev", "__typename": "User"}}
+        r32 = {"databaseId": 32, "body": "And this?", "author": {"login": "dev", "__typename": "User"}}
+        self.assertEqual(answered([r31], {"31": bot}), [(True, {"comment_id": 31, "body": "Fixed it."})] * 2)
+        self.assertEqual(answered([r31, r32], {"31": bot})[0], (False, {"comment_id": 32, "body": "And this?"}))
+        self.assertEqual(
+            answered([r31], {"31": [{"user": {"login": "dev"}, "content": "rocket"}]})[0][0], False, "only Bere's own"
+        )
+        # A fix pushed with no reply: the reaction sits on Bere's own comment.
+        self.assertEqual(answered([], {"0": bot, "2": bot}), [(True, None)] * 2)
+        # An old "Fixed … One more thing" ended the thread; an author's answer after it reopens it.
+        legacy = {
+            "databaseId": 40,
+            "body": "🐝 Fixed. One more thing: x\n\n<!-- bere:followup -->",
+            "author": {"login": "github-actions", "__typename": "Bot"},
+        }
+        self.assertEqual(answered([legacy], {})[0][0], True)
+        self.assertEqual(answered([legacy, r31], {})[0], (False, {"comment_id": 31, "body": "Fixed it."}))
+
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
             ws = self.review("mkolmena", {}, latest=latest)[1]
@@ -744,7 +811,7 @@ class Markers(unittest.TestCase):
 
         bere = {
             "databaseId": 30,
-            "body": "Still there.",
+            "body": "Still there.\n\n<!-- bere:followup -->",
             "author": {"login": "github-actions", "__typename": "Bot"},
         }
         first = {"databaseId": 31, "body": "Will fix.", "author": {"login": "someone-else", "__typename": "User"}}
@@ -752,9 +819,28 @@ class Markers(unittest.TestCase):
         self.assertEqual(replies([]), [None, None])
         self.assertEqual(replies([bere]), [None, None], "Bere's own reply is not the author's")
         self.assertEqual(replies([first, bere, last]), [{"comment_id": 32, "body": "Invalid: x"}] * 2)
+        # On Becket the author often signs in as the login Bere posts as locally: no marker, so a person wrote it.
+        mine = {"databaseId": 33, "body": "Invalid: y", "author": {"login": "mkolmena", "__typename": "User"}}
+        self.assertEqual(replies([bere, mine]), [{"comment_id": 33, "body": "Invalid: y"}] * 2)
 
 
 class MoreChecks(unittest.TestCase):
+    def test_a_change_to_bere_needs_a_version_bump(self):
+        bere = ".cursor/skills/becket-reviewer/scripts/bere.py"
+        for diffs, verdict in (
+            ([file_diff(bere, ["x = 1"], removed=["x = 0"])], "fail"),
+            ([file_diff(".cursor/skills/becket-reviewer/steps/19-3-follow-up-actions.md", ["New rule."])], "fail"),
+            ([file_diff(bere, ['VERSION = "0.4.0"', "x = 1"], removed=['VERSION = "0.3.0"', "x = 0"])], "pass"),
+            ([file_diff(bere, ["VERSION = '0.10.0'"], removed=["VERSION = '0.9.0'"])], "pass"),
+            ([file_diff(bere, ['VERSION = "0.3.0"  # same'], removed=['VERSION = "0.3.0"'])], "fail"),
+            ([file_diff(bere, ['VERSION = "0.2.0"'], removed=['VERSION = "0.3.0"'])], "fail"),
+            ([file_diff(".cursor/skills/becket-reviewer/tests/test_bere.py", ["x = 1"])], "pass"),
+            ([file_diff(".cursor/skills/becket-reviewer/learnings.md", ["- Stop flagging X."])], "pass"),
+            ([file_diff("docs/a.md", ["b"])], "pass"),
+        ):
+            check = Case(diffs, branch="feat/bere/x").checks()["bere_version"]
+            self.assertEqual((check["verdict"], check["mode"]), (verdict, "error"), diffs[0].split("\n")[0])
+
     def test_release_pr_needs_no_changeset(self):
         c = Case(
             [file_diff("packages/react/package.json", ['"version": "0.10.0"'], removed=['"version": "0.9.0"'])],
@@ -1139,6 +1225,8 @@ if a[:2] == ["pr", "view"]:
     print(json.dumps({{"state": "OPEN", "headRefOid": {head!r}}}))
 elif a[:2] == ["api", "graphql"] and any("resolveReviewThread" in x for x in a):
     sys.exit(1)
+elif a[:2] == ["api", "graphql"] and {threads == "fails"!r}:
+    print("{{}}")
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
         "pageInfo": {{"hasNextPage": False, "endCursor": None}}, "nodes": {threads or []!r}}}}}}}}}}}))
@@ -1569,6 +1657,49 @@ class Sending(unittest.TestCase):
             json.loads((tmp / "ws/out/followup.response.json").read_text()), {"T1": {"replied": True, "reacted": False}}
         )
 
+    def test_a_failed_thread_read_refuses_the_follow_ups(self):
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {},
+            threads="fails",
+            followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
+        )
+        self.assertIn("follow-up: thread T1 is not one of Bere's threads", r.stderr)
+        self.assertEqual(calls, [])
+
+    def test_a_reaction_alone_is_sent_without_a_reply(self):
+        threads = [
+            {
+                "id": "T1",
+                "isResolved": False,
+                "isOutdated": False,
+                "path": "x.ts",
+                "line": 1,
+                "originalLine": 1,
+                "comments": {
+                    "nodes": [
+                        {
+                            "databaseId": 11,
+                            "body": "x\n<!-- bere:finding:abcdef -->",
+                            "author": {"login": "mkolmena", "__typename": "User"},
+                        }
+                    ]
+                },
+            }
+        ]
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {},
+            threads=threads,
+            followup=[{"thread_id": "T1", "comment_id": 11, "resolve": False, "reaction": "rocket", "reaction_to": 11}],
+            base_cfg={"post_as": ["mkolmena"]},
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(
+            calls, [["POST", "repos/kolmenadev/becket-ui/pulls/comments/11/reactions", {"content": "rocket"}]]
+        )
+
+    def test_a_thread_bere_already_answered_is_not_followed_up_again(self):
         ws = followup_ws(
             threads=[
                 {
@@ -1604,6 +1735,434 @@ def followup_ws(threads=(), candidates=(), verdicts=(), cfg=None):
     return ws
 
 
+def event_ws(
+    *,
+    findings=(),
+    threads=(),
+    verdicts=(),
+    standing=(),
+    errors=(),
+    cfg=None,
+    author=None,
+    unread=False,
+    unread_reviews=False,
+    files_all=None,
+    asked=(),
+):
+    ws = followup_ws(
+        threads=threads,
+        cfg=dict(
+            {"request_changes_workflow": True, "commit_status": True, "status_context": "bere", "post": False},
+            **(cfg or {}),
+        ),
+    )
+    for name, j in (
+        ("findings.json", [dict({"path": "x.ts", "title": "t"}, **f) for f in findings]),
+        ("filtered.json", {"inline": [f["id"] for f in findings], "actionable": len(findings)}),
+        ("enforcement.json", {"error_failures": list(errors), "blocking": bool(errors)}),
+        ("followup/summary.json", {"threads": list(verdicts)}),
+        ("context/bere-blocks.json", list(standing)),
+    ):
+        (ws / name).write_text(json.dumps(j))
+    if files_all is not None:
+        (ws / "files-all.json").write_text(json.dumps(files_all))
+    (ws / "pr.json").write_text(
+        json.dumps(
+            {
+                "repo": "kolmenadev/becket-ui",
+                "number": 7,
+                "head_sha": "b" * 40,
+                "author": author,
+                "viewer": "mkolmena",
+                "threads_complete": not unread,
+                "reviews_complete": not unread_reviews,
+                "second_opinion_asked": list(asked),
+            }
+        )
+    )
+    run("run", "18.17", "--ws", str(ws))
+    return ws
+
+
+def open_thread(severity):
+    return {
+        "thread_id": "T1",
+        "resolved": False,
+        "outdated": False,
+        "path": "x.ts",
+        "comment_id": 11,
+        "body": f"_Potential issue_ | _{severity}_\n\n**Loose check**",
+    }
+
+
+class RequestChanges(unittest.TestCase):
+    def test_a_finding_at_the_threshold_requests_changes_and_fails_the_status(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major"}])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+        run("run", "18.21", "--ws", str(ws))
+        status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+        self.assertEqual(status["state"], "failure")
+        self.assertIn("1 finding at major or above", status["description"])
+
+    def test_findings_below_the_threshold_only_comment(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "minor"}])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+        ws = event_ws(findings=[{"id": "F1", "severity": "minor"}], cfg={"request_changes_at": "minor"})
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+
+    def test_an_earlier_blocking_thread_still_blocks_until_it_is_fixed_or_justified(self):
+        ws = event_ws(threads=[open_thread("Major")])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+        for verdict in ("addressed", "justified"):
+            ws = event_ws(threads=[open_thread("Major")], verdicts=[{"thread_id": "T1", "verdict": verdict}])
+            self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT", verdict)
+        ws = event_ws(threads=[dict(open_thread("Major"), resolved=True)])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+
+    def test_bere_lifts_each_of_its_blocks_once_nothing_blocks(self):
+        standing = [{"id": 55, "login": "github-actions[bot]"}, {"id": 54, "login": "mkolmena"}]
+        ws = event_ws(standing=standing)
+        for i in (54, 55):
+            dismissal = json.loads((ws / f"out/dismissal-{i}.json").read_text())
+            self.assertEqual(
+                (dismissal["method"], dismissal["path"], dismissal["payload"]["event"]),
+                ("PUT", f"repos/kolmenadev/becket-ui/pulls/7/reviews/{i}/dismissals", "DISMISS"),
+            )
+        ws = event_ws(standing=standing, findings=[{"id": "F1", "severity": "critical"}])
+        self.assertEqual(list((ws / "out").glob("dismissal-*")), [])
+
+    def test_unread_threads_keep_the_block(self):
+        ws = event_ws(standing=[{"id": 55, "login": "github-actions[bot]"}], unread=True)
+        self.assertEqual(list((ws / "out").glob("dismissal-*")), [], "an empty list from a failed read proves nothing")
+        run("run", "18.21", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_unread_reviews_keep_the_status_failed(self):
+        ws = event_ws(unread_reviews=True)
+        run("run", "18.21", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_outside_and_guides_findings_do_not_block(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major", "source": "guides"}])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+        ws = followup_ws(cfg={"request_changes_workflow": True})
+        (ws / "findings.json").write_text(json.dumps([{"id": "F1", "severity": "major", "path": "x.ts", "title": "t"}]))
+        (ws / "filtered.json").write_text(json.dumps({"inline": [], "outside": ["F1"]}))
+        run("run", "18.17", "--ws", str(ws))
+        self.assertEqual(
+            json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT", "no thread could settle it"
+        )
+
+    def test_a_follow_up_that_clears_the_last_blocker_drops_the_notice(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n\n<!-- bere:block -->\n🐝 **Blocks the merge until fixed or justified** "
+            "(major or above): Loose check (`x.ts`)\n<!-- bere:block-end -->\n\nText.\n"
+        )
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        (ws / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "stage": 0, "log": [], "walk_id": 9}))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertNotIn("Blocks the merge", body)
+        self.assertIn("Text.", body)
+
+    def test_the_walkthrough_names_what_blocks(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major", "title": "Loose check"}])
+        run("run", "18.7", "--ws", str(ws))
+        self.assertIn(
+            "Blocks the merge until fixed or justified** (major or above): Loose check (`x.ts`)",
+            (ws / "out/walkthrough.md").read_text(),
+        )
+
+    def test_merge_effect_reads_the_rulesets(self):
+        ws = event_ws()
+        (ws / "pr.json").write_text(
+            json.dumps({"repo": "kolmenadev/becket-ui", "number": 7, "source": "gh", "base": "main"})
+        )
+        b = ws.parent / "bin"
+        b.mkdir()
+        (b / "gh").write_text(
+            "#!/usr/bin/env python3\nimport json, sys\n"
+            "if sys.argv[1:5] == ['api', '-X', 'GET', 'repos/kolmenadev/becket-ui/rules/branches/main']:\n"
+            # Two rulesets apply: their rules come back side by side, and each one counts.
+            "    print(json.dumps([{'type': 'pull_request', 'parameters': {'required_approving_review_count': 0, "
+            "'required_review_thread_resolution': True}}, {'type': 'required_status_checks', 'parameters': "
+            "{'required_status_checks': [{'context': 'bere'}]}}, {'type': 'pull_request', 'parameters': "
+            "{'required_approving_review_count': 0}}, {'type': 'required_status_checks', 'parameters': "
+            "{'required_status_checks': [{'context': 'ci'}]}}]))\n"
+            "else:\n    sys.exit(1)\n"
+        )
+        (b / "gh").chmod(0o755)
+        subprocess.run(
+            [sys.executable, "-I", str(BERE), "run", "18.18", "--ws", str(ws)],
+            check=True,
+            capture_output=True,
+            env=dict(os.environ, PATH=str(b) + ":" + os.environ["PATH"]),
+        )
+        effect = json.loads((ws / "out/merge-effect.json").read_text())
+        self.assertEqual(
+            [effect[k] for k in ("reviews_block_merge", "status_is_required", "threads_must_be_resolved")],
+            [True, True, True],
+            "a pull-request rule makes a changes-requested review block, with 0 required approvals too",
+        )
+        self.assertIn("branch protection unreadable", effect["note"])
+
+    def test_on_the_author_s_own_pr_the_status_still_blocks(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major"}], author="mkolmena")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+        run("run", "18.21", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_send_dismisses_only_bere_s_changes_requested_review(self):
+        for login, sent in (("someone-else", False), ("github-actions[bot]", True)):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                {
+                    "dismissal-55": {
+                        "method": "PUT",
+                        "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                        "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                    }
+                },
+                comments={
+                    "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                        "id": 55,
+                        "user": {"login": login},
+                        "state": "CHANGES_REQUESTED",
+                    }
+                },
+                base_cfg={"request_changes_workflow": True},
+            )
+            self.assertEqual(r.returncode == 0, sent, r.stdout + r.stderr)
+            self.assertEqual("dismissal-55:" in r.stderr, not sent)
+            self.assertEqual(
+                calls,
+                [
+                    [
+                        "PUT",
+                        "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                        {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                    ]
+                ]
+                if sent
+                else [],
+                login,
+            )
+
+
+class MergeRisk(unittest.TestCase):
+    def test_the_level_follows_what_is_open(self):
+        for kw, level in (
+            ({}, "🟢 Low"),
+            ({"findings": [{"id": "F1", "severity": "minor"}]}, "🟢 Low"),
+            ({"findings": [{"id": "F1", "severity": "major"}]}, "🟡 Moderate"),
+            ({"errors": ["Changeset"]}, "🟡 Moderate"),
+            ({"findings": [{"id": "F1", "severity": "critical"}]}, "🔴 High"),
+            ({"findings": [{"id": "F1", "severity": "minor", "type": "security"}]}, "🔴 High"),
+            ({"findings": [{"id": "F1", "severity": "major", "risk_file": True}]}, "🔴 High"),
+            ({"threads": [open_thread("Major")]}, "🟡 Moderate"),
+            ({"threads": [open_thread("Major")], "verdicts": [{"thread_id": "T1", "verdict": "addressed"}]}, "🟢 Low"),
+        ):
+            ws = event_ws(**kw)
+            self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], level, kw)
+            self.assertIn(f"**Merge risk:** {level} · covers `bbbbbbbbbb`", (ws / "out/merge-risk.md").read_text())
+
+    def test_a_security_finding_blocks_whatever_its_severity(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "minor", "type": "security"}])
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High")
+
+    def test_whatever_rates_high_blocks_at_any_threshold(self):
+        for finding in ({"severity": "major", "risk_file": True}, {"severity": "minor", "type": "security"}):
+            ws = event_ws(findings=[dict(finding, id="F1")], cfg={"request_changes_at": "critical"})
+            self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High", finding)
+            self.assertEqual(
+                json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES", finding
+            )
+        # A risk file raises a major finding to High, not a minor one: that stays Low and doesn't block.
+        ws = event_ws(
+            findings=[{"id": "F1", "severity": "minor", "risk_file": True}], cfg={"request_changes_at": "critical"}
+        )
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🟢 Low")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+
+    def test_findings_outside_the_diff_are_named_but_neither_rate_nor_block(self):
+        ws = followup_ws(cfg={"request_changes_workflow": True, "request_changes_at": "critical"})
+        (ws / "findings.json").write_text(
+            json.dumps([{"id": "F1", "severity": "major", "risk_file": True, "path": "x.ts", "title": "Loose check"}])
+        )
+        (ws / "filtered.json").write_text(json.dumps({"inline": [], "outside": ["F1"]}))
+        run("run", "18.17", "--ws", str(ws))
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🟢 Low")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "COMMENT")
+        md = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("Outside the diff, unrated: Loose check (`x.ts`, major)", md)
+        self.assertLess(md.index("Outside the diff"), md.index("<!-- bere:risk-end -->"), "a follow-up run replaces it")
+
+    def test_it_says_why_and_what_would_lower_it(self):
+        ws = event_ws(
+            findings=[{"id": "F1", "severity": "major", "title": "Loose check"}],
+            threads=[open_thread("Critical")],
+            errors=["Changeset"],
+        )
+        md = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("Loose check (`x.ts`, major)", md)
+        self.assertIn(
+            "[Loose check](https://github.com/kolmenadev/becket-ui/pull/7#discussion_r11) (`x.ts`, critical)", md
+        )
+        self.assertIn("the Changeset check failed", md)
+        self.assertIn("Fixing or justifying these lowers it.", md)
+
+    def test_the_walkthrough_opens_with_it_and_a_follow_up_run_refreshes_it(self):
+        ws = event_ws(findings=[{"id": "F1", "severity": "major"}])
+        run("run", "18.7", "--ws", str(ws))
+        walk = (ws / "out/walkthrough.md").read_text()
+        self.assertTrue(walk.split("\n\n", 1)[1].startswith("<!-- bere:risk -->"), walk[:200])
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n<!-- bere:risk -->\n**Merge risk:** 🟡 Moderate · covers `aaaaaaaaaa`\n"
+            "<!-- bere:risk-end -->\n\nText.\n"
+        )
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        state = json.loads((ws / "state.json").read_text())
+        (ws / "state.json").write_text(json.dumps(dict(state, walk_id=9)))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertIn("**Merge risk:** 🟢 Low · covers `bbbbbbbbbb`", body)
+        self.assertNotIn("aaaaaaaaaa", body)
+        self.assertIn("Text.", body)
+
+    def test_an_earlier_thread_on_a_risk_file_outside_this_run_keeps_its_risk(self):
+        # A follow-up run narrows files.json to the new commits; the thread's file is only in files-all.json.
+        ws = event_ws(
+            threads=[dict(open_thread("Major"), path="risky/Dialog.tsx")],
+            files_all=[{"path": "risky/Dialog.tsx", "status": "modified", "kind": "component", "hunks": []}],
+            cfg={"request_changes_at": "critical", "risk_paths": ["risky/**"]},
+        )
+        self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["level"], "🔴 High")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+
+    def test_the_lesser_count_leaves_out_what_is_named_as_unrated(self):
+        ws = event_ws()
+        (ws / "findings.json").write_text(
+            json.dumps(
+                [
+                    {"id": "F1", "severity": "major", "path": "y.ts", "title": "Far away"},
+                    {"id": "F2", "severity": "minor", "path": "x.ts", "title": "Small"},
+                ]
+            )
+        )
+        (ws / "filtered.json").write_text(json.dumps({"inline": ["F2"], "outside": ["F1"]}))
+        run("run", "18.17", "--ws", str(ws))
+        md = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("1 lesser finding stays open.", md)
+        self.assertIn("Outside the diff, unrated: Far away (`y.ts`, major)", md)
+
+    def test_a_follow_up_run_replaces_an_old_unrated_line(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n<!-- bere:risk -->\n**Merge risk:** 🟢 Low · covers `aaaaaaaaaa`\n\n"
+            "Outside the diff, unrated: Far away (`y.ts`, major).\n<!-- bere:risk-end -->\n\nText.\n"
+        )
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        state = json.loads((ws / "state.json").read_text())
+        (ws / "state.json").write_text(json.dumps(dict(state, walk_id=9)))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertNotIn("Far away", body)
+        self.assertEqual(body.count("<!-- bere:risk -->"), 1)
+
+    def test_a_walkthrough_from_before_the_merge_risk_gets_one(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text("<!-- bere:walkthrough -->\n## Walkthrough\n\nText.\n")
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        state = json.loads((ws / "state.json").read_text())
+        (ws / "state.json").write_text(json.dumps(dict(state, walk_id=9)))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertTrue(body.startswith("<!-- bere:walkthrough -->\n\n<!-- bere:risk -->"), body[:120])
+        self.assertIn("**Merge risk:** 🟢 Low · covers `bbbbbbbbbb`", body)
+        self.assertIn("Text.", body)
+
+
+class SecondOpinion(unittest.TestCase):
+    def test_bere_asks_coderabbit_when_it_wants_a_second_opinion(self):
+        for kw, reason in (
+            ({"findings": [{"id": "F1", "severity": "critical"}]}, "the merge risk is High"),
+            (
+                {"findings": [{"id": "F1", "severity": "major", "verified": "inconclusive"}]},
+                "a major finding could not be verified",
+            ),
+            (
+                {"threads": [open_thread("Major")], "verdicts": [{"thread_id": "T1", "verdict": "unclear"}]},
+                "a reply on a blocking thread could not be judged",
+            ),
+        ):
+            ws = event_ws(**kw)
+            ask = json.loads((ws / "out/second-opinion.json").read_text())
+            self.assertEqual((ask["method"], ask["path"]), ("POST", "repos/kolmenadev/becket-ui/issues/7/comments"))
+            self.assertTrue(ask["payload"]["body"].startswith("@coderabbitai review\n"), ask["payload"]["body"])
+            self.assertIn(reason, ask["payload"]["body"], kw)
+            self.assertIn("<!-- bere:second-opinion:" + "b" * 40 + " -->", ask["payload"]["body"])
+            self.assertIn("Asked CodeRabbit for a second opinion", (ws / "out/merge-risk.md").read_text())
+
+    def test_no_reason_no_ask(self):
+        for kw in (
+            {},
+            {"findings": [{"id": "F1", "severity": "major"}]},
+            {"findings": [{"id": "F1", "severity": "minor", "verified": "inconclusive"}]},
+            {"threads": [open_thread("Minor")], "verdicts": [{"thread_id": "T1", "verdict": "unclear"}]},
+        ):
+            ws = event_ws(**kw)
+            self.assertFalse((ws / "out/second-opinion.json").exists(), kw)
+            self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text(), kw)
+
+    def test_it_asks_once_per_commit_and_the_config_can_turn_it_off(self):
+        critical = [{"id": "F1", "severity": "critical"}]
+        ws = event_ws(findings=critical, asked=["b" * 40])
+        self.assertFalse((ws / "out/second-opinion.json").exists(), "already asked for this head")
+        self.assertIn("Asked CodeRabbit for a second opinion", (ws / "out/merge-risk.md").read_text())
+        ws = event_ws(findings=critical, asked=["a" * 40])
+        self.assertTrue((ws / "out/second-opinion.json").exists(), "a new head is asked again")
+        ws = event_ws(findings=critical, cfg={"second_opinion": []})
+        self.assertFalse((ws / "out/second-opinion.json").exists())
+        ws = event_ws(findings=critical, cfg={"second_opinion": ["unclear_blocking"]})
+        self.assertFalse((ws / "out/second-opinion.json").exists(), "High isn't a reason this config lists")
+
+    def test_no_pr_or_no_head_neither_asks_nor_says_it_did(self):
+        # A diff given with --pr but no --head has a number and no SHA to mark the ask with.
+        for missing in ({"number": None}, {"head_sha": ""}):
+            ws = event_ws(findings=[{"id": "F1", "severity": "critical"}])
+            pr = json.loads((ws / "pr.json").read_text())
+            (ws / "pr.json").write_text(json.dumps(dict(pr, **missing)))
+            (ws / "out/second-opinion.json").unlink()  # from the helper's own run, which had both
+            run("run", "18.17", "--ws", str(ws))
+            self.assertFalse((ws / "out/second-opinion.json").exists(), missing)
+            self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text(), missing)
+            self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["second_opinion"], [], missing)
+
+    def test_send_posts_only_a_well_formed_ask_for_this_head(self):
+        def ask(body):
+            return {"method": "POST", "path": "repos/kolmenadev/becket-ui/issues/7/comments", "payload": {"body": body}}
+
+        good = "@coderabbitai review\n\n🐝 why\n\n<!-- bere:second-opinion:" + "a" * 40 + " -->"
+        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), {"second-opinion": ask(good)})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/issues/7/comments", {"body": good}]])
+        for body in (good.replace("a" * 40, "b" * 40), "@coderabbitai approve\n" + good, "hello"):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), {"second-opinion": ask(body)}
+            )
+            self.assertIn("second-opinion:", r.stderr, body)
+            self.assertEqual(calls, [], body)
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {"second-opinion": ask(good)},
+            base_cfg={"second_opinion": []},
+        )
+        self.assertIn("second-opinion:", r.stderr, "the trusted config turned it off")
+
+
 class FollowUp(unittest.TestCase):
     def test_a_thread_the_author_answered_is_checked_though_its_code_is_unchanged(self):
         ws = followup_ws(
@@ -1624,7 +2183,7 @@ class FollowUp(unittest.TestCase):
         self.assertEqual([(x["thread_id"], x["reply_id"]) for x in c], [("T1", 31)])
         self.assertIn("generated at build time", (ws / "followup/input.md").read_text())
 
-    def test_each_verdict_gets_its_reaction_and_short_reply(self):
+    def test_each_verdict_gets_its_reaction_and_a_reply_only_when_it_adds_something(self):
         def candidate(i, reply_id):
             return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": reply_id}
 
@@ -1645,17 +2204,20 @@ class FollowUp(unittest.TestCase):
         self.assertEqual(sorted(acts), ["PT01", "PT02", "PT03", "PT04", "PT06"], "silence on an unanswered open one")
         self.assertEqual(
             [(acts[t].get("reaction"), acts[t].get("reaction_to")) for t in sorted(acts)],
-            [("rocket", 31), ("+1", 32), ("+1", 33), (None, None), (None, None)],
+            [("rocket", 31), ("+1", 32), ("+1", 33), (None, None), ("rocket", 10)],
+            "a fix with no reply gets the reaction on Bere's own comment",
         )
-        self.assertEqual(acts["PT01"]["body"].split("\n")[0], "🐝 🫰 Fixed in `bbbbbbbbbb`.")
-        self.assertIn("Add a test for it.", acts["PT02"]["body"])
-        self.assertTrue(acts["PT03"]["body"].startswith("✅ 🐝"))
+        self.assertEqual(
+            [t for t in sorted(acts) if acts[t].get("body")],
+            ["PT02", "PT04"],
+            "the author said it: no reply repeats it",
+        )
+        self.assertEqual(
+            acts["PT02"]["body"], "🐝 One more thing: Add a test for it.\n\n<!-- bere:followup-open:32 -->"
+        )
         self.assertIn("still 404s", acts["PT04"]["body"])
-        self.assertFalse(any(a["resolve"] for a in acts.values()), "the authors resolve threads, not Bere")
-        self.assertTrue(
-            all(acts[t]["body"].endswith("<!-- bere:followup -->") for t in ("PT01", "PT02", "PT03", "PT06"))
-        )
         self.assertTrue(acts["PT04"]["body"].endswith("<!-- bere:followup-open:34 -->"), "the thread stays in play")
+        self.assertFalse(any(a["resolve"] for a in acts.values()), "the authors resolve threads, not Bere")
         self.assertEqual(json.loads((ws / "followup/summary.json").read_text())["justified"], 1)
 
 

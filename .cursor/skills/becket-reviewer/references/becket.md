@@ -102,17 +102,36 @@ failed `error` check sets the `bere` commit status to failure (`fail_status_on_e
 | `pr_size` | error, 100 files | the PR changes more files than the limit | CLAUDE.md (CodeRabbit's limit) |
 | `tree_hygiene` | error | `docs/BACKLOG.md`, `docs/PUBLISH.md` or a maintainer ABOUT page is added, or a README or a shipped guide gains a Jira key, an Atlassian link, "Jira", "Confluence" or a `forbidden_terms` entry | remotes.mdc |
 | `a11y_tests` | warning | a changed interactive component (a native control, a handler, `role`, `tabIndex` or a state ARIA attribute) has no `<Name>.test.tsx` or `.test.ts`, the test doesn't use `@becket-ui/a11y`, or an APG widget's test doesn't use user-event | becket.mdc § Accessibility tests |
+| `bere_version` | error | a file under `.cursor/skills/becket-reviewer/` changes, other than its tests, evals or `learnings.md`, and the `VERSION` value in `scripts/bere.py` doesn't go up: the minor for a change to what Bere posts or reads, the patch for a fix | Bere's own versioning (0.x) |
 
 "Consumer-facing" excludes tests, stories, examples, visual tests, `__markup__`, `dist`, package `scripts/`
 and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts.
 
-## 5. Never reviewed (`BUILTIN_EXCLUDES`)
+## 5. Merge risk (step 18.17)
+
+The walkthrough opens with a merge risk line, decided by script from what is open. That means this review's findings, plus Bere's earlier threads that aren't resolved, answered for good, or judged fixed or justified in this run.
+
+| Level | When |
+|---|---|
+| 🔴 High | a critical or security finding is open, or a major one in a risk file (§3) |
+| 🟡 Moderate | any other major finding is open, or an `error` shipping check failed |
+| 🟢 Low | nothing at major or above is open, and no `error` check failed |
+
+Under the level, it lists what drives it: each finding with its file and severity (earlier threads linked), and each failed check. It also says that fixing or justifying those lowers the level, and names the commit it covers. A follow-up-only run recomputes it in place, so it never describes an older commit.
+
+With `request_changes_at` at `major`, the default, every High or Moderate item blocks the merge (MAV-283): a finding on changed lines, or one of Bere's earlier threads still open. A failed `error` check sets Moderate and blocks too, though it isn't a finding. Whatever rates High blocks at any threshold: a security finding, or a major finding in a risk file.
+
+Findings outside the diff are named on their own line, "Outside the diff, unrated", and neither set the level nor block: no thread can track their fix, so a later run couldn't tell when they're gone.
+
+A High risk, a major finding verification couldn't settle, or a reply on a blocking thread Bere couldn't judge also asks CodeRabbit for a second opinion (`second_opinion`, step 18.17). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off.
+
+## 6. Never reviewed (`BUILTIN_EXCLUDES`)
 
 Lock files, binaries and images, `dist/`, `styled-system/`, `__markup__/` snapshots, visual snapshot folders,
 `CHANGELOG.md` files (Changesets writes them), the checker's pinned `repo-report.txt`, `.design-sync/`,
 `.ds-sync/`, `.turbo/` and `*.tsbuildinfo`. Their source is what gets reviewed.
 
-## 6. Becket-specific defaults
+## 7. Becket-specific defaults
 
 - Status context `bere`; placeholders `@bere summary` (description) and `@bere` (title); `@bere ignore` in the
   description skips the review; titles with the word `wip` or `[skip bere]` and Dependabot or Renovate PRs are skipped.
