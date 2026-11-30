@@ -68,8 +68,9 @@ export function ToastProvider({
     // then, which would leave hasFocus set and every other toast paused. Move focus out first.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && items.current.get(id)?.contains(focused)) {
-      if (returnFocus.current?.isConnected) returnFocus.current.focus();
-      else focused.blur();
+      returnFocus.current?.focus();
+      // focus() does nothing on an element that is gone, disabled or hidden; then just leave.
+      if (document.activeElement === focused) focused.blur();
     }
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);

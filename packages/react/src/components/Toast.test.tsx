@@ -148,6 +148,26 @@ describe('ToastProvider', () => {
     expect(liveList('polite').children).toHaveLength(0);
   });
 
+  it('lets the others expire when focus can no longer go back where it came from', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <ToastProvider duration={1000}>
+        <Trigger toast={{ title: 'Export started' }} />
+      </ToastProvider>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Show' });
+    await user.click(trigger);
+    await user.click(trigger);
+    await user.tab();
+    // Still in the page, but disabled meanwhile (say, while a request runs): focus() does nothing.
+    trigger.setAttribute('disabled', '');
+    await user.keyboard('{Enter}');
+    expect(liveList('polite').children).toHaveLength(1);
+    expect(document.activeElement).toBe(document.body);
+    act(() => vi.advanceTimersByTime(1100));
+    expect(liveList('polite').children).toHaveLength(0);
+  });
+
   it('restarts the countdown of a toast shown again with the same id, with its new duration', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(
