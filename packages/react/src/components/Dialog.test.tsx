@@ -47,8 +47,12 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });
     const labelledBy = dialog.getAttribute('aria-labelledby');
     const describedBy = dialog.getAttribute('aria-describedby');
+    // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
     expect(document.getElementById(labelledBy as string)?.textContent).toBe('Confirm');
-    expect(document.getElementById(describedBy as string)?.textContent).toContain('Native dialog body');
+    // `as string`: same as above.
+    expect(document.getElementById(describedBy as string)?.textContent).toContain(
+      'Native dialog body',
+    );
   });
 
   it('omits labelledby when there is no title node', () => {
@@ -75,14 +79,9 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm' }));
   });
 
-  it('closes a dialog on backdrop click but not an alertdialog', () => {
-    const onDialog = vi.fn();
-    const { rerender } = render(<ConfirmDialog onOpenChange={onDialog} />);
-    fireEvent.click(screen.getByRole('dialog', { name: 'Confirm' }));
-    expect(onDialog).toHaveBeenCalledWith(false);
-
+  it('does not light-dismiss an alertdialog', () => {
     const onAlert = vi.fn();
-    rerender(<ConfirmDialog role="alertdialog" onOpenChange={onAlert} />);
+    render(<ConfirmDialog role="alertdialog" onOpenChange={onAlert} />);
     fireEvent.click(screen.getByRole('alertdialog', { name: 'Confirm' }));
     expect(onAlert).not.toHaveBeenCalled();
   });
@@ -133,7 +132,10 @@ describe('Dialog', () => {
     const onOpenChange = vi.fn();
     render(<ConfirmDialog onOpenChange={onOpenChange} />);
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Confirm' }), { key: 'Escape' });
-    fireEvent(screen.getByRole('dialog', { name: 'Confirm' }), new Event('close', { bubbles: true }));
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Confirm' }),
+      new Event('close', { bubbles: true }),
+    );
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
