@@ -403,6 +403,25 @@ Every `@deprecated` tag names the replacement in backticks after `Use` or `Prefe
 
 ---
 
+## Runtime tiers
+
+Spec: [Runtime tiers (zero-JS by default)](https://kolmena.atlassian.net/wiki/spaces/BU/pages/156565505/Runtime+tiers+zero-JS+by+default).
+
+Use JS only when the behavior is impossible without it. Build native first (HTML, CSS, `<dialog>`, `<details>`, `popover`); JS then adds the APG behavior on top (progressive enhancement).
+
+| Tier | Tag | Meaning |
+| --- | --- | --- |
+| No JS | `runtime:none` | Renders and works with no JS at all |
+| No-JS mode | `runtime:optional` | Works without JS; JS is optional |
+| JS-enhanced | `runtime:enhanced` | Usable without JS; JS adds APG behavior |
+| Needs JS | `runtime:required` | Does nothing useful without JS |
+
+Declare it: each component's Storybook meta `tags` carries exactly one `runtime:<tier>` tag. For `runtime:required`, offer and document a non-JS alternative.
+
+This is documentation plus a story tag. No CI check enforces the tiers before 1.0.
+
+---
+
 ## Code that uses Becket (examples, compositions, apps)
 
 Anything written *with* Becket rather than *in* it, like `*.examples.tsx`, compositions, `apps/*`, and screens built by Claude Design, Claude Code or the MCP, follows `packages/react/guides/building-with-becket.md`. That file ships in the npm package and syncs to Claude Design, so keep it the single source: change the rule there, not in copies. Stories should follow it too, except where a story deliberately shows a raw element.
@@ -417,6 +436,7 @@ Anything written *with* Becket rather than *in* it, like `*.examples.tsx`, compo
 4) Add Vitest coverage: axe-core via the private `@becket-ui/a11y` helper plus keyboard tests if the primitive has APG behavior. Do **not** add Playwright or Chromatic for this.
 5) Keep names and imports consistent; avoid mutations; use tokens over literals.
 6) Size variants follow the scale table: Fibonacci steps for boxes (`5/8/13/21`), the type scale for inline glyphs, Fibonacci ratios for proportions. Don't copy sizes from another library (24/32/40/48 avatars, 4:3 ratios).
+7) Declare the runtime tier: one `runtime:<tier>` tag in the story meta `tags` (see "Runtime tiers").
 
 ---
 
