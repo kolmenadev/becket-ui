@@ -1,0 +1,6 @@
+# CodeRabbit reviews only when asked. Bere asks with `@coderabbitai review` when it wants a second
+# opinion (`second_opinion`, .cursor/skills/becket-reviewer/steps/18-17-review-event.md); anyone with
+# write access can ask the same way.
+reviews:
+  auto_review:
+    enabled: false
