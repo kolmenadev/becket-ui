@@ -72,14 +72,21 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
     ref,
   ) => {
     const innerRef = useRef<HTMLDialogElement>(null);
-    const { setOpen, titleId, descriptionId, labelledBy, describedBy, registerTitle, registerDescription } =
-      useNativeDialog(innerRef, {
-        open,
-        defaultOpen,
-        onOpenChange,
-        titlePresent: title != null,
-        descriptionPresent: children != null && children !== false,
-      });
+    const {
+      setOpen,
+      titleId,
+      descriptionId,
+      labelledBy,
+      describedBy,
+      registerTitle,
+      registerDescription,
+    } = useNativeDialog(innerRef, {
+      open,
+      defaultOpen,
+      onOpenChange,
+      titlePresent: title != null,
+      descriptionPresent: children != null && children !== false,
+    });
     const styles = drawerRecipe({ placement });
     const composeChrome = title != null || footer != null;
     const lightDismiss = role !== 'alertdialog';
@@ -103,7 +110,17 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
           onClick={(event: MouseEvent<HTMLDialogElement>) => {
             onClick?.(event);
             if (event.defaultPrevented || !lightDismiss) return;
-            if (event.target === event.currentTarget) setOpen(false);
+            // A click on ::backdrop is dispatched to the dialog with coordinates outside its box; a
+            // click in the dialog's own padding lands inside it. Keyboard clicks report detail 0.
+            if (event.target !== event.currentTarget || event.detail === 0) return;
+            const box = event.currentTarget.getBoundingClientRect();
+            if (
+              event.clientX < box.left ||
+              event.clientX > box.right ||
+              event.clientY < box.top ||
+              event.clientY > box.bottom
+            )
+              setOpen(false);
           }}
           onClose={() => setOpen(false)}
         >
