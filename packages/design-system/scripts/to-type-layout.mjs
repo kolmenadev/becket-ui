@@ -59,7 +59,13 @@ async function write(path, contents) {
 
 // style-check keep: read before anything is deleted or built, so a missing input exits 2 with the output untouched
 const inputReadme = await read(join(inDir, 'README.md'));
-const tokens = JSON.parse(await read(resolve(args.tokens)));
+let tokens;
+try {
+  tokens = JSON.parse(await read(resolve(args.tokens)));
+} catch (error) {
+  exitWith({ code: 2, message: `${args.tokens} is not valid JSON: ${error.message}` });
+}
+if (!Array.isArray(tokens?.color?.themes)) exitWith({ code: 2, message: `${args.tokens} has no color.themes list` });
 
 let sha = args.sha;
 if (!sha) {
@@ -79,6 +85,15 @@ for (const group of (await list(join(inDir, 'components'))).filter((entry) => en
 }
 const names = [...groupOfCard.keys()].toSorted();
 if (names.length === 0) exitWith({ code: 2, message: `${inDir}/components has no <group>/<Name> folders` });
+
+const sources = new Map();
+for (const name of names) {
+  const folder = join(inDir, 'components', groupOfCard.get(name), name);
+  sources.set(name, {
+    declaration: await read(join(folder, `${name}.d.ts`)),
+    readme: await read(join(folder, `${name}.prompt.md`)),
+  });
+}
 
 await rm(project, { recursive: true, force: true });
 await rm(join(outDir, 'sync-draft.json'), { force: true });
@@ -126,11 +141,9 @@ await write(
 
 const declarations = [];
 for (const name of names) {
-  const source = join(inDir, 'components', groupOfCard.get(name), name);
-  const declaration = await read(join(source, `${name}.d.ts`));
-  declarations.push(declaration);
-  await write(`components/${name}/${name}.d.ts`, declaration);
-  await write(`components/${name}/README.md`, await read(join(source, `${name}.prompt.md`)));
+  declarations.push(sources.get(name).declaration);
+  await write(`components/${name}/${name}.d.ts`, sources.get(name).declaration);
+  await write(`components/${name}/README.md`, sources.get(name).readme);
 
   const script = await readFile(join(inDir, '_preview', `${name}.js`), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return undefined;

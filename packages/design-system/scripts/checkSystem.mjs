@@ -52,25 +52,43 @@ export async function checkSystem(outDir) {
     const header = bundle.slice(0, bundle.indexOf('\n')).match(/^\/\* @ds-bundle: (.*) \*\/$/);
     if (!header) fail(bundleFile, 'line 1 is not the "@ds-bundle" header');
     else {
-      const listed = JSON.parse(header[1]).components.map((component) => component.name).toSorted();
-      if (listed.join() !== componentNames.toSorted().join())
+      let listed;
+      try {
+        listed = JSON.parse(header[1]).components.map((component) => component.name).toSorted();
+      } catch {
+        fail(bundleFile, 'header is not JSON with a components list');
+      }
+      if (listed && listed.join() !== componentNames.toSorted().join())
         fail(bundleFile, `header lists [${listed}] but the folders are [${componentNames.toSorted()}]`);
     }
   }
 
   const tokensText = await readOptional(join(project, 'tokens.json'));
-  const tokens = tokensText && JSON.parse(tokensText);
+  let tokens = null;
+  try {
+    tokens = tokensText && JSON.parse(tokensText);
+    if (tokensText !== undefined && (!tokens || typeof tokens !== 'object')) {
+      fail('tokens.json', 'is not a JSON object');
+      tokens = null;
+    }
+  } catch {
+    fail('tokens.json', 'is not valid JSON');
+  }
   const exportedNames = new Set(['Becket']);
   const cssVariables = new Set();
-  if (!tokens) fail('tokens.json', 'is missing');
-  else {
+  if (tokensText === undefined) fail('tokens.json', 'is missing');
+  else if (tokens) {
     if (Buffer.byteLength(tokensText) > 512 * 1024) fail('tokens.json', 'is larger than 512 KB');
     const seen = new Set();
     for (const family of ['color', 'spacing', 'size', 'radius', 'shadow', 'breakpoint']) {
-      const list = tokens[family]?.tokens ?? [];
+      const list = Array.isArray(tokens[family]?.tokens) ? tokens[family].tokens : [];
       if (family === 'color' && list.length > 600) fail('tokens.json', `has ${list.length} colors, the limit is 600`);
       if (family !== 'color' && list.length > 60) fail('tokens.json', `${family} has ${list.length} tokens, the limit is 60`);
       for (const token of list) {
+        if (!token || typeof token !== 'object') {
+          fail('tokens.json', `${family} has an entry that is not an object`);
+          continue;
+        }
         const where = `${family} token "${token.name}"`;
         if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(token.name)) fail('tokens.json', `${where} has an invalid name`);
         if (seen.has(token.name)) fail('tokens.json', `${where} is defined twice`);
@@ -78,7 +96,9 @@ export async function checkSystem(outDir) {
         if (!token.usage) fail('tokens.json', `${where} has no usage`);
         for (const match of String(token.usage).matchAll(/--beckui--[a-z0-9-]+/g)) cssVariables.add(match[0]);
         // Alias braces name another token, so a color word inside them is not a named color.
-        for (const value of typeof token.value === 'object' ? Object.values(token.value) : [token.value]) {
+        if (token.value === null || token.value === undefined) fail('tokens.json', `${where} has no value`);
+        for (const value of token.value && typeof token.value === 'object' ? Object.values(token.value) : [token.value]) {
+          if (value === null || value === undefined) continue;
           const literal = String(value).replace(/\{[^}]*\}/g, '');
           if (literal.includes('var(')) fail('tokens.json', `${where} uses var(): ${value}`);
           if (literal.includes('color-mix(')) fail('tokens.json', `${where} uses color-mix(): ${value}`);
@@ -122,8 +142,14 @@ export async function checkSystem(outDir) {
 
   const index = await readOptional(join(project, 'design-system.json'));
   if (index === undefined) fail('design-system.json', 'is missing');
-  else if (JSON.stringify(JSON.parse(index).docs?.sections ?? []).includes('docs/components/'))
-    fail('design-system.json', 'docs.sections has a "docs/components/" entry');
+  else {
+    try {
+      if (JSON.stringify(JSON.parse(index)?.docs?.sections ?? []).includes('docs/components/'))
+        fail('design-system.json', 'docs.sections has a "docs/components/" entry');
+    } catch {
+      fail('design-system.json', 'is not valid JSON');
+    }
+  }
 
   return failures;
 }

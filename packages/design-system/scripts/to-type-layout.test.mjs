@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -165,6 +165,35 @@ describe('to-type-layout exit codes', () => {
   });
 });
 
+describe('to-type-layout invalid input', () => {
+  it('exits 2 and keeps the previous output when --tokens is invalid JSON or has no color.themes', async () => {
+    const out = join(work, 'kept');
+    await mkdir(join(out, 'project'), { recursive: true });
+    await writeFile(join(out, 'project', 'marker.txt'), 'previous');
+    const noThemes = join(work, 'no-themes.json');
+    await writeFile(noThemes, JSON.stringify({ ...(await readJSON(tokensPath)), color: { tokens: [] } }));
+    const notJSON = join(work, 'not-json.json');
+    await writeFile(notJSON, '{ nope');
+    for (const tokens of [noThemes, notJSON]) {
+      assert.equal(run(['--out', out, '--tokens', tokens]).status, 2, tokens);
+      assert.equal(await readFile(join(out, 'project', 'marker.txt'), 'utf8'), 'previous');
+    }
+  });
+
+  it('exits 2 and keeps the previous output when a component has no .d.ts or no .prompt.md', async () => {
+    const out = join(work, 'kept-components');
+    await mkdir(join(out, 'project'), { recursive: true });
+    await writeFile(join(out, 'project', 'marker.txt'), 'previous');
+    for (const missing of ['forms/Field/Field.d.ts', 'overlays/Dialog/Dialog.prompt.md']) {
+      const copy = join(work, `input-${missing.replaceAll('/', '-')}`);
+      await cp(fixture, copy, { recursive: true });
+      await rm(join(copy, 'components', missing));
+      assert.equal(run(['--in', copy, '--out', out]).status, 2, missing);
+      assert.equal(await readFile(join(out, 'project', 'marker.txt'), 'utf8'), 'previous');
+    }
+  });
+});
+
 describe('--check rules', () => {
   it('passes the unchanged output', async () => {
     assert.deepEqual(await failuresAfter(() => {}), []);
@@ -292,6 +321,36 @@ describe('--check rules', () => {
           await writeFile(path, JSON.stringify(index));
         })
       ).includes('design-system.json: docs.sections has a "docs/components/" entry'),
+    );
+  });
+
+  it('reports a malformed @ds-bundle header, invalid JSON and null token values instead of crashing', async () => {
+    for (const header of ['{"format":4}', 'not json'])
+      assert.ok(
+        (
+          await failuresAfter(async (project) => {
+            const path = join(project, 'components', 'bundle.js');
+            await writeFile(path, (await readFile(path, 'utf8')).replace(/^\/\* @ds-bundle: .* \*\//, `/* @ds-bundle: ${header} */`));
+          })
+        ).some((line) => line.startsWith('components/bundle.js: header')),
+        header,
+      );
+    assert.ok(
+      (await failuresAfter((project) => writeFile(join(project, 'tokens.json'), '{ nope'))).includes('tokens.json: is not valid JSON'),
+    );
+    assert.ok(
+      (
+        await failuresAfter((project) =>
+          editTokens(project, (tokens) => {
+            tokens.radius.tokens.push({ name: 'null-value', value: null, usage: 'x' });
+          }),
+        )
+      ).includes('tokens.json: radius token "null-value" has no value'),
+    );
+    assert.ok(
+      (await failuresAfter((project) => writeFile(join(project, 'design-system.json'), '{ nope'))).includes(
+        'design-system.json: is not valid JSON',
+      ),
     );
   });
 });
