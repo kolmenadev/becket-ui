@@ -9,3 +9,5 @@ options, or searches a server through `onSearch` (debounced, and an older answer
 newer one). Options can have a second line (`description`), and `suggestions` show in their own
 labelled group above the results. It takes `label`, `helperText`, `errorText` and `invalid` like
 `TextField`, works controlled or uncontrolled, and submits the chosen `value` under `name`.
+
+Also exports the `TextFieldProps` type, which `ComboboxProps` picks its field props from.

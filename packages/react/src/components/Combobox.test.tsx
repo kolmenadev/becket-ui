@@ -273,6 +273,49 @@ describe('Combobox', () => {
     ).toBeTruthy();
   });
 
+  it('says nothing about results before a query reaches minQueryLength', async () => {
+    const onSearch = vi.fn(async () => products);
+    render(<Combobox label="Fruit" searchDelay={0} minQueryLength={3} onSearch={onSearch} />);
+    await userEvent.setup().type(input(), 'ab');
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(status().textContent).toBe('');
+    expect(screen.queryByText('No results')).toBeNull();
+  });
+
+  it('keeps its value when read-only: no list, no choosing, no clearing', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <Combobox
+        label="Fruit"
+        options={fruits}
+        defaultValue={fruits[0]}
+        onValueChange={onValueChange}
+        readOnly
+      />,
+    );
+    await user.click(input());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    await user.keyboard('{Escape}{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Show options', hidden: true }));
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    expect(input()).toHaveProperty('value', 'Apple');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('names the listbox from aria-labelledby when there is no label', async () => {
+    const { container } = render(
+      <>
+        <span id="fruit-heading">Fruit</span>
+        <Combobox aria-labelledby="fruit-heading" options={fruits} />
+      </>,
+    );
+    await userEvent.setup().type(input(), 'a');
+    expect(screen.getByRole('listbox', { name: 'Fruit' })).toBeTruthy();
+    await assertNoAxeViolations(container);
+  });
+
   it('can be controlled', async () => {
     // style-check keep: a controlled parent has to be a component to hold the state.
     function Controlled() {

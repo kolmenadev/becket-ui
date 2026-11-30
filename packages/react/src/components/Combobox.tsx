@@ -106,6 +106,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       name,
       form,
       disabled,
+      readOnly,
       onKeyDown,
       onBlur,
       ...props
@@ -170,12 +171,14 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       onSearch ? (isSearching ? [] : results) : filter === false ? options : matchingOptions
     ).filter((option) => !shownSuggestions.some((suggestion) => suggestion.value === option.value));
     const shownOptions = [...shownSuggestions, ...shownResults];
+    // A query under minQueryLength never reaches onSearch, so there's no answer to report yet.
+    const isBelowMinimum = onSearch !== undefined && query.trim().length < minQueryLength;
     const message =
       isLoading || isSearching
         ? loadingMessage
         : hasError
           ? errorMessage
-          : shownOptions.length === 0 && hasTyped && query.trim() !== ''
+          : shownOptions.length === 0 && hasTyped && query.trim() !== '' && !isBelowMinimum
             ? emptyMessage
             : '';
     const isExpanded = isOpen && shownOptions.length > 0;
@@ -245,6 +248,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               isExpanded && activeIndex >= 0 ? optionID(activeIndex) : undefined
             }
             disabled={disabled}
+            readOnly={readOnly}
             value={query}
             onChange={(event) => {
               const text = event.target.value;
@@ -281,7 +285,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             }}
             onKeyDown={(event) => {
               onKeyDown?.(event);
-              if (event.defaultPrevented) return;
+              // Read-only shows the chosen option but doesn't open the list, choose or clear.
+              if (event.defaultPrevented || readOnly) return;
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 setIsOpen(true);
@@ -346,7 +351,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             aria-label={toggleLabel}
             aria-expanded={isExpanded}
             aria-controls={`${inputID}-listbox`}
-            disabled={disabled}
+            disabled={disabled || readOnly}
             className={styles.toggle}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
@@ -371,7 +376,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             <div
               id={`${inputID}-listbox`}
               role="listbox"
-              aria-labelledby={label != null ? `${inputID}-label` : undefined}
+              aria-labelledby={label != null ? `${inputID}-label` : props['aria-labelledby']}
               aria-label={label != null ? undefined : props['aria-label']}
               hidden={!isExpanded}
               className={styles.listbox}
@@ -419,7 +424,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
           </div>
         </div>
         <VisuallyHidden role="status">
-          {isOpen ? message || (hasTyped ? countMessage(shownOptions.length) : '') : ''}
+          {isOpen ? message || (hasTyped && !isBelowMinimum ? countMessage(shownOptions.length) : '') : ''}
         </VisuallyHidden>
         {name != null && (
           <input

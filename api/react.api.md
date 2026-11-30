@@ -302,8 +302,6 @@ export const Code: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttribut
 // @public (undocumented)
 type Columns = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
-// Warning: (ae-forgotten-export) The symbol "TextFieldProps" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const Combobox: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, "ref">, "children" | "defaultValue" | "onChange" | "role" | "size" | "type" | "value"> & Pick<TextFieldProps, "errorText" | "fullWidth" | "helperText" | "invalid" | "label" | "size"> & {
 options?: ComboboxOption[];
@@ -1110,7 +1108,7 @@ fullWidth?: boolean;
 } & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
-type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
+export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
     label?: ReactNode;
     helperText?: ReactNode;
     errorText?: ReactNode;
