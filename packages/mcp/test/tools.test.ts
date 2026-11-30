@@ -48,7 +48,7 @@ describe('tools', () => {
   it('get_component_props returns declarations and exact variant values', () => {
     const text = componentProps(data, 'Button');
     expect(text).toContain('export type ButtonProps');
-    expect(text).toContain('- visual: "primary" | "secondary" | "neutral" | "outline"');
+    expect(text).toContain('- variant: "primary" | "secondary" | "neutral" | "outline"');
   });
 
   it('get_component_example returns one story or all of them', () => {

@@ -18,10 +18,10 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _light: { bg: 'neutral.200' },
       color: 'text',
       // Initials scale with the circle at 2:5, a Fibonacci ratio.
-      fontSize: 'calc(var(--becket-avatar-size) * 2 / 5)',
+      fontSize: 'calc(var(--beckui-avatar-size) * 2 / 5)',
       fontWeight: 'medium',
-      width: 'var(--becket-avatar-size)',
-      height: 'var(--becket-avatar-size)',
+      width: 'var(--beckui-avatar-size)',
+      height: 'var(--beckui-avatar-size)',
       userSelect: 'none',
     },
     image: { width: '100%', height: '100%', objectFit: 'cover' },
@@ -30,10 +30,11 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   variants: {
     size: {
       // Consecutive Fibonacci steps: 20, 32, 52 and 84px at a 16px root.
-      sm: { root: { '--becket-avatar-size': '{sizes.5}' } },
-      md: { root: { '--becket-avatar-size': '{sizes.8}' } },
-      lg: { root: { '--becket-avatar-size': '{sizes.13}' } },
-      xl: { root: { '--becket-avatar-size': '{sizes.21}' } },
+      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
+      sm: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.5})' } },
+      md: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.8})' } },
+      lg: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.13})' } },
+      xl: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.21})' } },
     },
   },
   defaultVariants: { size: 'md' },

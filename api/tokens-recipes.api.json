@@ -40,7 +40,13 @@
     ]
   },
   "badge": {
-    "borderRadius": [
+    "defaultVariants": {
+      "radius": "full",
+      "size": "md",
+      "variant": "neutral",
+      "withGradient": false
+    },
+    "radius": [
       "full",
       "lg",
       "md",
@@ -48,18 +54,12 @@
       "sm",
       "xl"
     ],
-    "defaultVariants": {
-      "borderRadius": "full",
-      "size": "md",
-      "visual": "neutral",
-      "withGradient": false
-    },
     "size": [
       "lg",
       "md",
       "sm"
     ],
-    "visual": [
+    "variant": [
       "danger",
       "info",
       "neutral",
@@ -121,7 +121,18 @@
     ]
   },
   "button": {
-    "borderRadius": [
+    "defaultVariants": {
+      "fullWidth": false,
+      "radius": "md",
+      "size": "md",
+      "variant": "outline",
+      "withGradient": false
+    },
+    "fullWidth": [
+      "false",
+      "true"
+    ],
+    "radius": [
       "full",
       "lg",
       "md",
@@ -129,22 +140,11 @@
       "sm",
       "xl"
     ],
-    "defaultVariants": {
-      "borderRadius": "md",
-      "fullWidth": false,
-      "size": "md",
-      "visual": "outline",
-      "withGradient": false
-    },
-    "fullWidth": [
-      "false",
-      "true"
-    ],
     "size": [
       "md",
       "sm"
     ],
-    "visual": [
+    "variant": [
       "neutral",
       "outline",
       "primary",
@@ -159,7 +159,7 @@
     "defaultVariants": {
       "fullWidth": false,
       "size": "md",
-      "visual": "subtle"
+      "variant": "subtle"
     },
     "fullWidth": [
       "false",
@@ -170,7 +170,7 @@
       "md",
       "sm"
     ],
-    "visual": [
+    "variant": [
       "elevated",
       "outline",
       "subtle"
@@ -332,16 +332,16 @@
   },
   "link": {
     "defaultVariants": {
-      "visited": false,
-      "visual": "default"
+      "variant": "default",
+      "visited": false
     },
+    "variant": [
+      "default",
+      "muted"
+    ],
     "visited": [
       "false",
       "true"
-    ],
-    "visual": [
-      "default",
-      "muted"
     ]
   },
   "list": {
@@ -473,7 +473,13 @@
     "defaultVariants": {}
   },
   "tag": {
-    "borderRadius": [
+    "defaultVariants": {
+      "radius": "full",
+      "size": "md",
+      "variant": "neutral",
+      "withGradient": false
+    },
+    "radius": [
       "full",
       "lg",
       "md",
@@ -481,18 +487,12 @@
       "sm",
       "xl"
     ],
-    "defaultVariants": {
-      "borderRadius": "full",
-      "size": "md",
-      "visual": "neutral",
-      "withGradient": false
-    },
     "size": [
       "lg",
       "md",
       "sm"
     ],
-    "visual": [
+    "variant": [
       "danger",
       "info",
       "neutral",

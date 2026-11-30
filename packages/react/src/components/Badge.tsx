@@ -72,8 +72,8 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
         className={mergeClassName(
           badge({
             size,
-            visual: variant ?? visual ?? 'neutral',
-            borderRadius: radius ?? borderRadius ?? 'full',
+            variant: variant ?? visual ?? 'neutral',
+            radius: radius ?? borderRadius ?? 'full',
             withGradient,
           }),
           className,

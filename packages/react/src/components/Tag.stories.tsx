@@ -21,11 +21,11 @@ const meta: Meta<typeof Tag> = {
     withGradient: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: tagRecipe.variantMap.visual },
+    visual: { control: { type: 'select' }, options: tagRecipe.variantMap.variant },
     size: { control: { type: 'select' }, options: tagRecipe.variantMap.size },
     borderRadius: {
       control: { type: 'select' },
-      options: tagRecipe.variantMap.borderRadius,
+      options: tagRecipe.variantMap.radius,
     },
     withGradient: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
@@ -82,7 +82,7 @@ export const StatusBothThemes: Story = {
   render: () => (
     <BothThemes>
       <HStack gap="sm" align="center">
-        {tagRecipe.variantMap.visual.map((visual) => (
+        {tagRecipe.variantMap.variant.map((visual) => (
           <Tag key={visual} visual={visual}>
             {visual}
           </Tag>

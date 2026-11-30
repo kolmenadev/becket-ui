@@ -20,11 +20,11 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       justifyContent: 'center',
       gap: 'xs',
       // Square page numbers at the button's height, so they line up with buttons beside them.
-      minWidth: 'calc(1lh + 2 * var(--becket-pagination-py))',
+      minWidth: 'calc(1lh + 2 * var(--beckui-pagination-py))',
       // WCAG 2.5.8 floor, in case a theme shrinks the button density.
       minHeight: '24px',
-      paddingInline: 'var(--becket-pagination-py)',
-      paddingBlock: 'var(--becket-pagination-py)',
+      paddingInline: 'var(--beckui-pagination-py)',
+      paddingBlock: 'var(--beckui-pagination-py)',
       borderRadius: 'md',
       color: 'text',
       fontFamily: 'sans',
@@ -61,7 +61,7 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      minWidth: 'calc(1lh + 2 * var(--becket-pagination-py))',
+      minWidth: 'calc(1lh + 2 * var(--beckui-pagination-py))',
       color: 'muted',
       lineHeight: 'normal',
     },
@@ -70,12 +70,18 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
     size: {
       // Same block padding as Button, so a page link and a button of one size are equally tall.
       sm: {
-        root: { '--becket-pagination-py': 'var(--beckui-button-py-sm)' },
+        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
+        root: {
+          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-sm))',
+        },
         link: { fontSize: 'sm' },
         ellipsis: { fontSize: 'sm' },
       },
       md: {
-        root: { '--becket-pagination-py': 'var(--beckui-button-py-md)' },
+        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
+        root: {
+          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-md))',
+        },
         link: { fontSize: 'md' },
         ellipsis: { fontSize: 'md' },
       },

@@ -16,11 +16,11 @@ const meta: Meta<typeof Badge> = {
     withGradient: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: badgeRecipe.variantMap.visual },
+    visual: { control: { type: 'select' }, options: badgeRecipe.variantMap.variant },
     size: { control: { type: 'select' }, options: badgeRecipe.variantMap.size },
     borderRadius: {
       control: { type: 'select' },
-      options: badgeRecipe.variantMap.borderRadius,
+      options: badgeRecipe.variantMap.radius,
     },
     withGradient: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
@@ -77,7 +77,7 @@ export const StatusBothThemes: Story = {
   render: () => (
     <BothThemes>
       <HStack gap="sm" align="center">
-        {badgeRecipe.variantMap.visual.map((visual) => (
+        {badgeRecipe.variantMap.variant.map((visual) => (
           <Badge key={visual} visual={visual}>
             {visual}
           </Badge>

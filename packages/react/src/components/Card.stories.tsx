@@ -25,7 +25,7 @@ const meta: Meta<typeof Card> = {
     size: { control: { type: 'select' }, options: cardRecipe.variantMap.size },
     visual: {
       control: { type: 'select' },
-      options: cardRecipe.variantMap.visual,
+      options: cardRecipe.variantMap.variant,
       description:
         'Surface treatment: outline (transparent), subtle (raised fill), elevated (fill + shadow).',
     },

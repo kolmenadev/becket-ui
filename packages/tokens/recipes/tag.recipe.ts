@@ -17,15 +17,15 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
     lineHeight: 'tight',
     borderWidth: '1px',
     borderStyle: 'solid',
-    borderColor: 'var(--mav-label-border, transparent)',
-    bg: 'var(--mav-label-bg, transparent)',
-    color: 'var(--mav-label-color, inherit)',
+    borderColor: 'var(--beckui-label-border, transparent)',
+    bg: 'var(--beckui-label-bg, transparent)',
+    color: 'var(--beckui-label-color, inherit)',
     verticalAlign: 'middle',
     userSelect: 'none',
   },
   variants: {
     size: tagSizeStyles,
-    visual: {
+    variant: {
       primary: {},
       secondary: {},
       neutral: {},
@@ -35,7 +35,7 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
       danger: {},
       info: {},
     },
-    borderRadius: {
+    radius: {
       none: { borderRadius: 'none' },
       sm: { borderRadius: 'sm' },
       md: { borderRadius: 'md' },
@@ -52,22 +52,22 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
     {
       withGradient: true,
       css: {
-        ...filledGradient('var(--mav-label-gradient, {gradients.primary})'),
+        ...filledGradient('var(--beckui-label-gradient, {gradients.primary})'),
       },
     },
     {
-      visual: 'outline',
+      variant: 'outline',
       withGradient: true,
       css: {
-        ...outlineGradient('var(--mav-label-gradient, {gradients.primary})'),
-        color: 'var(--mav-label-color, {colors.accent})',
+        ...outlineGradient('var(--beckui-label-gradient, {gradients.primary})'),
+        color: 'var(--beckui-label-color, {colors.accent})',
       },
     },
   ],
   defaultVariants: {
     size: 'md',
-    visual: 'neutral',
-    borderRadius: 'full',
+    variant: 'neutral',
+    radius: 'full',
     withGradient: false,
   },
 });

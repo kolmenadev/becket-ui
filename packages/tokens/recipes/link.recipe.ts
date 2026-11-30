@@ -17,7 +17,7 @@ export const link: ReturnType<typeof defineRecipe> = defineRecipe({
     },
   },
   variants: {
-    visual: {
+    variant: {
       default: {},
       muted: {
         color: 'muted',
@@ -33,7 +33,7 @@ export const link: ReturnType<typeof defineRecipe> = defineRecipe({
     },
   },
   defaultVariants: {
-    visual: 'default',
+    variant: 'default',
     visited: false,
   },
 });

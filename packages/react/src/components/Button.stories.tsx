@@ -25,11 +25,11 @@ const meta: Meta<typeof Button> = {
     fullWidth: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: buttonRecipe.variantMap.visual },
+    visual: { control: { type: 'select' }, options: buttonRecipe.variantMap.variant },
     size: { control: { type: 'select' }, options: buttonRecipe.variantMap.size },
     borderRadius: {
       control: { type: 'select' },
-      options: buttonRecipe.variantMap.borderRadius,
+      options: buttonRecipe.variantMap.radius,
     },
     withGradient: { control: { type: 'boolean' } },
     fullWidth: { control: { type: 'boolean' } },

@@ -67,7 +67,7 @@ export const card: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         description: { fontSize: 'md' },
       },
     },
-    visual: {
+    variant: {
       outline: {
         root: {
           borderWidth: '1px',
@@ -114,7 +114,7 @@ export const card: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   },
   defaultVariants: {
     size: 'md',
-    visual: 'subtle',
+    variant: 'subtle',
     fullWidth: false,
   },
 });

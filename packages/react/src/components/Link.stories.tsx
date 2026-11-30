@@ -14,7 +14,7 @@ const meta: Meta<typeof Link> = {
     visited: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: linkRecipe.variantMap.visual },
+    visual: { control: { type: 'select' }, options: linkRecipe.variantMap.variant },
     visited: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
     href: { control: { type: 'text' } },
