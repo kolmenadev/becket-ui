@@ -87,6 +87,77 @@ describe('Dialog', () => {
     expect(onBehindFocus).not.toHaveBeenCalled();
   });
 
+  describe('light dismiss', () => {
+    // A synthetic click: WebdriverIO can't click at coordinates the dialog's own box doesn't cover,
+    // and the backdrop click the browser dispatches is this same event on the dialog.
+    function clickAt({
+      dialog,
+      x,
+      y,
+      detail = 1,
+    }: {
+      dialog: HTMLElement;
+      x: number;
+      y: number;
+      detail?: number;
+    }) {
+      dialog.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, detail }),
+      );
+    }
+
+    async function openDialog() {
+      page.getByRole('button', { name: 'Open' }).element().focus();
+      await userEvent.keyboard('{Enter}');
+      await expect
+        .poll(() => document.querySelector('dialog')?.contains(document.activeElement))
+        .toBe(true);
+      return document.querySelector('dialog')!; // the poll above proves it exists
+    }
+
+    it('stays open when the click lands in its own padding', async () => {
+      render(<ConfirmDialog />);
+      const dialog = await openDialog();
+      const box = dialog.getBoundingClientRect();
+
+      clickAt({ dialog, x: box.left + 4, y: box.top + 4 });
+
+      expect(dialog.open).toBe(true);
+    });
+
+    it('closes when the click lands outside the box, where the backdrop is', async () => {
+      render(<ConfirmDialog />);
+      const dialog = await openDialog();
+      const box = dialog.getBoundingClientRect();
+
+      clickAt({ dialog, x: box.left - 8, y: box.top - 8 });
+
+      await expect.poll(() => dialog.open).toBe(false);
+    });
+
+    it('stays open for a keyboard-generated click', async () => {
+      render(<ConfirmDialog />);
+      const dialog = await openDialog();
+      const box = dialog.getBoundingClientRect();
+
+      clickAt({ dialog, x: box.left - 8, y: box.top - 8, detail: 0 });
+      page.getByRole('button', { name: 'Cancel' }).element().focus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(dialog.open).toBe(true);
+    });
+
+    it('stays open on a backdrop click when it is an alertdialog', async () => {
+      render(<ConfirmDialog role="alertdialog" />);
+      const dialog = await openDialog();
+      const box = dialog.getBoundingClientRect();
+
+      clickAt({ dialog, x: box.left - 8, y: box.top - 8 });
+
+      expect(dialog.open).toBe(true);
+    });
+  });
+
   // Fails on main in Chrome and Firefox: a modal <dialog> doesn't wrap focus. Tab from the last
   // footer action leaves the page for the browser's own UI, where APG Dialog (Modal) wraps to the
   // first control. Reported from MAV-209; drop `.fails` once Dialog keeps Tab inside.
