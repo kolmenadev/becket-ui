@@ -332,6 +332,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      # What the review really cost, read from the transcript offline. It never fails the review.
+      - name: Usage
+        if: always() && steps.intake.outputs.skip != 'true'
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -I "$BERE" usage --transcript "$RUNNER_TEMP/claude-execution-output.json" --ws "$WS"
+          cat "$WS/usage-actual.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # Kept 90 days, against the transcript's 3: usage.json holds counts, model names and task ids, no PR content.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.intake.outputs.skip != 'true'
+        with:
+          name: bere-usage
+          path: ${{ runner.temp }}/bere/usage.json
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: Check the reviewer is unchanged
         run: find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
 
@@ -414,12 +432,16 @@ Check before relying on it:
   still has tasks pending, so a half-done review is never sent. `bere-transcript` keeps the model's run for
   three days for that case.
 - Intake writes `skip` to its step outputs. When it skips (no new commits since the last review, a `wip`
-  title, an opt-out), the wait, the Agent SDK install, the review step and the transcript upload don't
-  run, so the run makes no API call. `Check the review finished` still runs `next`, which reports `skipped`
-  and stages what send posts for a skip (18.22): the skip comment, or nothing after "no new commits". The
-  workspace artifact still uploads, so `send` runs as for any finished review.
+  title, an opt-out), the wait, the Agent SDK install, the review step, the transcript upload and `Usage`
+  don't run, so the run makes no API call. `Check the review finished` still runs `next`, which reports
+  `skipped` and stages what send posts for a skip (18.22): the skip comment, or nothing after "no new
+  commits". The workspace artifact still uploads, so `send` runs as for any finished review.
 - `Wait for more pushes` sleeps 60 seconds before the model starts. A push in that time starts a new run, and
   the concurrency group cancels this one before it has spent anything, so a burst of pushes costs one review.
+- `Usage` runs `bere.py usage` on the transcript: what the review really cost, by bucket (orchestrator,
+  subagent overhead, task work, and what the stream doesn't record), from the bill's own counts and the
+  `prices` table in the config. The table goes to the job summary and `usage.json` to the `bere-usage` artifact for
+  90 days. It holds numbers, model names and task ids only, so it outlives the transcript. It never fails the job.
 - Actions are pinned by SHA like ci.yml; update them together.
 
 ## 3. Identity, permissions and forks

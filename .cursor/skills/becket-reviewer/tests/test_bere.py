@@ -2645,6 +2645,101 @@ class NextOutput(unittest.TestCase):
         )
 
 
+# Real, from claude-code-action v1.0.290 (Claude Code 2.1.332), so the field names are the action's own. Scrubbed to
+# structure and usage numbers: text is filler of the same length, ids are renumbered.
+TRANSCRIPT = Path(__file__).resolve().parent / "fixtures" / "usage-transcript.json"
+
+
+class Usage(unittest.TestCase):
+    def usage(self, events=None):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name))
+        path = TRANSCRIPT
+        if events is not None:
+            path = tmp / "transcript.json"
+            path.write_text(json.dumps(events))
+        run("usage", "--transcript", str(path), "--ws", str(tmp / "ws"))
+        self.assertTrue((tmp / "ws" / "usage-actual.md").is_file())
+        return json.loads((tmp / "ws" / "usage.json").read_text())
+
+    def test_a_message_repeated_per_content_block_is_counted_once(self):
+        events = json.loads(TRANSCRIPT.read_text())
+        # style-check keep: the dedup is the thing under test, so it is built once, by the test, and read twice
+        unique = {e["message"]["id"]: e["message"]["usage"] for e in events if e["type"] == "assistant"}
+        self.assertLess(len(unique), len([e for e in events if e["type"] == "assistant"]), "the fixture repeats")
+        rec = self.usage()
+        self.assertEqual(
+            sum(
+                cls["cache_read"]
+                for b in ("orchestrator", "subagent_fixed", "subagent_resend", "task")
+                for cls in rec["buckets"][b]["tokens"].values()
+            ),
+            sum(u["cache_read_input_tokens"] for u in unique.values()),
+        )
+
+    def test_the_buckets_come_to_the_bill(self):
+        rec = self.usage()
+        self.assertAlmostEqual(rec["counted_usd"], rec["billed_usd"], delta=0.01 * rec["billed_usd"])
+        self.assertFalse([w for w in rec["warnings"] if "price" in w], rec["warnings"])
+        self.assertEqual(
+            (rec["profile"], rec["num_turns"], rec["subagents"], rec["cancelled"]), ("standard", 9, 3, False)
+        )
+        self.assertLess(rec["overhead_share"]["low"], rec["overhead_share"]["high"])
+        # What the stream doesn't record is named, not spread over the other buckets.
+        self.assertGreater(rec["buckets"]["not_in_transcript"]["cost_usd"], 0)
+        self.assertTrue([w for w in rec["warnings"] if "not in the transcript" in w])
+
+    def test_each_subagent_maps_to_its_task_and_a_dispatch_off_its_route_is_flagged(self):
+        rec = self.usage()
+        self.assertEqual([t["id"] for t in rec["tasks"]], ["13.1-01", "14.5-b01", "14.5-b02"])
+        self.assertEqual([t["requested"] for t in rec["tasks"]], ["haiku", "sonnet", "sonnet"])
+        self.assertFalse([w for w in rec["warnings"] if "dispatched" in w])
+        events = json.loads(TRANSCRIPT.read_text())
+        for e in events:
+            for c in e.get("message", {}).get("content", []):
+                if c.get("name") == "Agent" and "13.1-01" in c["input"]["prompt"]:
+                    c["input"]["model"] = "sonnet"
+        self.assertEqual([("13.1-01" in w) for w in self.usage(events)["warnings"] if "dispatched" in w], [True])
+
+    def test_an_escalation_is_counted(self):
+        events = json.loads(TRANSCRIPT.read_text())
+        for e in events:
+            for c in e.get("message", {}).get("content", []):
+                if c.get("type") == "tool_result" and '"14.5-b01"' in c["content"]:
+                    c["content"] = c["content"].replace('"escalated_from": null', '"escalated_from": "haiku low"', 1)
+        self.assertEqual(self.usage(events)["escalations"], 1)
+
+    def test_a_bill_without_the_cache_split_counts_its_writes_as_5_minute_ones(self):
+        events = json.loads(TRANSCRIPT.read_text())
+        for mu in events[-1]["modelUsage"].values():
+            del mu["cacheCreationEphemeral5mInputTokens"], mu["cacheCreationEphemeral1hInputTokens"]
+        rec = self.usage(events)
+        self.assertAlmostEqual(rec["counted_usd"], self.usage()["counted_usd"], places=9)
+        self.assertFalse([w for w in rec["warnings"] if "price" in w or "more" in w], rec["warnings"])
+
+    def test_a_cancelled_run_in_json_lines_is_counted_and_says_it_has_no_bill(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name))
+        (tmp / "t.jsonl").write_text(
+            "\n".join(json.dumps(e) for e in json.loads(TRANSCRIPT.read_text()) if e["type"] != "result")
+        )
+        run("usage", "--transcript", str(tmp / "t.jsonl"), "--ws", str(tmp / "ws"))
+        rec = json.loads((tmp / "ws/usage.json").read_text())
+        self.assertEqual((rec["cancelled"], rec["billed_usd"]), (True, None))
+        self.assertGreater(rec["counted_usd"], 0)
+        self.assertTrue([w for w in rec["warnings"] if "No result event" in w])
+
+    def test_a_transcript_with_no_usage_is_an_error_not_a_free_review(self):
+        path = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name)) / "transcript.json"
+        path.write_text(json.dumps([e for e in json.loads(TRANSCRIPT.read_text()) if e["type"] != "assistant"]))
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "usage", "--transcript", str(path), "--ws", str(path.parent / "ws")],
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no model usage", r.stderr)
+        self.assertFalse((path.parent / "ws" / "usage.json").exists())
+
+
 class Posting(unittest.TestCase):
     def test_whoami_refuses_without_gh(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-whoami-", dir=ROOT.name))
