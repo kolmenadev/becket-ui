@@ -10,3 +10,5 @@ to the control. The native input only ever holds the accepted files, so a form s
 takes `label`, `helperText`, `errorText` and `invalid` like `TextField`.
 
 - New glyph: `UploadIcon`.
+
+Also exports the `TextFieldProps` type, which `FileUploadProps` picks its field props from.

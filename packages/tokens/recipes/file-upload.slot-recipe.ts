@@ -45,7 +45,9 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
         backgroundColor: 'neutral.700',
         // `muted` falls under 4.5:1 on the light drag fill.
         color: 'text',
-        _light: { borderColor: 'primary', backgroundColor: 'neutral.100' },
+        // `primary` is about 1.9:1 on the light drag fill; `link` is the same hue darkened for
+        // text, about 4.3:1 there, so the drag state clears 3:1 (WCAG 1.4.11).
+        _light: { borderColor: 'link', backgroundColor: 'neutral.100' },
       },
       '&[data-invalid]': {
         borderColor: 'danger',

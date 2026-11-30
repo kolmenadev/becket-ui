@@ -123,6 +123,9 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
     const [uncontrolledFiles, setUncontrolledFiles] = useState(defaultFiles);
     const current = files ?? uncontrolledFiles;
     const [rejections, setRejections] = useState<FileRejection[]>([]);
+    // Counts picks with a rejection. The list below is keyed by it, so the same rejection again
+    // is a new node in the alert region and is announced again.
+    const [rejectionCount, setRejectionCount] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const styles = fileUploadRecipe();
     const isInvalid = invalid || rejections.length > 0;
@@ -168,7 +171,10 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
         else accepted.push(file);
       }
       setRejections(rejected);
-      if (rejected.length > 0) onFilesReject?.(rejected);
+      if (rejected.length > 0) {
+        setRejectionCount((count) => count + 1);
+        onFilesReject?.(rejected);
+      }
       if (accepted.length === 0) return;
       if (files === undefined) setUncontrolledFiles([...kept, ...accepted]);
       onFilesChange?.([...kept, ...accepted]);
@@ -292,7 +298,7 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
         {/* Present from the first render, so a rejection is announced as it appears. */}
         <div id={`${inputID}-rejections`} role="alert">
           {rejections.length > 0 && (
-            <ul className={styles.errors}>
+            <ul key={rejectionCount} className={styles.errors}>
               {rejections.flatMap((rejection) =>
                 rejection.errors.map((code) => (
                   <li key={`${fileKey(rejection.file)}-${code}`}>
