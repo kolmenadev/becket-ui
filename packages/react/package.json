@@ -1,7 +1,7 @@
 {
   "name": "@becket-ui/react",
   "version": "0.9.0",
-  "description": "Becket React component library",
+  "description": "React components with compiled CSS",
   "type": "module",
   "license": "MIT",
   "author": "Kolmena de Software",
@@ -18,7 +18,8 @@
     "react",
     "design-system",
     "components",
-    "panda-css"
+    "design-tokens",
+    "css-variables"
   ],
   "main": "./src/index.ts",
   "types": "./src/index.ts",

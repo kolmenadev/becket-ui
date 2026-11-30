@@ -44,6 +44,19 @@ pnpm --filter @becket-ui/react storybook
 
 Storybook resolves `@becket-ui/react` from workspace **`src/`**, not `dist/`. Published tarballs ship compiled `dist/` only.
 
+MCP server (`packages/mcp`): build it with its dependencies, then run its tests.
+
+```bash
+pnpm -F "@becket-ui/mcp..." build
+pnpm -F @becket-ui/mcp test
+```
+
+The build writes `packages/mcp/dist/server.js` and its data in `dist/data`. Rebuild after changing components, tokens or the guide. To try unreleased changes in an agent, point it at your clone instead of npm:
+
+```bash
+claude mcp add becket-ui -- node /absolute/path/to/becket-ui/packages/mcp/dist/server.js
+```
+
 ## Build, test, pack
 
 ```bash
@@ -88,6 +101,7 @@ Format: Prettier is a root devDependency (`pnpm prettier --write .`).
 ```
 apps/docs           Storybook
 apps/next-example   Packed-tarball consumer (distribution dogfood)
+packages/mcp        @becket-ui/mcp
 packages/react      @becket-ui/react
 packages/tokens     @becket-ui/tokens
 packages/a11y       Private Vitest + axe helper (not published)
@@ -106,6 +120,8 @@ Becket follows semver, `major.minor.patch`:
 | `patch` | Fixes that keep the API and intended look | contrast fix, wrong prop type, packaging fix |
 | `minor` | New features, or changes an existing app would notice | new component or token, new prop, a size or spacing change, a renamed token while below 1.0 |
 | `major` | Breaking API changes once at 1.0 or later | removed component or prop, renamed export |
+
+A changeset names the one package it describes. The `fixed` group still bumps all three. A breaking change starts with `Breaking:`. The first line starts with `Components: X, Y`, so the per-component changelog stays complete. `.changeset/README.md` has the format.
 
 Below 1.0, breaking changes ship as `minor` (`^0.3.0` never installs 0.4.0) and the changeset says what to migrate. Releases group every pending changeset, and the largest bump wins. Docs, test and CI-only changes get no changeset. If the bump isn't obvious, ask the owner before committing it.
 
