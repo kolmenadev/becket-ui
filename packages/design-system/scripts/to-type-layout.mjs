@@ -246,7 +246,7 @@ await write(
       groups: [],
       assetGroups: {},
       blobs: {},
-      docs: { readme: 'project/README.md', sections: [] },
+      docs: { readme: 'README.md', sections: [] },
       lastChange: {
         by: 'to-type-layout',
         at: synced,

@@ -112,6 +112,10 @@ describe('to-type-layout output', () => {
     assert.deepEqual(await readdir(join(built, 'project', 'assets', 'Notes')), ['COMPONENTS.md', 'MIGRATION-REPORT.md']);
   });
 
+  it('points docs.readme at the README, relative to the folder holding the index', async () => {
+    await readFile(join(built, 'project', (await readJSON(join(built, 'project', 'design-system.json'))).docs.readme), 'utf8');
+  });
+
   it('copies every brand SVG to assets/Logos', async () => {
     const brand = (await readdir(join(packageDir, '..', '..', 'apps', 'docs', 'public', 'brand'))).filter((name) => name.endsWith('.svg')).toSorted();
     assert.ok(brand.length > 0);
@@ -250,8 +254,10 @@ describe('--check rules', () => {
         tokens.radius.tokens.push({ name: '-bad name', value: '0rem', usage: 'x' });
         tokens.radius.tokens.push({ ...tokens.spacing.tokens[0] });
         tokens.radius.tokens.push({ name: 'no-usage', value: '0rem' });
+        tokens.radius.tokens.push({ value: '0rem', usage: 'x' });
       }),
     );
+    assert.ok(failures.includes('tokens.json: radius token "undefined" has an invalid name'));
     assert.ok(failures.includes('tokens.json: radius token "-bad name" has an invalid name'));
     assert.ok(failures.some((line) => line.endsWith('is defined twice')));
     assert.ok(failures.includes('tokens.json: radius token "no-usage" has no usage'));

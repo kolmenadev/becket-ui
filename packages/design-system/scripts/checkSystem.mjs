@@ -90,7 +90,8 @@ export async function checkSystem(outDir) {
           continue;
         }
         const where = `${family} token "${token.name}"`;
-        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(token.name)) fail('tokens.json', `${where} has an invalid name`);
+        // RegExp.test coerces a missing name to "undefined", which the pattern accepts.
+        if (typeof token.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(token.name)) fail('tokens.json', `${where} has an invalid name`);
         if (seen.has(token.name)) fail('tokens.json', `${where} is defined twice`);
         seen.add(token.name);
         if (!token.usage) fail('tokens.json', `${where} has no usage`);
