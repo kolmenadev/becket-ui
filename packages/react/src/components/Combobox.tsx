@@ -126,6 +126,12 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       setIsOpen(false);
       setActiveValue(null);
     }
+    // The same missing blur would leave typed text that isn't a choice in the field, where it
+    // satisfies `required`. A read-only input keeps focus, so its own blur still handles this.
+    if (disabled && hasTyped) {
+      setHasTyped(false);
+      setQuery(current?.label ?? '');
+    }
     const [results, setResults] = useState<ComboboxOption[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [hasError, setHasError] = useState(false);

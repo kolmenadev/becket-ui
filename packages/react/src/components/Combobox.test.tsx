@@ -564,6 +564,14 @@ describe('Combobox', () => {
     );
   });
 
+  it('drops typed text that was never chosen when it turns disabled', async () => {
+    const { rerender } = render(<Combobox label="Fruit" options={fruits} />);
+    await userEvent.setup().type(input(), 'ban');
+    rerender(<Combobox label="Fruit" options={fruits} disabled />);
+    rerender(<Combobox label="Fruit" options={fruits} />);
+    expect(input()).toHaveProperty('value', '');
+  });
+
   it('opens and closes from the button while focus stays in the input', async () => {
     const user = userEvent.setup();
     render(<Combobox label="Fruit" options={fruits} />);
