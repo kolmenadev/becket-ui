@@ -7388,7 +7388,9 @@ def main():
         help="count what a review really cost from its transcript (Agent SDK or claude-code-action), offline; writes "
         "usage.json and usage-actual.md",
     )
-    p.add_argument("--transcript", required=True, help="claude-execution-output.json, a JSON array or JSON lines")
+    p.add_argument(
+        "--transcript", required=True, help="the review's transcript (bere-transcript), a JSON array or JSON lines"
+    )
     p.add_argument("--ws", required=True)
     p.set_defaults(fn=cmd_usage)
     args = ap.parse_args()

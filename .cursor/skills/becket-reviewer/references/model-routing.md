@@ -158,7 +158,7 @@ The toolkit writes it. One row per script step and per model task attempt.
 
 Token counts are estimates from file sizes (about 3.2 characters per token): the brief and the input files it names going in, the output files coming out. They leave out the subagent's own system prompt and the skill it loads, so real use is higher by a fixed amount per task. Use the log to compare runs and to spot the expensive step, not as an invoice.
 
-For what a CI review really cost, run `python3 K usage --transcript claude-execution-output.json --ws <workspace>` (offline). It reads the billed usage from the review's transcript, the Agent SDK step's or claude-code-action's, once per message, and writes `usage.json` and `usage-actual.md`. Cost is split into the orchestrator, subagent overhead (each subagent's first request, then the re-sends in its later turns), task work (the estimate above) and what the transcript doesn't record, and it flags a dispatch at a model its route doesn't name.
+For what a CI review really cost, run `python3 scripts/bere.py usage --transcript transcript.jsonl --ws <workspace>` from this skill's folder (offline). It reads the billed usage from the review's transcript, the Agent SDK step's or claude-code-action's, once per message, and writes `usage.json` and `usage-actual.md`. Cost is split into the orchestrator, subagent overhead (each subagent's first request, then the re-sends in its later turns), task work (the estimate above) and what the transcript doesn't record, and it flags a dispatch at a model its route doesn't name.
 
 ---
 

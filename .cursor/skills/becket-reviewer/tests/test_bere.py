@@ -2649,8 +2649,9 @@ class NextOutput(unittest.TestCase):
 # structure and usage numbers: text is filler of the same length, ids are renumbered.
 TRANSCRIPT = Path(__file__).resolve().parent / "fixtures" / "usage-transcript.json"
 # Real, from the Agent SDK step (claude-agent-sdk 0.2.183, Claude Code 2.1.326; CI run 46585959935, a deep review).
-# Scrubbed the same way: text survives only as filler, at its real length where `usage` measures it.
-SDK_TRANSCRIPT = TRANSCRIPT.with_name("usage-transcript-sdk.json")
+# Scrubbed the same way: text survives only as filler, at its real length where `usage` measures it. That run wrote a
+# JSON array; the lines are the same objects one per line, as the step writes them now.
+SDK_TRANSCRIPT = TRANSCRIPT.with_name("usage-transcript-sdk.jsonl")
 
 
 class Usage(unittest.TestCase):
@@ -2742,7 +2743,7 @@ class Usage(unittest.TestCase):
         self.assertFalse((path.parent / "ws" / "usage.json").exists())
 
     def test_an_agent_sdk_transcript_is_read_like_the_actions(self):
-        events = json.loads(SDK_TRANSCRIPT.read_text())
+        events = [json.loads(x) for x in SDK_TRANSCRIPT.read_text().splitlines()]
         # style-check keep: the dedup is the thing under test, so it is built once, by the test, and read twice
         unique = {e["message_id"]: e["usage"] for e in events if e["type"] == "AssistantMessage"}
         self.assertLess(len(unique), len([e for e in events if e["type"] == "AssistantMessage"]), "the fixture repeats")
@@ -2768,9 +2769,36 @@ class Usage(unittest.TestCase):
         self.assertEqual({t["ran_on"] for t in rec["tasks"] if t["requested"] == "opus"}, {"claude-opus-5-5"})
 
     def test_a_cut_short_agent_sdk_run_says_it_has_no_bill(self):
-        rec = self.usage([e for e in json.loads(SDK_TRANSCRIPT.read_text()) if e["type"] != "ResultMessage"])
+        # The step flushes each line as it comes, so a run cut off mid-review leaves every line but the result.
+        path = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name)) / "transcript.jsonl"
+        path.write_text(
+            "".join(
+                json.dumps(e) + "\n"
+                for e in map(json.loads, SDK_TRANSCRIPT.read_text().splitlines())
+                if e["type"] != "ResultMessage"
+            )
+        )
+        rec = self.usage(path=path)
         self.assertEqual((rec["path"], rec["cancelled"], rec["billed_usd"]), ("agent-sdk", True, None))
         self.assertGreater(rec["counted_usd"], 0)
+
+    def test_an_agent_sdk_run_that_failed_before_its_first_reply_is_an_error_not_a_free_review(self):
+        path = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name)) / "transcript.jsonl"
+        path.write_text(
+            "".join(
+                json.dumps(e) + "\n"
+                for e in map(json.loads, SDK_TRANSCRIPT.read_text().splitlines())
+                if e["type"] != "AssistantMessage"
+            )
+        )
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "usage", "--transcript", str(path), "--ws", str(path.parent / "ws")],
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no model usage", r.stderr)
+        self.assertFalse((path.parent / "ws" / "usage.json").exists())
 
 
 class Posting(unittest.TestCase):

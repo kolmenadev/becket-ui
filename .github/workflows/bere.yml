@@ -222,41 +222,44 @@ jobs:
 
           # style-check keep: asyncio.run needs a coroutine, so the loop can't be inlined.
           async def review():
-              transcript = []
               outcome = None
-              try:
-                  # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
-                  # prompt, which the SDK otherwise replaces with an empty one. Only user settings load:
-                  # the skill links from the base checkout, and the checkout's .claude was deleted above.
-                  async for message in query(
-                      prompt=os.environ["PROMPT"],
-                      options=ClaudeAgentOptions(
-                          model="sonnet",
-                          # The cost cap, set from measured runs (ci.md, section 2).
-                          max_turns=40,
-                          permission_mode="default",
-                          system_prompt={"type": "preset", "preset": "claude_code"},
-                          setting_sources=["user"],
-                          skills=["becket-reviewer"],
-                          allowed_tools=[
-                              f"Bash(python3 {os.environ['BERE']} *)",
-                              f"Read(/{temp}/**)",
-                              f"Edit(/{temp}/bere/**)",
-                              "Agent",
-                          ],
-                          cwd=os.environ["GITHUB_WORKSPACE"],
-                      ),
-                  ):
-                      transcript.append({"type": type(message).__name__, **dataclasses.asdict(message)})
-                      if isinstance(message, ResultMessage):
-                          outcome = message
-              except Exception as error:
-                  # A CLI that exits non-zero raises here: keep its message for the log below.
-                  outcome = error
-              finally:
-                  # Written even when query() raises, so the artifact keeps what the model saw.
-                  with open(os.path.join(temp, "claude-execution-output.json"), "w") as file:
-                      json.dump(transcript, file, indent=2, default=str)
+              # One JSON line per message, flushed as it arrives: a run cut off by the timeout or by a newer push
+              # still leaves what it spent for `usage`, and what the model saw for the artifact.
+              with open(os.path.join(temp, "transcript.jsonl"), "w") as transcript:
+                  try:
+                      # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
+                      # prompt, which the SDK otherwise replaces with an empty one. Only user settings load:
+                      # the skill links from the base checkout, and the checkout's .claude was deleted above.
+                      async for message in query(
+                          prompt=os.environ["PROMPT"],
+                          options=ClaudeAgentOptions(
+                              model="sonnet",
+                              # The cost cap, set from measured runs (ci.md, section 2).
+                              max_turns=40,
+                              permission_mode="default",
+                              system_prompt={"type": "preset", "preset": "claude_code"},
+                              setting_sources=["user"],
+                              skills=["becket-reviewer"],
+                              allowed_tools=[
+                                  f"Bash(python3 {os.environ['BERE']} *)",
+                                  f"Read(/{temp}/**)",
+                                  f"Edit(/{temp}/bere/**)",
+                                  "Agent",
+                              ],
+                              cwd=os.environ["GITHUB_WORKSPACE"],
+                          ),
+                      ):
+                          # Each message as its dataclass, named by its class: the shape `usage` reads.
+                          transcript.write(
+                              json.dumps({"type": type(message).__name__, **dataclasses.asdict(message)}, default=str)
+                              + "\n"
+                          )
+                          transcript.flush()
+                          if isinstance(message, ResultMessage):
+                              outcome = message
+                  except Exception as error:
+                      # A CLI that exits non-zero raises here: keep its message for the log below.
+                      outcome = error
               return outcome
 
 
@@ -276,7 +279,7 @@ jobs:
         if: always() && steps.intake.outputs.skip != 'true'
         with:
           name: bere-transcript
-          path: ${{ runner.temp }}/claude-execution-output.json
+          path: ${{ runner.temp }}/transcript.jsonl
           if-no-files-found: warn
           retention-days: 3
 
@@ -286,7 +289,7 @@ jobs:
         continue-on-error: true
         working-directory: ${{ runner.temp }}
         run: |
-          python3 -I "$BERE" usage --transcript "$RUNNER_TEMP/claude-execution-output.json" --ws "$WS"
+          python3 -I "$BERE" usage --transcript "$RUNNER_TEMP/transcript.jsonl" --ws "$WS"
           cat "$WS/usage-actual.md" >> "$GITHUB_STEP_SUMMARY"
 
       # Kept 90 days, against the transcript's 3: usage.json holds counts, model names and task ids, no PR content.
