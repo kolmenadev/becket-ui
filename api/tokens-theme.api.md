@@ -4,10 +4,10 @@
 
 ```ts
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export const BECKET_PUBLIC_COLOR_KEYS: readonly string[];
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export const BECKET_PUBLIC_NEUTRAL_STEPS: readonly string[];
 
 // @public (undocumented)
@@ -71,6 +71,12 @@ export type BecketContrastResult = BecketContrastPair & {
 
 // @public (undocumented)
 export type BecketDensityBox = { px?: string; py?: string };
+
+// @public (undocumented)
+export const becketPublicColorKeys: readonly string[];
+
+// @public (undocumented)
+export const becketPublicNeutralSteps: readonly string[];
 
 // @public (undocumented)
 export type BecketTheme = {

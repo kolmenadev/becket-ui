@@ -6,8 +6,11 @@
 
 import { Preset } from '@pandacss/dev';
 
-// @public
+// @public @deprecated (undocumented)
 export const BECKET_PREFIX = "beckui-";
+
+// @public
+export const becketPrefix = "beckui-";
 
 // @public (undocumented)
 export const becketPreset: Preset;

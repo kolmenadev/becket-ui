@@ -3,7 +3,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { defineBecketTheme } from './index.mjs';
+import {
+  BECKET_PUBLIC_COLOR_KEYS,
+  BECKET_PUBLIC_NEUTRAL_STEPS,
+  becketPublicColorKeys,
+  becketPublicNeutralSteps,
+  defineBecketTheme,
+} from './index.mjs';
 
 const tokensRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -277,4 +283,9 @@ test('defineBecketTheme skips empty values of every kind', () => {
     }),
     /:root/,
   );
+});
+
+test('the deprecated UPPER_SNAKE names are the same references as the camelCase ones', () => {
+  assert.equal(BECKET_PUBLIC_COLOR_KEYS, becketPublicColorKeys);
+  assert.equal(BECKET_PUBLIC_NEUTRAL_STEPS, becketPublicNeutralSteps);
 });

@@ -141,9 +141,11 @@ export type {
   SemanticBreakpoint,
 } from './helpers/responsive';
 export {
+  breakpointNames,
   BREAKPOINTS,
   SEMANTIC_BREAKPOINTS,
   SEMANTIC_TO_BREAKPOINT,
+  spacingSteps,
   SPACING_SCALE,
   normalizeResponsiveValue,
   normalizeGapValue,

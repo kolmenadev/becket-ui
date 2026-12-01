@@ -59,7 +59,11 @@ import {
 } from './theme-tokens';
 
 /** Class / CSS-variable prefix. Set `prefix` on the consumer `defineConfig` to match. */
-export const BECKET_PREFIX = 'beckui-';
+export const becketPrefix = 'beckui-';
+
+/** @deprecated Use `becketPrefix`. Removed in 1.0. */
+// style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
+export const BECKET_PREFIX = becketPrefix;
 
 // Typed as Preset: Panda 2's definePreset infers the whole literal config, which references Panda's
 // internal RecipeConfig type, so the published declaration can't name it (MAV-156).
