@@ -15,6 +15,7 @@ test('every interactive recipe declares a 24px minimum height', () => {
       '.beckui--button',
       '.beckui--textField',
       '.beckui--select',
+      '.beckui--combobox__toggle',
       '.beckui--textarea',
       '.beckui--textarea--size_sm',
       '.beckui--tabs__tab',
@@ -36,13 +37,14 @@ test('every interactive recipe declares a 24px minimum height', () => {
   );
 });
 
-test('Button, the Menu trigger, the FileUpload remove button and the Alert dismiss button also declare a 24px minimum width', () => {
+test('Button, the Menu trigger, the FileUpload remove button, the Alert dismiss button and the Combobox toggle also declare a 24px minimum width', () => {
   assert.deepEqual(
     [
       '.beckui--button',
       '.beckui--menu__trigger',
       '.beckui--fileUpload__remove',
       '.beckui--alert__dismiss',
+      '.beckui--combobox__toggle',
     ].filter(
       (className) =>
         ![...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(
