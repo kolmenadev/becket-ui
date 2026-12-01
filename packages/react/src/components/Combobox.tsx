@@ -292,8 +292,16 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             onKeyDown={(event) => {
               onKeyDown?.(event);
               // Read-only shows the chosen option but doesn't open the list, choose or clear. While an
-              // IME composes, those keys belong to the composition.
-              if (event.defaultPrevented || readOnly || event.nativeEvent.isComposing) return;
+              // IME composes, those keys belong to the composition; Safari reports the Enter that
+              // commits it after compositionend, with isComposing false and keyCode 229.
+              // keyCode is deprecated, but it is the only signal for that Enter.
+              if (
+                event.defaultPrevented ||
+                readOnly ||
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229
+              )
+                return;
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 setIsOpen(true);

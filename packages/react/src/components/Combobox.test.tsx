@@ -560,4 +560,13 @@ describe('Combobox', () => {
     await user.keyboard('{Enter}');
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
+
+  it('ignores the Enter that commits a composition in Safari (keyCode 229, not composing)', async () => {
+    const onValueChange = vi.fn();
+    render(<Combobox label="Fruit" options={fruits} onValueChange={onValueChange} />);
+    await userEvent.setup().type(input(), 'ba');
+    fireEvent.keyDown(input(), { key: 'Enter', keyCode: 229, isComposing: false });
+    expect(input()).toHaveProperty('value', 'ba');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
 });
