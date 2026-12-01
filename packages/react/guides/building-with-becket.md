@@ -162,8 +162,8 @@ through props. There is no provider.
 
 ### Text direction
 
-- Layout mirrors through logical properties in the recipes. See "Logical properties" in
-  `.cursor-config/becket.mdc`.
+- Layout mirrors through logical properties in the recipes. In your own styles, use them too
+  (`marginInlineStart`, `paddingInlineEnd`, `textAlign: 'start'`), never `left` or `right`.
 - Icons that mirror under `dir="rtl"`: `ChevronLeftIcon`, `ChevronRightIcon`, the `Breadcrumb`
   separator, `Steps` connectors, `ExternalLinkIcon`. Never mirror `CheckIcon`, `CloseIcon`,
   `CopyIcon`, `InfoIcon`, `WarningIcon`, `SunIcon`, `MoonIcon`, `MenuIcon`, `LinkIcon`, numbers or
