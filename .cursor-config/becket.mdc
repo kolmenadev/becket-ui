@@ -67,8 +67,8 @@ Names freeze at 1.0, and Figma component properties use the same ones. Use these
 | Scale step | `size` | `sm \| md \| lg \| xl` (a component uses the steps it needs) | `scale`, device words |
 | Corner radius | `radius` | a `radii` token step: `none \| sm \| md \| lg \| xl \| full` | `borderRadius` (the Panda style prop, which takes any value; `Box` and `Image` keep it as that style prop) |
 | Breakpoints | `base`, `sm`, `md`, `lg`, `xl`, `2xl` | the Panda token keys, in props and responsive objects | `mobile`, `tablet`, `desktop`, `largeDesktop` |
-| Booleans | `is`/`has`/`should`/`can` prefix, or the native name | `fullWidth`, `withGradient`, `contents`; native `disabled`, `invalid`, `checked`, `open` | negatives (`noWrap`), `asContents` |
-| Accessible name | the native attribute | `aria-label`, `aria-labelledby`; visible text through `label` only on form controls (`TextField`, `Checkbox`, `Switch`, `Radio`, `Menu`) | `label` on non-form parts (`Icon`) |
+| Booleans | `is`/`has`/`should`/`can` prefix, or the native name | `isLoading` (Combobox); native `disabled`, `invalid`, `checked`, `open`. `fullWidth`, `withGradient` and `contents` are existing names, kept as they are; new booleans take the prefix | negatives (`noWrap`), `asContents` |
+| Accessible name | the native attribute | `aria-label`, `aria-labelledby`; visible text through `label` only on form controls (`TextField`, `Checkbox`, `Switch`, `Radio`, `Menu`, `Combobox`, `FileUpload`); Spinner keeps its `label` (Default strings, rule 1) | `label` on other non-form parts (`Icon`) |
 | Callbacks | `on<Event>` | `onOpenChange`, `onValueChange`, `onCheckedChange` | `handle*` props, `change` |
 | Controlled state | `<state>` + `default<State>` + `on<State>Change` | `open`/`defaultOpen`/`onOpenChange`, `value`/`defaultValue`/`onValueChange` | `isOpen`, `initialValue` |
 | Compound parts | `<Component><Part>` | `FieldLabel`, `FieldInput`, `FieldHelper`, `FieldError`; `CardHeader`, `CardBody` | `FieldControl`, generic `Content` |
