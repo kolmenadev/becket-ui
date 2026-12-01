@@ -120,6 +120,46 @@ export const A = () => <Input />;
 `,
   },
   {
+    name: 'every non-JSX reference to an unaliased FieldControl',
+    before: `import type { ComponentProps } from 'react';
+import { FieldControl } from '@becket-ui/react';
+type Props = ComponentProps<typeof FieldControl>;
+type Same = typeof FieldControl;
+const Control = FieldControl;
+const parts = { FieldControl, Other: FieldControl };
+export { FieldControl };
+export { FieldControl as Input };
+`,
+    after: `import type { ComponentProps } from 'react';
+import { FieldInput } from '@becket-ui/react';
+type Props = ComponentProps<typeof FieldInput>;
+type Same = typeof FieldInput;
+const Control = FieldInput;
+const parts = { FieldControl: FieldInput, Other: FieldInput };
+export { FieldInput as FieldControl };
+export { FieldInput as Input };
+`,
+  },
+  {
+    name: 'a FieldControl name that is not the import stays',
+    before: `import { FieldControl } from '@becket-ui/react';
+const labels = { FieldControl: 'x' };
+labels.FieldControl;
+function render(FieldControl) {
+  return <FieldControl>{FieldControl}</FieldControl>;
+}
+export const A = () => <FieldControl />;
+`,
+    after: `import { FieldInput } from '@becket-ui/react';
+const labels = { FieldControl: 'x' };
+labels.FieldControl;
+function render(FieldControl) {
+  return <FieldControl>{FieldControl}</FieldControl>;
+}
+export const A = () => <FieldInput />;
+`,
+  },
+  {
     name: 'FieldControl is dropped from an import that already has FieldInput',
     before: `import { FieldControl, FieldInput } from '@becket-ui/react';
 import { Field, FieldControl as Old } from '@becket-ui/react';

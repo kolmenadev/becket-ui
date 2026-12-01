@@ -59,7 +59,56 @@ export default function transformer(file, api, options = {}) {
     });
 
   if (imported.get('FieldControl') === 'FieldControl') {
-    root.find(j.JSXIdentifier, { name: 'FieldControl' }).forEach(({ node }) => {
+    // style-check keep: inlined, it would be looked up again for every identifier
+    const programScope = root.find(j.Program).paths()[0].scope;
+    root.find(j.JSXIdentifier, { name: 'FieldControl' }).forEach((path) => {
+      // A parameter or local of the same name in an inner scope is not the import.
+      if (path.scope?.lookup('FieldControl') !== programScope) return;
+      edits.push({ start: path.node.start, end: path.node.end, text: 'FieldInput' });
+    });
+    // Every other reference bound to the import: `typeof`, aliases, object values, re-exports.
+    // Shorthand nodes share one range for key and value, so each range is edited once.
+    const editedStarts = new Set();
+    root.find(j.Identifier, { name: 'FieldControl' }).forEach((path) => {
+      const { node, parent } = path;
+      // ast-types counts JSXIdentifier as an Identifier; those are renamed above.
+      if (node.type !== 'Identifier' || editedStarts.has(node.start)) return;
+      if (parent.node.type === 'ImportSpecifier') return;
+      if (path.scope?.lookup('FieldControl') !== programScope) return;
+      // A non-shorthand property key is a name, not a reference to the import.
+      if (
+        ['ObjectProperty', 'Property', 'ClassProperty', 'TSPropertySignature'].includes(
+          parent.node.type,
+        ) &&
+        parent.node.key === node &&
+        !parent.node.computed &&
+        !parent.node.shorthand
+      ) {
+        return;
+      }
+      if (
+        ['MemberExpression', 'OptionalMemberExpression'].includes(parent.node.type) &&
+        parent.node.property === node &&
+        !parent.node.computed
+      ) {
+        return;
+      }
+      editedStarts.add(node.start);
+      // A shorthand property or re-export keeps its public name and points it at FieldInput.
+      if (
+        parent.node.shorthand ||
+        (parent.node.type === 'ExportSpecifier' && parent.node.exported.start === node.start)
+      ) {
+        edits.push({
+          start: node.start,
+          end: node.end,
+          text:
+            parent.node.type === 'ExportSpecifier'
+              ? 'FieldInput as FieldControl'
+              : 'FieldControl: FieldInput',
+        });
+        return;
+      }
       edits.push({ start: node.start, end: node.end, text: 'FieldInput' });
     });
   }
