@@ -56,7 +56,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       left: 'calc(var(--becket-switch-height) * 3 / 16)',
       position: 'absolute',
       borderRadius: 'full',
-      bg: 'white',
+      bg: 'textOnIndicator',
       boxShadow: 'sm',
       transition: 'transform 0.15s ease',
     },
@@ -71,7 +71,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
     checked: {
       true: {
         track: {
-          bg: 'primary',
+          bg: 'indicator',
         },
         // Track width minus thumb minus both insets: (8/5 - 5/8 - 3/8) of the height.
         thumb: { transform: 'translateX(calc(var(--becket-switch-height) * 3 / 5))' },

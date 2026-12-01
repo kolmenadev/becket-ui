@@ -966,8 +966,8 @@
     "artifact": null,
     "type": "shadow",
     "dark": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px oklch(0.75 0.15 78)",
-    "light": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px oklch(0.75 0.15 78)",
-    "source": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.primary}"
+    "light": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px oklch(0.54 0.12 70)",
+    "source": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}"
   },
   {
     "panda": "colors.background",
@@ -1123,6 +1123,45 @@
     "source": {
       "base": "oklch(0.72 0.12 125)",
       "_light": "oklch(0.52 0.09 125)"
+    }
+  },
+  {
+    "panda": "colors.focusRing",
+    "css": "--beckui--colors-focus-ring",
+    "figma": "colors/focusRing",
+    "artifact": "focusRing",
+    "type": "color",
+    "dark": "oklch(0.75 0.15 78)",
+    "light": "oklch(0.54 0.12 70)",
+    "source": {
+      "base": "{colors.primary}",
+      "_light": "oklch(0.54 0.12 70)"
+    }
+  },
+  {
+    "panda": "colors.indicator",
+    "css": "--beckui--colors-indicator",
+    "figma": "colors/indicator",
+    "artifact": "indicator",
+    "type": "color",
+    "dark": "oklch(0.75 0.15 78)",
+    "light": "oklch(0.54 0.12 70)",
+    "source": {
+      "base": "{colors.primary}",
+      "_light": "oklch(0.54 0.12 70)"
+    }
+  },
+  {
+    "panda": "colors.textOnIndicator",
+    "css": "--beckui--colors-text-on-indicator",
+    "figma": "colors/textOnIndicator",
+    "artifact": "textOnIndicator",
+    "type": "color",
+    "dark": "oklch(0.22 0.015 60)",
+    "light": "oklch(0.99 0 0)",
+    "source": {
+      "base": "{colors.neutral.900}",
+      "_light": "{colors.white}"
     }
   },
   {

@@ -35,13 +35,13 @@ function checkTokensWith(edit) {
   }
 }
 
-test('the default theme passes, 4 of its rows tolerated known gaps', () => {
+test('the default theme passes, 2 of its rows tolerated known gaps', () => {
   const run = checkTokensWith();
   assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.stdout.match(/ known gap$/gm)?.length, 4);
+  assert.equal(run.stdout.match(/ known gap$/gm)?.length, 2);
   // Every pair is checked in dark and light; counted from the table so a new pair doesn't break this.
   assert.ok(
-    run.stdout.includes(`${contrastPairs.length * 2} contrast rows: 0 failures, 4 known gaps.`),
+    run.stdout.includes(`${contrastPairs.length * 2} contrast rows: 0 failures, 2 known gaps.`),
     run.stdout,
   );
 });
@@ -62,26 +62,25 @@ test('a known gap without an issue fails the build and names the pair', () => {
 test('a known gap fails the build once the package reaches its until', () => {
   const run = checkTokensWith({
     file: 'theme/contrast.mjs',
-    find: "issue: 'MAV-132',\n    until: '0.10.0',",
-    replace: `issue: 'MAV-132',\n    until: '${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}',`,
+    find: "issue: 'MAV-166',\n    until: '0.10.0',",
+    replace: `issue: 'MAV-166',\n    until: '${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}',`,
   });
   assert.equal(run.status, 1);
   assert.match(
     run.stderr,
-    /primary on background \(light\) is 2\.01:1, needs 3:1: known gap MAV-132 expired/,
+    /neutral\.900 on tertiary \(dark\) is 4\.13:1, needs 4\.5:1: known gap MAV-166 expired/,
   );
 });
 
 test('a known gap that now passes in every theme must be promoted to required', () => {
-  // A 2:1 minimum lets primary on background (2.01:1) and on surface (2.2:1) pass in light.
+  // A 4:1 minimum lets neutral.900 on tertiary (4.13:1) pass in both themes.
   const run = checkTokensWith({
     file: 'theme/contrast.mjs',
-    // Anchored on primary's comment: the status pairs also have a 3:1 minimum.
-    find: '    // Non-text UI and state indicators (WCAG 1.4.11).\n    minimum: 3,\n',
-    replace: '    // Non-text UI and state indicators (WCAG 1.4.11).\n    minimum: 2,\n',
+    find: "    minimum: text,\n    level: 'known-gap',",
+    replace: "    minimum: 4,\n    level: 'known-gap',",
   });
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /primary on background now passes: promote to required/);
+  assert.match(run.stderr, /neutral\.900 on tertiary now passes: promote to required/);
 });
 
 test('a required pair below its minimum fails the build with its ratio', () => {

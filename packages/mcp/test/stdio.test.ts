@@ -41,7 +41,7 @@ describe('stdio server', () => {
     const text = textOf(
       await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }),
     );
-    expect(text).toContain('All 54 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 64 required pairs reach their threshold in dark and light.');
     expect(text).toContain("Known gaps aren't enforced yet");
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
   });

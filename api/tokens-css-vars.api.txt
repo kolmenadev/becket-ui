@@ -79,6 +79,7 @@
 --beckui--colors-emerald-800
 --beckui--colors-emerald-900
 --beckui--colors-emerald-950
+--beckui--colors-focus-ring
 --beckui--colors-fuchsia-100
 --beckui--colors-fuchsia-200
 --beckui--colors-fuchsia-300
@@ -112,6 +113,7 @@
 --beckui--colors-green-800
 --beckui--colors-green-900
 --beckui--colors-green-950
+--beckui--colors-indicator
 --beckui--colors-indigo-100
 --beckui--colors-indigo-200
 --beckui--colors-indigo-300
@@ -302,6 +304,7 @@
 --beckui--colors-teal-950
 --beckui--colors-tertiary
 --beckui--colors-text
+--beckui--colors-text-on-indicator
 --beckui--colors-transparent
 --beckui--colors-violet-100
 --beckui--colors-violet-200

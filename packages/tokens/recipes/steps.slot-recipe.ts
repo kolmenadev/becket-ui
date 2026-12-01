@@ -47,9 +47,9 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       '[data-status="current"] > &': {
         borderWidth: '3px',
         fontWeight: 'bold',
-        borderColor: 'primary',
+        borderColor: 'indicator',
         _highContrast: { borderColor: 'Highlight' },
-        _light: { borderColor: 'primary', _highContrast: { borderColor: 'Highlight' } },
+        _light: { borderColor: 'indicator', _highContrast: { borderColor: 'Highlight' } },
       },
       // Brand fill takes neutral.900 ink: cream on yellow fails AA.
       '[data-status="complete"] > &': {

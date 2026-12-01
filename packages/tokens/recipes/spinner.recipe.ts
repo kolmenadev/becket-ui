@@ -11,7 +11,7 @@ export const spinner: ReturnType<typeof defineRecipe> = defineRecipe({
     borderWidth: '2px',
     borderStyle: 'solid',
     borderColor: 'neutral.600',
-    borderTopColor: 'primary',
+    borderTopColor: 'indicator',
     borderRadius: 'full',
     animationName: 'spin',
     animationDuration: '0.7s',
@@ -22,7 +22,7 @@ export const spinner: ReturnType<typeof defineRecipe> = defineRecipe({
     _motionReduce: { animationName: 'none' },
     _light: {
       borderColor: 'neutral.300',
-      borderTopColor: 'primary',
+      borderTopColor: 'indicator',
     },
   },
   variants: {

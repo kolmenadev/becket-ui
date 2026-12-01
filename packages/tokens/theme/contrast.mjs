@@ -31,6 +31,9 @@ export const defaultColors = {
     danger: 'oklch(0.76 0.16 25)',
     accent: 'oklch(0.86 0.12 125)',
     link: '{primary}',
+    focusRing: '{primary}',
+    indicator: '{primary}',
+    textOnIndicator: '{neutral.900}',
     linkHover: 'oklch(0.78 0.13 78)',
     linkVisited: 'oklch(0.72 0.12 125)',
     warning: 'oklch(0.72 0.16 42)',
@@ -46,6 +49,9 @@ export const defaultColors = {
     danger: 'oklch(0.48 0.20 25)',
     accent: 'oklch(0.38 0.14 125)',
     link: 'oklch(0.54 0.12 70)',
+    focusRing: 'oklch(0.54 0.12 70)',
+    indicator: 'oklch(0.54 0.12 70)',
+    textOnIndicator: '{white}',
     linkHover: 'oklch(0.46 0.11 70)',
     linkVisited: 'oklch(0.52 0.09 125)',
     warning: 'oklch(0.52 0.14 42)',
@@ -112,17 +118,23 @@ export const contrastPairs = [
     use: 'label over the tertiary end of a gradient fill',
     note: 'The default tertiary is 4.13:1; the label mostly sits over the primary half.',
   },
-  ...canvases.map((background) => ({
-    foreground: 'primary',
-    background,
-    // Non-text UI and state indicators (WCAG 1.4.11).
+  ...['focusRing', 'indicator'].flatMap((foreground) =>
+    canvases.map((background) => ({
+      foreground,
+      background,
+      // Non-text UI and state indicators (WCAG 1.4.11).
+      minimum: 3,
+      level: 'required',
+      use: `${foreground} (focus ring, or a checked or selected mark) on ${background}`,
+    })),
+  ),
+  {
+    foreground: 'textOnIndicator',
+    background: 'indicator',
     minimum: 3,
-    level: 'known-gap',
-    issue: 'MAV-132',
-    until: '0.10.0',
-    use: `focus ring and checked controls on ${background}`,
-    note: 'A primary light enough for dark labels is usually too light for 3:1 on a near-white canvas; the default is 2.01:1 in light.',
-  })),
+    level: 'required',
+    use: 'check mark, radio dot and switch thumb on a checked fill',
+  },
 ];
 
 /**
