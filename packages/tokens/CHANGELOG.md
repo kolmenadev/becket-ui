@@ -1,5 +1,214 @@
 # @becket-ui/tokens
 
+## 0.10.0
+
+### Minor Changes
+
+- 1295123: Components: Alert, Toast. Adds the `alert` and `toast` slot recipes and their theme
+  tokens.
+- 1dff278: `Badge` and `Tag` take `visual="success" | "warning" | "danger" | "info"`, filled with
+  the status color and the canvas color as ink, at 4.5:1 or more in dark and light.
+
+  Tokens: `success` and `warning` now have a darker light-theme value, like `danger`, so they pass
+  4.5:1 on the light canvas. Their dark values don't change. A new `info` status color (hue 250) is
+  added. `defineBecketTheme` accepts `{ dark, light }` for `success`, `warning` and `info`, and the
+  contrast check covers status text, status icons and filled status chips. If you drew text or icons
+  in `success` or `warning` on the light theme, they get darker.
+
+- 0e162ad: Components: the public constants that were UPPER_SNAKE now have camelCase names, and the
+  old names stay as deprecated aliases until 1.0. To migrate: use `breakpointNames` (was
+  `BREAKPOINTS`), `spacingSteps` (was `SPACING_SCALE`), `becketPrefix` (was `BECKET_PREFIX`),
+  `becketPublicColorKeys` (was `BECKET_PUBLIC_COLOR_KEYS`) and `becketPublicNeutralSteps` (was
+  `BECKET_PUBLIC_NEUTRAL_STEPS`). `SEMANTIC_BREAKPOINTS` and `SEMANTIC_TO_BREAKPOINT` have no
+  replacement: use the token breakpoints `base`, `md`, `lg` and `xl` instead.
+- a379161: Components: Combobox. Adds the `combobox` slot recipe and its styles, with the option's
+  second line kept readable on the active and hovered fill, and a focus-ring outline that marks the
+  active option apart from the hovered one.
+- 8da73b8: Contrast failures now fail the build. `@becket-ui/tokens` checks every pair in
+  `contrastPairs`, and the scales, in `build` right after the CSS is written, and again before
+  packing.
+
+  - The pairs Becket's default theme still misses are `level: 'known-gap'` (was `'advisory'`), each
+    with the `issue` that fixes it and the version it's due in (`until`). To migrate, compare
+    `level` with `'known-gap'` instead of `'advisory'`.
+  - `checkBecketThemeContrast(theme, { version })` treats a known gap as a failure once `version`
+    reaches its `until`.
+  - The report's `advisories` is now `knownGaps`. `advisories` still works and is removed in 1.0.
+  - `set_theme` labels those rows "known gap" and names the issue that fixes each one.
+
+- a0b7290: `DialogClose` and `DrawerClose` with visible text, such as
+  `<DialogClose>Cancel</DialogClose>`, are now named by that text instead of "Close", so voice
+  control users can say "click Cancel". The default × button is still named "Close", and an explicit
+  `aria-label` still wins. To migrate: pass `aria-label` when the children are an icon (such as
+  `CloseIcon`) or may render nothing, because those buttons no longer get the automatic "Close"
+  name.
+- c633de9: `TextField`, `Select` and `Textarea` take an `errorText` prop. When `invalid`, the error
+  and `helperText` show together, and the control's `aria-describedby` lists the error, then the
+  hint. `invalid` with only `helperText` still shows that text as the error, so nothing needs
+  migrating.
+
+  - `FieldError` shows a warning glyph before its text, so an error isn't marked by color alone. The
+    glyph is hidden from assistive tech; the alert reads the message only.
+  - In development, an invalid field with no message warns once in the console.
+
+- dd8de24: Components: FileUpload. Adds the `fileUpload` slot recipe, registered in the preset and
+  the recipes index, for the drop zone, the file list and the remove button.
+- 769195f: Components: Checkbox, Radio, Switch, Tabs, Steps, Spinner, TextField, Select, Textarea.
+  The focus ring, checked controls and the Spinner arc now read at least 3:1 on the light canvas
+  (WCAG 1.4.11); on the default theme they were 2.01:1.
+
+  Tokens: new semantic colors `focusRing`, `indicator` and `textOnIndicator`. In dark they are
+  `primary`, `primary` and `neutral.900`, so dark looks the same except the check mark, radio dot
+  and switch thumb, which are `neutral.900` instead of white (7.65:1 on `primary`, was 2.20:1). In
+  light `focusRing` and `indicator` are `oklch(0.54 0.12 70)` and `textOnIndicator` is white
+  (5.05:1).
+
+  - `shadows.outline` and the text input, select and textarea focus use `focusRing`; the 35% and 45%
+    alpha ring is gone.
+  - Checkbox and Radio checked fills, the Switch track, the Tabs selected underline, the Steps
+    current ring and the Spinner arc use `indicator`. The Checkbox check is drawn with `mask-image`
+    and `textOnIndicator`, not a white SVG.
+  - Filled Button and the current Pagination page keep `primary` with `neutral.900` text.
+  - The `primary` known gap (MAV-132) is closed: `checkBecketThemeContrast` lists `focusRing`,
+    `indicator` and `textOnIndicator` pairs as `required`, and `knownGaps` no longer has a `primary`
+    row.
+  - If you set `primary` and rely on the focus ring following it, that holds on dark only; set
+    `--beckui--colors-focus-ring` and `--beckui--colors-indicator` in your CSS for light.
+
+- 9fda464: Becket respects the OS setting "Reduce motion". Under `prefers-reduced-motion: reduce`,
+  `index.css` cuts every animation and transition to 0.01ms, runs animations once and turns off
+  smooth scrolling, and the Spinner stops rotating and shows its arc still.
+
+  Nothing changes without the setting.
+
+- ffdcc5c: Components: Avatar, Badge, Button, Card, Link, Pagination, Steps, Switch, Tag.
+
+  Breaking: the 1.0 rename pass for CSS variables and recipe keys.
+
+  - `--becket-switch-height` is now `--beckui-switch-height`. Until 1.0-rc.1 the recipe still reads
+    a `--becket-switch-height` you set.
+  - `--becket-avatar-size` is now `--beckui-avatar-size`, with the same fallback until 1.0-rc.1.
+  - `--becket-steps-marker` is now `--beckui-steps-marker`, with the same fallback until 1.0-rc.1.
+  - `--becket-pagination-py` is now `--beckui-pagination-py`, with the same fallback until 1.0-rc.1.
+  - The `tag` and `badge` recipes read `--beckui-label-bg`, `--beckui-label-border`,
+    `--beckui-label-color` and `--beckui-label-gradient` (were `--mav-label-*`), with no alias.
+  - Recipes `button`, `tag`, `badge`, `link` and `card`: variant key `visual` is now `variant`, with
+    no alias. A direct call such as `button({ visual: 'primary' })` becomes
+    `button({ variant: 'primary' })`, `variantMap.visual` becomes `variantMap.variant`, and the
+    generated classes change from `--visual_*` to `--variant_*`.
+  - Recipes `button`, `tag` and `badge`: variant key `borderRadius` is now `radius`, with no alias:
+    `button({ radius: 'full' })`, `variantMap.radius`, classes `--radius_*`.
+
+- 4617359: Components: Tabs, Drawer, Select, Switch, Table, Tooltip, Menu and SkipLink now mirror
+  under `dir="rtl"`. In Tabs, ArrowLeft moves to the next tab and ArrowRight to the previous. The
+  recipes use logical properties (`marginInlineEnd`, `paddingInlineEnd`, `insetInlineStart`,
+  `textAlign: 'start'`), so a start Drawer sits on the right edge, text aligns to the start, and the
+  Select chevron moves to the left edge. The Switch thumb flips through the new `--becket-dir`
+  variable (1, or -1 under `[dir="rtl"]`). Left-to-right layouts look the same. Tooltip
+  `placement="left"` and `"right"` stay physical.
+- 1f93429: `Spinner` announces its `label` ("Loading" by default) as visually hidden text inside its
+  status region, not as an `aria-label` on an empty element. New `label` prop sets the announced
+  text. `aria-label` still passes through and names the region; the text is never its name, because
+  `role="status"` takes its name from the author only.
+
+  Migrate: `Spinner` no longer accepts `children`, so pass that text as `label`. If you set
+  `aria-label` to change what is announced, pass that text as `label` instead: `aria-label` now only
+  names the region, and the live region announces its text, which stays "Loading". Tests that
+  queried `getByRole('status', { name: 'Loading' })` now query by text, for example
+  `getByRole('status')` and its text content, or `getByText('Loading')`. To announce loading
+  reliably, keep a `<div role="status">` in the page before loading starts and mount
+  `<Spinner role={undefined} />` inside it.
+
+- 357b964: The current step no longer relies on color alone to stand out (WCAG 1.4.1). Its marker
+  has a 3px ring instead of 2px and a bold number, and its title is bold. The widths and weight
+  survive grayscale and Windows contrast themes. The marker keeps its size, so nothing shifts.
+- 633efd2: Tabs calls the latest `onValueChange` after a parent re-render. Before, a new callback
+  was ignored until the selection changed, so it kept running the first one with stale parent state.
+  A controlled `Tabs` (`value` set) no longer needs `defaultValue`; an uncontrolled one still does.
+  To migrate: a wrapper whose props are `Omit<ComponentProps<typeof Tabs>, …>` (or `Pick`) now sees
+  both `value` and `defaultValue` as optional, so the spread fits neither branch of the union and no
+  longer type-checks; give the wrapper its own `value`/`defaultValue` (controlled or uncontrolled),
+  or use a distributive `Omit`.
+- a1e02f8: Components: Button, TextField, Select, Textarea, Tab, the Menu trigger and items, Switch,
+  Checkbox and Radio are now at least 24px high (WCAG 2.5.8 Target Size, Minimum), and Button and
+  the Menu trigger at least 24px wide. The Switch `sm` root was 20px high, and the Textarea `sm` was
+  21px. Button `sm` also grows where its line height is low.
+
+  Tokens: the floor is a literal `24px` on each recipe, not a variable, so
+  `defineBecketTheme({ density })` can't lower it. The track of a Switch stays centered in its root,
+  and the label row is the larger target. A new `target-size.test.mjs` asserts the rule on every
+  recipe class in `index.css`.
+
+- cb2c560: Components: Tooltip now meets WCAG 1.4.13 Content on Hover or Focus. The tip takes
+  pointer events, so the pointer can move from the trigger onto it, with a 100ms grace gap, and it
+  stays open. Scroll and resize no longer close it while the trigger is hovered or focused: it
+  follows the trigger instead. Escape closes only the tip, so inside a Dialog the first Escape
+  closes the tip and the second the Dialog. The tip is always rendered, hidden while closed, and the
+  trigger keeps `aria-describedby` pointing at it, so the description is there before `delayMs` has
+  passed. Inside a Dialog the tip renders in the dialog instead of the body, so it shows above the
+  top layer.
+- b7a7368: Components: none. This is a theme change in `@becket-ui/tokens`: `data-theme="dark"` and
+  `data-theme="light"` now work on any element, nested in either order, so a dark band inside a
+  light page (or the reverse) takes its own colors. They used to work on `<html>` only.
+
+  Tokens: `index.css` gains a `[data-theme='dark']` block that mirrors the light one, and sets
+  `color-scheme` to match the theme. Components whose recipes still carry a light-theme block
+  (listed in the theming guide) follow the page theme until a later release removes those blocks.
+
+  `defineBecketTheme()` now writes three blocks: `:root, [data-theme]` for values that apply to both
+  themes, `:root, [data-theme='dark']` for `{ dark }` values, and `[data-theme='light']` for
+  `{ light }` values, last. A `{ dark }` value with no `light` goes in the shared block, so it
+  applies in light regions too, as before. The light block was `html[data-theme='light']`
+  (specificity 0,1,1) and is now `[data-theme='light']` (0,1,0). Not breaking, but it changes which
+  of your own overrides wins: a rule on `html[data-theme='light']` now beats it whatever the order,
+  and a rule on `:root` or `[data-theme='light']` that used to lose now wins when it comes after the
+  theme CSS.
+
+- 91cf844: defineBecketTheme rejects values that are not lengths, font names or colors; colors are
+  re-serialised.
+
+  - A length, font list or color that carries anything else (`4px; x: y`, `Inter}</style>`,
+    `red; background: url(…)`) throws an error that names the key, such as `radii.md`.
+  - Colors are written in OKLCH, with the alpha kept: `#0a3d91` becomes
+    `oklch(0.3856 0.1483 260.54)`. It's the same color within rounding: at most one step of 255 on a
+    channel.
+  - Font names with spaces must be quoted (`'Open Sans', sans-serif`). `var()` and `calc()` values
+    aren't accepted; set them in your own CSS.
+  - `parseColor` now returns null for malformed channels (`rgb(1;x 2 3)`, a fourth channel without
+    `/`, an alpha above 1, `hsl(0, 100, 50)` with a bare saturation or lightness in the comma form)
+    instead of reading the leading number. `hsl(0 100 50)` now reads a bare saturation and lightness
+    as percentages, as CSS Color 4 does, where it used to clamp to white. A `5.` number or an angle
+    unit on anything but a hue (`rgb(1deg 2 3)`) also returns null. A hue in `turn`, `grad` or `rad`
+    is converted to degrees (`hsl(0.5turn 100% 50%)` is `hsl(180 100% 50%)`); it used to be read as
+    that many degrees. Units and `none` are case-insensitive, as in CSS (`120DEG`).
+  - The MCP `set_theme` tool refuses keys over 32 characters and values over 64.
+
+  Migration: values that used to pass now throw, each naming its key.
+
+  - `fonts.sans: 'Open Sans, sans-serif'` becomes `"'Open Sans', sans-serif"`. Names with characters
+    other than ASCII letters, digits, spaces, `.`, `_` and `-` aren't accepted.
+  - `var(--x)` and `calc(...)` in a length, font or color: put the value in your own CSS instead.
+  - A length is a number, optionally with `px`, `rem`, `em` or `%`.
+  - A color is hex, `rgb()`, `hsl()`, `oklch()` or a basic color name; `color-mix()` and the like
+    throw. Hex now comes out as `oklch(...)`, the same color within rounding.
+
+### Patch Changes
+
+- 4c2a0c9: Components: none. The npm page now shows a tokens-specific README, with links that work
+  off GitHub.
+- 873951f: Components: Button, Badge, Tag, Heading, Flex, Stack. The default `tertiary`
+  (`combAmber`), the end of every brand gradient, is a little lighter: `oklch(0.63 0.16 48)`
+  (`#D4651C`), was `oklch(0.60 0.16 48)` (`#C95B0A`). A `neutral.900` label over that end of a
+  gradient fill now reaches 4.67:1 in both themes, was 4.13:1. Hue and chroma don't change.
+
+  - The last known gap (MAV-166) is closed: `checkBecketThemeContrast` lists `neutral.900` on
+    `tertiary` as `required`, and the default theme's `knownGaps` is empty.
+  - If you set your own `tertiary`, the check now fails it below 4.5:1 against `neutral.900`.
+    `deriveBecketTheme` already shades a brand `tertiary` to pass.
+
+- 4a52975: Public docs no longer say the theme passes WCAG 2.2 AA. It is designed toward that level,
+  and conformance is not yet verified.
+
 ## 0.9.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@becket-ui/react",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "React components with compiled CSS",
   "type": "module",
   "license": "MIT",
@@ -59,7 +59,7 @@
     "build-storybook": "storybook build -c ../../apps/docs/.storybook --project-root ../../apps/docs"
   },
   "peerDependencies": {
-    "@becket-ui/tokens": "^0.9.0",
+    "@becket-ui/tokens": "^0.10.0",
     "react": ">=19",
     "react-dom": ">=19"
   },
