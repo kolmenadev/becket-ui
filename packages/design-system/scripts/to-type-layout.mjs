@@ -157,7 +157,7 @@ for (const name of names) {
     `components/${name}/preview.html`,
     `<!-- @dsCard group="${group[0].toUpperCase()}${group.slice(1).replaceAll('-', ' ')}" height=240 -->
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>${name} preview</title>
@@ -181,7 +181,7 @@ await write('components/index.d.ts', declarations.join('\n'));
 await write(
   'components/Cover/preview.html',
   `<!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Becket UI cover</title>

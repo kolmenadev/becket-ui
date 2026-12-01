@@ -72,6 +72,14 @@ describe('to-type-layout output', () => {
     );
   });
 
+  it('sets the page language on every preview, the Cover included (WCAG 3.1.1)', async () => {
+    for (const name of ['Button', 'Dialog', 'Field', 'Cover'])
+      assert.match(
+        await readFile(join(built, 'project', 'components', name, 'preview.html'), 'utf8'),
+        /<html lang="en">/,
+      );
+  });
+
   it('puts the @ds-bundle header on line 1 of bundle.js, listing the three components', async () => {
     assert.deepEqual(
       JSON.parse(
