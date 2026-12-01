@@ -44,10 +44,14 @@ describe('story markup', () => {
       );
       cleanup();
     }
-    expect(
-      warn.mock.calls.filter(([message]) => String(message).includes('deprecated')),
-    ).toEqual([]);
-    warn.mockRestore();
+    try {
+      expect(
+        warn.mock.calls.filter(([message]) => String(message).includes('deprecated')),
+      ).toEqual([]);
+    } finally {
+      // Restored even when the assertion throws, so later tests get the real console.warn.
+      warn.mockRestore();
+    }
     await expect(sections.join('\n')).toMatchFileSnapshot(
       `./__markup__/${path.replace('./components/', '').replace('.stories.tsx', '.html')}`,
     );
