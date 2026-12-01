@@ -117,25 +117,35 @@ def post(body, *, key, loopback_port=None):
             message = json.loads(data)
             reported = message["usage"]
             breakdown = reported.get("cache_creation")
+
+            # style-check keep: four optional counts. Only an absent or null count is zero; anything else is kept
+            # as sent, so a malformed one (false, "", 0.0) fails the token-count check below.
+            def optional(source, name):
+                return 0 if source.get(name) is None else source[name]
+
             # MAV-294's token classes, so both review paths write one usage.json schema. With a breakdown, its two
             # parts; without one, the total counts as 5-minute writes.
             usage = {
                 "input": reported["input_tokens"],
                 "write_5m": (
-                    breakdown.get("ephemeral_5m_input_tokens") or 0
+                    optional(breakdown, "ephemeral_5m_input_tokens")
                     if isinstance(breakdown, dict)
-                    else reported.get("cache_creation_input_tokens") or 0
+                    else optional(reported, "cache_creation_input_tokens")
                 ),
-                "write_1h": breakdown.get("ephemeral_1h_input_tokens") or 0 if isinstance(breakdown, dict) else 0,
-                "cache_read": reported.get("cache_read_input_tokens") or 0,
+                "write_1h": optional(breakdown, "ephemeral_1h_input_tokens") if isinstance(breakdown, dict) else 0,
+                "cache_read": optional(reported, "cache_read_input_tokens"),
                 "output": reported["output_tokens"],
             }
+            total_written = optional(reported, "cache_creation_input_tokens")
         except (ValueError, TypeError, KeyError, AttributeError):
             raise ApiError(
                 status=resp.status, request_id=request_id, reason="no message with usage in the response"
             ) from None
-        if not all(type(n) is int and n >= 0 for n in usage.values()):
+        if not all(type(n) is int and n >= 0 for n in [*usage.values(), total_written]):
             raise ApiError(status=resp.status, request_id=request_id, reason="usage that isn't token counts")
+        # The API's breakdown sums to the total; one that doesn't would drop reported writes.
+        if usage["write_5m"] + usage["write_1h"] != total_written:
+            raise ApiError(status=resp.status, request_id=request_id, reason="a cache breakdown that misses writes")
         return {"message": message, "usage": usage, "request_id": request_id, "attempts": attempt + 1}
     raise AssertionError("unreachable: the last attempt returns or raises")
 

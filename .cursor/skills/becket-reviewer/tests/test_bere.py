@@ -2745,6 +2745,15 @@ class MessagesClient(unittest.TestCase):
         self.assertEqual((out["usage"]["write_5m"], out["usage"]["write_1h"]), (50, 0), "no breakdown: the total")
         error, _seen = self.post([(200, {}, dict(MESSAGE, usage=[1, 2]))])
         self.assertIn("no message with usage", str(error))
+        error, _seen = self.post([(200, {}, dict(MESSAGE, usage=dict(MESSAGE["usage"], cache_creation={})))])
+        self.assertIn("misses writes", str(error), "a breakdown that drops the reported 50 writes")
+        for odd in (False, "", 0.0, []):
+            error, _seen = self.post(
+                [(200, {}, dict(MESSAGE, usage=dict(MESSAGE["usage"], cache_read_input_tokens=odd)))]
+            )
+            self.assertIn("isn't token counts", str(error), repr(odd))
+        out, _seen = self.post([(200, {}, dict(MESSAGE, usage=dict(MESSAGE["usage"], cache_read_input_tokens=None)))])
+        self.assertEqual(out["usage"]["cache_read"], 0, "null counts as none")
         # Refused before any connection: http.client's own error would quote the header value.
         with self.assertRaises(self.api.ApiError) as caught:
             self.api.post({}, key="sk-ant-api03-abc\rdef")
