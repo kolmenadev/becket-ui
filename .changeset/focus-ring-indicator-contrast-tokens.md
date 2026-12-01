@@ -1,10 +1,8 @@
 ---
 "@becket-ui/tokens": minor
-"@becket-ui/react": minor
 ---
 
-Components: the focus ring, checked controls and the Spinner arc now read at least 3:1 on the light
-canvas (WCAG 1.4.11); on the default theme they were 2.01:1.
+Components: Checkbox, Radio, Switch, Tabs, Steps, Spinner, TextField, Select, Textarea. The focus ring, checked controls and the Spinner arc now read at least 3:1 on the light canvas (WCAG 1.4.11); on the default theme they were 2.01:1.
 
 Tokens: new semantic colors `focusRing`, `indicator` and `textOnIndicator`. In dark they are
 `primary`, `primary` and `neutral.900`, so dark looks the same except the check mark, radio dot and
