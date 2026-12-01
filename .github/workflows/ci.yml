@@ -8,9 +8,10 @@ on:
 permissions:
   contents: read
 
-# A push to main is never cancelled: a cancelled run would hide a red commit.
+# A push to main is never cancelled: a cancelled run would hide a red commit. Off PRs the group is
+# the SHA, because a group keeps only one pending run and drops older ones even without cancelling.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
