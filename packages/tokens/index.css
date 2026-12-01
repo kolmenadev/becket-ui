@@ -451,7 +451,7 @@
     --beckui--colors-rose-950: oklch(27.1% 0.105 12.094);
     --beckui--colors-brand-becket-yellow: oklch(0.75 0.15 78);
     --beckui--colors-brand-hive-sage: oklch(0.70 0.13 125);
-    --beckui--colors-brand-comb-amber: oklch(0.60 0.16 48);
+    --beckui--colors-brand-comb-amber: oklch(0.63 0.16 48);
     --beckui--colors-primary: var(--beckui--colors-brand-becket-yellow);
     --beckui--colors-secondary: var(--beckui--colors-brand-hive-sage);
     --beckui--colors-tertiary: var(--beckui--colors-brand-comb-amber);
