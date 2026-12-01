@@ -73,7 +73,7 @@ export default {
   parameters: { controls: { include: ['duration', 'label'] } },
 } satisfies Meta<typeof ToastProvider>;
 
-// Toasts pause while the pointer or focus is on them; `danger` ones stay until dismissed.
+// Toasts pause while the pointer or focus is on them; `danger` ones and ones with an action stay until dismissed.
 export const Default: StoryObj<ToastProviderProps> = {
   render: (args) => (
     <ToastProvider {...args}>

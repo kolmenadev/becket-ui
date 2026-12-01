@@ -23,8 +23,9 @@ export type ToastOptions = {
   action?: ReactNode;
   /**
    * Milliseconds before the toast closes itself; `null` keeps it until dismissed. Defaults to the
-   * provider's `duration`, or `null` for `danger`. The countdown pauses while the pointer or focus
-   * is on any toast.
+   * provider's `duration`, or `null` for `danger` and for a toast with an `action`, which a keyboard
+   * user may not reach in time (WCAG 2.2.1). The countdown pauses while the pointer or focus is on
+   * any toast.
    */
   duration?: number | null;
   /** Showing a toast with an id that is already on screen replaces it. */
@@ -74,16 +75,22 @@ export function ToastProvider({
     }
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
-  const show = useCallback((toast: ToastOptions) => {
-    count.current += 1;
-    const id = toast.id ?? `toast-${count.current}`;
-    // The version is new on every show, so a replacement restarts its timer with its own duration.
-    setToasts((current) => [
-      ...current.filter((each) => each.id !== id),
-      { ...toast, id, version: count.current },
-    ]);
-    return id;
-  }, []);
+  const show = useCallback(
+    (toast: ToastOptions) => {
+      count.current += 1;
+      const id = toast.id ?? `toast-${count.current}`;
+      // A replacement can unmount the focused toast (a status change moves it to the other list),
+      // so give focus back first, the same as a dismissal does.
+      if (items.current.has(id)) dismiss(id);
+      // The version is new on every show, so a replacement restarts its timer with its own duration.
+      setToasts((current) => [
+        ...current.filter((each) => each.id !== id),
+        { ...toast, id, version: count.current },
+      ]);
+      return id;
+    },
+    [dismiss],
+  );
   const styles = toastRecipe();
 
   return (
@@ -127,7 +134,7 @@ export function ToastProvider({
                     duration={
                       toast.duration !== undefined
                         ? toast.duration
-                        : toast.status === 'danger'
+                        : toast.status === 'danger' || toast.action
                           ? null
                           : duration
                     }

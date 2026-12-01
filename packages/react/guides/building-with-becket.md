@@ -40,7 +40,7 @@ Raw elements with inline styles are the most common mistake. Use this table:
 | `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`                                                                                |
 | panel `div` with border and padding                  | `Card` + `CardHeader` / `CardBody` / `CardFooter`                                                                          |
 | pill `span`                                          | `Tag` (label) or `Badge` (count or status)                                                                                 |
-| colored notice `div` (info, success, warning, error) | `Alert status title` (`actions`, `onDismiss`)                                                                              |
+| colored notice `div` (info, success, warning, danger) | `Alert status title` (`actions`, `onDismiss`)                                                                              |
 | toast / snackbar, custom notification stack          | `ToastProvider` once at the app root, then `useToast().show({ status, title })`                                            |
 | inline `svg` icon                                    | `Icon` around your SVG, or a built-in glyph (`SearchIcon`, `ChevronDownIcon`, …); add `label` only when it carries meaning |
 | `a`                                                  | `Link`                                                                                                                     |

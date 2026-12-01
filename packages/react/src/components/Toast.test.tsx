@@ -68,6 +68,23 @@ describe('ToastProvider', () => {
     expect(screen.queryByText('Upload failed')).toBeNull();
   });
 
+  it('keeps a toast with an action until dismissed, unless it is given a duration', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <ToastProvider duration={1000}>
+        <Trigger toast={{ title: 'Item archived', action: <Button>Undo</Button> }} />
+        <Trigger toast={{ title: 'Link copied', action: <Button>View</Button>, duration: 500 }} />
+      </ToastProvider>,
+    );
+    const [archive, copy] = screen.getAllByRole('button', { name: 'Show' });
+    if (!archive || !copy) throw new Error('missing triggers');
+    await user.click(archive);
+    await user.click(copy);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByText('Item archived')).toBeTruthy();
+    expect(screen.queryByText('Link copied')).toBeNull();
+  });
+
   it('closes itself after the duration', async () => {
     render(
       <ToastProvider duration={1000}>
@@ -164,6 +181,28 @@ describe('ToastProvider', () => {
     await user.keyboard('{Enter}');
     expect(liveList('polite').children).toHaveLength(1);
     expect(document.activeElement).toBe(document.body);
+    act(() => vi.advanceTimersByTime(1100));
+    expect(liveList('polite').children).toHaveLength(0);
+  });
+
+  it('gives focus back when a focused toast moves to the other list, and the others expire', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <ToastProvider duration={1000}>
+        <Trigger toast={{ id: 'other', title: 'Export started' }} />
+        <Trigger toast={{ id: 'saved', title: 'Saved', action: <Button>Undo</Button> }} />
+        <Trigger toast={{ id: 'saved', status: 'danger', title: 'Save failed' }} />
+      </ToastProvider>,
+    );
+    const [other, saved, failed] = screen.getAllByRole('button', { name: 'Show' });
+    if (!other || !saved || !failed) throw new Error('missing triggers');
+    await user.click(other);
+    await user.click(saved);
+    // fireEvent doesn't move focus, unlike a user click, which would blur Undo first.
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus());
+    fireEvent.click(failed);
+    expect(within(liveList('assertive')).getByText('Save failed')).toBeTruthy();
+    expect(document.activeElement).toBe(saved);
     act(() => vi.advanceTimersByTime(1100));
     expect(liveList('polite').children).toHaveLength(0);
   });
