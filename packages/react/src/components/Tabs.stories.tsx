@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { useState } from 'react';
+import { type ComponentType, useState } from 'react';
 import { Stack } from './Stack';
 import { Text } from './Text';
 import { Tab, TabList, TabPanel, Tabs, type TabsProps } from './Tabs';
@@ -77,7 +77,8 @@ export const ForcedColors: Story = { ...Default, parameters: { forcedColors: tru
 export const RTL: Story = {
   ...Default,
   decorators: [
-    (Story) => (
+    // Typed by hand: TypeScript doesn't infer this decorator's parameter here (TS7006 under pnpm typecheck).
+    (Story: ComponentType) => (
       <div dir="rtl">
         <Story />
       </div>
