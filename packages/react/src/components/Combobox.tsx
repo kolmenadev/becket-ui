@@ -291,8 +291,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             }}
             onKeyDown={(event) => {
               onKeyDown?.(event);
-              // Read-only shows the chosen option but doesn't open the list, choose or clear.
-              if (event.defaultPrevented || readOnly) return;
+              // Read-only shows the chosen option but doesn't open the list, choose or clear. While an
+              // IME composes, those keys belong to the composition.
+              if (event.defaultPrevented || readOnly || event.nativeEvent.isComposing) return;
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 setIsOpen(true);
@@ -324,7 +325,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               // Text that isn't the chosen label is never submitted: Enter resets it like blur does and
               // holds the submit, because the reset isn't in the DOM yet when the browser validates.
               // Enter on the chosen label (or on an empty, unchosen field) submits as usual.
-              if (event.key === 'Enter' && query.trim() !== (current?.label ?? '')) {
+              if (event.key === 'Enter' && query !== (current?.label ?? '')) {
                 event.preventDefault();
                 choose(query.trim() === '' ? null : current);
                 return;

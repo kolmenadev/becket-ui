@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
@@ -514,5 +514,50 @@ describe('Combobox', () => {
     await user.keyboard('{Enter}');
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(input()).toHaveProperty('value', '');
+  });
+
+  it('ignores Enter, Escape and the arrows while an IME is composing', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <Combobox
+        label="Fruit"
+        options={fruits}
+        defaultValue={fruits[0]}
+        onValueChange={onValueChange}
+      />,
+    );
+    await userEvent.setup().click(input());
+    for (const key of ['ArrowDown', 'Enter', 'Escape']) {
+      fireEvent.keyDown(input(), { key, isComposing: true });
+    }
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    expect(input().getAttribute('aria-activedescendant')).toBeNull();
+    expect(input()).toHaveProperty('value', 'Apple');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('holds Enter on whitespace-only text, and compares the label as written', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    const { rerender } = render(
+      <form onSubmit={onSubmit}>
+        <Combobox label="Fruit" required options={fruits} />
+        <button type="submit">Send</button>
+      </form>,
+    );
+    await user.type(input(), '   {Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input()).toHaveProperty('value', '');
+
+    const spaced = { value: 'spaced', label: ' Spaced ' };
+    rerender(
+      <form onSubmit={onSubmit}>
+        <Combobox label="Fruit" options={[spaced]} defaultValue={spaced} key="spaced" />
+        <button type="submit">Send</button>
+      </form>,
+    );
+    await user.click(input());
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });
