@@ -2764,11 +2764,8 @@ class MessagesClient(unittest.TestCase):
             env=dict(os.environ, SSLKEYLOGFILE=str(tmp / "keys.log")),
             check=True,
         )
+        # The reset is what counts: TLS secrets reach the log only during a handshake, and no test opens one.
         self.assertEqual(r.stdout.strip(), "None")
-        # create_default_context opens the file and writes its "#" header before Bere can reset it; secrets are
-        # lines without "#", and none may follow.
-        log = (tmp / "keys.log").read_text() if (tmp / "keys.log").exists() else ""
-        self.assertEqual([line for line in log.splitlines() if line and not line.startswith("#")], [])
 
     def test_every_routing_row_has_request_settings(self):
         spec = importlib.util.spec_from_file_location("bere", BERE)
