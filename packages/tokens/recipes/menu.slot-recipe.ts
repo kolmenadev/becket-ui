@@ -56,7 +56,7 @@ export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     item: {
       display: 'block',
       width: '100%',
-      textAlign: 'left',
+      textAlign: 'start',
       appearance: 'none',
       border: 'none',
       background: 'transparent',

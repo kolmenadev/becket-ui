@@ -3,6 +3,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import '@becket-ui/tokens/index.css';
+
 import { Button } from './Button';
 import { Drawer } from './Drawer';
 
@@ -204,5 +206,18 @@ describe('Drawer', () => {
         `focus is in the drawer after Shift+Tab ${press}`,
       ).toBe(true);
     }
+  });
+
+  it('sits a start drawer on the right edge under dir="rtl"', async () => {
+    render(
+      <div dir="rtl">
+        <Drawer defaultOpen placement="start" title="Filters">
+          Drawer body.
+        </Drawer>
+      </div>,
+    );
+
+    const box = document.querySelector('dialog')?.getBoundingClientRect();
+    expect(box && Math.round(box.right)).toBe(document.documentElement.clientWidth);
   });
 });

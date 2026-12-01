@@ -29,6 +29,25 @@
   }
 }
 
+@layer tokens {
+  /*
+   * A recipe multiplies a physical offset (translateX) by this, so it mirrors under RTL (MAV-218).
+   * :dir() follows the resolved direction, so dir="auto" and an LTR island inside an RTL page work.
+   * The :root rule stays separate so a browser without :dir() keeps the LTR value.
+   */
+  :where(:root) {
+    --becket-dir: 1;
+  }
+
+  :where(:dir(ltr)) {
+    --becket-dir: 1;
+  }
+
+  :where(:dir(rtl)) {
+    --becket-dir: -1;
+  }
+}
+
 @layer base {
   /* The light rule comes last: `:root` and `[data-theme='light']` tie on specificity, so order decides on <html data-theme='light'>. */
   :root,

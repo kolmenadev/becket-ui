@@ -54,7 +54,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
     thumb: {
       width: 'calc(var(--becket-switch-height) * 5 / 8)',
       height: 'calc(var(--becket-switch-height) * 5 / 8)',
-      left: 'calc(var(--becket-switch-height) * 3 / 16)',
+      insetInlineStart: 'calc(var(--becket-switch-height) * 3 / 16)',
       position: 'absolute',
       borderRadius: 'full',
       bg: 'textOnIndicator',
@@ -75,7 +75,10 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
           bg: 'indicator',
         },
         // Track width minus thumb minus both insets: (8/5 - 5/8 - 3/8) of the height.
-        thumb: { transform: 'translateX(calc(var(--becket-switch-height) * 3 / 5))' },
+        // translateX is physical, so --becket-dir (theme-base.css) flips it in RTL (MAV-218).
+        thumb: {
+          transform: 'translateX(calc(var(--becket-switch-height) * 3 / 5 * var(--becket-dir, 1)))',
+        },
       },
       false: {},
     },

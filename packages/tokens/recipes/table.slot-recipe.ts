@@ -17,7 +17,7 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       pt: 'sm',
       color: 'muted',
       fontSize: 'xs',
-      textAlign: 'left',
+      textAlign: 'start',
     },
     thead: {
       borderBottomWidth: '1px',
@@ -39,7 +39,7 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _light: { borderColor: 'neutral.200' },
     },
     th: {
-      textAlign: 'left',
+      textAlign: 'start',
       fontWeight: 'medium',
       px: 3,
       py: 2,

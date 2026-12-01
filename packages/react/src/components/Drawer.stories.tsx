@@ -22,6 +22,12 @@ const meta: Meta<typeof Drawer> = {
     placement: { control: { type: 'select' }, options: drawerRecipe.variantMap.placement },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.',
+      },
+    },
     controls: { include: ['placement'] },
   },
 };
@@ -113,4 +119,17 @@ export const CloseNaming: Story = {
       </DrawerFooter>
     </Drawer>
   ),
+};
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Open,
+  args: { placement: 'start' },
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
 };

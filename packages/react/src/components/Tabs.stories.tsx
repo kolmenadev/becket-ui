@@ -11,7 +11,7 @@ const meta: Meta<typeof Tabs> = {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 2.5.8 target size. Each tab is at least 24px high; a tab measures 39px in Chrome and Firefox.',
+          'Accessibility: WCAG 2.5.8 target size. Each tab is at least 24px high; a tab measures 39px in Chrome and Firefox. RTL: inside `dir="rtl"` the tabs run right to left and ArrowLeft moves to the next tab.',
       },
     },
     controls: { disable: true },
@@ -72,3 +72,15 @@ export const Controlled: Story = {
 };
 
 export const ForcedColors: Story = { ...Default, parameters: { forcedColors: true } };
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Default,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
+};

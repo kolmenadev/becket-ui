@@ -2,7 +2,20 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { SkipLink, type SkipLinkProps } from './SkipLink';
 import { Text } from './Text';
 
-const meta: Meta<typeof SkipLink> = { title: 'Accessibility/SkipLink', component: SkipLink };
+// style-check keep: Storybook's default export convention, as in every stories file.
+const meta: Meta<typeof SkipLink> = {
+  // style-check keep: the title keeps the story IDs and visual references stable; MAV-218 doesn't move it.
+  title: 'Accessibility/SkipLink',
+  component: SkipLink,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'RTL: inside `dir="rtl"` the focused link appears at the top right, the start edge.',
+      },
+    },
+  },
+};
 export default meta;
 
 type Story = StoryObj<SkipLinkProps>;
@@ -19,3 +32,15 @@ export const Default: Story = {
 };
 
 export const ForcedColors: Story = { ...Default, parameters: { forcedColors: true } };
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Default,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
+};

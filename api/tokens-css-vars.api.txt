@@ -1,4 +1,5 @@
 --becket-avatar-size
+--becket-dir
 --becket-pagination-py
 --becket-steps-marker
 --becket-switch-height

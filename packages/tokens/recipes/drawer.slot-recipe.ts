@@ -82,7 +82,9 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         root: {
           width: 'xs',
           maxWidth: '100%',
-          margin: '0 auto 0 0',
+          marginBlock: '0',
+          marginInlineStart: '0',
+          marginInlineEnd: 'auto',
           height: '100%',
           maxHeight: '100%',
         },
@@ -91,7 +93,9 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         root: {
           width: 'xs',
           maxWidth: '100%',
-          margin: '0 0 0 auto',
+          marginBlock: '0',
+          marginInlineStart: 'auto',
+          marginInlineEnd: '0',
           height: '100%',
           maxHeight: '100%',
         },

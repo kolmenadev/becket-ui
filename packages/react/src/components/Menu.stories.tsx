@@ -14,7 +14,7 @@ const meta: Meta<typeof Menu> = {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox.',
+          'Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox. RTL: inside `dir="rtl"` items align to the start, on the right.',
       },
     },
     controls: { include: ['label'] },
@@ -57,4 +57,16 @@ export const Open: Story = {
       </Menu>
     );
   },
+};
+
+// style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+export const RTL: Story = {
+  ...Open,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
 };

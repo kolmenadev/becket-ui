@@ -114,8 +114,18 @@ export const TabList = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'
       }
       if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
       event.preventDefault();
-      const delta = event.key === 'ArrowRight' ? 1 : -1;
-      focusTab(index < 0 ? 0 : index + delta);
+      // Direction is read on every key press: an app can flip `dir` while the list is mounted.
+      focusTab(
+        index < 0
+          ? 0
+          : index +
+              (event.key ===
+              (getComputedStyle(event.currentTarget).direction === 'rtl'
+                ? 'ArrowLeft'
+                : 'ArrowRight')
+                ? 1
+                : -1),
+      );
     };
 
     return (

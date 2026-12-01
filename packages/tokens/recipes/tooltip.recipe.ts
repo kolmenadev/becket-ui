@@ -22,7 +22,7 @@ export const tooltip: ReturnType<typeof defineRecipe> = defineRecipe({
     boxShadow: 'md',
     pointerEvents: 'none',
     whiteSpace: 'normal',
-    textAlign: 'left',
+    textAlign: 'start',
     _light: {
       bg: 'neutral.100',
       borderColor: 'neutral.300',
