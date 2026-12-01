@@ -1,6 +1,8 @@
-# CodeRabbit reviews only when asked. Bere asks with `@coderabbitai review` when it wants a second
-# opinion (`second_opinion`, .cursor/skills/becket-reviewer/steps/18-17-review-event.md); anyone with
-# write access can ask the same way.
+# CodeRabbit reviews only when asked. Bere asks by adding the `coderabbit-review` label when it wants a
+# second opinion (`second_opinion`, .cursor/skills/becket-reviewer/steps/18-17-review-event.md), because
+# CodeRabbit ignores `@coderabbitai review` posted by a bot. Anyone with write access can add the label too.
 reviews:
   auto_review:
     enabled: false
+    labels:
+      - coderabbit-review

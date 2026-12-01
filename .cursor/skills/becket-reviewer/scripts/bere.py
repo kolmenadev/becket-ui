@@ -15,11 +15,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -190,6 +191,8 @@ DEFAULTS = {
     "follow_up": {"enabled": True, "resolve": False, "batch": 8},
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
     "second_opinion": ["high", "inconclusive_major", "unclear_blocking"],
+    # CodeRabbit ignores a command posted by a bot, so Bere asks by adding the label `.coderabbit.yaml` lists (MAV-334).
+    "second_opinion_label": "coderabbit-review",
     "only_changed_lines": True,
     "status_context": "bere",
     "routing_overrides": {},
@@ -1364,6 +1367,7 @@ def cmd_intake(args):
     # style-check keep: read for the walkthrough, the review threads and the review comments
     bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
     standing = []
+    pr["coderabbit_review_at"] = ""
     if pr.get("source") == "gh":
         review_threads = fetch_threads(pr["repo"], pr["number"], logins=bere_logins)
         pr["threads_complete"] = review_threads is not None
@@ -1379,6 +1383,8 @@ def cmd_intake(args):
         for r in reviews or []:
             if (r.get("user") or {}).get("login") in bere_logins and r.get("state") not in ("COMMENTED", "PENDING"):
                 last[r["user"]["login"]] = r
+            if "coderabbitai" in ((r.get("user") or {}).get("login") or "").lower():
+                pr["coderabbit_review_at"] = max(pr["coderabbit_review_at"], r.get("submitted_at") or "")
         # Only the workflow lifts a block, so with it off a standing one is nothing to re-check.
         standing = [
             {"id": r.get("id"), "login": k}
@@ -1388,11 +1394,17 @@ def cmd_intake(args):
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     pr["second_opinion_asked"] = []
+    pr["second_opinion_at"] = ""
+    pr["second_opinion_note"] = None
     for c in issue_comments if isinstance(issue_comments, list) else []:
         if (c.get("user") or {}).get("login") not in bere_logins:
             continue
         body = c.get("body", "") or ""
-        pr["second_opinion_asked"] += re.findall(r"<!-- bere:second-opinion:([0-9a-f]{7,40}) -->", body)
+        marked = re.findall(r"<!-- bere:second-opinion:([0-9a-f]{7,40}) -->", body)
+        pr["second_opinion_asked"] += marked
+        if marked:
+            pr["second_opinion_at"] = max(pr["second_opinion_at"], c.get("created_at") or "")
+            pr["second_opinion_note"] = {"id": c.get("id"), "head": marked[-1], "body": body}
         if MARK_WALK in body:
             walk_id, walk_body = c.get("id"), body
             m = RE_STATE.search(body)
@@ -5324,17 +5336,69 @@ def s_18_17(ws):
         and pr.get("number")
         and re.fullmatch(r"[0-9a-f]{40}", pr.get("head_sha") or "")
     ]
+    # CodeRabbit ignores commands posted by bots, so Bere adds a label that `.coderabbit.yaml` lists instead (MAV-334).
+    # Adding a label that is already on starts nothing, so an old one comes off first. The one rule: the label stays
+    # only while Bere waits on a review for this head, and goes once CodeRabbit has reviewed after the latest ask
+    # or no second opinion is due, so later pushes don't start more reviews.
+    label = cfg.get("second_opinion_label", DEFAULTS["second_opinion_label"])
+    if (
+        pr.get("number")
+        and label in (pr.get("labels") or [])
+        and not (
+            second
+            and pr.get("head_sha") in (pr.get("second_opinion_asked") or [])
+            and not (pr.get("second_opinion_at") and pr.get("coderabbit_review_at", "") > pr["second_opinion_at"])
+        )
+    ):
+        emit(
+            ws,
+            "second-opinion-unlabel",
+            method="DELETE",
+            path=repo_api_path(ws, "/issues/{}/labels/{}".format(pr.get("number"), urllib.parse.quote(label, safe=""))),
+            payload=None,
+            why="take the second-opinion label off the pull request",
+        )
+    # The note is a comment nobody edits, so once a later head needs no second opinion it says what is no longer
+    # true; a line in front says which commit it covers and sends the reader to the walkthrough, which is current.
+    note = pr.get("second_opinion_note")
+    if (
+        note
+        and not second
+        and pr.get("head_sha")
+        and note["head"] != pr["head_sha"]
+        and not note["body"].startswith("Outdated:")
+    ):
+        emit(
+            ws,
+            "second-opinion-outdated",
+            method="PATCH",
+            path=repo_api_path(ws, "/issues/comments/{}".format(note["id"])),
+            payload={
+                "body": "Outdated: covers `{}`. The latest review of `{}` is in the walkthrough.\n\n{}".format(
+                    note["head"][:10], pr["head_sha"][:10], note["body"]
+                )
+            },
+            why="mark the earlier second-opinion note outdated",
+        )
     if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
+        emit(
+            ws,
+            "second-opinion-label",
+            method="POST",
+            path=repo_api_path(ws, "/issues/{}/labels".format(pr.get("number"))),
+            payload={"labels": [label]},
+            why="ask CodeRabbit for a second opinion",
+        )
         emit(
             ws,
             "second-opinion",
             method="POST",
             path=repo_api_path(ws, "/issues/{}/comments".format(pr.get("number"))),
             payload={
-                "body": "@coderabbitai review\n\n🐝 Bere would like a second opinion on this commit: {}.\n\n"
-                "<!-- bere:second-opinion:{} -->".format("; ".join(second), pr.get("head_sha"))
+                "body": "🐝 Bere asked CodeRabbit for a second opinion on `{}`: {}.\n\n"
+                "<!-- bere:second-opinion:{} -->".format(pr["head_sha"][:10], "; ".join(second), pr["head_sha"])
             },
-            why="ask CodeRabbit for a second opinion",
+            why="note the second-opinion ask for this commit",
         )
     write_json(
         ws.f("out", "merge-risk.json"),
@@ -5371,7 +5435,11 @@ def s_18_17(ws):
             )
             if unrated
             else "",
-            "\n\n🐝 Asked CodeRabbit for a second opinion: {}.".format("; ".join(second)) if second else "",
+            "\n\n🐝 Asked CodeRabbit for a second opinion by labelling the PR `{}`: {}.".format(
+                label, "; ".join(second)
+            )
+            if second
+            else "",
         ),
     )
     rcw = bool(cfg.get("request_changes_workflow"))
@@ -6560,7 +6628,11 @@ def cmd_send(args):
             "repos/{}/statuses/{}".format(pr["repo"], pr.get("head_sha")),
             {"state", "context", "description"},
         )
+    label = cfg.get("second_opinion_label", DEFAULTS["second_opinion_label"])
+    # The label may come off whatever the config says, so one left from an earlier head doesn't linger.
+    shapes["second-opinion-unlabel"] = ("DELETE", issue + "/labels/" + urllib.parse.quote(label, safe=""), set())
     if cfg.get("second_opinion", DEFAULTS["second_opinion"]):
+        shapes["second-opinion-label"] = ("POST", issue + "/labels", {"labels"})
         shapes["second-opinion"] = ("POST", issue + "/comments", {"body"})
     if cfg.get("auto_apply_labels"):
         shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
@@ -6574,7 +6646,10 @@ def cmd_send(args):
         "walkthrough",
         "review",
         *sorted(p.stem for p in out.glob("dismissal-*.json") if not p.stem.endswith(".response")),
+        "second-opinion-unlabel",
+        "second-opinion-label",
         "second-opinion",
+        "second-opinion-outdated",
         "apply-labels",
         "request-reviewers",
         "status-final",
@@ -6613,6 +6688,29 @@ def cmd_send(args):
                 method, path = "POST", issue + "/comments"
         elif name == "walkthrough":
             method, path, keys = "POST", issue + "/comments", {"body"}
+        elif name == "second-opinion-outdated":
+            # Only Bere's own second-opinion note on this PR, changed by one line put in front of what it said.
+            c = (
+                gh_api("GET", str(request.get("path")), ok_fail=True)
+                if re.fullmatch(r"repos/{}/issues/comments/\d+".format(re.escape(pr["repo"])), str(request.get("path")))
+                else None
+            )
+            method, path, keys = "PATCH", request.get("path"), {"body"}
+            marker = re.search(r"<!-- bere:second-opinion:([0-9a-f]{40}) -->", (c or {}).get("body") or "")
+            if (
+                not c
+                or not marker
+                or marker.group(1) == pr.get("head_sha")
+                or not str(c.get("issue_url", "")).endswith("/" + issue)
+                or (c.get("user") or {}).get("login")
+                not in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+                or not isinstance(payload, dict)
+                or payload.get("body")
+                != "Outdated: covers `{}`. The latest review of `{}` is in the walkthrough.\n\n{}".format(
+                    marker.group(1)[:10], str(pr.get("head_sha"))[:10], c["body"]
+                )
+            ):
+                why = "only Bere's own second-opinion note on this PR may be marked outdated, with one line in front"
         elif name.startswith("dismissal-") and cfg.get("request_changes_workflow"):
             # Only Bere's own "changes requested" on this PR may be dismissed.
             m = re.fullmatch(rf"{re.escape(pull)}/reviews/(\d+)/dismissals", str(request.get("path")))
@@ -6630,7 +6728,10 @@ def cmd_send(args):
             why = f"{name} is not a call this review may make"
         if not why and (request.get("method"), request.get("path")) != (method, path):
             why = "{} {} is not {} {}".format(request.get("method"), request.get("path"), method, path)
-        if not why and (not isinstance(payload, dict) or not set(payload) <= keys):
+        if not why and name == "second-opinion-unlabel":
+            if payload is not None:
+                why = "removing the label takes no payload"
+        elif not why and (not isinstance(payload, dict) or not set(payload) <= keys):
             why = "the payload is not an object with only {}".format(", ".join(sorted(keys)))
         if not why and name == "review":
             events = {"COMMENT"} | ({"REQUEST_CHANGES"} if cfg.get("request_changes_workflow") else set())
@@ -6647,18 +6748,21 @@ def cmd_send(args):
                 for c in inline
             ):
                 why = "an inline comment has keys other than path, line, side, start_line, start_side and body"
-        # Only the one command, for this head: a comment that says anything else to CodeRabbit is refused.
+        # Only the one label, and a note with no command in it, for this head: nothing else reaches CodeRabbit.
+        if not why and name == "second-opinion-label" and payload != {"labels": [label]}:
+            why = f"the labels are not exactly {label}"
         if (
             not why
             and name == "second-opinion"
             and not re.fullmatch(
-                r"@coderabbitai review\n\n[^\n<@`]*\n\n<!-- bere:second-opinion:{} -->".format(
-                    re.escape(str(pr.get("head_sha")))
+                r"🐝 Bere asked CodeRabbit for a second opinion on `{}`: [^\n<@`]*\.\n\n"
+                r"<!-- bere:second-opinion:{} -->".format(
+                    re.escape(str(pr.get("head_sha"))[:10]), re.escape(str(pr.get("head_sha")))
                 ),
                 str(payload.get("body")),
             )
         ):
-            why = "the comment is not a review request for {}".format(str(pr.get("head_sha"))[:10])
+            why = "the comment is not the second-opinion note for {}".format(str(pr.get("head_sha"))[:10])
         if not why and name == "status-final":
             if payload.get("context") != cfg.get("status_context"):
                 why = "the status context is {}, not {}".format(payload.get("context"), cfg.get("status_context"))

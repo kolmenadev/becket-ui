@@ -30,6 +30,8 @@ and the config from the event and the base checkout, and sends nothing if one st
 makes on that PR: another endpoint or PR, extra payload keys, an `APPROVE`, a dismissal of a review that isn't
 Bere's own changes-requested one, a status on another commit, or a follow-up on a thread Bere didn't start. It also refuses if the PR closed or got new commits meanwhile.
 
+Bere asks CodeRabbit for a second opinion by adding the `coderabbit-review` label (which `.coderabbit.yaml` lists under `reviews.auto_review.labels`), not by commenting `@coderabbitai review`: CodeRabbit ignores commands posted by bots. The `send` job's `issues: write` covers the label. `send` adds only that label, removes only that label, and posts a note with no command in it. It may also edit Bere's own earlier second-opinion note, only to put the one "Outdated" line in front of it.
+
 ## 2. The workflow
 
 The workflow lives at `.github/workflows/bere.yml`. Its text is below so this page stays the reference. It needs

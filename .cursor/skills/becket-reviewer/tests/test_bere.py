@@ -1748,6 +1748,10 @@ def event_ws(
     unread_reviews=False,
     files_all=None,
     asked=(),
+    labels=(),
+    note=None,
+    asked_at="",
+    reviewed_at="",
 ):
     ws = followup_ws(
         threads=threads,
@@ -1777,6 +1781,10 @@ def event_ws(
                 "threads_complete": not unread,
                 "reviews_complete": not unread_reviews,
                 "second_opinion_asked": list(asked),
+                "second_opinion_at": asked_at,
+                "coderabbit_review_at": reviewed_at,
+                "labels": list(labels),
+                "second_opinion_note": note,
             }
         )
     )
@@ -2099,11 +2107,27 @@ class SecondOpinion(unittest.TestCase):
             ),
         ):
             ws = event_ws(**kw)
-            ask = json.loads((ws / "out/second-opinion.json").read_text())
-            self.assertEqual((ask["method"], ask["path"]), ("POST", "repos/kolmenadev/becket-ui/issues/7/comments"))
-            self.assertTrue(ask["payload"]["body"].startswith("@coderabbitai review\n"), ask["payload"]["body"])
-            self.assertIn(reason, ask["payload"]["body"], kw)
-            self.assertIn("<!-- bere:second-opinion:" + "b" * 40 + " -->", ask["payload"]["body"])
+            label = json.loads((ws / "out/second-opinion-label.json").read_text())
+            self.assertEqual(
+                label,
+                {
+                    "method": "POST",
+                    "path": "repos/kolmenadev/becket-ui/issues/7/labels",
+                    "payload": {"labels": ["coderabbit-review"]},
+                },
+            )
+            note = json.loads((ws / "out/second-opinion.json").read_text())
+            self.assertEqual((note["method"], note["path"]), ("POST", "repos/kolmenadev/becket-ui/issues/7/comments"))
+            self.assertTrue(
+                note["payload"]["body"].startswith(
+                    "🐝 Bere asked CodeRabbit for a second opinion on `" + "b" * 10 + "`: "
+                ),
+                note["payload"]["body"],
+            )
+            self.assertNotIn("@coderabbitai", note["payload"]["body"])
+            self.assertIn(reason, note["payload"]["body"], kw)
+            self.assertIn("<!-- bere:second-opinion:" + "b" * 40 + " -->", note["payload"]["body"])
+            self.assertFalse((ws / "out/second-opinion-unlabel.json").exists(), kw)
             self.assertIn("Asked CodeRabbit for a second opinion", (ws / "out/merge-risk.md").read_text())
 
     def test_no_reason_no_ask(self):
@@ -2115,15 +2139,22 @@ class SecondOpinion(unittest.TestCase):
         ):
             ws = event_ws(**kw)
             self.assertFalse((ws / "out/second-opinion.json").exists(), kw)
+            self.assertFalse((ws / "out/second-opinion-label.json").exists(), kw)
             self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text(), kw)
 
     def test_it_asks_once_per_commit_and_the_config_can_turn_it_off(self):
         critical = [{"id": "F1", "severity": "critical"}]
         ws = event_ws(findings=critical, asked=["b" * 40])
         self.assertFalse((ws / "out/second-opinion.json").exists(), "already asked for this head")
+        self.assertFalse((ws / "out/second-opinion-label.json").exists(), "already asked for this head")
         self.assertIn("Asked CodeRabbit for a second opinion", (ws / "out/merge-risk.md").read_text())
         ws = event_ws(findings=critical, asked=["a" * 40])
         self.assertTrue((ws / "out/second-opinion.json").exists(), "a new head is asked again")
+        self.assertTrue((ws / "out/second-opinion-label.json").exists(), "a new head is asked again")
+        ws = event_ws(findings=critical, cfg={"second_opinion_label": "second-look"})
+        self.assertEqual(
+            json.loads((ws / "out/second-opinion-label.json").read_text())["payload"], {"labels": ["second-look"]}
+        )
         ws = event_ws(findings=critical, cfg={"second_opinion": []})
         self.assertFalse((ws / "out/second-opinion.json").exists())
         ws = event_ws(findings=critical, cfg={"second_opinion": ["unclear_blocking"]})
@@ -2136,31 +2167,154 @@ class SecondOpinion(unittest.TestCase):
             pr = json.loads((ws / "pr.json").read_text())
             (ws / "pr.json").write_text(json.dumps(dict(pr, **missing)))
             (ws / "out/second-opinion.json").unlink()  # from the helper's own run, which had both
+            (ws / "out/second-opinion-label.json").unlink()
             run("run", "18.17", "--ws", str(ws))
             self.assertFalse((ws / "out/second-opinion.json").exists(), missing)
+            self.assertFalse((ws / "out/second-opinion-label.json").exists(), missing)
             self.assertNotIn("second opinion", (ws / "out/merge-risk.md").read_text(), missing)
             self.assertEqual(json.loads((ws / "out/merge-risk.json").read_text())["second_opinion"], [], missing)
 
-    def test_send_posts_only_a_well_formed_ask_for_this_head(self):
-        def ask(body):
-            return {"method": "POST", "path": "repos/kolmenadev/becket-ui/issues/7/comments", "payload": {"body": body}}
-
-        good = "@coderabbitai review\n\n🐝 why\n\n<!-- bere:second-opinion:" + "a" * 40 + " -->"
-        r, calls = send_case(Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), {"second-opinion": ask(good)})
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(calls, [["POST", "repos/kolmenadev/becket-ui/issues/7/comments", {"body": good}]])
-        for body in (good.replace("a" * 40, "b" * 40), "@coderabbitai approve\n" + good, "hello"):
-            r, calls = send_case(
-                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), {"second-opinion": ask(body)}
-            )
-            self.assertIn("second-opinion:", r.stderr, body)
-            self.assertEqual(calls, [], body)
-        r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
-            {"second-opinion": ask(good)},
-            base_cfg={"second_opinion": []},
+    def test_the_label_comes_off_once_coderabbit_reviewed_after_the_ask(self):
+        ask = {
+            "findings": [{"id": "F1", "severity": "critical"}],
+            "asked": ["b" * 40],
+            "labels": ["coderabbit-review"],
+            "asked_at": "2026-12-01T10:00:00Z",
+        }
+        ws = event_ws(**ask, reviewed_at="2026-12-01T10:05:00Z")
+        self.assertEqual(
+            json.loads((ws / "out/second-opinion-unlabel.json").read_text()),
+            {
+                "method": "DELETE",
+                "path": "repos/kolmenadev/becket-ui/issues/7/labels/coderabbit-review",
+                "payload": None,
+            },
         )
+        self.assertFalse((ws / "out/second-opinion-label.json").exists())
+        for reviewed_at in ("", "2026-12-01T09:00:00Z"):
+            ws = event_ws(**ask, reviewed_at=reviewed_at)
+            self.assertFalse((ws / "out/second-opinion-unlabel.json").exists(), reviewed_at or "no review yet")
+
+    def test_the_label_comes_off_when_no_second_opinion_is_due_or_the_head_is_new(self):
+        on = {"labels": ["coderabbit-review", "bug"], "asked_at": "2026-12-01T10:00:00Z"}
+        ws = event_ws(asked=["a" * 40], **on)
+        self.assertTrue((ws / "out/second-opinion-unlabel.json").exists(), "nothing is due: an old label goes")
+        ws = event_ws(findings=[{"id": "F1", "severity": "critical"}], asked=["a" * 40], **on)
+        self.assertTrue((ws / "out/second-opinion-unlabel.json").exists(), "a new head: off, then on again")
+        self.assertTrue((ws / "out/second-opinion-label.json").exists())
+        ws = event_ws(labels=["bug"])
+        self.assertFalse((ws / "out/second-opinion-unlabel.json").exists(), "the label isn't on")
+
+    def test_an_earlier_note_is_marked_outdated_once_a_later_head_needs_no_second_opinion(self):
+        old = "🐝 Bere asked CodeRabbit for a second opinion on `aaaaaaaaaa`: why.\n\n"
+        old += "<!-- bere:second-opinion:" + "a" * 40 + " -->"
+        note = {"id": 55, "head": "a" * 40, "body": old}
+        ws = event_ws(note=note)
+        edit = json.loads((ws / "out/second-opinion-outdated.json").read_text())
+        self.assertEqual((edit["method"], edit["path"]), ("PATCH", "repos/kolmenadev/becket-ui/issues/comments/55"))
+        self.assertEqual(
+            edit["payload"]["body"],
+            "Outdated: covers `aaaaaaaaaa`. The latest review of `bbbbbbbbbb` is in the walkthrough.\n\n" + old,
+        )
+        for why, kw in (
+            ("this head was the one asked", {"note": dict(note, head="b" * 40)}),
+            ("already marked", {"note": dict(note, body="Outdated: x\n\n" + old)}),
+            ("a second opinion is due again", {"note": note, "findings": [{"id": "F1", "severity": "critical"}]}),
+            ("no earlier note", {}),
+        ):
+            ws = event_ws(**kw)
+            self.assertFalse((ws / "out/second-opinion-outdated.json").exists(), why)
+
+    def test_send_edits_only_bere_own_second_opinion_note_with_the_one_line(self):
+        path = "repos/kolmenadev/becket-ui/issues/comments/55"
+        old = "🐝 Bere asked CodeRabbit for a second opinion on `cccccccccc`: why.\n\n"
+        old += "<!-- bere:second-opinion:" + "c" * 40 + " -->"
+        line = "Outdated: covers `cccccccccc`. The latest review of `aaaaaaaaaa` is in the walkthrough.\n\n"
+        live = {
+            "issue_url": "https://api.github.com/repos/kolmenadev/becket-ui/issues/7",
+            "user": {"login": "github-actions[bot]"},
+            "body": old,
+        }
+
+        def case(body, comment=live, request_path=path):
+            return send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                {"second-opinion-outdated": {"method": "PATCH", "path": request_path, "payload": {"body": body}}},
+                comments={path: comment},
+            )
+
+        r, calls = case(line + old)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, [["PATCH", path, {"body": line + old}]])
+        for body, comment, request_path in (
+            (line + old + " more", live, path),
+            ("Outdated: covers `cccccccccc`.\n\n" + old, live, path),
+            (line.replace("cccccccccc", "dddddddddd") + old, live, path),
+            (line + old, dict(live, user={"login": "mkolmena"}), path),
+            (line + old, dict(live, issue_url=live["issue_url"].replace("/7", "/8")), path),
+            (line + "hello", dict(live, body="hello"), path),
+            (line + old, live, path + "/reactions"),
+        ):
+            r, calls = case(body, comment, request_path)
+            self.assertIn("second-opinion-outdated:", r.stderr, body)
+            self.assertEqual(calls, [], body)
+
+    def test_send_makes_only_the_second_opinion_calls_this_head_needs(self):
+        issue = "repos/kolmenadev/becket-ui/issues/7"
+
+        def case(writes, **kw):
+            return send_case(Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), writes, **kw)
+
+        def note(body):
+            return {"method": "POST", "path": issue + "/comments", "payload": {"body": body}}
+
+        def add(labels):
+            return {"method": "POST", "path": issue + "/labels", "payload": {"labels": labels}}
+
+        def remove(path, payload=None):
+            return {"method": "DELETE", "path": path, "payload": payload}
+
+        good = "🐝 Bere asked CodeRabbit for a second opinion on `" + "a" * 10 + "`: why.\n\n"
+        good += "<!-- bere:second-opinion:" + "a" * 40 + " -->"
+        r, calls = case(
+            {
+                "second-opinion-unlabel": remove(issue + "/labels/coderabbit-review"),
+                "second-opinion-label": add(["coderabbit-review"]),
+                "second-opinion": note(good),
+            }
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(
+            calls,
+            [
+                ["DELETE", issue + "/labels/coderabbit-review", None],
+                ["POST", issue + "/labels", {"labels": ["coderabbit-review"]}],
+                ["POST", issue + "/comments", {"body": good}],
+            ],
+        )
+        for name, request in (
+            ("second-opinion-label", add(["other"])),
+            ("second-opinion-label", add(["coderabbit-review", "other"])),
+            ("second-opinion-label", dict(add(["coderabbit-review"]), path=issue + "/comments")),
+            ("second-opinion-unlabel", remove(issue + "/labels/other")),
+            ("second-opinion-unlabel", remove(issue + "/labels/coderabbit-review", {"labels": []})),
+            ("second-opinion-unlabel", remove("repos/kolmenadev/becket-ui/issues/8/labels/coderabbit-review")),
+            ("second-opinion", note(good.replace("a" * 40, "b" * 40))),
+            ("second-opinion", note("@coderabbitai review\n\n" + good)),
+            ("second-opinion", note(good.replace("why", "@coderabbitai review"))),
+            ("second-opinion", note("hello")),
+        ):
+            r, calls = case({name: request})
+            self.assertIn(name + ":", r.stderr, request)
+            self.assertEqual(calls, [], request)
+        r, calls = case({"second-opinion-label": add(["coderabbit-review"])}, base_cfg={"second_opinion": []})
+        self.assertIn("second-opinion-label:", r.stderr, "the trusted config turned it off")
+        r, calls = case({"second-opinion": note(good)}, base_cfg={"second_opinion": []})
         self.assertIn("second-opinion:", r.stderr, "the trusted config turned it off")
+        r, calls = case(
+            {"second-opinion-label": add(["second-look"])}, base_cfg={"second_opinion_label": "second-look"}
+        )
+        self.assertEqual(calls, [["POST", issue + "/labels", {"labels": ["second-look"]}]], r.stderr)
 
 
 class FollowUp(unittest.TestCase):
