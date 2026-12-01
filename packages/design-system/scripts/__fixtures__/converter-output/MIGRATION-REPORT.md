@@ -1,0 +1,3 @@
+# Migration report
+
+Fixture.
