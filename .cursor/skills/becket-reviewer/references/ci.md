@@ -430,19 +430,24 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # A missing patch (too large to show) counts as a change, so it fails.
+          # Every read below must see HEAD_SHA, the commit the status goes on: a push mid-run fails it.
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
+          # A package.json line passes only as one half of a bump: each key added is a key removed. A missing
+          # patch (too large to show) counts as a change, so it fails.
           others=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | select((
               (.status == "removed" and (.filename | test("^\\.changeset/[^/]+\\.md$"))) or
               (.status == "modified" and (.filename | test("^packages/[^/]+/CHANGELOG\\.md$"))) or
               (.status == "modified" and (.filename | test("^packages/[^/]+/package\\.json$")) and
-                ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))
-                  | select(test("^[-+] *\"(version|@becket-ui/[a-z-]+)\": \"\\^?[0-9]+\\.[0-9]+\\.[0-9]+[^\"]*\",?$") | not)]
-                  | length == 0))
+                ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))] as $lines
+                  | ($lines | all(test("^[-+] *\"(version|@becket-ui/[a-z-]+)\": \"\\^?[0-9]+\\.[0-9]+\\.[0-9]+[^\"]*\",?$")))
+                    and ([$lines[] | select(startswith("+")) | capture("\"(?<key>[^\"]+)\"").key] | sort)
+                      == ([$lines[] | select(startswith("-")) | capture("\"(?<key>[^\"]+)\"").key] | sort)))
             ) | not) | .filename')
           if [ -n "$others" ]; then
             echo "::error::The release PR changes more than Changesets writes: $others"
             exit 1
           fi
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
             -f description="Version Packages PR: only bumps and changelogs, so no review."
 ```
