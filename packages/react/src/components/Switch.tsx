@@ -6,7 +6,6 @@ import {
   useId,
   useState,
   type ButtonHTMLAttributes,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { switchRecipe } from '@becket-ui/tokens/recipes';
@@ -38,7 +37,6 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
       id: idProp,
       label,
       onClick,
-      onKeyDown,
       ...props
     },
     ref,
@@ -77,14 +75,6 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) toggle();
-        }}
-        onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
-          onKeyDown?.(event);
-          if (event.defaultPrevented) return;
-          if (event.key === ' ' || event.key === 'Enter') {
-            event.preventDefault();
-            toggle();
-          }
         }}
       >
         <span className={styles.track} aria-hidden="true">
