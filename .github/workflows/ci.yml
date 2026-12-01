@@ -5,14 +5,25 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A push to main is never cancelled: a cancelled run would hide a red commit. Off PRs the group is
+# the SHA, because a group keeps only one pending run and drops older ones even without cancelling.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # The style check diffs the PR against its base branch, so it needs the history.
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -30,9 +41,9 @@ jobs:
       - run: node scripts/sync-package-readmes.mjs --check
       - run: pnpm publish:check
       - run: pnpm build
+      - run: git diff --exit-code -- packages/tokens/index.css
       - run: pnpm api:check
-      - run: pnpm --filter @becket-ui/react exec tsc --noEmit -p tsconfig.build.json
-      - run: pnpm --filter @becket-ui/tokens typecheck
+      - run: pnpm typecheck
       - run: pnpm --filter @becket-ui/a11y test
       - run: pnpm --filter @becket-ui/react test
       - run: pnpm --filter @becket-ui/react test:browser --exclude src/stories.a11y.browser.test.tsx
@@ -46,6 +57,7 @@ jobs:
       - run: pnpm test:wcag-claims
       - run: pnpm test:package-readmes
       - run: pnpm pack:check
+      - run: pnpm --filter docs build-storybook
       - run: pnpm example:build
       - run: node scripts/assert-next-example.mjs
 
