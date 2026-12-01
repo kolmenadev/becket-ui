@@ -21,10 +21,13 @@ export {
 } from './components/Field';
 export type { FieldSize, FieldContextValue } from './components/Field';
 export { TextField } from './components/TextField';
+export type { TextFieldProps } from './components/TextField';
 export { Checkbox } from './components/Checkbox';
 export { Radio, RadioGroup } from './components/Radio';
 export type { RadioProps, RadioGroupProps } from './components/Radio';
 export { Select } from './components/Select';
+export { FileUpload } from './components/FileUpload';
+export type { FileRejection, FileUploadErrorCode, FileUploadProps } from './components/FileUpload';
 export { Textarea } from './components/Textarea';
 export {
   Card,
@@ -94,6 +97,7 @@ export {
   MoonIcon,
   SearchIcon,
   SunIcon,
+  UploadIcon,
   WarningIcon,
 } from './components/Glyphs';
 export type { GlyphProps } from './components/Glyphs';

@@ -13,6 +13,7 @@ import {
   MoonIcon,
   SearchIcon,
   SunIcon,
+  UploadIcon,
   WarningIcon,
 } from './Glyphs';
 import { Icon, type IconProps } from './Icon';
@@ -62,6 +63,7 @@ const GLYPHS = [
   ['MoonIcon', MoonIcon],
   ['InfoIcon', InfoIcon],
   ['WarningIcon', WarningIcon],
+  ['UploadIcon', UploadIcon],
 ] as const;
 
 export const Glyphs: Story = {
