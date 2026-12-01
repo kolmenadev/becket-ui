@@ -32,4 +32,36 @@ describe('Select', () => {
     expect(rtl.paddingLeft).toBe(ltr.paddingRight);
     expect(rtl.paddingRight).toBe(ltr.paddingLeft);
   });
+
+  it('follows the resolved direction of each select, not the nearest dir="rtl" ancestor', () => {
+    render(
+      <div dir="rtl">
+        <div dir="ltr">
+          <Select label="LTR island in RTL page">
+            <option>Apple</option>
+          </Select>
+        </div>
+        <Select label="Own dir" dir="ltr">
+          <option>Apple</option>
+        </Select>
+      </div>,
+    );
+    expect(
+      getComputedStyle(page.getByLabelText('LTR island in RTL page').element()).backgroundPositionX,
+    ).toMatch(/100%|right/);
+    expect(getComputedStyle(page.getByLabelText('Own dir').element()).backgroundPositionX).toMatch(
+      /100%|right/,
+    );
+  });
+
+  it('moves the chevron left when the select itself carries dir="rtl"', () => {
+    render(
+      <Select label="Own RTL" dir="rtl">
+        <option>Apple</option>
+      </Select>,
+    );
+    expect(
+      getComputedStyle(page.getByLabelText('Own RTL').element()).backgroundPositionX,
+    ).not.toMatch(/100%/);
+  });
 });

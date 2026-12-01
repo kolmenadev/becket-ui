@@ -30,13 +30,20 @@
 }
 
 @layer tokens {
-  /* A recipe multiplies a physical offset (translateX) by this, so it mirrors under dir="rtl" (MAV-218). */
-  :where(:root),
-  :where([dir='ltr']) {
+  /*
+   * A recipe multiplies a physical offset (translateX) by this, so it mirrors under RTL (MAV-218).
+   * :dir() follows the resolved direction, so dir="auto" and an LTR island inside an RTL page work.
+   * The :root rule stays separate so a browser without :dir() keeps the LTR value.
+   */
+  :where(:root) {
     --becket-dir: 1;
   }
 
-  :where([dir='rtl']) {
+  :where(:dir(ltr)) {
+    --becket-dir: 1;
+  }
+
+  :where(:dir(rtl)) {
     --becket-dir: -1;
   }
 }

@@ -43,4 +43,19 @@ describe('Switch', () => {
       .poll(() => thumb.getBoundingClientRect().left)
       .toBeGreaterThan(left + width / 2 - thumb.getBoundingClientRect().width / 2);
   });
+
+  it('slides the thumb left when dir="auto" resolves to RTL from the label', async () => {
+    const { container } = render(
+      <div dir="auto">
+        <Switch label="الإشعارات" defaultChecked />
+      </div>,
+    );
+    const track = container.querySelector('[aria-hidden="true"]');
+    // style-check keep: the null check narrows thumb for TypeScript, which an inline optional chain can't.
+    const thumb = track?.firstElementChild;
+    if (!track || !thumb) throw new Error('The switch track and thumb did not render');
+    const { left, width } = track.getBoundingClientRect();
+
+    expect(thumb.getBoundingClientRect().left).toBeLessThan(left + width / 2);
+  });
 });
