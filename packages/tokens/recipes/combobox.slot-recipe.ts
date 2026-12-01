@@ -126,8 +126,10 @@ export const combobox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     optionDescription: {
       fontSize: 'xs',
       color: 'muted',
-      // `muted` falls under 4.5:1 on the active option's fill in light; the text color doesn't.
+      // `muted` falls under 4.5:1 on the active or hovered option's fill in light; the text color
+      // doesn't.
       '[aria-selected=true] &': { color: 'inherit' },
+      '[role=option]:hover &': { color: 'inherit' },
     },
     optionCheck: {
       color: 'accent',

@@ -250,6 +250,47 @@ describe('Combobox', () => {
     ]);
   });
 
+  it('drops a pending search when an option is chosen or the input blurs', async () => {
+    const user = userEvent.setup();
+    const answers: Record<string, (options: ComboboxOption[]) => void> = {};
+    const signals: Record<string, AbortSignal> = {};
+    render(
+      <Combobox
+        label="Fruit"
+        searchDelay={0}
+        suggestions={[{ value: 'paris', label: 'Paris' }]}
+        onSearch={(query, { signal }) => {
+          signals[query] = signal;
+          return new Promise((resolve) => {
+            answers[query] = resolve;
+          });
+        }}
+      />,
+    );
+    await user.type(input(), 'par');
+    await waitFor(() => expect(answers.par).toBeTruthy());
+    await user.click(screen.getByRole('option', { name: 'Paris' }));
+    expect(signals.par?.aborted).toBe(true);
+    answers.par?.(products);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Paris']);
+
+    await user.clear(input());
+    await user.type(input(), 'lon');
+    await waitFor(() => expect(answers.lon).toBeTruthy());
+    await user.tab();
+    expect(signals.lon?.aborted).toBe(true);
+  });
+
+  it('clears on the first Escape when the popup is not on screen', async () => {
+    const user = userEvent.setup();
+    render(<Combobox label="Fruit" searchDelay={0} minQueryLength={2} onSearch={async () => []} />);
+    await user.type(input(), 'a');
+    await user.keyboard('{Escape}');
+    expect(input()).toHaveProperty('value', '');
+  });
+
   it('reports a failed search and skips queries under minQueryLength', async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn(async () => {

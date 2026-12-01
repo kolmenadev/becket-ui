@@ -31,7 +31,7 @@ export type ComboboxProps = Omit<
   'size' | 'value' | 'defaultValue' | 'onChange' | 'type' | 'role' | 'children'
 > &
   Pick<TextFieldProps, 'label' | 'helperText' | 'errorText' | 'size' | 'invalid' | 'fullWidth'> & {
-    /** The options. Filtered as the user types, unless `filter={false}` or `onSearch` is set. */
+    /** The options. Filtered as the user types, unless `filter={false}`. Ignored when `onSearch` is set: its answers replace them. */
     options?: ComboboxOption[];
     /** A labelled group above the options, e.g. recent or frequent picks. Always filtered locally. */
     suggestions?: ComboboxOption[];
@@ -194,6 +194,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     }, [activeIndex, inputID]);
 
     const choose = (option: ComboboxOption | null) => {
+      // A search for the text the user just replaced mustn't land on the chosen label.
+      clearTimeout(search.current.timer);
+      search.current.controller?.abort();
+      setIsSearching(false);
+      setHasError(false);
       if (value === undefined) setUncontrolledValue(option);
       if ((option?.value ?? null) !== (current?.value ?? null)) onValueChange?.(option);
       setShownValue(option?.value ?? null);
@@ -316,13 +321,15 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
                 return;
               }
               if (event.key === 'Escape') {
-                // Open: close and keep the text. Closed: clear the text and the choice.
-                if (isOpen) {
+                // Popup on screen: close and keep the text. Otherwise clear the text and the choice;
+                // `isOpen` alone isn't enough, it stays true while nothing is visible.
+                if (isOpen && (shownOptions.length > 0 || message !== '')) {
                   event.preventDefault();
                   setIsOpen(false);
                   setActiveIndex(-1);
                   return;
                 }
+                setIsOpen(false);
                 if (query !== '' || current) {
                   event.preventDefault();
                   choose(null);
@@ -340,8 +347,15 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setHasTyped(false);
               // Text that isn't a choice doesn't stay: empty clears the value, anything else
               // goes back to the chosen option's label.
-              if (query.trim() === '') choose(null);
-              else setQuery(current?.label ?? '');
+              if (query.trim() === '') {
+                choose(null);
+                return;
+              }
+              clearTimeout(search.current.timer);
+              search.current.controller?.abort();
+              setIsSearching(false);
+              setHasError(false);
+              setQuery(current?.label ?? '');
             }}
           />
           <button

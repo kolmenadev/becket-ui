@@ -2445,7 +2445,7 @@
       font-size: var(--beckui--font-sizes-xs);
       color: var(--beckui--colors-muted);
     }
-    [aria-selected=true] .beckui--combobox__optionDescription {
+    [aria-selected=true] .beckui--combobox__optionDescription, [role=option]:hover .beckui--combobox__optionDescription {
       color: inherit;
     }
     .beckui--combobox__optionCheck {
