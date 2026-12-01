@@ -20,7 +20,7 @@ export {
   FieldTextarea,
   useField,
 } from './components/Field';
-export type { FieldSize, FieldContextValue } from './components/Field';
+export type { FieldSize, FieldContextValue, FieldInputProps } from './components/Field';
 export { TextField } from './components/TextField';
 export type { TextFieldProps } from './components/TextField';
 export { Checkbox } from './components/Checkbox';

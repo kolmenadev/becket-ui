@@ -513,8 +513,6 @@ export type FieldContextValue = {
     describedBy?: string;
 };
 
-// Warning: (ae-forgotten-export) The symbol "FieldInputProps" needs to be exported by the entry point index.d.ts
-//
 // @public @deprecated (undocumented)
 export const FieldControl: ForwardRefExoticComponent<FieldInputProps & RefAttributes<HTMLInputElement>>;
 
@@ -527,8 +525,8 @@ export const FieldHelper: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLA
 // @public
 export const FieldInput: ForwardRefExoticComponent<FieldInputProps & RefAttributes<HTMLInputElement>>;
 
-// @public (undocumented)
-type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
+// @public
+export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
 
 // Warning: (ae-forgotten-export) The symbol "FieldLabelProps" needs to be exported by the entry point index.d.ts
 //

@@ -249,8 +249,9 @@ export function FieldMessages({
   );
 }
 
-// style-check keep: public API, the prop type is named in the published .d.ts
-type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
+/** Native input props without `size`, which `FieldInput` takes from its parent `Field`. */
+// style-check keep: public API, exported from the package index
+export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
 
 /** Native text input wired to the parent Field (id, aria, size, invalid). */
 export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(

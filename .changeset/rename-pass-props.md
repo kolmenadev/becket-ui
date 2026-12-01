@@ -18,7 +18,8 @@ in development; 1.0-rc.1 removes them. Run the codemod in the Becket UI repo bef
 - `Icon` and every glyph (`SearchIcon`…): prop `label` is now the native `aria-label`. With a name
   the icon is `role="img"`, without one `aria-hidden`; when both are set, `aria-label` wins.
 - `Hide`: prop `asContents` is now `contents`.
-- `FieldControl` is now `FieldInput`, with the same props.
+- `FieldControl` is now `FieldInput`, with the same props, typed by the newly exported
+  `FieldInputProps`.
 - Breakpoint words `mobile`, `tablet`, `desktop`, `largeDesktop` are deprecated without a new name:
   use `base`, `md`, `lg`, `xl`. `SemanticBreakpoint` and `BreakpointAlias` are deprecated, and
   `resolveBreakpointAlias` (Hide `below`/`from`, responsive objects) warns when a device word
