@@ -97,6 +97,27 @@ When the component API uses different values than the pattern (e.g. `between` â†
 
 Reference implementation: `packages/react/src/components/Flex.tsx`.
 
+### Default strings
+
+1. One shipped string takes one named prop, `<purpose>Label`, with an English default. Where the string is the accessible name of a native element, the native `aria-label` stays the override (Breadcrumb). Spinner keeps its `label` prop.
+2. Two or more strings take `labels?: { â€¦ }`, a partial object whose keys equal the catalog key tail. A string that contains a number is a function (`page(n)`), so consumers can use `Intl.PluralRules`. Pagination's `labels.previous`, `labels.next` and `labels.page(n)` are the model.
+3. No provider and no context for strings: context doesn't exist in React Server Components, so zero-JS components would need `'use client'`.
+4. Components never format numbers, dates or currency.
+5. Every JSDoc on a string prop says "Defaults are English."
+6. Catalog keys `becket.<component>.<part>.<purpose>` identify strings in docs and tests only. There is no runtime lookup.
+7. A visible close glyph defaults to `CloseIcon` with `aria-hidden`, so no visible text needs translating.
+
+`closeLabel?: string` on `Dialog` and `Drawer` defaults to `'Close'` and reaches the composed `DialogClose` and `DrawerClose` as `aria-label`. Precedence: `aria-label` on the close part, then `closeLabel`, then `'Close'`. Keys: `becket.dialog.close.label`, `becket.drawer.close.label`.
+
+### Text direction
+
+- Layout mirrors through [Logical properties](#logical-properties); don't restate it.
+- Icons that mirror under `dir="rtl"`: `ChevronLeftIcon`, `ChevronRightIcon`, the Breadcrumb separator, Steps connectors, `ExternalLinkIcon`. Never mirror `CheckIcon`, `CloseIcon`, `CopyIcon`, `InfoIcon`, `WarningIcon`, `SunIcon`, `MoonIcon`, `MenuIcon`, `LinkIcon`, numbers or media controls.
+- Plan for text expansion, about 30% and up to 200% for strings under 10 characters: no fixed widths on text containers.
+- User-generated strings whose direction can differ from the page (Avatar `name`, Breadcrumb items, Tag text, Table cells) use `dir="auto"` or `<bdi>`. `dir` and `lang` are set once on `<html>`, like the theme.
+- No CSS `text-transform` on user text.
+- Numbers, dates, currency and plurals belong to the consumer. Plural strings use function labels with CLDR categories, never `count === 1`.
+
 ---
 
 ## Accessibility & UX checklist (apply per component)

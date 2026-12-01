@@ -138,6 +138,44 @@ that holds state or handlers, never on a whole page or barrel file.
   A live region inserted together with its text is not reliably announced. `Spinner` reads "Loading" by
   default; set `label` to say what is loading ("Saving").
 
+### Default strings
+
+Becket ships English defaults for a few strings ("Close", "Loading", "Previous"). Override them
+through props. There is no provider.
+
+1. One string takes one named prop, `<purpose>Label`, with an English default. Where the string is
+   the accessible name of a native element, the native `aria-label` is the override (`Breadcrumb`).
+   `Spinner` keeps its `label` prop.
+2. Two or more strings take `labels={{ … }}`, a partial object. A string that contains a number is a
+   function (`labels.page(n)`), so you can use `Intl.PluralRules`.
+3. No provider and no context for strings.
+4. Components never format numbers, dates or currency. Format them yourself.
+5. Every JSDoc on a string prop says "Defaults are English."
+6. Catalog keys `becket.<component>.<part>.<purpose>` identify strings in docs and tests only. There
+   is no runtime lookup.
+7. A visible close glyph defaults to `CloseIcon` with `aria-hidden`, so no visible text needs
+   translating.
+
+An icon-only `DialogClose` or `DrawerClose` is named "Close". Pass `aria-label` to it to change the
+name.
+
+### Text direction
+
+- Layout mirrors through logical properties in the recipes. In your own styles, use them too
+  (`marginInlineStart`, `paddingInlineEnd`, `textAlign: 'start'`), never `left` or `right`.
+- Icons that mirror under `dir="rtl"`: `ChevronLeftIcon`, `ChevronRightIcon`, the `Breadcrumb`
+  separator, `Steps` connectors, `ExternalLinkIcon`. Never mirror `CheckIcon`, `CloseIcon`,
+  `CopyIcon`, `InfoIcon`, `WarningIcon`, `SunIcon`, `MoonIcon`, `MenuIcon`, `LinkIcon`, numbers or
+  media controls.
+- Plan for text expansion, about 30% and up to 200% for strings under 10 characters: no fixed widths
+  on text containers.
+- User-generated strings whose direction can differ from the page (`Avatar` `name`, `Breadcrumb`
+  items, `Tag` text, `Table` cells) use `dir="auto"` or `<bdi>`. Set `dir` and `lang` once on
+  `<html>`, like the theme.
+- No CSS `text-transform` on user text.
+- Numbers, dates, currency and plurals are yours. Plural strings use function labels with CLDR
+  categories, never `count === 1`.
+
 ## 9. TypeScript and naming
 
 - Type props explicitly (`type MemberTableProps = { … }`). Let TypeScript infer locals. Must not use
