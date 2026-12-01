@@ -58,7 +58,7 @@ export const WithActions: Story = {
     children: 'Leave the page and your edits are lost.',
     actions: (
       <>
-        <Button size="sm" visual="primary">
+        <Button size="sm" variant="primary">
           Save
         </Button>
         <Button size="sm">Discard</Button>

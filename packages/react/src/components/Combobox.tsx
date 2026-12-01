@@ -11,7 +11,7 @@ import {
 import { combobox as comboboxRecipe } from '@becket-ui/tokens/recipes';
 
 import { assignRef } from '../helpers/nativeDialog';
-import { Field, FieldControl, FieldLabel, FieldMessages } from './Field';
+import { Field, FieldInput, FieldLabel, FieldMessages } from './Field';
 import { CheckIcon, ChevronDownIcon } from './Glyphs';
 import type { TextFieldProps } from './TextField';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -261,7 +261,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       <Field id={inputID} size={size} invalid={invalid} fullWidth={fullWidth}>
         {label != null ? <FieldLabel id={`${inputID}-label`}>{label}</FieldLabel> : null}
         <div className={styles.control}>
-          <FieldControl
+          <FieldInput
             ref={(node) => {
               inputRef.current = node;
               assignRef(ref, node);

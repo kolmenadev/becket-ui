@@ -37,7 +37,7 @@ function ToastButtons() {
             status: 'warning',
             title: 'Item archived',
             action: (
-              <Button size="sm" visual="neutral">
+              <Button size="sm" variant="neutral">
                 Undo
               </Button>
             ),
