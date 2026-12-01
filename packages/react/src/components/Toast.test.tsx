@@ -224,6 +224,34 @@ describe('ToastProvider', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   });
 
+  it('replaces a toast in place, so a focused one that is not the last keeps its place and focus', async () => {
+    render(
+      <ToastProvider duration={1000}>
+        <Trigger toast={{ id: 'first', title: 'First', action: <Button>Undo first</Button> }} />
+        <Trigger toast={{ id: 'second', title: 'Second' }} />
+        <Trigger toast={{ id: 'third', title: 'Third' }} />
+        <Trigger
+          toast={{ id: 'first', title: 'First again', action: <Button>Undo first</Button> }}
+        />
+      </ToastProvider>,
+    );
+    const [first, second, third, replace] = screen.getAllByRole('button', { name: 'Show' });
+    if (!first || !second || !third || !replace) throw new Error('missing triggers');
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(first);
+    await user.click(second);
+    await user.click(third);
+    act(() => screen.getByRole('button', { name: 'Undo first' }).focus());
+    // fireEvent doesn't move focus, unlike a user click.
+    fireEvent.click(replace);
+    const titles = within(liveList('polite'))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(titles[0]).toContain('First again');
+    expect(titles).toHaveLength(3);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo first' }));
+  });
+
   it('restarts the countdown of a toast shown again with the same id, with its new duration', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(

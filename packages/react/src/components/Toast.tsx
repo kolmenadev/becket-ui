@@ -72,10 +72,13 @@ export function ToastProvider({
     count.current += 1;
     const id = toast.id ?? `toast-${count.current}`;
     // The version is new on every show, so a replacement restarts its timer with its own duration.
-    setToasts((current) => [
-      ...current.filter((each) => each.id !== id),
-      { ...toast, id, version: count.current },
-    ]);
+    // It keeps its place in the list: moving its <li> would drop the focus that is inside it.
+    setToasts((current) => {
+      const next = { ...toast, id, version: count.current };
+      return current.some((each) => each.id === id)
+        ? current.map((each) => (each.id === id ? next : each))
+        : [...current, next];
+    });
     return id;
   }, []);
   // Removing the focused node drops focus to the page, and browsers don't all fire blur then, which
