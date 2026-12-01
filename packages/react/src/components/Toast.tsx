@@ -64,33 +64,30 @@ export function ToastProvider({
   const items = useRef(new Map<string, HTMLLIElement>());
   // Where focus was before it entered the region, so a dismissed toast can give it back.
   const returnFocus = useRef<HTMLElement | null>(null);
+  const region = useRef<HTMLElement>(null);
   const dismiss = useCallback((id: string) => {
-    // Removing the focused element drops focus to the page, and browsers don't all fire blur
-    // then, which would leave hasFocus set and every other toast paused. Move focus out first.
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement && items.current.get(id)?.contains(focused)) {
-      returnFocus.current?.focus();
-      // focus() does nothing on an element that is gone, disabled or hidden; then just leave.
-      if (document.activeElement === focused) focused.blur();
-    }
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
-  const show = useCallback(
-    (toast: ToastOptions) => {
-      count.current += 1;
-      const id = toast.id ?? `toast-${count.current}`;
-      // A replacement can unmount the focused toast (a status change moves it to the other list),
-      // so give focus back first, the same as a dismissal does.
-      if (items.current.has(id)) dismiss(id);
-      // The version is new on every show, so a replacement restarts its timer with its own duration.
-      setToasts((current) => [
-        ...current.filter((each) => each.id !== id),
-        { ...toast, id, version: count.current },
-      ]);
-      return id;
-    },
-    [dismiss],
-  );
+  const show = useCallback((toast: ToastOptions) => {
+    count.current += 1;
+    const id = toast.id ?? `toast-${count.current}`;
+    // The version is new on every show, so a replacement restarts its timer with its own duration.
+    setToasts((current) => [
+      ...current.filter((each) => each.id !== id),
+      { ...toast, id, version: count.current },
+    ]);
+    return id;
+  }, []);
+  // Removing the focused node drops focus to the page, and browsers don't all fire blur then, which
+  // would leave hasFocus set and every toast paused. After each commit, if the focus the region had
+  // is gone, give it back. A replacement that keeps the node mounted keeps focus.
+  // style-check keep: the focused node is in the DOM, outside React, and its removal fires no event.
+  useEffect(() => {
+    if (!hasFocus || region.current?.contains(document.activeElement)) return;
+    // focus() does nothing on an element that is gone, disabled or hidden; then just leave.
+    returnFocus.current?.focus();
+    setHasFocus(false);
+  });
   const styles = toastRecipe();
 
   return (
@@ -100,6 +97,7 @@ export function ToastProvider({
           message isn't announced. Assertive and polite can't share one list, because a live
           region's politeness can't change per message. */}
       <section
+        ref={region}
         aria-label={label}
         className={styles.region}
         onPointerEnter={() => setIsHovered(true)}

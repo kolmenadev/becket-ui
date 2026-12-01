@@ -207,6 +207,23 @@ describe('ToastProvider', () => {
     expect(liveList('polite').children).toHaveLength(0);
   });
 
+  it('keeps focus on the action of a focused toast that is updated in place', async () => {
+    render(
+      <ToastProvider duration={1000}>
+        <Trigger toast={{ id: 'upload', description: '40%', action: <Button>Cancel</Button> }} />
+        <Trigger toast={{ id: 'upload', description: '80%', action: <Button>Cancel</Button> }} />
+      </ToastProvider>,
+    );
+    const [first, second] = screen.getAllByRole('button', { name: 'Show' });
+    if (!first || !second) throw new Error('missing triggers');
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(first);
+    act(() => screen.getByRole('button', { name: 'Cancel' }).focus());
+    // fireEvent doesn't move focus, unlike a user click.
+    fireEvent.click(second);
+    expect(screen.getByText('80%')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+  });
+
   it('restarts the countdown of a toast shown again with the same id, with its new duration', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(
