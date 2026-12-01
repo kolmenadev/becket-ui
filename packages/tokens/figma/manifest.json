@@ -979,6 +979,7 @@
     "light": "oklch(0.96 0.012 78)",
     "source": {
       "base": "{colors.neutral.900}",
+      "_dark": "{colors.neutral.900}",
       "_light": "{colors.neutral.50}"
     }
   },
@@ -992,6 +993,7 @@
     "light": "oklch(0.22 0.015 60)",
     "source": {
       "base": "{colors.neutral.50}",
+      "_dark": "{colors.neutral.50}",
       "_light": "{colors.neutral.900}"
     }
   },
@@ -1005,6 +1007,7 @@
     "light": "oklch(0.53 0.014 62)",
     "source": {
       "base": "{colors.neutral.300}",
+      "_dark": "{colors.neutral.300}",
       "_light": "oklch(0.53 0.014 62)"
     }
   },
@@ -1018,6 +1021,7 @@
     "light": "oklch(0.99 0 0)",
     "source": {
       "base": "{colors.neutral.800}",
+      "_dark": "{colors.neutral.800}",
       "_light": "{colors.white}"
     }
   },
@@ -1031,6 +1035,7 @@
     "light": "oklch(0.48 0.2 25)",
     "source": {
       "base": "oklch(0.76 0.16 25)",
+      "_dark": "oklch(0.76 0.16 25)",
       "_light": "oklch(0.48 0.20 25)"
     }
   },
@@ -1044,6 +1049,7 @@
     "light": "oklch(0.52 0.14 42)",
     "source": {
       "base": "oklch(0.72 0.16 42)",
+      "_dark": "oklch(0.72 0.16 42)",
       "_light": "oklch(0.52 0.14 42)"
     }
   },
@@ -1057,6 +1063,7 @@
     "light": "oklch(0.5 0.12 165)",
     "source": {
       "base": "oklch(0.68 0.14 165)",
+      "_dark": "oklch(0.68 0.14 165)",
       "_light": "oklch(0.50 0.12 165)"
     }
   },
@@ -1070,6 +1077,7 @@
     "light": "oklch(0.5 0.13 250)",
     "source": {
       "base": "oklch(0.72 0.12 250)",
+      "_dark": "oklch(0.72 0.12 250)",
       "_light": "oklch(0.50 0.13 250)"
     }
   },
@@ -1083,6 +1091,7 @@
     "light": "oklch(0.38 0.14 125)",
     "source": {
       "base": "oklch(0.86 0.12 125)",
+      "_dark": "oklch(0.86 0.12 125)",
       "_light": "oklch(0.38 0.14 125)"
     }
   },
@@ -1096,6 +1105,7 @@
     "light": "oklch(0.54 0.12 70)",
     "source": {
       "base": "{colors.primary}",
+      "_dark": "{colors.primary}",
       "_light": "oklch(0.54 0.12 70)"
     }
   },
@@ -1109,6 +1119,7 @@
     "light": "oklch(0.46 0.11 70)",
     "source": {
       "base": "oklch(0.78 0.13 78)",
+      "_dark": "oklch(0.78 0.13 78)",
       "_light": "oklch(0.46 0.11 70)"
     }
   },
@@ -1122,6 +1133,7 @@
     "light": "oklch(0.52 0.09 125)",
     "source": {
       "base": "oklch(0.72 0.12 125)",
+      "_dark": "oklch(0.72 0.12 125)",
       "_light": "oklch(0.52 0.09 125)"
     }
   },
@@ -1135,6 +1147,7 @@
     "light": "oklch(0.54 0.12 70)",
     "source": {
       "base": "{colors.primary}",
+      "_dark": "{colors.primary}",
       "_light": "oklch(0.54 0.12 70)"
     }
   },
@@ -1148,6 +1161,7 @@
     "light": "oklch(0.54 0.12 70)",
     "source": {
       "base": "{colors.primary}",
+      "_dark": "{colors.primary}",
       "_light": "oklch(0.54 0.12 70)"
     }
   },
@@ -1161,6 +1175,7 @@
     "light": "oklch(0.99 0 0)",
     "source": {
       "base": "{colors.neutral.900}",
+      "_dark": "{colors.neutral.900}",
       "_light": "{colors.white}"
     }
   },

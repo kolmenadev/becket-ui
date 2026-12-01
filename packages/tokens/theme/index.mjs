@@ -109,7 +109,7 @@ function sheet(selector, decls) {
 }
 
 /**
- * Emit unlayered `:root` / `html[data-theme='light']` overrides. Import or
+ * Emit unlayered overrides for `:root` and any `[data-theme]` element. Import or
  * inject **after** `@becket-ui/tokens/index.css` so these win over `@layer tokens`.
  *
  * @param {import('./index.d.ts').BecketTheme} config
@@ -126,29 +126,28 @@ export function defineBecketTheme(config = {}) {
     assertAllowedKeys(config.colors, [...COLOR_FLAT, ...COLOR_THEMED, 'neutral'], 'colors');
   }
   if (config.density) assertAllowedKeys(config.density, Object.keys(DENSITY_SIZES), 'density');
-  // style-check keep: read twice below, for :root and the light block; inlined, every color would be parsed twice.
+  // style-check keep: read three times below, once per selector; inlined, every color would be parsed three times.
   const colorsByKey = [...COLOR_FLAT, ...COLOR_THEMED].map((key) => {
     const value = config.colors?.[key];
     const name = cssVar(['colors', key]);
-    // A plain string is the color in both themes. A themed key repeats it in the light block, or the
-    // base light value (as for success and warning) would win over :root in the light theme.
+    // A plain string is the color in both themes, so it goes in the block every `[data-theme]` element
+    // matches; that also beats the light block index.css sets on a nested light region.
     if (value == null || typeof value !== 'object') {
-      // style-check keep: parsed once; inlined at both uses, the color would be parsed twice.
-      const decls = toDecls({ name, path: `colors.${key}`, value, kind: 'color' });
-      return { root: decls, light: COLOR_THEMED.includes(key) ? decls : [] };
+      return { both: toDecls({ name, path: `colors.${key}`, value, kind: 'color' }), dark: [], light: [] };
     }
     if (COLOR_FLAT.includes(key)) throw new Error(`colors.${key} must be a CSS color string`);
-    return {
-      root: toDecls({ name, path: `colors.${key}.dark`, value: value.dark, kind: 'color' }),
-      light: toDecls({ name, path: `colors.${key}.light`, value: value.light, kind: 'color' }),
-    };
+    const dark = toDecls({ name, path: `colors.${key}.dark`, value: value.dark, kind: 'color' });
+    const light = toDecls({ name, path: `colors.${key}.light`, value: value.light, kind: 'color' });
+    // A `{ dark }` value with no `light` has always applied in the light theme too: the unlayered :root
+    // block beat index.css's light block. Writing it to both keeps that for a nested light region.
+    return light.length ? { both: [], dark, light } : { both: dark, dark: [], light: [] };
   });
   if (config.colors?.neutral) {
     assertAllowedKeys(config.colors.neutral, NEUTRAL_STEPS, 'colors.neutral');
   }
 
-  const css = `${sheet(':root', [
-    ...colorsByKey.flatMap(({ root }) => root),
+  const css = `${sheet(':root, [data-theme]', [
+    ...colorsByKey.flatMap(({ both }) => both),
     ...NEUTRAL_STEPS.flatMap((step) =>
       toDecls({
         name: cssVar(['colors', 'neutral', step]),
@@ -201,9 +200,15 @@ export function defineBecketTheme(config = {}) {
       });
     }),
   ])}${sheet(
-    "html[data-theme='light']",
-    colorsByKey.flatMap(({ light }) => light),
-  )}`;
+    ":root, [data-theme='dark']",
+    colorsByKey.flatMap(({ dark }) => dark),
+  )}${
+    // Last: it ties with `:root` on specificity, so order lets <html data-theme='light'> win over the dark block.
+    sheet(
+      "[data-theme='light']",
+      colorsByKey.flatMap(({ light }) => light),
+    )
+  }`;
   if (!css) {
     return '/* defineBecketTheme: empty config, Becket defaults unchanged */\n';
   }

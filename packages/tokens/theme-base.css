@@ -30,6 +30,16 @@
 }
 
 @layer base {
+  /* The light rule comes last: `:root` and `[data-theme='light']` tie on specificity, so order decides on <html data-theme='light'>. */
+  :root,
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  [data-theme='light'] {
+    color-scheme: light;
+  }
+
   html body {
     background-color: var(--beckui--colors-background);
     color: var(--beckui--colors-text);

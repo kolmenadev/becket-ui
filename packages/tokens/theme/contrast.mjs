@@ -140,9 +140,9 @@ export const contrastPairs = [
 /**
  * Final colors in both themes for a theme config, as OKLCH.
  *
- * Mirrors the CSS that `defineBecketTheme` emits: its `:root` block is unlayered, so it beats
- * index.css's layered light block too. A plain string (or a `{ dark }` value) therefore applies
- * in light as well, unless the config also gives `light`.
+ * Mirrors the CSS that `defineBecketTheme` emits: its `:root, [data-theme]` block is unlayered, so
+ * it beats index.css's layered light block too, on <html> and on a nested region. A plain string
+ * (or a `{ dark }` value) therefore applies in light as well, unless the config also gives `light`.
  *
  * @param {import('./index.d.ts').BecketTheme} [theme]
  */

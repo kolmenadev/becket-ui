@@ -6,8 +6,10 @@ describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
     expect(text).toContain('All 64 required pairs reach their threshold in dark and light.');
-    expect(text).toMatch(/```css\n:root \{\n[\s\S]*--beckui--colors-primary: oklch\(/);
-    expect(text).toContain("html[data-theme='light']");
+    expect(text).toMatch(/```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/);
+    expect(text).toContain(":root, [data-theme='dark'] {");
+    expect(text).toContain("\n[data-theme='light'] {");
+    expect(text).toContain('Keep `data-theme` on <html>.');
     expect(text).toContain("import { defineBecketTheme } from '@becket-ui/tokens/theme';");
     expect(text).toMatch(/- primary: Brand color 1 lightened from L 0\.39/);
     expect(text).toMatch(/- link: Brand color 1 used as is in light/);
