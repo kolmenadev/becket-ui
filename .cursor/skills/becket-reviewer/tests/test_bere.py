@@ -2738,6 +2738,38 @@ class MessagesClient(unittest.TestCase):
                 self.assertNotIn("x-api-key", text.lower(), p.name)
                 self.assertNotIn("sk-ant-api03", text, p.name)
 
+    def test_odd_replies_and_keys_end_in_an_api_error_that_quotes_nothing(self):
+        out, seen = self.post([(529, {"retry-after": "nan"}, OVERLOADED), (200, {}, MESSAGE)])
+        self.assertEqual((out["attempts"], len(seen)), (2, 2), "nan falls back to the backoff")
+        out, _seen = self.post([(200, {}, dict(MESSAGE, usage=dict(MESSAGE["usage"], cache_creation=[1])))])
+        self.assertEqual((out["usage"]["write_5m"], out["usage"]["write_1h"]), (50, 0), "no breakdown: the total")
+        error, _seen = self.post([(200, {}, dict(MESSAGE, usage=[1, 2]))])
+        self.assertIn("no message with usage", str(error))
+        # Refused before any connection: http.client's own error would quote the header value.
+        with self.assertRaises(self.api.ApiError) as caught:
+            self.api.post({}, key="sk-ant-api03-abc\rdef")
+        self.assertNotIn("sk-ant", str(caught.exception))
+
+    def test_the_tls_context_writes_no_key_log_even_without_isolated_mode(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-api-keylog-", dir=ROOT.name))
+        script = (
+            "import importlib.util, sys; s = importlib.util.spec_from_file_location('a', sys.argv[1]); "
+            "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.tls_context().keylog_filename)"
+        )
+        r = subprocess.run(
+            [sys.executable, "-c", script, str(API)],
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+            env=dict(os.environ, SSLKEYLOGFILE=str(tmp / "keys.log")),
+            check=True,
+        )
+        self.assertEqual(r.stdout.strip(), "None")
+        # create_default_context opens the file and writes its "#" header before Bere can reset it; secrets are
+        # lines without "#", and none may follow.
+        log = (tmp / "keys.log").read_text() if (tmp / "keys.log").exists() else ""
+        self.assertEqual([line for line in log.splitlines() if line and not line.startswith("#")], [])
+
     def test_every_routing_row_has_request_settings(self):
         spec = importlib.util.spec_from_file_location("bere", BERE)
         bere = importlib.util.module_from_spec(spec)

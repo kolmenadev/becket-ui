@@ -4,6 +4,7 @@
 import argparse
 import http.client
 import json
+import math
 import re
 import ssl
 import sys
@@ -42,9 +43,8 @@ class ApiError(Exception):
 
     def __str__(self):
         # Status and request id only: headers and bodies can carry the key back.
-        return "The API request failed: {} (status {}, request id {}).".format(
-            self.reason, self.status if self.status is not None else "none", self.request_id or "none"
-        )
+        status = self.status if self.status is not None else "none"
+        return f"The API request failed: {self.reason} (status {status}, request id {self.request_id or 'none'})."
 
 
 def redact(text, key):
@@ -56,15 +56,22 @@ def tls_context():
     for ca in CA_FILES:
         try:
             # With cafile set, the context loads only that file: no default paths, so no SSL_CERT_FILE.
-            return ssl.create_default_context(cafile=ca)
+            context = ssl.create_default_context(cafile=ca)
         except (FileNotFoundError, ssl.SSLError):
             continue
+        # Without -I, create_default_context writes the TLS secrets to SSLKEYLOGFILE, and with a packet capture
+        # they decrypt the key's header.
+        context.keylog_filename = None
+        return context
     raise ApiError(status=None, request_id=None, reason="no system CA bundle at " + " or ".join(CA_FILES))
 
 
 def post(body, *, key, loopback_port=None):
     if loopback_port is not None and not RE_DUMMY_KEY.fullmatch(key):
         raise ApiError(status=None, request_id=None, reason="the loopback port takes only a bere-dummy- test key")
+    # http.client's error for a bad header value quotes the value, which here is the key.
+    if not re.fullmatch(r"[\x21-\x7e]+", key):
+        raise ApiError(status=None, request_id=None, reason="the key isn't one line of printable characters")
     payload = json.dumps(body).encode()
     for attempt in range(ATTEMPTS):
         # http.client, not urllib: it reads no proxy settings from the environment and follows no redirect.
@@ -82,12 +89,14 @@ def post(body, *, key, loopback_port=None):
             )
             resp = conn.getresponse()
             data = resp.read()
-        except (OSError, http.client.HTTPException) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             raise ApiError(status=None, request_id=None, reason=f"no response ({type(error).__name__})") from None
         finally:
             conn.close()
         # The server names the request id, so only its documented shape is repeated.
-        request_id = m.group(0) if (m := re.fullmatch(r"req_\w{1,64}", resp.getheader("request-id") or "")) else None
+        request_id = (
+            shaped.group(0) if (shaped := re.fullmatch(r"req_\w{1,64}", resp.getheader("request-id") or "")) else None
+        )
         if 300 <= resp.status < 400:
             raise ApiError(status=resp.status, request_id=request_id, reason="redirect refused")
         if resp.status == 429 or resp.status >= 500:
@@ -96,27 +105,32 @@ def post(body, *, key, loopback_port=None):
                     status=resp.status, request_id=request_id, reason=f"still failing after {ATTEMPTS} tries"
                 )
             try:
-                wait = float(resp.getheader("retry-after") or "")
+                wait = float(resp.getheader("retry-after") or "nan")
             except ValueError:
-                wait = 2.0 * 2**attempt
-            time.sleep(min(max(wait, 0.0), BACKOFF_CAP_S))
+                wait = math.nan
+            # No header, an HTTP date, nan or inf: a doubling backoff instead.
+            time.sleep(min(max(wait, 0.0) if math.isfinite(wait) else 2.0 * 2**attempt, BACKOFF_CAP_S))
             continue
         if resp.status != 200:
             raise ApiError(status=resp.status, request_id=request_id, reason="rejected, not retried")
         try:
             message = json.loads(data)
-            u = message["usage"]
-            # MAV-294's token classes, so both review paths write one usage.json schema.
+            reported = message["usage"]
+            breakdown = reported.get("cache_creation")
+            # MAV-294's token classes, so both review paths write one usage.json schema. With a breakdown, its two
+            # parts; without one, the total counts as 5-minute writes.
             usage = {
-                "input": u["input_tokens"],
-                "write_5m": (u.get("cache_creation") or {}).get(
-                    "ephemeral_5m_input_tokens", u.get("cache_creation_input_tokens") or 0
+                "input": reported["input_tokens"],
+                "write_5m": (
+                    breakdown.get("ephemeral_5m_input_tokens") or 0
+                    if isinstance(breakdown, dict)
+                    else reported.get("cache_creation_input_tokens") or 0
                 ),
-                "write_1h": (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0,
-                "cache_read": u.get("cache_read_input_tokens") or 0,
-                "output": u["output_tokens"],
+                "write_1h": breakdown.get("ephemeral_1h_input_tokens") or 0 if isinstance(breakdown, dict) else 0,
+                "cache_read": reported.get("cache_read_input_tokens") or 0,
+                "output": reported["output_tokens"],
             }
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, AttributeError):
             raise ApiError(
                 status=resp.status, request_id=request_id, reason="no message with usage in the response"
             ) from None
