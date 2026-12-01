@@ -130,8 +130,7 @@ export const WithSuggestions: Story = {
     helperText: 'Open the list to see what you used last.',
     options: products,
     suggestions: products.slice(2, 4),
-    suggestionsLabel: 'Recently used',
-    resultsLabel: 'All products',
+    labels: { suggestions: 'Recently used', results: 'All products' },
     fullWidth: true,
   },
 };

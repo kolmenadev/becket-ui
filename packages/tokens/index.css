@@ -2421,8 +2421,10 @@
       background-color: var(--beckui--colors-neutral-100);
     }
     .beckui--combobox__option:is([aria-selected=true], [data-selected]) {
-      outline: 2px solid transparent;
       background-color: var(--beckui--colors-neutral-700);
+      outline-width: 2px;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
       outline-offset: -2px;
     }
     .beckui--combobox__option:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {

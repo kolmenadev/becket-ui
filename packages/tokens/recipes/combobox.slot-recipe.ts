@@ -101,11 +101,14 @@ export const combobox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       cursor: 'pointer',
       userSelect: 'none',
       _hover: { backgroundColor: 'neutral.700' },
-      // The active option. Forced colors drop the fill and repaint the transparent outline, so it
-      // still shows there.
+      // The active option. The outline is what hover lacks, so the option Enter chooses stands out
+      // from the one under the pointer; focusRing reaches 3:1 on this fill in both themes. Forced
+      // colors drop the fill and repaint the outline in a system color.
       _selected: {
         backgroundColor: 'neutral.700',
-        outline: '2px solid transparent',
+        outlineWidth: '2px',
+        outlineStyle: 'solid',
+        outlineColor: 'focusRing',
         outlineOffset: '-2px',
       },
       _light: {

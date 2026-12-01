@@ -337,8 +337,6 @@ type Columns = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export const Combobox: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, "ref">, "children" | "defaultValue" | "onChange" | "role" | "size" | "type" | "value"> & Pick<TextFieldProps, "errorText" | "fullWidth" | "helperText" | "invalid" | "label" | "size"> & {
 options?: ComboboxOption[];
 suggestions?: ComboboxOption[];
-suggestionsLabel?: string;
-resultsLabel?: string;
 value?: ComboboxOption | null;
 defaultValue?: ComboboxOption | null;
 onValueChange?: (option: ComboboxOption | null) => void;
@@ -350,11 +348,15 @@ searchDelay?: number;
 minQueryLength?: number;
 filter?: false | ((option: ComboboxOption, query: string) => boolean);
 isLoading?: boolean;
-loadingMessage?: string;
-emptyMessage?: string;
-errorMessage?: string;
-countMessage?: (count: number) => string;
-toggleLabel?: string;
+labels?: {
+suggestions?: string;
+results?: string;
+loading?: string;
+empty?: string;
+error?: string;
+count?: (count: number) => string;
+toggle?: string;
+};
 } & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
@@ -369,8 +371,6 @@ export type ComboboxOption = {
 export type ComboboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'value' | 'defaultValue' | 'onChange' | 'type' | 'role' | 'children'> & Pick<TextFieldProps, 'label' | 'helperText' | 'errorText' | 'size' | 'invalid' | 'fullWidth'> & {
     options?: ComboboxOption[];
     suggestions?: ComboboxOption[];
-    suggestionsLabel?: string;
-    resultsLabel?: string;
     value?: ComboboxOption | null;
     defaultValue?: ComboboxOption | null;
     onValueChange?: (option: ComboboxOption | null) => void;
@@ -382,11 +382,15 @@ export type ComboboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'va
     minQueryLength?: number;
     filter?: false | ((option: ComboboxOption, query: string) => boolean);
     isLoading?: boolean;
-    loadingMessage?: string;
-    emptyMessage?: string;
-    errorMessage?: string;
-    countMessage?: (count: number) => string;
-    toggleLabel?: string;
+    labels?: {
+        suggestions?: string;
+        results?: string;
+        loading?: string;
+        empty?: string;
+        error?: string;
+        count?: (count: number) => string;
+        toggle?: string;
+    };
 };
 
 // @public (undocumented)

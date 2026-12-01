@@ -185,7 +185,7 @@ describe('Combobox', () => {
         label="Fruit"
         options={fruits}
         suggestions={fruits.slice(3)}
-        suggestionsLabel="Recently used"
+        labels={{ suggestions: 'Recently used' }}
       />,
     );
     await user.click(input());
@@ -201,7 +201,7 @@ describe('Combobox', () => {
   });
 
   it('says politely when nothing matches', async () => {
-    render(<Combobox label="Fruit" options={fruits} emptyMessage="Nothing found" />);
+    render(<Combobox label="Fruit" options={fruits} labels={{ empty: 'Nothing found' }} />);
     await userEvent.setup().type(input(), 'zz');
     expect(status().textContent).toBe('Nothing found');
     expect(input().getAttribute('aria-expanded')).toBe('false');
@@ -302,7 +302,7 @@ describe('Combobox', () => {
         searchDelay={0}
         minQueryLength={2}
         onSearch={onSearch}
-        errorMessage="Search is unavailable"
+        labels={{ error: 'Search is unavailable' }}
       />,
     );
     await user.type(input(), 'a');
@@ -438,9 +438,114 @@ describe('Combobox', () => {
   });
 
   it('announces the loading message while isLoading', async () => {
-    render(<Combobox label="Fruit" options={[]} isLoading loadingMessage="Loading fruit…" />);
+    render(
+      <Combobox label="Fruit" options={[]} isLoading labels={{ loading: 'Loading fruit…' }} />,
+    );
     await userEvent.setup().type(input(), 'a');
     expect(status().textContent).toBe('Loading fruit…');
+  });
+
+  it("takes its strings from labels, with a count in the consumer's plural rules", async () => {
+    render(
+      <Combobox
+        label="Fruit"
+        options={fruits}
+        labels={{
+          toggle: 'Mostrar opciones',
+          count: (count) =>
+            new Intl.PluralRules('es').select(count) === 'one'
+              ? `${count} resultado`
+              : `${count} resultados`,
+        }}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.type(input(), 'ch');
+    expect(status().textContent).toBe('1 resultado');
+    await user.clear(input());
+    await user.type(input(), 'a');
+    expect(status().textContent).toBe('3 resultados');
+    expect(screen.getByRole('button', { name: 'Mostrar opciones' })).toBeTruthy();
+  });
+
+  it('drops the active option when new options leave it out, so Enter chooses nothing', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const { rerender } = render(
+      <Combobox label="Fruit" options={fruits} filter={false} onValueChange={onValueChange} />,
+    );
+    await user.click(input());
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(activeOption()?.textContent).toBe('Cherry');
+    rerender(
+      <Combobox
+        label="Fruit"
+        options={fruits.slice(0, 1)}
+        filter={false}
+        onValueChange={onValueChange}
+      />,
+    );
+    expect(input().getAttribute('aria-expanded')).toBe('true');
+    expect(input().getAttribute('aria-activedescendant')).toBeNull();
+    expect(
+      screen
+        .getAllByRole('option')
+        .filter((option) => option.getAttribute('aria-selected') === 'true'),
+    ).toHaveLength(0);
+    await user.keyboard('{Enter}');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the active option on the same option when new options move it', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Combobox label="Fruit" options={fruits} filter={false} />);
+    await user.click(input());
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(activeOption()?.textContent).toBe('Banana');
+    rerender(<Combobox label="Fruit" options={fruits.toReversed()} filter={false} />);
+    expect(activeOption()?.textContent).toBe('Banana');
+    await user.keyboard('{Enter}');
+    expect(input()).toHaveProperty('value', 'Banana');
+  });
+
+  it('does not choose an active option with Enter once new options disable it', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const { rerender } = render(
+      <Combobox label="Fruit" options={fruits} filter={false} onValueChange={onValueChange} />,
+    );
+    await user.click(input());
+    await user.keyboard('{ArrowDown}');
+    expect(activeOption()?.textContent).toBe('Apple');
+    rerender(
+      <Combobox
+        label="Fruit"
+        options={fruits.map((fruit) =>
+          fruit.value === 'apple' ? { ...fruit, disabled: true } : fruit,
+        )}
+        filter={false}
+        onValueChange={onValueChange}
+      />,
+    );
+    expect(input().getAttribute('aria-activedescendant')).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('hides the list and its options when it turns read-only or disabled while open', async () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(
+      <Combobox label="Fruit" options={fruits} onValueChange={onValueChange} />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Show options' }));
+    expect(screen.getAllByRole('option')).toHaveLength(4);
+    rerender(<Combobox label="Fruit" options={fruits} onValueChange={onValueChange} readOnly />);
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    rerender(<Combobox label="Fruit" options={fruits} onValueChange={onValueChange} disabled />);
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 
   it('opens and closes from the button while focus stays in the input', async () => {

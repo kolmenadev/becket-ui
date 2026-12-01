@@ -35,10 +35,6 @@ export type ComboboxProps = Omit<
     options?: ComboboxOption[];
     /** A labelled group above the options, e.g. recent or frequent picks. Always filtered locally. */
     suggestions?: ComboboxOption[];
-    /** Name of the suggestions group. Default "Suggested". */
-    suggestionsLabel?: string;
-    /** Name of the options group, shown only next to suggestions. Default "Results". */
-    resultsLabel?: string;
     /** The chosen option (controlled). `null` for none. */
     value?: ComboboxOption | null;
     defaultValue?: ComboboxOption | null;
@@ -58,16 +54,21 @@ export type ComboboxProps = Omit<
     filter?: false | ((option: ComboboxOption, query: string) => boolean);
     /** Shows the loading message, when you load `options` yourself. */
     isLoading?: boolean;
-    /** Default "Searching…". */
-    loadingMessage?: string;
-    /** Default "No results". */
-    emptyMessage?: string;
-    /** Shown when `onSearch` rejects. Default "Couldn't load results". */
-    errorMessage?: string;
-    /** Announced to screen readers as results change. Default "1 result" / "n results". */
-    countMessage?: (count: number) => string;
-    /** Accessible name of the button that opens the list. Default "Show options". */
-    toggleLabel?: string;
+    /** Visible and announced text. Defaults are English. */
+    labels?: {
+      /** Name of the suggestions group. */
+      suggestions?: string;
+      /** Name of the options group, shown only next to suggestions. */
+      results?: string;
+      loading?: string;
+      empty?: string;
+      /** Shown when `onSearch` rejects. */
+      error?: string;
+      /** Announced to screen readers as results change; pick the plural with `Intl.PluralRules`. */
+      count?: (count: number) => string;
+      /** Accessible name of the button that opens the list. */
+      toggle?: string;
+    };
   };
 
 /**
@@ -86,8 +87,6 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       fullWidth = false,
       options = [],
       suggestions = [],
-      suggestionsLabel = 'Suggested',
-      resultsLabel = 'Results',
       value,
       defaultValue = null,
       onValueChange,
@@ -97,11 +96,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       minQueryLength = 1,
       filter,
       isLoading = false,
-      loadingMessage = 'Searching…',
-      emptyMessage = 'No results',
-      errorMessage = "Couldn't load results",
-      countMessage = (count) => (count === 1 ? '1 result' : `${count} results`),
-      toggleLabel = 'Show options',
+      labels,
       id,
       name,
       form,
@@ -120,9 +115,13 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
     const current = value !== undefined ? value : uncontrolledValue;
     const [query, setQuery] = useState(current?.label ?? '');
-    const [isOpen, setIsOpen] = useState(false);
+    const [isOpenRequested, setIsOpen] = useState(false);
+    // Read-only or disabled hides the list, also when that changes while it's open.
+    const isOpen = isOpenRequested && !readOnly && !disabled;
     const [hasTyped, setHasTyped] = useState(false);
-    const [activeIndex, setActiveIndex] = useState(-1);
+    // Kept by value, not position, so new `options` can't move it onto an option the user never
+    // reached.
+    const [activeValue, setActiveValue] = useState<string | null>(null);
     const [results, setResults] = useState<ComboboxOption[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [hasError, setHasError] = useState(false);
@@ -171,15 +170,20 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       onSearch ? (isSearching ? [] : results) : filter === false ? options : matchingOptions
     ).filter((option) => !shownSuggestions.some((suggestion) => suggestion.value === option.value));
     const shownOptions = [...shownSuggestions, ...shownResults];
+    // -1 once the active option is gone or disabled, so neither aria-activedescendant nor Enter can
+    // reach it.
+    const activeIndex = shownOptions.findIndex(
+      (option) => option.value === activeValue && !option.disabled,
+    );
     // A query under minQueryLength never reaches onSearch, so there's no answer to report yet.
     const isBelowMinimum = onSearch !== undefined && query.trim().length < minQueryLength;
     const message =
       isLoading || isSearching
-        ? loadingMessage
+        ? (labels?.loading ?? 'Searching…')
         : hasError
-          ? errorMessage
+          ? (labels?.error ?? "Couldn't load results")
           : shownOptions.length === 0 && hasTyped && query.trim() !== '' && !isBelowMinimum
-            ? emptyMessage
+            ? (labels?.empty ?? 'No results')
             : '';
     const isExpanded = isOpen && shownOptions.length > 0;
     const optionID = (index: number) => `${inputID}-option-${index}`;
@@ -205,7 +209,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       setQuery(option?.label ?? '');
       setIsOpen(false);
       setHasTyped(false);
-      setActiveIndex(-1);
+      setActiveValue(null);
     };
 
     const renderOption = (option: ComboboxOption, index: number) => (
@@ -261,7 +265,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setQuery(text);
               setIsOpen(true);
               setHasTyped(true);
-              setActiveIndex(-1);
+              setActiveValue(null);
               onInputChange?.(text);
               if (!onSearch) return;
               clearTimeout(search.current.timer);
@@ -314,14 +318,16 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
                 // style-check keep: worked out once, then read on every pass of the map below.
                 const start =
                   activeIndex >= 0 ? activeIndex : delta === 1 ? -1 : shownOptions.length;
-                setActiveIndex(
+                setActiveValue(
                   [...shownOptions.keys()]
                     .map(
                       (offset) =>
-                        (start + delta * (offset + 1) + 2 * shownOptions.length) %
-                        shownOptions.length,
+                        shownOptions[
+                          (start + delta * (offset + 1) + 2 * shownOptions.length) %
+                            shownOptions.length
+                        ],
                     )
-                    .find((index) => !shownOptions[index]?.disabled) ?? -1,
+                    .find((option) => option && !option.disabled)?.value ?? null,
                 );
                 return;
               }
@@ -344,7 +350,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
                 if (isOpen && (shownOptions.length > 0 || message !== '')) {
                   event.preventDefault();
                   setIsOpen(false);
-                  setActiveIndex(-1);
+                  setActiveValue(null);
                   return;
                 }
                 setIsOpen(false);
@@ -356,12 +362,12 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               }
               // Home, End and the side arrows edit the text: visual focus goes back to the input.
               if (['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(event.key))
-                setActiveIndex(-1);
+                setActiveValue(null);
             }}
             onBlur={(event) => {
               onBlur?.(event);
               setIsOpen(false);
-              setActiveIndex(-1);
+              setActiveValue(null);
               setHasTyped(false);
               // Text that isn't a choice doesn't stay: empty clears the value, anything else
               // goes back to the chosen option's label.
@@ -380,7 +386,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             type="button"
             // The input is the tab stop; the button is for pointers (APG combobox).
             tabIndex={-1}
-            aria-label={toggleLabel}
+            aria-label={labels?.toggle ?? 'Show options'}
             aria-expanded={isExpanded}
             aria-controls={`${inputID}-listbox`}
             disabled={disabled || readOnly}
@@ -388,7 +394,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               setIsOpen(!isOpen);
-              setActiveIndex(-1);
+              setActiveValue(null);
               inputRef.current?.focus();
             }}
           >
@@ -426,7 +432,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
                       id={`${inputID}-suggestions`}
                       className={styles.groupLabel}
                     >
-                      {suggestionsLabel}
+                      {labels?.suggestions ?? 'Suggested'}
                     </div>
                     {shownSuggestions.map(renderOption)}
                   </div>
@@ -441,7 +447,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
                         id={`${inputID}-results`}
                         className={styles.groupLabel}
                       >
-                        {resultsLabel}
+                        {labels?.results ?? 'Results'}
                       </div>
                       {shownResults.map((option, index) =>
                         renderOption(option, shownSuggestions.length + index),
@@ -460,7 +466,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
           {isOpen
             ? message ||
               (hasTyped && (!isBelowMinimum || shownOptions.length > 0)
-                ? countMessage(shownOptions.length)
+                ? (labels?.count?.(shownOptions.length) ??
+                  `${shownOptions.length} ${new Intl.PluralRules('en').select(shownOptions.length) === 'one' ? 'result' : 'results'}`)
                 : '')
             : ''}
         </VisuallyHidden>
