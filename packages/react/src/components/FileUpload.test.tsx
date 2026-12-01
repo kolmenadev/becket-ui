@@ -208,6 +208,22 @@ describe('FileUpload', () => {
     consoleError.mockRestore();
   });
 
+  it('reports a rejected file once when one drop holds it twice', () => {
+    const onFilesReject = vi.fn();
+    render(<FileUpload label="Document" multiple accept="image/*" onFilesReject={onFilesReject} />);
+    const zone = picker().closest('div');
+    if (!zone) throw new Error('no drop zone');
+    fireEvent.drop(zone, {
+      dataTransfer: {
+        files: [
+          pdf,
+          new File(['%PDF-1.7'], 'report.pdf', { type: 'application/pdf', lastModified: 1 }),
+        ],
+      },
+    });
+    expect(onFilesReject).toHaveBeenCalledWith([{ file: pdf, errors: ['file-invalid-type'] }]);
+  });
+
   it('ignores drops and the keyboard when disabled', async () => {
     const onFilesChange = vi.fn();
     render(
