@@ -1,5 +1,121 @@
 # @becket-ui/mcp
 
+## 0.10.0
+
+### Minor Changes
+
+- 1dff278: `Badge` and `Tag` take `visual="success" | "warning" | "danger" | "info"`, filled with
+  the status color and the canvas color as ink, at 4.5:1 or more in dark and light.
+
+  Tokens: `success` and `warning` now have a darker light-theme value, like `danger`, so they pass
+  4.5:1 on the light canvas. Their dark values don't change. A new `info` status color (hue 250) is
+  added. `defineBecketTheme` accepts `{ dark, light }` for `success`, `warning` and `info`, and the
+  contrast check covers status text, status icons and filled status chips. If you drew text or icons
+  in `success` or `warning` on the light theme, they get darker.
+
+- 8da73b8: Contrast failures now fail the build. `@becket-ui/tokens` checks every pair in
+  `contrastPairs`, and the scales, in `build` right after the CSS is written, and again before
+  packing.
+
+  - The pairs Becket's default theme still misses are `level: 'known-gap'` (was `'advisory'`), each
+    with the `issue` that fixes it and the version it's due in (`until`). To migrate, compare
+    `level` with `'known-gap'` instead of `'advisory'`.
+  - `checkBecketThemeContrast(theme, { version })` treats a known gap as a failure once `version`
+    reaches its `until`.
+  - The report's `advisories` is now `knownGaps`. `advisories` still works and is removed in 1.0.
+  - `set_theme` labels those rows "known gap" and names the issue that fixes each one.
+
+- a0b7290: `DialogClose` and `DrawerClose` with visible text, such as
+  `<DialogClose>Cancel</DialogClose>`, are now named by that text instead of "Close", so voice
+  control users can say "click Cancel". The default × button is still named "Close", and an explicit
+  `aria-label` still wins. To migrate: pass `aria-label` when the children are an icon (such as
+  `CloseIcon`) or may render nothing, because those buttons no longer get the automatic "Close"
+  name.
+- c633de9: `TextField`, `Select` and `Textarea` take an `errorText` prop. When `invalid`, the error
+  and `helperText` show together, and the control's `aria-describedby` lists the error, then the
+  hint. `invalid` with only `helperText` still shows that text as the error, so nothing needs
+  migrating.
+
+  - `FieldError` shows a warning glyph before its text, so an error isn't marked by color alone. The
+    glyph is hidden from assistive tech; the alert reads the message only.
+  - In development, an invalid field with no message warns once in the console.
+
+- 9fda464: Becket respects the OS setting "Reduce motion". Under `prefers-reduced-motion: reduce`,
+  `index.css` cuts every animation and transition to 0.01ms, runs animations once and turns off
+  smooth scrolling, and the Spinner stops rotating and shows its arc still.
+
+  Nothing changes without the setting.
+
+- 1f93429: `Spinner` announces its `label` ("Loading" by default) as visually hidden text inside its
+  status region, not as an `aria-label` on an empty element. New `label` prop sets the announced
+  text. `aria-label` still passes through and names the region; the text is never its name, because
+  `role="status"` takes its name from the author only.
+
+  Migrate: `Spinner` no longer accepts `children`, so pass that text as `label`. If you set
+  `aria-label` to change what is announced, pass that text as `label` instead: `aria-label` now only
+  names the region, and the live region announces its text, which stays "Loading". Tests that
+  queried `getByRole('status', { name: 'Loading' })` now query by text, for example
+  `getByRole('status')` and its text content, or `getByText('Loading')`. To announce loading
+  reliably, keep a `<div role="status">` in the page before loading starts and mount
+  `<Spinner role={undefined} />` inside it.
+
+- 357b964: The current step no longer relies on color alone to stand out (WCAG 1.4.1). Its marker
+  has a 3px ring instead of 2px and a bold number, and its title is bold. The widths and weight
+  survive grayscale and Windows contrast themes. The marker keeps its size, so nothing shifts.
+- 633efd2: Tabs calls the latest `onValueChange` after a parent re-render. Before, a new callback
+  was ignored until the selection changed, so it kept running the first one with stale parent state.
+  A controlled `Tabs` (`value` set) no longer needs `defaultValue`; an uncontrolled one still does.
+  To migrate: a wrapper whose props are `Omit<ComponentProps<typeof Tabs>, …>` (or `Pick`) now sees
+  both `value` and `defaultValue` as optional, so the spread fits neither branch of the union and no
+  longer type-checks; give the wrapper its own `value`/`defaultValue` (controlled or uncontrolled),
+  or use a distributive `Omit`.
+- 91cf844: defineBecketTheme rejects values that are not lengths, font names or colors; colors are
+  re-serialised.
+
+  - A length, font list or color that carries anything else (`4px; x: y`, `Inter}</style>`,
+    `red; background: url(…)`) throws an error that names the key, such as `radii.md`.
+  - Colors are written in OKLCH, with the alpha kept: `#0a3d91` becomes
+    `oklch(0.3856 0.1483 260.54)`. It's the same color within rounding: at most one step of 255 on a
+    channel.
+  - Font names with spaces must be quoted (`'Open Sans', sans-serif`). `var()` and `calc()` values
+    aren't accepted; set them in your own CSS.
+  - `parseColor` now returns null for malformed channels (`rgb(1;x 2 3)`, a fourth channel without
+    `/`, an alpha above 1, `hsl(0, 100, 50)` with a bare saturation or lightness in the comma form)
+    instead of reading the leading number. `hsl(0 100 50)` now reads a bare saturation and lightness
+    as percentages, as CSS Color 4 does, where it used to clamp to white. A `5.` number or an angle
+    unit on anything but a hue (`rgb(1deg 2 3)`) also returns null. A hue in `turn`, `grad` or `rad`
+    is converted to degrees (`hsl(0.5turn 100% 50%)` is `hsl(180 100% 50%)`); it used to be read as
+    that many degrees. Units and `none` are case-insensitive, as in CSS (`120DEG`).
+  - The MCP `set_theme` tool refuses keys over 32 characters and values over 64.
+
+  Migration: values that used to pass now throw, each naming its key.
+
+  - `fonts.sans: 'Open Sans, sans-serif'` becomes `"'Open Sans', sans-serif"`. Names with characters
+    other than ASCII letters, digits, spaces, `.`, `_` and `-` aren't accepted.
+  - `var(--x)` and `calc(...)` in a length, font or color: put the value in your own CSS instead.
+  - A length is a number, optionally with `px`, `rem`, `em` or `%`.
+  - A color is hex, `rgb()`, `hsl()`, `oklch()` or a basic color name; `color-mix()` and the like
+    throw. Hex now comes out as `oklch(...)`, the same color within rounding.
+
+### Patch Changes
+
+- 437b6a3: Components: none. The package gains a `typecheck` script that CI runs; nothing in the
+  published package changes.
+- 4c2a0c9: Components: none. The README uses `@latest` in its examples and no longer carries the
+  maintainer section. The tarball now ships the LICENSE and README files.
+- ffdcc5c: Components: Field.
+
+  `review_usage` suggests `Field` + `FieldInput` (was `FieldControl`) for a raw `input`, and the
+  bundled guide uses `variant` and `FieldInput`.
+
+- 873951f: Components: none. `set_theme` checks the label over the tertiary end of a gradient as a
+  required pair, so it counts 66 required pairs and lists no known gaps for a theme that keeps
+  Becket's `tertiary`. A theme whose `tertiary` is below 4.5:1 against `neutral.900` is reported as
+  a failure.
+- 4126316: Components: update the MCP SDK to 1.32.2.
+- 4a52975: Public docs no longer say the theme passes WCAG 2.2 AA. It is designed toward that level,
+  and conformance is not yet verified.
+
 ## 0.9.0
 
 ### Patch Changes
