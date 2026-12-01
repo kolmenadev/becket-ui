@@ -358,8 +358,9 @@ jobs:
           --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir .bere-base
 
   # main requires the `bere` status, and review skips bot PRs, so the Changesets "Version Packages" PR would never
-  # get one and could never merge. It holds only version bumps and changelogs, so it passes without a review, as
-  # long as the bot wrote every commit on it: a person's push to that branch leaves the status unset.
+  # get one and could never merge. It passes without a review only while it holds nothing but what Changesets
+  # writes: removed changesets, changelogs, and package.json lines that set a version. Commit authors are not
+  # checked, since anyone can write them. The bot's pushes start this run only once a maintainer approves it.
   release:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -377,9 +378,17 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          authors=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate --jq '.[] | .author.login // "unknown"' | sort -u)
-          if [ "$authors" != "github-actions[bot]" ]; then
-            echo "::error::Commits on the release PR not written by github-actions[bot]: $authors"
+          # A missing patch (too large to show) counts as a change, so it fails.
+          others=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | select((
+              (.status == "removed" and (.filename | test("^\\.changeset/[^/]+\\.md$"))) or
+              (.status == "modified" and (.filename | test("^packages/[^/]+/CHANGELOG\\.md$"))) or
+              (.status == "modified" and (.filename | test("^packages/[^/]+/package\\.json$")) and
+                ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))
+                  | select(test("^[-+] *\"(version|@becket-ui/[a-z-]+)\": \"\\^?[0-9]+\\.[0-9]+\\.[0-9]+[^\"]*\",?$") | not)]
+                  | length == 0))
+            ) | not) | .filename')
+          if [ -n "$others" ]; then
+            echo "::error::The release PR changes more than Changesets writes: $others"
             exit 1
           fi
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
