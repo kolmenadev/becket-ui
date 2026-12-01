@@ -150,7 +150,7 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
         .map((type) => type.trim().toLowerCase())
         .filter(Boolean);
       for (const file of incoming) {
-        if (kept.some((each) => fileKey(each) === fileKey(file))) continue;
+        if ([...kept, ...accepted].some((each) => fileKey(each) === fileKey(file))) continue;
         const errors: FileUploadErrorCode[] = [];
         if (
           types.length > 0 &&

@@ -187,6 +187,27 @@ describe('FileUpload', () => {
     expect(onFilesChange).toHaveBeenCalledWith([pdf]);
   });
 
+  it('lists a file once when one drop holds the same file twice', () => {
+    const onFilesChange = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<FileUpload label="Document" multiple onFilesChange={onFilesChange} />);
+    const zone = picker().closest('div');
+    if (!zone) throw new Error('no drop zone');
+    fireEvent.drop(zone, {
+      dataTransfer: {
+        files: [
+          pdf,
+          new File(['%PDF-1.7'], 'report.pdf', { type: 'application/pdf', lastModified: 1 }),
+        ],
+      },
+    });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(onFilesChange).toHaveBeenCalledWith([pdf]);
+    // Duplicate React keys are reported through console.error.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it('ignores drops and the keyboard when disabled', async () => {
     const onFilesChange = vi.fn();
     render(
