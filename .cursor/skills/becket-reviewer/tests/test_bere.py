@@ -2527,6 +2527,72 @@ class FollowUp(unittest.TestCase):
         self.assertEqual(json.loads((ws / "followup/summary.json").read_text())["justified"], 1)
 
 
+class PromptSplit(unittest.TestCase):
+    def prompts(self, files, title):
+        c = Case(
+            [
+                file_diff(
+                    path, [f"export const v{i} = 'line {i} of {path}, long enough to fill a batch';" for i in range(n)]
+                )
+                for path, n in files
+            ],
+            files={".cursor-config/becket.mdc": "## Component API rules\n\nUse forwardRef.\n"},
+        )
+        (c.ws / "pr.json").write_text(
+            json.dumps(
+                {
+                    **json.loads((c.ws / "pr.json").read_text()),
+                    "title": title,
+                    "body": f"Why: {title}.",
+                    "incremental": 1,
+                }
+            )
+        )
+        # Every part a prompt can hold, so each one's side of the split is tested.
+        (c.ws / "context/learnings.md").write_text("Learning from an earlier review.\n")
+        (c.ws / "context/rules.md").write_text("Team rule from the digest.\n")
+        (c.ws / "context/scripted-rules.md").write_text("- No get prefix.\n")
+        (c.ws / "guides.json").write_text(json.dumps({"status": "ran"}))
+        (c.ws / "triage.json").write_text(
+            json.dumps({f["fid"]: {"verdict": "NEEDS_REVIEW"} for f in c.files().values()})
+        )
+        for step in ("14.1", "14.4", "14.3", "14.2"):
+            run("run", step, "--ws", str(c.ws))
+        return {p.name: p.read_text() for p in (c.ws / "prompts").glob("*.md")}
+
+    def test_the_two_parts_carry_exactly_what_the_one_file_prompt_does(self):
+        out = self.prompts([("packages/react/src/components/Button.tsx", 40)], "Keep focus on the Button")
+        self.assertEqual(sorted(out), ["b01.md", "b01.system.md", "b01.user.md"])
+        # Written by Bere 0.6.0 for this same case: the one-file prompt the subagent reads is unchanged.
+        self.assertEqual(out["b01.md"], (Path(__file__).resolve().parent / "fixtures/prompt-0.6.0.md").read_text())
+        self.assertEqual(
+            sorted(out["b01.system.md"].strip().split("\n\n") + out["b01.user.md"].strip().split("\n\n")),
+            sorted(out["b01.md"].strip().split("\n\n")),
+        )
+        self.assertTrue(out["b01.system.md"].startswith("## Role and focus"))
+        self.assertIn("Use forwardRef.", out["b01.system.md"])
+        for text in (
+            "## Re-review",
+            "## Checked by a script",
+            "Keep focus on the Button",
+            "Team rule from the digest",
+            "Learning from an earlier review",
+            "## Changes to review",
+        ):
+            self.assertNotIn(text, out["b01.system.md"])
+            self.assertIn(text, out["b01.user.md"])
+
+    def test_the_system_part_is_the_same_across_batches_and_pull_requests(self):
+        one = self.prompts(
+            [(f"packages/react/src/components/{n}.tsx", 300) for n in ("Button", "Card", "Chip")], "Keep focus"
+        )
+        other = self.prompts([("packages/react/src/components/Badge.tsx", 20)], "Close the Drawer on swipe")
+        self.assertIn("b02.system.md", one, "the first pull request needs two calls")
+        self.assertEqual(one["b01.system.md"], one["b02.system.md"])
+        self.assertEqual(one["b01.system.md"], other["b01.system.md"])
+        self.assertNotEqual(one["b01.user.md"], other["b01.user.md"])
+
+
 class Posting(unittest.TestCase):
     def test_whoami_refuses_without_gh(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-whoami-", dir=ROOT.name))
