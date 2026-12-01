@@ -1383,7 +1383,9 @@ def cmd_intake(args):
         for r in reviews or []:
             if (r.get("user") or {}).get("login") in bere_logins and r.get("state") not in ("COMMENTED", "PENDING"):
                 last[r["user"]["login"]] = r
-            if "coderabbitai" in ((r.get("user") or {}).get("login") or "").lower():
+            # CodeRabbit's own accounts, exactly: the REST API names it `coderabbitai[bot]`, GraphQL `coderabbitai`.
+            # A substring would count any login that merely contains the name.
+            if (r.get("user") or {}).get("login") in ("coderabbitai[bot]", "coderabbitai"):
                 pr["coderabbit_review_at"] = max(pr["coderabbit_review_at"], r.get("submitted_at") or "")
         # Only the workflow lifts a block, so with it off a standing one is nothing to re-check.
         standing = [
@@ -6773,6 +6775,9 @@ def cmd_send(args):
             known = [x.get("label") for x in cfg.get("labeling_instructions", [])] if name == "apply-labels" else []
             if not isinstance(names, list) or not all(isinstance(x, str) for x in names):
                 why = "the {} are not a list of names".format("labels" if name == "apply-labels" else "reviewers")
+            elif name == "apply-labels" and label in names:
+                # The same path as the ask, with none of its once-per-head checks, so it can't carry that label.
+                why = f"{label} is added only by the second-opinion ask"
             elif known and not set(names) <= set(known):
                 why = "a label is not in labeling_instructions"
         if why:

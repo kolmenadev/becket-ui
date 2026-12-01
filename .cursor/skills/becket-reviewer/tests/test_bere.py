@@ -2259,6 +2259,81 @@ class SecondOpinion(unittest.TestCase):
             self.assertIn("second-opinion-outdated:", r.stderr, body)
             self.assertEqual(calls, [], body)
 
+    def test_only_coderabbits_own_accounts_count_as_its_review(self):
+        for login, counted in (
+            ("coderabbitai[bot]", True),
+            ("coderabbitai", True),
+            ("notcoderabbitai", False),
+            ("coderabbitai-fan", False),
+            ("CodeRabbitAI[bot]", False),
+        ):
+            tmp = Path(tempfile.mkdtemp(prefix="bere-intake-", dir=ROOT.name))
+            (tmp / "bin").mkdir()
+            reviews = json.dumps(
+                {"user": {"login": login}, "state": "COMMENTED", "submitted_at": "2026-12-01T10:05:00Z"}
+            )
+            (tmp / "bin/gh").write_text(
+                f"""#!/usr/bin/env python3
+import json, sys
+a = sys.argv[1:]
+if a[:2] == ["pr", "view"]:
+    print(json.dumps({{"number": 7, "url": "https://github.com/kolmenadev/becket-ui/pull/7", "headRefOid": "b" * 40}}))
+elif a[:2] == ["pr", "diff"]:
+    print({file_diff("x.ts", ["a"], new=True)!r})
+elif a[:2] == ["api", "-X"] and a[3].endswith("/pulls/7/reviews"):
+    print({reviews!r})
+else:
+    sys.exit(1)
+"""
+            )
+            (tmp / "bin/gh").chmod(0o755)
+            repo = tmp / "repo"
+            repo.mkdir()
+            env = dict(os.environ, PATH=str(tmp / "bin") + ":" + os.environ["PATH"])
+            r = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    str(BERE),
+                    "intake",
+                    "--ws",
+                    str(tmp / "ws"),
+                    "--pr",
+                    "7",
+                    "--repo-dir",
+                    str(repo),
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            pr = json.loads((tmp / "ws/pr.json").read_text())
+            self.assertEqual(pr["coderabbit_review_at"], "2026-12-01T10:05:00Z" if counted else "", login)
+
+    def test_send_refuses_the_second_opinion_label_in_a_generic_label_call(self):
+        issue = "repos/kolmenadev/becket-ui/issues/7"
+        for known in ([], [{"label": "bug"}], [{"label": "coderabbit-review"}]):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                {
+                    "apply-labels": {
+                        "method": "POST",
+                        "path": issue + "/labels",
+                        "payload": {"labels": ["bug", "coderabbit-review"]},
+                    }
+                },
+                base_cfg={"auto_apply_labels": True, "labeling_instructions": known},
+            )
+            self.assertIn("apply-labels: coderabbit-review is added only by the second-opinion ask", r.stderr, known)
+            self.assertEqual(calls, [], known)
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {"apply-labels": {"method": "POST", "path": issue + "/labels", "payload": {"labels": ["bug"]}}},
+            base_cfg={"auto_apply_labels": True},
+        )
+        self.assertEqual(calls, [["POST", issue + "/labels", {"labels": ["bug"]}]], r.stderr)
+
     def test_send_makes_only_the_second_opinion_calls_this_head_needs(self):
         issue = "repos/kolmenadev/becket-ui/issues/7"
 
