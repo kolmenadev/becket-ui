@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
@@ -570,6 +570,23 @@ describe('Combobox', () => {
     rerender(<Combobox label="Fruit" options={fruits} disabled />);
     rerender(<Combobox label="Fruit" options={fruits} />);
     expect(input()).toHaveProperty('value', '');
+  });
+
+  it('drops a search that was pending when it turned disabled', async () => {
+    const answers: ((options: ComboboxOption[]) => void)[] = [];
+    const handleSearch = () =>
+      new Promise<ComboboxOption[]>((resolve) => {
+        answers.push(resolve);
+      });
+    const { rerender } = render(<Combobox label="Fruit" onSearch={handleSearch} searchDelay={0} />);
+    await userEvent.setup().type(input(), 'n');
+    await waitFor(() => expect(answers).toHaveLength(1));
+    rerender(<Combobox label="Fruit" onSearch={handleSearch} searchDelay={0} disabled />);
+    await act(async () => answers[0]?.(products));
+    rerender(<Combobox label="Fruit" onSearch={handleSearch} searchDelay={0} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Show options' }));
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(status().textContent).not.toBe('Searching…');
   });
 
   it('opens and closes from the button while focus stays in the input', async () => {

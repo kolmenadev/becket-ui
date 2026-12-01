@@ -120,6 +120,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     // Kept by value, not position, so new `options` can't move it onto an option the user never
     // reached.
     const [activeValue, setActiveValue] = useState<string | null>(null);
+    const [results, setResults] = useState<ComboboxOption[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
+    const [hasError, setHasError] = useState(false);
     // Read-only or disabled closes the list, also when that changes while it's open. Closed, not
     // hidden: disabling drops focus without a blur, so a hidden list would come back unfocused.
     if (isOpen && (readOnly || disabled)) {
@@ -131,10 +134,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     if (disabled && hasTyped) {
       setHasTyped(false);
       setQuery(current?.label ?? '');
+      setIsSearching(false);
+      setHasError(false);
     }
-    const [results, setResults] = useState<ComboboxOption[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
-    const [hasError, setHasError] = useState(false);
     const search = useRef<{ timer?: ReturnType<typeof setTimeout>; controller?: AbortController }>(
       {},
     );
@@ -156,6 +158,14 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       },
       [],
     );
+
+    // style-check keep: cancels the search timer and request (outside React) once disabled, where
+    // no blur runs to do it; an aborted search's answer is ignored.
+    useEffect(() => {
+      if (!disabled) return;
+      clearTimeout(search.current.timer);
+      search.current.controller?.abort();
+    }, [disabled]);
 
     // Matching starts once the user types; opening the list on a chosen option shows all of them.
     const [shownSuggestions, matchingOptions] = [suggestions, options].map((list) =>
