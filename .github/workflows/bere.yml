@@ -87,26 +87,176 @@ jobs:
           --pr ${{ github.event.pull_request.number }} --repo ${{ github.repository }}
           --repo-dir "$GITHUB_WORKSPACE"
 
+      # The Agent SDK, not claude-code-action: the API key's promotional credit covers Agent SDK and
+      # API usage but not Claude Code, so the action's runs failed with "Credit balance is too low".
+      # This job holds the API key, so every package is pinned by hash, like the actions by SHA. The
+      # set is claude-agent-sdk 0.2.183 resolved with `--uploaded-prior-to 2026-11-17`, so every
+      # release was at least two weeks old when this was written. Each line lists the hash of every
+      # CPython manylinux x86_64 wheel of that version, so a new Python on the runner still installs.
+      - name: Install the Agent SDK
+        run: |
+          python3 -m venv "$RUNNER_TEMP/agent-sdk"
+          cat > "$RUNNER_TEMP/agent-sdk.txt" <<'EOF'
+          annotated-types==0.8.0 \
+              --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
+          anyio==4.16.0 \
+              --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
+          attrs==26.1.0 \
+              --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+          cffi==2.1.1 \
+              --hash=sha256:194cffa889098ced9976c3fc6340305e43f6303657d298da55366907c05c22d6 \
+              --hash=sha256:34e261f78cb6ceaaa36f42f2613f4380d94d9c759a9c73c769ee6e0247364632 \
+              --hash=sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2 \
+              --hash=sha256:aeae0e330c9f6acd681f647d46cefd30c29f93e3392882e792e82080c9691399 \
+              --hash=sha256:b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96 \
+              --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
+          claude-agent-sdk==0.2.183 \
+              --hash=sha256:9b739884f6918bae22aff46c507aec7b45d0f97b2165ce20f4e4321eb4d86f4c
+          click==8.5.1 \
+              --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37
+          cryptography==50.0.2 \
+              --hash=sha256:1981f1db4630889b9ef7803fadef12b056f428cb6b85c27ba57b774793b6093c \
+              --hash=sha256:4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856 \
+              --hash=sha256:58a0c478eeca76fe5e07993c5a0703def34a6dc6a0cda4f5564639b33112ffe7 \
+              --hash=sha256:630ebfea3bf689d075f82316324ff7433dc447fe6bc1bfc76524b74b4a9567d2 \
+              --hash=sha256:9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079 \
+              --hash=sha256:e105ab60406787da31fccc883fc0f733af1efd78f0136a4599692c4083a73d0c \
+              --hash=sha256:ee247f5c245c9a2fe7c8e2214e295918838e44e00a45a6718451e4004219e767 \
+              --hash=sha256:f21e8a22c8605750c7af886bab299a363721264061b4ac0a30efb73cfd58efc5 \
+              --hash=sha256:f2f9bd7f90c64fe89253f0a2c05e3c4856072660429ce8831b4235bf29403a67
+          h11==0.16.0 \
+              --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
+          httpcore2==2.16.2 \
+              --hash=sha256:16051ae2a42f776007543f32de9349a317b23d2cbb4e1456b4bac0e88b87419a
+          httpx2==2.16.2 \
+              --hash=sha256:f05c13aade4c45dbf1c9060647a1058f0acad62398fad96e741269edb33d46f5
+          idna==3.20 \
+              --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
+          jsonschema==4.26.0 \
+              --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
+          jsonschema-specifications==2025.9.1 \
+              --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
+          mcp==2.3.0 \
+              --hash=sha256:dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377
+          mcp-types==2.3.0 \
+              --hash=sha256:968efdbdaedfab06adae40d378a34395f1090c5921d4be3c9cde283aaf76d91d
+          opentelemetry-api==1.45.2 \
+              --hash=sha256:2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34
+          pycparser==3.12 \
+              --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+          pydantic==2.14.3 \
+              --hash=sha256:3f7b347782ab7e4cf4c798496ae3a82787d9f21ec12676a9c564355eeef8daa8
+          pydantic_core==2.50.4 \
+              --hash=sha256:0574866e05f6adeecc520d87e87dd06210c0a51706341f6ef8421572f5a64444 \
+              --hash=sha256:26cb012c4b8ca9f847bd0ac15978bd3d0f55b050bfbe6c47355edfc7e945029b \
+              --hash=sha256:4eb15be588407148ef5937dc8d9256a71f6b115e6cddadb7aa20b6ee384680dc \
+              --hash=sha256:bee28aab5a580eec673f7b68dfa8dece3dd37bd207ef8d22fafe23a8e9837296 \
+              --hash=sha256:c81d98e27d9d9261909dcccab1ba5d6ea1c98b0bb9470e368604614fd1d36ddd \
+              --hash=sha256:ed9c0b6f236648dbf30d57e9f57e1f74878caafa04833a19f529b5ba5164b7a8 \
+              --hash=sha256:f1d62fb172db35c6478c9323da34ff37d1f3d37d7d44337a9d94ba8c583e5730 \
+              --hash=sha256:fb2bb5b557080da398b866408117d98fe9731a12334afd0cdff221b458cdc5dc
+          PyJWT==2.15.1 \
+              --hash=sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193
+          python-multipart==0.0.34 \
+              --hash=sha256:ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91
+          referencing==0.37.0 \
+              --hash=sha256:381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231
+          rpds-py==2026.9.1 \
+              --hash=sha256:136a1c3fe4402b7008bc81cb62ee538481795b61a7e83df88dff3b3f02b726ff \
+              --hash=sha256:2c16ab111bc27c646ba8aa005d0527754edc538ebb636f0b1bf8e244b48d1945 \
+              --hash=sha256:7868b85224291c6cb6759f9b5adb9745f486d226f62b16a614dd5a2a5ab2b35b \
+              --hash=sha256:addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab \
+              --hash=sha256:eac2f5dbafd585dfe31f86a23ebf0d3ba480a9d49ebc87947267b5608d4ea0cd
+          sniffio==1.3.1 \
+              --hash=sha256:2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2
+          sse-starlette==3.7.0 \
+              --hash=sha256:f1d3136caa12d129284fca3d2ded79bc9af943320b6472712955fea52a6d3eea
+          starlette==1.10.0 \
+              --hash=sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4
+          truststore==0.10.5 \
+              --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c
+          typing-inspection==0.4.5 \
+              --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39
+          typing_extensions==4.16.0 \
+              --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+          uvicorn==0.54.0 \
+              --hash=sha256:505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf
+          EOF
+          "$RUNNER_TEMP/agent-sdk/bin/pip" install --quiet --require-hashes --no-deps --only-binary=:all: \
+            -r "$RUNNER_TEMP/agent-sdk.txt"
+
       - name: Review (dry run, read-only token)
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          # This job's read-only token instead of a Claude GitHub App token, which could post.
-          github_token: ${{ github.token }}
-          prompt: |
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # This job's read-only token, so nothing the review runs can post.
+          GH_TOKEN: ${{ github.token }}
+          PROMPT: |
             /becket-reviewer Automation mode. Intake is already done in the workspace ${{ env.WS }}.
             K is ${{ env.BERE }}; run it exactly as `python3 ${{ env.BERE }} <command>`.
             Run the plan and the loop as a dry run, dispatching each task as a subagent at its model.
             Run every subagent in the foreground and wait for its result: this run ends when your turn
             does, and a background subagent ends with it. Keep running `next` until it prints done or
             skipped. Do not post and do not run send.
-          # The action starts Claude in auto mode, where a call no rule allows can still run.
-          # Default mode denies it.
-          claude_args: >-
-            --model sonnet
-            --max-turns 80
-            --permission-mode default
-            --allowedTools "Bash(python3 ${{ env.BERE }} *),Read(/${{ runner.temp }}/**),Edit(/${{ runner.temp }}/bere/**),Agent"
+        run: |
+          "$RUNNER_TEMP/agent-sdk/bin/python" - <<'EOF'
+          import asyncio
+          import dataclasses
+          import json
+          import os
+          import sys
+
+          from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+
+          temp = os.environ["RUNNER_TEMP"]
+
+
+          # style-check keep: asyncio.run needs a coroutine, so the loop can't be inlined.
+          async def review():
+              transcript = []
+              outcome = None
+              try:
+                  # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
+                  # prompt, which the SDK otherwise replaces with an empty one. Only user settings load:
+                  # the skill links from the base checkout, and the checkout's .claude was deleted above.
+                  async for message in query(
+                      prompt=os.environ["PROMPT"],
+                      options=ClaudeAgentOptions(
+                          model="sonnet",
+                          max_turns=80,
+                          permission_mode="default",
+                          system_prompt={"type": "preset", "preset": "claude_code"},
+                          setting_sources=["user"],
+                          skills=["becket-reviewer"],
+                          allowed_tools=[
+                              f"Bash(python3 {os.environ['BERE']} *)",
+                              f"Read(/{temp}/**)",
+                              f"Edit(/{temp}/bere/**)",
+                              "Agent",
+                          ],
+                          cwd=os.environ["GITHUB_WORKSPACE"],
+                      ),
+                  ):
+                      transcript.append({"type": type(message).__name__, **dataclasses.asdict(message)})
+                      if isinstance(message, ResultMessage):
+                          outcome = message
+              except Exception as error:
+                  # A CLI that exits non-zero raises here: keep its message for the log below.
+                  outcome = error
+              finally:
+                  # Written even when query() raises, so the artifact keeps what the model saw.
+                  with open(os.path.join(temp, "claude-execution-output.json"), "w") as file:
+                      json.dump(transcript, file, indent=2, default=str)
+              return outcome
+
+
+          outcome = asyncio.run(review())
+          # Say why, so a billing or API error shows in the log and not only in the artifact.
+          if isinstance(outcome, Exception):
+              sys.exit(f"The review run failed: {outcome}")
+          if outcome is None or outcome.is_error:
+              sys.exit(f"The review run failed: {outcome.result if outcome else 'no result message'}")
+          print(f"Review run finished: {outcome.num_turns} turns, ${outcome.total_cost_usd or 0:.2f}")
+          EOF
 
       # Kept for 3 days so a review that stopped early can be read; it holds what the model saw and did.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
