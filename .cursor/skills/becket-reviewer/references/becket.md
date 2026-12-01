@@ -123,7 +123,7 @@ With `request_changes_at` at `major`, the default, every High or Moderate item b
 
 Findings outside the diff are named on their own line, "Outside the diff, unrated", and neither set the level nor block: no thread can track their fix, so a later run couldn't tell when they're gone.
 
-A High risk, a major finding verification couldn't settle, or a reply on a blocking thread Bere couldn't judge also asks CodeRabbit for a second opinion by labelling the PR `coderabbit-review` (`second_opinion`, step 18.17). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off.
+A High risk, a major finding verification couldn't settle, a reply on a blocking thread Bere couldn't judge, or a change to CI, scripts or Python tooling (`second_opinion_paths`) also asks CodeRabbit for a second opinion by labelling the PR `coderabbit-review` (`second_opinion`, step 18.17). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off and tells it to leave the guides, accessibility, public API and changesets to Bere. A point CodeRabbit already raised on the same lines isn't posted again (step 16.2).
 
 ## 6. Never reviewed (`BUILTIN_EXCLUDES`)
 

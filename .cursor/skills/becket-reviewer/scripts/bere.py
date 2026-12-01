@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -190,7 +190,16 @@ DEFAULTS = {
     },
     "follow_up": {"enabled": True, "resolve": False, "batch": 8},
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
-    "second_opinion": ["high", "inconclusive_major", "unclear_blocking"],
+    "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling"],
+    # `tooling` asks when the PR changes one of these: CodeRabbit's linters and security tools are stronger than
+    # Bere on CI, hooks, scripts and Python (MAV-312).
+    "second_opinion_paths": [
+        ".github/workflows/**",
+        ".githooks/**",
+        "scripts/**",
+        ".cursor/skills/**/scripts/**",
+        ".cursor/skills/**/*.py",
+    ],
     # CodeRabbit ignores a command posted by a bot, so Bere asks by adding the label `.coderabbit.yaml` lists (MAV-334).
     "second_opinion_label": "coderabbit-review",
     "only_changed_lines": True,
@@ -3338,12 +3347,19 @@ def s_16_2(ws):
     fs, threads, n = read_json(ws.f("findings.json"), []), read_json(ws.f("context", "threads.json"), []), 0
     own = [t for t in threads if t.get("fingerprint")]
     prints = {t["fingerprint"] for t in own} | set((ws.state.get("prior") or {}).get("fingerprints") or [])
+    # CodeRabbit's top-level comments count too: when Bere asked it for a second opinion, the author already saw
+    # the point once (MAV-312). Its own accounts, exactly, as intake matches its reviews (MAV-334); a reply in its
+    # thread is not a new point.
+    # style-check keep: read on every pass of the findings loop below
+    raised = own + [
+        t for t in threads if t.get("user") in ("coderabbitai[bot]", "coderabbitai") and not t.get("in_reply_to")
+    ]
     for f in fs:
         if f.get("dropped"):
             continue
         dup = f["fingerprint"] in prints
         if not dup:
-            for t in own:
+            for t in raised:
                 if t.get("path") == f["path"] and t.get("line") and f["start"] - 3 <= t["line"] <= f["end"] + 3:
                     m = re.search(r"\*\*(.+?)\*\*", t.get("body", ""))
                     if not m:
@@ -3356,7 +3372,7 @@ def s_16_2(ws):
             f["duplicate"] = True
             n += 1
     write_json(ws.f("findings.json"), fs)
-    return f"{n:d} findings were already raised by this reviewer on the pull request"
+    return f"{n:d} findings were already raised on the pull request, by this reviewer or by CodeRabbit"
 
 
 def t_16_3(ws):
@@ -5330,6 +5346,15 @@ def s_18_17(ws):
                     if t.get("verdict") == "unclear"
                 }
                 & {x.get("thread_id") for x in blocking if x.get("thread_id")},
+            ),
+            (
+                "tooling",
+                "the PR changes CI, scripts or Python tooling",
+                any(
+                    gmatch(pat, f["path"])
+                    for f in (ws.files() if whole_pr is None else whole_pr)
+                    for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+                ),
             ),
         )
         # A local diff has no PR to comment on, and without a head SHA the ask can't be marked to send once.

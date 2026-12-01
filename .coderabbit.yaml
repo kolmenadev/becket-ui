@@ -6,3 +6,13 @@ reviews:
     enabled: false
     labels:
       - coderabbit-review
+  # Bere covers the house guides, accessibility and the public API on every PR (CONTRIBUTING.md, "Reviews").
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Bere reviews every pull request against docs/CODING-STYLE.md, .cursor-config/becket.mdc,
+        WCAG 2.2 AA and APG behaviour, the public API and changesets. Don't comment on naming,
+        comment or JSDoc style, import order or other house style, and don't ask for documentation
+        comments: the style guide forbids most of them. Leave accessibility, public API and
+        changeset findings to Bere unless the code is plainly broken. Focus on logic errors, edge
+        cases, error handling, security, and CI, scripts and Python tooling.
