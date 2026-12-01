@@ -21,6 +21,7 @@ in development; 1.0-rc.1 removes them. Run the codemod in the Becket UI repo bef
 - `FieldControl` is now `FieldInput`, with the same props, typed by the newly exported
   `FieldInputProps`.
 - Breakpoint words `mobile`, `tablet`, `desktop`, `largeDesktop` are deprecated without a new name:
-  use `base`, `md`, `lg`, `xl`. `SemanticBreakpoint` and `BreakpointAlias` are deprecated, and
-  `resolveBreakpointAlias` (Hide `below`/`from`, responsive objects) warns when a device word
-  arrives.
+  use `base`, `md`, `lg`, `xl`. `SemanticBreakpoint` and `BreakpointAlias` are deprecated (Hide
+  `below`/`from` and `BreakpointMap` are typed by `Breakpoint`, still accepting the device words
+  until 1.0), and `resolveBreakpointAlias` (Hide `below`/`from`, responsive objects) warns when a
+  device word arrives.

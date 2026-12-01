@@ -18,12 +18,12 @@ export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 // style-check keep: public API alias, removed in MAV-288
 export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop';
 
-/** @deprecated Use `base`, `md`, `lg` or `xl`. Removed in 1.0. */
+/** @deprecated Use `Breakpoint` (`base`, `md`, `lg` or `xl` for device words). Removed in 1.0. */
 // style-check keep: public API alias, removed in MAV-288
 export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 
-/** Breakpoint-only keys for responsive object props (token + semantic). */
-export type BreakpointMap<T> = Partial<Record<BreakpointAlias, T>>;
+/** Breakpoint-only keys for responsive object props; the device words stay accepted until 1.0. */
+export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
 
 /**
  * Chakra-style responsive value: single value, per-breakpoint object, or array

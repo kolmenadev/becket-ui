@@ -3,7 +3,11 @@ import { hide } from '@becket-ui/tokens/recipes';
 import type { HideVariantProps } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
-import { resolveBreakpointAlias, type BreakpointAlias } from '../helpers/responsive';
+import {
+  resolveBreakpointAlias,
+  type Breakpoint,
+  type SemanticBreakpoint,
+} from '../helpers/responsive';
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
@@ -20,9 +24,9 @@ function asHideBreakpoint(token: string): HideBreakpoint | undefined {
 
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
   /** Hide when viewport is **below** this breakpoint (show from breakpoint up). */
-  below?: BreakpointAlias;
+  below?: Breakpoint | SemanticBreakpoint;
   /** Hide from this breakpoint **and up** (show only below). */
-  from?: BreakpointAlias;
+  from?: Breakpoint | SemanticBreakpoint;
   /** When visible, use `display: contents` so the wrapper doesn't affect flex/grid. Set `false` for a real block box. */
   contents?: boolean;
   /** @deprecated Use `contents`. Removed in 1.0. */

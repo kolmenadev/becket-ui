@@ -214,7 +214,7 @@ export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 
 // @public
-export type BreakpointMap<T> = Partial<Record<BreakpointAlias, T>>;
+export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
 
 // @public (undocumented)
 export const breakpointNames: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
@@ -681,8 +681,8 @@ type HeadingSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '
 
 // @public
 export const Hide: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-below?: BreakpointAlias;
-from?: BreakpointAlias;
+below?: Breakpoint | SemanticBreakpoint;
+from?: Breakpoint | SemanticBreakpoint;
 contents?: boolean;
 asContents?: boolean;
 as?: ElementType;
@@ -690,8 +690,8 @@ as?: ElementType;
 
 // @public (undocumented)
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
-    below?: BreakpointAlias;
-    from?: BreakpointAlias;
+    below?: Breakpoint | SemanticBreakpoint;
+    from?: Breakpoint | SemanticBreakpoint;
     contents?: boolean;
     asContents?: boolean;
     as?: ElementType;
