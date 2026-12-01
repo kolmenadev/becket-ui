@@ -3,11 +3,15 @@
 # Each case writes a diff and a small checkout, runs intake plus the script steps it is about, and reads the files
 # they wrote. No network, no gh, no model.
 import base64
+import http.server
+import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -2537,6 +2541,212 @@ class Posting(unittest.TestCase):
         )
         self.assertFalse(out["may_post"])
         self.assertEqual(out["allowed"], ["mkolmena"])
+
+
+API = BERE.parent / "bere_api.py"
+DUMMY_KEY = "bere-dummy-SENTINEL-7f3a"
+MESSAGE = {
+    "id": "msg_1",
+    "type": "message",
+    "role": "assistant",
+    "content": [{"type": "text", "text": "Looks fine."}],
+    "stop_reason": "end_turn",
+    "usage": {
+        "input_tokens": 120,
+        "output_tokens": 30,
+        "cache_creation_input_tokens": 50,
+        "cache_creation": {"ephemeral_5m_input_tokens": 40, "ephemeral_1h_input_tokens": 10},
+        "cache_read_input_tokens": 900,
+    },
+}
+OVERLOADED = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+
+
+def fake_api(test, responses):
+    # A loopback Messages API: request n gets responses[n] (the last one repeats); every request is recorded.
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(
+                {
+                    "path": self.path,
+                    "headers": dict(self.headers),
+                    "body": json.loads(self.rfile.read(int(self.headers["content-length"]))),
+                }
+            )
+            status, headers, body = responses[min(len(seen), len(responses)) - 1]
+            data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            self.send_response(status)
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # Cleanups run last first: stop serving, then close the socket.
+    test.addCleanup(server.server_close)
+    test.addCleanup(server.shutdown)
+    return server, seen
+
+
+class MessagesClient(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("bere_api", API)
+        cls.api = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.api)
+
+    def post(self, responses):
+        server, seen = fake_api(self, responses)
+        body = {"model": "claude-haiku-5-5", "max_tokens": 64, "messages": [{"role": "user", "content": "hi"}]}
+        try:
+            return self.api.post(body, key=DUMMY_KEY, loopback_port=server.server_address[1]), seen
+        except self.api.ApiError as error:
+            return error, seen
+
+    def cli(self, task, *, port, key, env=None, cwd=None):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-api-", dir=ROOT.name))
+        (tmp / "task.json").write_text(json.dumps(task))
+        return subprocess.run(
+            [sys.executable, "-I", str(API), "--request", str(tmp / "task.json"), "--loopback-port", str(port)],
+            input=key + "\n",
+            capture_output=True,
+            text=True,
+            env=env if env is not None else dict(os.environ),
+            cwd=cwd,
+        )
+
+    def test_a_reply_gives_its_usage_in_bere_s_token_classes(self):
+        out, seen = self.post([(200, {"request-id": "req_01abc"}, MESSAGE)])
+        self.assertEqual(
+            out["usage"], {"input": 120, "write_5m": 40, "write_1h": 10, "cache_read": 900, "output": 30}, out
+        )
+        self.assertEqual((out["request_id"], out["attempts"]), ("req_01abc", 1))
+        self.assertEqual(seen[0]["path"], "/v1/messages")
+        self.assertEqual(seen[0]["headers"]["x-api-key"], DUMMY_KEY)
+        self.assertEqual(seen[0]["headers"]["anthropic-version"], self.api.API_VERSION)
+
+    def test_429_and_overloaded_are_retried_and_a_400_never_is(self):
+        out, seen = self.post(
+            [(429, {"retry-after": "0"}, {}), (529, {"retry-after": "0"}, OVERLOADED), (200, {}, MESSAGE)]
+        )
+        self.assertEqual((out["attempts"], len(seen)), (3, 3))
+        error, seen = self.post([(529, {"retry-after": "0", "request-id": "req_9"}, OVERLOADED)])
+        self.assertIsInstance(error, self.api.ApiError)
+        self.assertEqual((error.status, len(seen)), (529, self.api.ATTEMPTS))
+        self.assertEqual(
+            str(error), "The API request failed: still failing after 4 tries (status 529, request id req_9)."
+        )
+        error, seen = self.post([(400, {}, {"type": "error", "error": {"type": "invalid_request_error"}})])
+        self.assertEqual((error.status, len(seen)), (400, 1))
+
+    def test_a_malformed_body_or_a_reply_with_no_usage_is_an_error(self):
+        for body in (b"<html>not json</html>", {k: v for k, v in MESSAGE.items() if k != "usage"}, [MESSAGE]):
+            error, _seen = self.post([(200, {}, body)])
+            self.assertIsInstance(error, self.api.ApiError, body)
+            self.assertIn("no message with usage", str(error))
+        error, _seen = self.post([(200, {}, dict(MESSAGE, usage=dict(MESSAGE["usage"], output_tokens="30")))])
+        self.assertIn("usage that isn't token counts", str(error))
+
+    def test_a_redirect_is_refused_and_nothing_reaches_its_target(self):
+        target, target_seen = fake_api(self, [(200, {}, MESSAGE)])
+        error, seen = self.post([(307, {"location": f"http://127.0.0.1:{target.server_address[1]}/v1/messages"}, b"")])
+        self.assertEqual((error.status, error.reason, len(seen)), (307, "redirect refused", 1))
+        self.assertEqual(target_seen, [], "no request, so no x-api-key, at the second host")
+
+    def test_the_loopback_port_refuses_any_key_but_a_test_key_in_ci_or_not(self):
+        server, seen = fake_api(self, [(200, {}, MESSAGE)])
+        task = {"model": "haiku", "effort": "low", "system": "s", "user": "u", "max_tokens": 64}
+        for key in ("sk-ant-api03-" + "x" * 40, "a-key-of-another-shape"):
+            for ci in ("true", None):
+                env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"} | (
+                    {"GITHUB_ACTIONS": ci} if ci else {}
+                )
+                r = self.cli(task, port=server.server_address[1], key=key, env=env)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("takes only a bere-dummy- test key", r.stderr)
+                self.assertNotIn(key, r.stdout + r.stderr)
+        self.assertEqual(seen, [])
+        r = self.cli(task, port=server.server_address[1], key=DUMMY_KEY)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(seen[0]["body"]["output_config"], {"effort": "low"})
+
+    def test_proxy_and_ca_settings_in_the_environment_change_nothing(self):
+        if not shutil.which("openssl"):
+            self.skipTest("openssl is not installed")
+        tmp = Path(tempfile.mkdtemp(prefix="bere-api-ca-", dir=ROOT.name))
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=bere-test-ca", "-days", "1"]
+            + ["-keyout", str(tmp / "ca.key"), "-out", str(tmp / "ca.pem")],
+            capture_output=True,
+            check=True,
+        )
+        bogus = dict(os.environ)
+        bogus.update(
+            dict.fromkeys(("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY"), "http://127.0.0.1:9")
+            | {name: str(tmp / "ca.pem") for name in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")}
+            | {"SSL_CERT_DIR": str(tmp)}
+        )
+        script = (
+            "import importlib.util, json, sys; s = importlib.util.spec_from_file_location('a', sys.argv[1]); "
+            "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+            "print(json.dumps(sorted(str(c['subject']) for c in m.tls_context().get_ca_certs())))"
+        )
+        clean, dirty = (
+            subprocess.run(
+                [sys.executable, "-I", "-c", script, str(API)], capture_output=True, text=True, env=env, check=True
+            ).stdout
+            for env in (dict(os.environ), bogus)
+        )
+        self.assertEqual(clean, dirty)
+        self.assertNotIn("bere-test-ca", dirty)
+        self.assertTrue(json.loads(clean), "the system bundle loaded")
+        server, seen = fake_api(self, [(200, {}, MESSAGE)])
+        task = {"model": "sonnet", "effort": "medium", "system": "s", "user": "u", "max_tokens": 64}
+        r = self.cli(task, port=server.server_address[1], key=DUMMY_KEY, env=bogus)
+        self.assertEqual((r.returncode, len(seen)), (0, 1), "straight to the server, through no proxy: " + r.stderr)
+
+    def test_forced_errors_leave_the_key_and_its_header_name_nowhere(self):
+        ws = Path(tempfile.mkdtemp(prefix="bere-api-ws-", dir=ROOT.name))
+        task = {"model": "opus", "effort": "high", "system": "s", "user": "u", "max_tokens": 64}
+        echo = {"error": {"type": "api_error", "message": f"x-api-key: {DUMMY_KEY} sk-ant-api03-leaked"}}
+        cases = [
+            [(500, {"retry-after": "0", "request-id": f"req_1 x-api-key {DUMMY_KEY}"}, echo)],
+            [(400, {"x-api-key": DUMMY_KEY}, echo)],
+            [(200, {}, f"x-api-key: {DUMMY_KEY}".encode())],
+            [(307, {"location": f"http://127.0.0.1:9/?k={DUMMY_KEY}"}, echo)],
+            # A reply that quotes the key back is still printed, redacted.
+            [(200, {}, dict(MESSAGE, content=[{"type": "text", "text": f"{DUMMY_KEY} sk-ant-api03-zzz"}]))],
+        ]
+        for n, responses in enumerate(cases):
+            server, _seen = fake_api(self, responses)
+            r = self.cli(task, port=server.server_address[1], key=DUMMY_KEY, cwd=ws)
+            (ws / f"out-{n:d}.txt").write_text(r.stdout)
+            (ws / f"err-{n:d}.txt").write_text(r.stderr)
+            self.assertEqual(r.returncode, 0 if n == 4 else 1, r.stderr)
+        self.assertIn("[redacted] [redacted]", (ws / "out-4.txt").read_text())
+        for p in ws.rglob("*"):
+            if p.is_file():
+                text = p.read_text()
+                self.assertNotIn(DUMMY_KEY, text, p.name)
+                self.assertNotIn("x-api-key", text.lower(), p.name)
+                self.assertNotIn("sk-ant-api03", text, p.name)
+
+    def test_every_routing_row_has_request_settings(self):
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bere)
+        # An escalation can land on any ladder step, so those count as routing rows too.
+        rows = {(key, profile): setting for key, by in bere.ROUTING.items() for profile, setting in by.items()}
+        rows |= {("ladder", str(i)): setting for i, setting in enumerate(bere.LADDER)}
+        self.assertEqual([row for row, setting in rows.items() if setting not in self.api.SETTINGS], [])
+        self.assertEqual(sorted({model for model, _effort in self.api.SETTINGS}), sorted(self.api.MODELS))
 
 
 if __name__ == "__main__":
