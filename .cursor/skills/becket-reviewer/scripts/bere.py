@@ -6775,8 +6775,9 @@ def cmd_send(args):
             known = [x.get("label") for x in cfg.get("labeling_instructions", [])] if name == "apply-labels" else []
             if not isinstance(names, list) or not all(isinstance(x, str) for x in names):
                 why = "the {} are not a list of names".format("labels" if name == "apply-labels" else "reviewers")
-            elif name == "apply-labels" and label in names:
+            elif name == "apply-labels" and label.lower() in [x.lower() for x in names]:
                 # The same path as the ask, with none of its once-per-head checks, so it can't carry that label.
+                # GitHub label names ignore case, so `Coderabbit-Review` is the same label.
                 why = f"{label} is added only by the second-opinion ask"
             elif known and not set(names) <= set(known):
                 why = "a label is not in labeling_instructions"

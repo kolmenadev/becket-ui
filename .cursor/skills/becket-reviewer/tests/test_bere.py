@@ -2240,7 +2240,7 @@ class SecondOpinion(unittest.TestCase):
             return send_case(
                 Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
                 {"second-opinion-outdated": {"method": "PATCH", "path": request_path, "payload": {"body": body}}},
-                comments={path: comment},
+                comments={path: comment, path + "/reactions": comment},
             )
 
         r, calls = case(line + old)
@@ -2313,20 +2313,26 @@ else:
 
     def test_send_refuses_the_second_opinion_label_in_a_generic_label_call(self):
         issue = "repos/kolmenadev/becket-ui/issues/7"
-        for known in ([], [{"label": "bug"}], [{"label": "coderabbit-review"}]):
+        for labels, known in (
+            ("coderabbit-review", []),
+            ("coderabbit-review", [{"label": "bug"}]),
+            ("coderabbit-review", [{"label": "coderabbit-review"}]),
+            ("Coderabbit-Review", []),
+            ("CODERABBIT-REVIEW", [{"label": "CODERABBIT-REVIEW"}]),
+        ):
             r, calls = send_case(
                 Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
                 {
                     "apply-labels": {
                         "method": "POST",
                         "path": issue + "/labels",
-                        "payload": {"labels": ["bug", "coderabbit-review"]},
+                        "payload": {"labels": ["bug", labels]},
                     }
                 },
                 base_cfg={"auto_apply_labels": True, "labeling_instructions": known},
             )
-            self.assertIn("apply-labels: coderabbit-review is added only by the second-opinion ask", r.stderr, known)
-            self.assertEqual(calls, [], known)
+            self.assertIn("apply-labels: coderabbit-review is added only by the second-opinion ask", r.stderr, labels)
+            self.assertEqual(calls, [], labels)
         r, calls = send_case(
             Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             {"apply-labels": {"method": "POST", "path": issue + "/labels", "payload": {"labels": ["bug"]}}},
@@ -2369,6 +2375,7 @@ else:
         )
         for name, request in (
             ("second-opinion-label", add(["other"])),
+            ("second-opinion-label", add(["Coderabbit-Review"])),
             ("second-opinion-label", add(["coderabbit-review", "other"])),
             ("second-opinion-label", dict(add(["coderabbit-review"]), path=issue + "/comments")),
             ("second-opinion-unlabel", remove(issue + "/labels/other")),
