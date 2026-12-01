@@ -25,9 +25,9 @@
     "figma": "colors/brand/combAmber",
     "artifact": "brand-combAmber",
     "type": "color",
-    "dark": "oklch(0.6 0.16 48)",
-    "light": "oklch(0.6 0.16 48)",
-    "source": "oklch(0.60 0.16 48)"
+    "dark": "oklch(0.63 0.16 48)",
+    "light": "oklch(0.63 0.16 48)",
+    "source": "oklch(0.63 0.16 48)"
   },
   {
     "panda": "colors.primary",
@@ -55,8 +55,8 @@
     "figma": "colors/tertiary",
     "artifact": "tertiary",
     "type": "color",
-    "dark": "oklch(0.6 0.16 48)",
-    "light": "oklch(0.6 0.16 48)",
+    "dark": "oklch(0.63 0.16 48)",
+    "light": "oklch(0.63 0.16 48)",
     "source": "{colors.brand.combAmber}"
   },
   {
@@ -225,8 +225,8 @@
     "figma": "gradients/primary",
     "artifact": null,
     "type": "gradient",
-    "dark": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.6 0.16 48))",
-    "light": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.6 0.16 48))",
+    "dark": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.63 0.16 48))",
+    "light": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.63 0.16 48))",
     "source": "linear-gradient(to right, {colors.primary}, {colors.tertiary})"
   },
   {
@@ -235,8 +235,8 @@
     "figma": "gradients/primaryHover",
     "artifact": null,
     "type": "gradient",
-    "dark": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.6 0.16 48))",
-    "light": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.6 0.16 48))",
+    "dark": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.63 0.16 48))",
+    "light": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.63 0.16 48))",
     "source": "linear-gradient(to right, {colors.primaryHover}, {colors.tertiary})"
   },
   {

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { colorDistance, contrastRatio, formatOklch, parseColor, toGamut } from './color.mjs';
 import {
@@ -104,13 +105,8 @@ test('FileUpload drag state: the border is at least 3:1 on its fill in both them
   }
 });
 
-test('known-gap pairs are the known default gaps, and only those', () => {
-  assert.deepEqual(
-    report.knownGaps
-      .map((result) => `${result.theme}:${result.foreground}/${result.background}:${result.issue}`)
-      .toSorted(),
-    ['dark:neutral.900/tertiary:MAV-166', 'light:neutral.900/tertiary:MAV-166'],
-  );
+test('the default theme has no known gaps left', () => {
+  assert.deepEqual(report.knownGaps, []);
   assert.deepEqual(report.advisories, report.knownGaps);
   assert.equal(report.passes, true);
 });
@@ -122,15 +118,35 @@ test('every known-gap pair names its MAV issue and the version it must be fixed 
   }
 });
 
-test('a known gap fails like a required pair once the version reaches its until', () => {
-  for (const version of ['0.8.1', '0.9.0', '0.9.99']) {
-    assert.equal(checkBecketThemeContrast({}, { version }).passes, true, version);
-  }
-  for (const version of ['0.10.0-rc.1', '0.10.0', '0.11.0', '1.0.0']) {
-    const expired = checkBecketThemeContrast({}, { version });
-    assert.equal(expired.passes, false, version);
-    assert.deepEqual(expired.knownGaps, [], version);
-    assert.equal(expired.failures.length, 2, version);
+test('a known gap fails like a required pair once the version reaches its until', async () => {
+  // The default theme has no gap left to expire, so a copy of the checker gets one that fails in
+  // both themes: no canvas text reaches 21:1.
+  const copy = mkdtempSync(join(tmpdir(), 'becket-contrast-'));
+  try {
+    cpSync(new URL('./color.mjs', import.meta.url), join(copy, 'color.mjs'));
+    writeFileSync(
+      join(copy, 'contrast.mjs'),
+      readFileSync(new URL('./contrast.mjs', import.meta.url), 'utf8').replace(
+        'export const contrastPairs = [\n',
+        "export const contrastPairs = [\n  { foreground: 'text', background: 'background', minimum: 21, level: 'known-gap', issue: 'MAV-1', until: '0.10.0', use: 'synthetic gap' },\n",
+      ),
+    );
+    const { checkBecketThemeContrast: checkWithGap } = await import(
+      pathToFileURL(join(copy, 'contrast.mjs')).href
+    );
+    for (const version of ['0.8.1', '0.9.0', '0.9.99']) {
+      const tolerated = checkWithGap({}, { version });
+      assert.equal(tolerated.passes, true, version);
+      assert.equal(tolerated.knownGaps.length, 2, version);
+    }
+    for (const version of ['0.10.0-rc.1', '0.10.0', '0.11.0', '1.0.0']) {
+      const expired = checkWithGap({}, { version });
+      assert.equal(expired.passes, false, version);
+      assert.deepEqual(expired.knownGaps, [], version);
+      assert.equal(expired.failures.length, 2, version);
+    }
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
   }
 });
 

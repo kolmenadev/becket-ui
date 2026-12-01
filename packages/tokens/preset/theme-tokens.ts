@@ -2,7 +2,7 @@ export const colors = {
   brand: {
     becketYellow: { value: 'oklch(0.75 0.15 78)' },
     hiveSage: { value: 'oklch(0.70 0.13 125)' },
-    combAmber: { value: 'oklch(0.60 0.16 48)' },
+    combAmber: { value: 'oklch(0.63 0.16 48)' },
   },
   primary: { value: '{colors.brand.becketYellow}' },
   secondary: { value: '{colors.brand.hiveSage}' },

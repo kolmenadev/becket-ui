@@ -9,7 +9,7 @@ export const defaultColors = {
   dark: {
     primary: 'oklch(0.75 0.15 78)',
     secondary: 'oklch(0.70 0.13 125)',
-    tertiary: 'oklch(0.60 0.16 48)',
+    tertiary: 'oklch(0.63 0.16 48)',
     // index.css: color-mix(in oklch, primary 88%, white)
     primaryHover: { mixWithWhite: 'primary', amount: 0.88 },
     'neutral.50': 'oklch(0.96 0.012 78)',
@@ -112,11 +112,8 @@ export const contrastPairs = [
     foreground: 'neutral.900',
     background: 'tertiary',
     minimum: text,
-    level: 'known-gap',
-    issue: 'MAV-166',
-    until: '0.10.0',
+    level: 'required',
     use: 'label over the tertiary end of a gradient fill',
-    note: 'The default tertiary is 4.13:1; the label mostly sits over the primary half.',
   },
   ...['focusRing', 'indicator'].flatMap((foreground) =>
     canvases.map((background) => ({
