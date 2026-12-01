@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -250,6 +251,59 @@ describe('ToastProvider', () => {
     expect(titles[0]).toContain('First again');
     expect(titles).toHaveLength(3);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo first' }));
+  });
+
+  it('leaves focus where a consumer moved it when the toast it was on is dismissed', async () => {
+    // The action handler dismisses and a consumer effect then focuses a row, as Undo does.
+    // style-check keep: useToast and the focus effect need hooks, so they live in a component.
+    function Undoable() {
+      const { show, dismiss } = useToast();
+      const [isRestored, setIsRestored] = useState(false);
+      const row = useRef<HTMLButtonElement>(null);
+      // style-check keep: focus is DOM state outside React, moved after the restored row renders.
+      useEffect(() => {
+        if (isRestored) row.current?.focus();
+      }, [isRestored]);
+      return (
+        <>
+          <Button
+            onClick={() =>
+              show({
+                id: 'archived',
+                title: 'Archived',
+                action: (
+                  <Button
+                    onClick={() => {
+                      dismiss('archived');
+                      setIsRestored(true);
+                    }}
+                  >
+                    Undo
+                  </Button>
+                ),
+              })
+            }
+          >
+            Archive
+          </Button>
+          <button ref={row} type="button">
+            Restored row
+          </button>
+        </>
+      );
+    }
+    render(
+      <ToastProvider duration={1000}>
+        <Undoable />
+      </ToastProvider>,
+    );
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: 'Archive' }));
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Archived')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restored row' }));
   });
 
   it('restarts the countdown of a toast shown again with the same id, with its new duration', async () => {

@@ -61,7 +61,6 @@ export function ToastProvider({
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
   const count = useRef(0);
-  const items = useRef(new Map<string, HTMLLIElement>());
   // Where focus was before it entered the region, so a dismissed toast can give it back.
   const returnFocus = useRef<HTMLElement | null>(null);
   const region = useRef<HTMLElement>(null);
@@ -83,12 +82,14 @@ export function ToastProvider({
   }, []);
   // Removing the focused node drops focus to the page, and browsers don't all fire blur then, which
   // would leave hasFocus set and every toast paused. After each commit, if the focus the region had
-  // is gone, give it back. A replacement that keeps the node mounted keeps focus.
+  // was dropped to the page, give it back. A replacement that keeps the node mounted keeps focus,
+  // and so does a consumer that moved focus elsewhere itself.
   // style-check keep: the focused node is in the DOM, outside React, and its removal fires no event.
   useEffect(() => {
     if (!hasFocus || region.current?.contains(document.activeElement)) return;
     // focus() does nothing on an element that is gone, disabled or hidden; then just leave.
-    returnFocus.current?.focus();
+    if (!document.activeElement || document.activeElement === document.body)
+      returnFocus.current?.focus();
     setHasFocus(false);
   });
   const styles = toastRecipe();
@@ -121,14 +122,7 @@ export function ToastProvider({
             {toasts
               .filter((toast) => (toast.status === 'danger') === (politeness === 'assertive'))
               .map((toast) => (
-                <li
-                  key={toast.id}
-                  ref={(node) => {
-                    if (node) items.current.set(toast.id, node);
-                    else items.current.delete(toast.id);
-                  }}
-                  className={styles.item}
-                >
+                <li key={toast.id} className={styles.item}>
                   <ToastTimer
                     key={toast.version}
                     id={toast.id}
