@@ -20,6 +20,8 @@ BERE = Path(__file__).resolve().parents[1] / "scripts" / "bere.py"
 ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
 # Every Bere the tests start writes its review archive here, not into the developer's ~/.bere.
 os.environ["BERE_HOME"] = os.path.join(ROOT.name, "home")
+# In CI, intake would append its step outputs to the test step's own; the test that checks them sets its own file.
+os.environ.pop("GITHUB_OUTPUT", None)
 
 
 def tearDownModule():
@@ -945,6 +947,38 @@ class MoreChecks(unittest.TestCase):
             ]
         )
         self.assertIn("Box", c.checks()["changeset"]["explanation"])
+
+    def test_a_skipped_intake_tells_the_workflow_so_no_model_starts(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-skip-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
+        for name, title in (("a", "Close the Drawer on swipe"), ("b", "WIP: drawer")):
+            subprocess.run(
+                [sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / name), "--diff", str(tmp / "pr.diff")]
+                + ["--title", title],
+                capture_output=True,
+                check=True,
+                env={**os.environ, "GITHUB_OUTPUT": str(tmp / f"{name}.out")},
+            )
+        self.assertEqual((tmp / "a.out").read_text(), "skip=false\n")
+        self.assertEqual((tmp / "b.out").read_text(), "skip=true\n")
+        # The workflow's own check runs `next` with no model step and no plan: it still reports the skip, and
+        # stages the same workspace send handles today.
+        self.assertEqual(json.loads(run("next", "--ws", str(tmp / "b")))["state"], "skipped")
+        self.assertIn("Review skipped", (tmp / "b/out/skip.md").read_text())
+
+    def test_the_workflow_waits_and_reviews_only_when_intake_did_not_skip(self):
+        # No YAML parser in the standard library: the order of the step names and the line after each is enough.
+        wf = (BERE.parents[4] / ".github/workflows/bere.yml").read_text()
+        self.assertIn(wf, (BERE.parents[1] / "references/ci.md").read_text(), "ci.md shows the workflow as it is")
+        self.assertIn("cancel-in-progress: true", wf.split("\n  send:")[0])
+        self.assertLess(wf.index("id: intake"), wf.index("name: Wait for more pushes"))
+        self.assertLess(wf.index("name: Wait for more pushes"), wf.index("name: Review (dry run"))
+        for step in (
+            "name: Wait for more pushes",
+            "name: Install the Agent SDK",
+            "name: Review (dry run, read-only token)",
+        ):
+            self.assertEqual(wf.split(step + "\n")[1].split("\n")[0].strip(), "if: steps.intake.outputs.skip != 'true'")
 
     def test_wip_is_a_whole_word(self):
         c = Case([file_diff("docs/x.md", ["x"])])

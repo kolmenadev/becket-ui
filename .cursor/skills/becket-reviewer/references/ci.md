@@ -132,12 +132,19 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 
       - name: Intake
+        id: intake
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           python3 "$BERE" intake --ws "$WS"
           --pr ${{ github.event.pull_request.number }} --repo ${{ github.repository }}
           --repo-dir "$GITHUB_WORKSPACE"
+
+      # One review per burst of pushes: a push during this wait cancels the run (the concurrency group above)
+      # before the model starts. Nothing to wait for when intake skipped.
+      - name: Wait for more pushes
+        if: steps.intake.outputs.skip != 'true'
+        run: sleep 60
 
       # The Agent SDK, not claude-code-action: the API key's promotional credit covers Agent SDK and
       # API usage but not Claude Code, so the action's runs failed with "Credit balance is too low".
@@ -146,6 +153,7 @@ jobs:
       # release was at least two weeks old when this was written. Each line lists the hash of every
       # CPython manylinux x86_64 wheel of that version, so a new Python on the runner still installs.
       - name: Install the Agent SDK
+        if: steps.intake.outputs.skip != 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/agent-sdk"
           cat > "$RUNNER_TEMP/agent-sdk.txt" <<'EOF'
@@ -237,7 +245,9 @@ jobs:
           "$RUNNER_TEMP/agent-sdk/bin/pip" install --quiet --require-hashes --no-deps --only-binary=:all: \
             -r "$RUNNER_TEMP/agent-sdk.txt"
 
+      # A skipped intake (no new commits, a `wip` title, an opt-out) needs no model: `next` below still reports it.
       - name: Review (dry run, read-only token)
+        if: steps.intake.outputs.skip != 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # This job's read-only token, so nothing the review runs can post.
@@ -315,7 +325,7 @@ jobs:
 
       # Kept for 3 days so a review that stopped early can be read; it holds what the model saw and did.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.intake.outputs.skip != 'true'
         with:
           name: bere-transcript
           path: ${{ runner.temp }}/claude-execution-output.json
@@ -403,6 +413,13 @@ Check before relying on it:
   them. The prompt asks for foreground subagents, and `Check the review finished` fails the job when `next`
   still has tasks pending, so a half-done review is never sent. `bere-transcript` keeps the model's run for
   three days for that case.
+- Intake writes `skip` to its step outputs. When it skips (no new commits since the last review, a `wip`
+  title, an opt-out), the wait, the Agent SDK install, the review step and the transcript upload don't
+  run, so the run makes no API call. `Check the review finished` still runs `next`, which reports `skipped`
+  and stages what send posts for a skip (18.22): the skip comment, or nothing after "no new commits". The
+  workspace artifact still uploads, so `send` runs as for any finished review.
+- `Wait for more pushes` sleeps 60 seconds before the model starts. A push in that time starts a new run, and
+  the concurrency group cancels this one before it has spent anything, so a burst of pushes costs one review.
 - Actions are pinned by SHA like ci.yml; update them together.
 
 ## 3. Identity, permissions and forks
