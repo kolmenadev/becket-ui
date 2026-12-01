@@ -11,7 +11,7 @@ permissions: {}
 jobs:
   review:
     # Same-repo PRs only (forks get no secrets and their code must not run here), no drafts, no bots
-    # (the Changesets "Version Packages" PR is opened by github-actions[bot]).
+    # (the Changesets "Version Packages" PR is opened by github-actions[bot]; the release job covers it).
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft &&
@@ -356,3 +356,31 @@ jobs:
         run: >-
           python3 .bere-base/.cursor/skills/becket-reviewer/scripts/bere.py send --ws "$RUNNER_TEMP/bere"
           --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir .bere-base
+
+  # main requires the `bere` status, and review skips bot PRs, so the Changesets "Version Packages" PR would never
+  # get one and could never merge. It holds only version bumps and changelogs, so it passes without a review, as
+  # long as the bot wrote every commit on it: a person's push to that branch leaves the status unset.
+  release:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.head.ref == 'changeset-release/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Pass the release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          authors=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate --jq '.[] | .author.login // "unknown"' | sort -u)
+          if [ "$authors" != "github-actions[bot]" ]; then
+            echo "::error::Commits on the release PR not written by github-actions[bot]: $authors"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
+            -f description="Version Packages PR: only bumps and changelogs, so no review."
