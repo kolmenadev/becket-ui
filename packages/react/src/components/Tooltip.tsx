@@ -217,7 +217,13 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         }
         const tip = tipRef.current.getBoundingClientRect();
         const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
-        setCoords(clampToViewport(raw.top, raw.left, tip));
+        const clamped = clampToViewport(raw.top, raw.left, tip);
+        // The tip's rendered offset from its own top and left is where its containing block starts:
+        // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
+        setCoords({
+          top: clamped.top - (tip.top - parseFloat(tipRef.current.style.top)),
+          left: clamped.left - (tip.left - parseFloat(tipRef.current.style.left)),
+        });
       };
       window.addEventListener('keydown', handleKey, true);
       window.addEventListener('scroll', handleScroll, true);
@@ -233,7 +239,13 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       if (!open || !triggerRef.current || !tipRef.current) return;
       const tip = tipRef.current.getBoundingClientRect();
       const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
-      setCoords(clampToViewport(raw.top, raw.left, tip));
+      const clamped = clampToViewport(raw.top, raw.left, tip);
+      // The tip's rendered offset from its own top and left is where its containing block starts:
+      // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
+      setCoords({
+        top: clamped.top - (tip.top - parseFloat(tipRef.current.style.top)),
+        left: clamped.left - (tip.left - parseFloat(tipRef.current.style.left)),
+      });
     }, [open, placement, content]);
 
     // style-check keep: syncs the trigger's DOM aria-describedby with the tooltip after every

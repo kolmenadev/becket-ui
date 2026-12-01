@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -7,6 +7,7 @@ import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
 import { Dialog } from './Dialog';
+import { Drawer } from './Drawer';
 import { Tooltip } from './Tooltip';
 
 afterEach(cleanup);
@@ -130,9 +131,9 @@ describe('Tooltip', () => {
     render(<Host />);
     const dialog = page.getByRole('dialog');
     await expect.element(dialog).toBeVisible();
-    await userEvent.tab();
-    await userEvent.tab();
-    await userEvent.tab();
+    // The dialog takes focus itself once it opens; moving focus before then loses it.
+    await expect.element(dialog).toHaveFocus();
+    page.getByRole('button', { name: 'Hint' }).element().focus();
     await expect.element(page.getByRole('tooltip')).toBeVisible();
 
     await userEvent.keyboard('{Escape}');
@@ -143,5 +144,36 @@ describe('Tooltip', () => {
     await userEvent.keyboard('{Escape}');
 
     await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { name: 'a Dialog', host: (tip: ReactNode) => <Dialog open title="Confirm">{tip}</Dialog> },
+    { name: 'a Drawer', host: (tip: ReactNode) => <Drawer open title="Filters">{tip}</Drawer> },
+    {
+      // A consumer's enter animation or slide-in makes the dialog a containing block for fixed children.
+      name: 'a Dialog a consumer transforms',
+      host: (tip: ReactNode) => (
+        <Dialog open title="Confirm" style={{ transform: 'translate(40px, 30px)' }}>
+          {tip}
+        </Dialog>
+      ),
+    },
+  ])('places the tip next to its trigger inside $name', async ({ host }) => {
+    render(
+      host(
+        <Tooltip content="Short glossary hint." delayMs={0}>
+          <Button>Hint</Button>
+        </Tooltip>,
+      ),
+    );
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+
+    await userEvent.hover(page.getByRole('button', { name: 'Hint' }));
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+
+    const tip = page.getByRole('tooltip').element().getBoundingClientRect();
+    const trigger = page.getByRole('button', { name: 'Hint' }).element().getBoundingClientRect();
+    expect(Math.abs(tip.bottom + 8 - trigger.top)).toBeLessThan(3);
+    expect(Math.abs(tip.left + tip.width / 2 - (trigger.left + trigger.width / 2))).toBeLessThan(3);
   });
 });
