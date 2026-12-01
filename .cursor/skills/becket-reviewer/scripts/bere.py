@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -6255,7 +6255,6 @@ def cmd_next(args):
             t = ws.state["tasks"][tid]
             if t["status"] == "done":
                 continue
-            retry = None
             if t["dispatched"] > 0:
                 fails = VALID[t["step"]](ws, t)
                 tin, tout = task_tokens(t)
@@ -6292,8 +6291,7 @@ def cmd_next(args):
                     t["escalated_from"] = "{} {}".format(t["model"], t["effort"])
                     t["model"], t["effort"] = LADDER[i + 1]
                 rewrite_retry(ws, t, fails=fails)
-                retry = fails
-            pending.append((t, retry))
+            pending.append(t)
         if blocked:
             return finish(
                 ws,
@@ -6308,28 +6306,20 @@ def cmd_next(args):
                 },
             )
         if pending:
-            for t, _r in pending:
+            for t in pending:
                 t["dispatched"] += 1
             return finish(
                 ws,
                 "tasks",
+                # Every later turn of the orchestrator re-sends this, so it holds only what a dispatch needs. The
+                # brief carries the rest: its step, and the failed checks of a retry. The usage log and
+                # 00_STATE.md keep what the scripts did.
                 extra={
-                    "stage": key,
-                    "ran": ran,
-                    "parallel": len(pending) > 1,
                     "tasks": [
-                        {
-                            "id": t["id"],
-                            "skills": t["skills"],
-                            "model": t["model"],
-                            "effort": t["effort"],
-                            "brief": t["brief"],
-                            "retry_failed_checks": r,
-                            "escalated_from": t.get("escalated_from"),
-                        }
-                        for t, r in pending
+                        {"id": t["id"], "model": t["model"], "effort": t["effort"], "brief": t["brief"]}
+                        | ({"escalated_from": t["escalated_from"]} if t.get("escalated_from") else {})
+                        for t in pending
                     ],
-                    "then": f"python3 {Path(__file__).resolve()} next --ws {ws.p}",
                 },
             )
         for m in stg["models"]:

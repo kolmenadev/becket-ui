@@ -55,21 +55,16 @@ Step skills write only the files their brief names. Only the toolkit writes `sta
 ```json
 {
  "state": "tasks",
- "stage": "review",
- "ran": ["14.1  3 files on the work list", "14.3  2 review calls packed (code: 1, risk: 1)"],
- "parallel": true,
  "tasks": [
-  {"id": "14.5-b01", "skills": ["becket-reviewer-14-5-model-call"], "model": "sonnet", "effort": "medium",
-   "brief": "/…/briefs/14.5-b01.md", "retry_failed_checks": null, "escalated_from": null}
- ],
- "then": "python /…/bere.py next --ws /…"
+  {"id": "14.5-b01", "model": "sonnet", "effort": "medium", "brief": "/…/briefs/14.5-b01.md"},
+  {"id": "14.5-b02", "model": "opus", "effort": "medium", "brief": "/…/briefs/14.5-b02.md", "escalated_from": "sonnet high"}
+ ]
 }
 ```
 
 - `state` is `tasks`, `done`, `skipped` or `blocked`.
-- `ran` lists the script steps that just ran, one line each. That line is the step's whole result; do not open its files.
-- `retry_failed_checks` is set when a task is handed back after a failed check. `escalated_from` is set when its setting was raised.
-- On `done`, `report` holds the report text.
+- With `tasks`, only what a dispatch needs: the orchestrator re-sends this output on every later turn. A task handed back after a failed check has the checks in its brief. `escalated_from` appears when its setting was raised. What the script steps did is in `usage-log.md`.
+- On `done` and `skipped`, `ran` lists the script steps that just ran, one line each. That line is the step's whole result; do not open its files. On `done`, `report` holds the report text.
 
 ---
 

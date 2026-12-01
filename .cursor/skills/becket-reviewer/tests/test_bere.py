@@ -2593,6 +2593,24 @@ class PromptSplit(unittest.TestCase):
         self.assertNotEqual(one["b01.user.md"], other["b01.user.md"])
 
 
+class NextOutput(unittest.TestCase):
+    def test_next_prints_what_the_loop_dispatches_with_and_no_more(self):
+        c = Case([file_diff("packages/react/src/components/Button.tsx", [BUTTON])])
+        # SKILL.md step 5: the loop reads `state`, and for each task its id, model, effort and brief.
+        out = json.loads(run("next", "--ws", str(c.ws)))
+        self.assertEqual(sorted(out), ["state", "tasks"])
+        self.assertEqual(sorted(out["tasks"][0]), ["brief", "effort", "id", "model"])
+        self.assertTrue(Path(out["tasks"][0]["brief"]).is_file())
+        # Handed back with no output, the task's brief carries the failed checks; a second failure raises its
+        # setting, which `usage` counts as an escalation.
+        self.assertEqual(json.loads(run("next", "--ws", str(c.ws)))["tasks"][0]["id"], out["tasks"][0]["id"])
+        self.assertIn("RETRY:", Path(out["tasks"][0]["brief"]).read_text())
+        self.assertEqual(
+            json.loads(run("next", "--ws", str(c.ws)))["tasks"][0],
+            {**out["tasks"][0], "effort": "low", "escalated_from": "haiku minimal"},
+        )
+
+
 class Posting(unittest.TestCase):
     def test_whoami_refuses_without_gh(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-whoami-", dir=ROOT.name))
