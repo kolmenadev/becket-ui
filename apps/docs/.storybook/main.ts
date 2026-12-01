@@ -8,7 +8,7 @@ const config: StorybookConfig = {
     options: {},
   },
   stories: [`${repoRoot}/packages/react/src/**/*.stories.@(ts|tsx)`],
-  addons: ['@storybook/addon-a11y', '@chromatic-com/storybook'],
+  addons: ['@storybook/addon-a11y'],
   previewAnnotations: (entries = []) => [...entries, path.join(repoRoot, 'apps/docs/.storybook/fonts.ts')],
   staticDirs: [path.join(repoRoot, 'apps/docs/public')],
   managerHead: (head) => `${head}

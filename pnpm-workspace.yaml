@@ -7,10 +7,11 @@ allowBuilds:
   esbuild: true
   geckodriver: false
 
-minimumReleaseAgeExclude:
-  - vite@8.3.0
-
 # Visual tests pin Vitest exactly (experimental screenshot API, MAV-145); keep the browser
 # runner the WebdriverIO provider pulls in on the same version.
 overrides:
-  '@vitest/browser': 5.0.0
+  '@vitest/browser': 5.1.2
+  # MAV-18, remove when @modelcontextprotocol/sdk > express updates body-parser to 2.4.0 or newer
+  body-parser: ^2.4.0
+  # MAV-18, remove when @changesets/cli > launch-editor updates shell-quote to 1.12.0 or newer
+  shell-quote: ^1.12.0
