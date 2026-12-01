@@ -40,6 +40,8 @@ Raw elements with inline styles are the most common mistake. Use this table:
 | `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`                                                                                |
 | panel `div` with border and padding                  | `Card` + `CardHeader` / `CardBody` / `CardFooter`                                                                          |
 | pill `span`                                          | `Tag` (label) or `Badge` (count or status)                                                                                 |
+| colored notice `div` (info, success, warning, danger) | `Alert status title` (`actions`, `onDismiss`)                                                                              |
+| toast / snackbar, custom notification stack          | `ToastProvider` once at the app root, then `useToast().show({ status, title })`                                            |
 | inline `svg` icon                                    | `Icon` around your SVG, or a built-in glyph (`SearchIcon`, `ChevronDownIcon`, …); add `label` only when it carries meaning |
 | `a`                                                  | `Link`                                                                                                                     |
 | `a` styled as a button (call to action)              | `Button as="a" href="…"` (anchor props are typed)                                                                          |
@@ -138,6 +140,9 @@ that holds state or handlers, never on a whole page or barrel file.
   with `role={undefined}` so the regions don't nest: `<div role="status">{isLoading ? <Spinner role={undefined} /> : null}</div>`.
   A live region inserted together with its text is not reliably announced. `Spinner` reads "Loading" by
   default; set `label` to say what is loading ("Saving").
+- `Alert` is `role="status"` by default. Pass `role="alert"` only for urgent errors the user must
+  act on now; it interrupts the screen reader. Toasts never take focus, so anything the user must
+  act on also belongs on the page, not only in a toast.
 
 ### Default strings
 

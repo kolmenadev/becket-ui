@@ -90,3 +90,11 @@ export const UploadIcon = /* @__PURE__ */ createGlyph(
   'UploadIcon',
   <path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />,
 );
+
+export const ErrorIcon = /* @__PURE__ */ createGlyph(
+  'ErrorIcon',
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15 9l-6 6M9 9l6 6" />
+  </>,
+);

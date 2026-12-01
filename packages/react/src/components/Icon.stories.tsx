@@ -6,6 +6,7 @@ import {
   ChevronRightIcon,
   CloseIcon,
   CopyIcon,
+  ErrorIcon,
   ExternalLinkIcon,
   InfoIcon,
   LinkIcon,
@@ -64,6 +65,7 @@ const GLYPHS = [
   ['InfoIcon', InfoIcon],
   ['WarningIcon', WarningIcon],
   ['UploadIcon', UploadIcon],
+  ['ErrorIcon', ErrorIcon],
 ] as const;
 
 export const Glyphs: Story = {

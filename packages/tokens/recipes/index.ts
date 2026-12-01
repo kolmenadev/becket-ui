@@ -40,3 +40,5 @@ export * from './skip-link.recipe';
 export * from './center.recipe';
 export * from './aspect-ratio.recipe';
 export * from './file-upload.slot-recipe';
+export * from './alert.slot-recipe';
+export * from './toast.slot-recipe';
