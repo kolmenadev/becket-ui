@@ -126,8 +126,12 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     const triggerRef = useRef<HTMLElement | null>(null);
     const tipRef = useRef<HTMLDivElement | null>(null);
     const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isHovered = useRef(false);
     const [open, setOpen] = useState(false);
     const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+    const [isMounted, setIsMounted] = useState(false);
+    const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
     const [shouldAddTabStop, setShouldAddTabStop] = useState(false);
     const [isWrapped, setIsWrapped] = useState(false);
     const canOpen = !disabled && content != null && content !== '';
@@ -167,45 +171,92 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       showTimer.current = setTimeout(() => setOpen(true), delayMs);
     }, [canOpen, clearShowTimer, delayMs]);
 
+    const clearHideTimer = useCallback(() => {
+      if (hideTimer.current != null) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+    }, []);
+
     const close = useCallback(() => {
       clearShowTimer();
+      clearHideTimer();
       setOpen(false);
       setCoords(null);
-    }, [clearShowTimer]);
+    }, [clearHideTimer, clearShowTimer]);
 
-    useEffect(() => () => clearShowTimer(), [clearShowTimer]);
+    useEffect(
+      () => () => {
+        clearShowTimer();
+        clearHideTimer();
+      },
+      [clearHideTimer, clearShowTimer],
+    );
 
     useEffect(() => {
       if (!open) return;
-      const onKey = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') close();
+      // Capture phase: a Dialog or Drawer around the trigger must not see this Escape.
+      // style-check keep: removing a listener takes the same function reference that was added.
+      const handleKey = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        event.preventDefault();
+        // Chrome and Firefox still fire `cancel` on a modal dialog after a prevented Escape, so
+        // the dialog would close with the tip. The listener leaves again once that event has fired.
+        // style-check keep: removing a listener takes the same function reference that was added.
+        const keepDialog = (cancel: Event) => cancel.preventDefault();
+        window.addEventListener('cancel', keepDialog, true);
+        setTimeout(() => window.removeEventListener('cancel', keepDialog, true));
+        close();
       };
-      const onScroll = () => close();
-      window.addEventListener('keydown', onKey);
-      window.addEventListener('scroll', onScroll, true);
-      window.addEventListener('resize', onScroll);
+      const handleScroll = () => {
+        // WCAG 1.4.13 persistent: the tip stays while the trigger is hovered or focused.
+        if (!triggerRef.current || !tipRef.current) return;
+        if (!isHovered.current && !triggerRef.current.contains(document.activeElement)) {
+          close();
+          return;
+        }
+        const tip = tipRef.current.getBoundingClientRect();
+        const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
+        const clamped = clampToViewport(raw.top, raw.left, tip);
+        // The tip's rendered offset from its own top and left is where its containing block starts:
+        // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
+        setCoords({
+          top: clamped.top - (tip.top - parseFloat(tipRef.current.style.top)),
+          left: clamped.left - (tip.left - parseFloat(tipRef.current.style.left)),
+        });
+      };
+      window.addEventListener('keydown', handleKey, true);
+      window.addEventListener('scroll', handleScroll, true);
+      window.addEventListener('resize', handleScroll);
       return () => {
-        window.removeEventListener('keydown', onKey);
-        window.removeEventListener('scroll', onScroll, true);
-        window.removeEventListener('resize', onScroll);
+        window.removeEventListener('keydown', handleKey, true);
+        window.removeEventListener('scroll', handleScroll, true);
+        window.removeEventListener('resize', handleScroll);
       };
-    }, [close, open]);
+    }, [close, open, placement]);
 
     useLayoutEffect(() => {
       if (!open || !triggerRef.current || !tipRef.current) return;
       const tip = tipRef.current.getBoundingClientRect();
       const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
-      setCoords(clampToViewport(raw.top, raw.left, tip));
+      const clamped = clampToViewport(raw.top, raw.left, tip);
+      // The tip's rendered offset from its own top and left is where its containing block starts:
+      // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
+      setCoords({
+        top: clamped.top - (tip.top - parseFloat(tipRef.current.style.top)),
+        left: clamped.left - (tip.left - parseFloat(tipRef.current.style.left)),
+      });
     }, [open, placement, content]);
 
-    // style-check keep: syncs the trigger's DOM aria-describedby with the open tooltip after every
+    // style-check keep: syncs the trigger's DOM aria-describedby with the tooltip after every
     // commit (no dependency list), since a rerender can rewrite the caller's own description.
     useLayoutEffect(() => {
       // A control inside the trigger is what assistive tech announces on focus, so it's described.
       const node = triggerRef.current?.contains(document.activeElement)
         ? document.activeElement
         : triggerRef.current;
-      if (!open || !node) return;
+      if (!canOpen || !node) return;
       // Set on the node rather than cloned as a prop: Checkbox, Radio and the Field controls set
       // their own aria-describedby before spreading props, and a cloned one would replace it.
       node.setAttribute(
@@ -224,9 +275,33 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       };
     });
 
+    // style-check keep: reads the rendered DOM after every commit (no dependency list), since the
+    // trigger can move into or out of a dialog. A modal dialog sits in the top layer, so a tip
+    // portaled to the body would render behind it.
+    useLayoutEffect(() => {
+      setDialog(triggerRef.current?.closest('dialog') ?? null);
+    });
+
+    // The portal needs document, which the server lacks, so the first client render has to match the
+    // server's and the tip mounts after hydration.
+    useEffect(() => setIsMounted(true), []);
+
     const hoverHandlers = {
-      onMouseEnter: scheduleOpen,
-      onMouseLeave: close,
+      onMouseEnter: () => {
+        clearHideTimer();
+        isHovered.current = true;
+        scheduleOpen();
+      },
+      onMouseLeave: () => {
+        isHovered.current = false;
+        clearShowTimer();
+        clearHideTimer();
+        // WCAG 1.4.13 hoverable: 100ms is long enough to cross the gap from trigger to tip.
+        // WCAG 1.4.13 persistent: a trigger that keeps keyboard focus keeps its tip; blur closes it.
+        hideTimer.current = setTimeout(() => {
+          if (!triggerRef.current?.contains(document.activeElement)) close();
+        }, 100);
+      },
       onFocus: scheduleOpen,
       onBlur: close,
     };
@@ -312,12 +387,15 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
             {children}
           </span>
         )}
-        {open && typeof document !== 'undefined'
+        {canOpen && isMounted
           ? createPortal(
               <div
                 ref={tipRef}
                 id={tipID}
                 role="tooltip"
+                hidden={!open}
+                onMouseEnter={hoverHandlers.onMouseEnter}
+                onMouseLeave={hoverHandlers.onMouseLeave}
                 className={mergeClassName(tooltipRecipe({ placement }))}
                 style={{
                   top: coords?.top ?? -9999,
@@ -327,7 +405,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
               >
                 {content}
               </div>,
-              document.body,
+              dialog ?? document.body,
             )
           : null}
       </>

@@ -1341,7 +1341,6 @@
       font-weight: var(--beckui--font-weights-medium);
       line-height: var(--beckui--line-heights-tight);
       box-shadow: var(--beckui--shadows-md);
-      pointer-events: none;
       white-space: normal;
       text-align: start;
       max-width: var(--beckui--sizes-55);

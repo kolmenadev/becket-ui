@@ -21,7 +21,7 @@ const meta: Meta<typeof Tooltip> = {
     docs: {
       description: {
         component:
-          'RTL: inside `dir="rtl"` the text aligns to the start. `placement="left"` and `"right"` stay physical: they mean the screen side, not the inline side.',
+          'Accessibility: WCAG 1.4.13. The tip stays open while the pointer moves from the trigger onto it (100ms grace), and while the trigger is hovered or focused through scroll and resize, where it follows the trigger. Escape closes only the tip, even inside a Dialog; a second Escape closes the Dialog. The tip is always in the DOM, hidden while closed, so `aria-describedby` on the trigger resolves before the delay has passed. Inside a Dialog the tip renders in the dialog, which keeps it above the top layer. RTL: inside `dir="rtl"` the text aligns to the start. `placement="left"` and `"right"` stay physical: they mean the screen side, not the inline side.',
       },
     },
     controls: { include: ['placement', 'delayMs', 'disabled', 'content'] },

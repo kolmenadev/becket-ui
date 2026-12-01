@@ -20,7 +20,6 @@ export const tooltip: ReturnType<typeof defineRecipe> = defineRecipe({
     fontWeight: 'medium',
     lineHeight: 'tight',
     boxShadow: 'md',
-    pointerEvents: 'none',
     whiteSpace: 'normal',
     textAlign: 'start',
     _light: {
