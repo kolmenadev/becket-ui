@@ -156,9 +156,8 @@ through props. There is no provider.
 7. A visible close glyph defaults to `CloseIcon` with `aria-hidden`, so no visible text needs
    translating.
 
-`Dialog` and `Drawer` take `closeLabel` (default `'Close'`), passed to the composed `DialogClose` and
-`DrawerClose` as `aria-label`. Precedence: `aria-label` on the close part, then `closeLabel`, then
-`'Close'`.
+An icon-only `DialogClose` or `DrawerClose` is named "Close". Pass `aria-label` to it to change the
+name.
 
 ### Text direction
 
