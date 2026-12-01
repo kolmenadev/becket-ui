@@ -252,6 +252,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
             aria-activedescendant={
               isExpanded && activeIndex >= 0 ? optionID(activeIndex) : undefined
             }
+            form={form}
             disabled={disabled}
             readOnly={readOnly}
             value={query}
@@ -318,6 +319,14 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               if (event.key === 'Enter' && isExpanded && shownOptions[activeIndex]) {
                 event.preventDefault();
                 choose(shownOptions[activeIndex]);
+                return;
+              }
+              // Text that isn't the chosen label is never submitted: Enter resets it like blur does and
+              // holds the submit, because the reset isn't in the DOM yet when the browser validates.
+              // Enter on the chosen label (or on an empty, unchosen field) submits as usual.
+              if (event.key === 'Enter' && query.trim() !== (current?.label ?? '')) {
+                event.preventDefault();
+                choose(query.trim() === '' ? null : current);
                 return;
               }
               if (event.key === 'Escape') {

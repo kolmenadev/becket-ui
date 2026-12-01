@@ -483,4 +483,36 @@ describe('Combobox', () => {
     if (!(form instanceof HTMLFormElement)) throw new Error('Order is not a form element');
     expect([...new FormData(form).entries()]).toEqual([['fruit', 'cherry']]);
   });
+
+  it('belongs to the form named by `form`, so its validation and Enter reach it', () => {
+    render(
+      <>
+        <form id="order" aria-label="Order" />
+        <Combobox label="Fruit" name="fruit" form="order" required options={fruits} />
+      </>,
+    );
+    expect(input()).toHaveProperty('form', screen.getByRole('form', { name: 'Order' }));
+  });
+
+  it('does not submit text that was never chosen: Enter puts the chosen label back', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Combobox label="Fruit" name="fruit" options={fruits} defaultValue={fruits[2]} />
+        <button type="submit">Send</button>
+      </form>,
+    );
+    await user.click(input());
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    await user.type(input(), '{Control>}a{/Control}Lon');
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(input()).toHaveProperty('value', 'Banana');
+    await user.type(input(), '{Control>}a{/Control}{Backspace}');
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(input()).toHaveProperty('value', '');
+  });
 });
