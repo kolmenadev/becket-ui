@@ -10,7 +10,7 @@ type Story = StoryObj<VisuallyHiddenProps>;
 
 export const Default: Story = {
   render: () => (
-    <Button visual="neutral">
+    <Button variant="neutral">
       <CloseIcon />
       <VisuallyHidden>Close dialog</VisuallyHidden>
     </Button>

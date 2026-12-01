@@ -29,10 +29,10 @@ const meta: Meta<typeof Icon> = {
   args: { size: 'md' },
   argTypes: {
     size: { control: { type: 'select' }, options: iconRecipe.variantMap.size },
-    label: { control: { type: 'text' } },
+    'aria-label': { control: { type: 'text' } },
   },
   parameters: {
-    controls: { include: ['size', 'label'] },
+    controls: { include: ['size', 'aria-label'] },
   },
 };
 export default meta;
@@ -41,7 +41,7 @@ type Story = StoryObj<IconProps>;
 
 export const Default: Story = {
   render: (args) => (
-    <Icon {...args} label="Favorite">
+    <Icon {...args} aria-label="Favorite">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round">
         <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z" />
       </svg>

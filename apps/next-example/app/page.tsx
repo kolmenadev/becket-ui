@@ -31,10 +31,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         Prose. Packed tarballs, no <Code>panda.config</Code>. Brand primary is a CSS-variable
         override after <Code>index.css</Code>.
       </Text>
-      <Button type="button" visual="primary">
+      <Button type="button" variant="primary">
         Server button
       </Button>
-      <Button type="button" visual="primary" withGradient>
+      <Button type="button" variant="primary" withGradient>
         Server gradient
       </Button>
       <TextField label="Brand field" placeholder="sizes.field → 16rem" />
@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         }}
       />
       <Tooltip content="Client leaf imported from a Server Component">
-        <Button type="button" visual="outline">
+        <Button type="button" variant="outline">
           Tooltip target
         </Button>
       </Tooltip>

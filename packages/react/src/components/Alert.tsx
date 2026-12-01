@@ -59,7 +59,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
       >
         <Glyph
           className={styles.icon}
-          label={
+          aria-label={
             statusLabel ??
             { info: 'Info', success: 'Success', warning: 'Warning', danger: 'Error' }[status]
           }

@@ -10,24 +10,24 @@ const meta: Meta<typeof Badge> = {
   component: Badge,
   args: {
     children: 'New',
-    visual: 'primary',
+    variant: 'primary',
     size: 'md',
-    borderRadius: 'full',
+    radius: 'full',
     withGradient: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: badgeRecipe.variantMap.visual },
+    variant: { control: { type: 'select' }, options: badgeRecipe.variantMap.variant },
     size: { control: { type: 'select' }, options: badgeRecipe.variantMap.size },
-    borderRadius: {
+    radius: {
       control: { type: 'select' },
-      options: badgeRecipe.variantMap.borderRadius,
+      options: badgeRecipe.variantMap.radius,
     },
     withGradient: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
   },
   parameters: {
     controls: {
-      include: ['visual', 'size', 'borderRadius', 'withGradient', 'children'],
+      include: ['variant', 'size', 'radius', 'withGradient', 'children'],
     },
   },
 };
@@ -50,14 +50,14 @@ export const Sizes: Story = {
 export const Visuals: Story = {
   render: () => (
     <HStack gap="sm" align="center" style={{ flexWrap: 'wrap' }}>
-      <Badge visual="primary">Primary</Badge>
-      <Badge visual="secondary">Secondary</Badge>
-      <Badge visual="neutral">Neutral</Badge>
-      <Badge visual="outline">Outline</Badge>
-      <Badge visual="success">Success</Badge>
-      <Badge visual="warning">Warning</Badge>
-      <Badge visual="danger">Danger</Badge>
-      <Badge visual="info">Info</Badge>
+      <Badge variant="primary">Primary</Badge>
+      <Badge variant="secondary">Secondary</Badge>
+      <Badge variant="neutral">Neutral</Badge>
+      <Badge variant="outline">Outline</Badge>
+      <Badge variant="success">Success</Badge>
+      <Badge variant="warning">Warning</Badge>
+      <Badge variant="danger">Danger</Badge>
+      <Badge variant="info">Info</Badge>
     </HStack>
   ),
 };
@@ -65,10 +65,10 @@ export const Visuals: Story = {
 export const Status: Story = {
   render: () => (
     <Flex gap="sm" align="center" wrap="wrap">
-      <Badge visual="success">Active</Badge>
-      <Badge visual="warning">Pending</Badge>
-      <Badge visual="danger">Failed</Badge>
-      <Badge visual="info">Draft</Badge>
+      <Badge variant="success">Active</Badge>
+      <Badge variant="warning">Pending</Badge>
+      <Badge variant="danger">Failed</Badge>
+      <Badge variant="info">Draft</Badge>
     </Flex>
   ),
 };
@@ -77,9 +77,9 @@ export const StatusBothThemes: Story = {
   render: () => (
     <BothThemes>
       <HStack gap="sm" align="center">
-        {badgeRecipe.variantMap.visual.map((visual) => (
-          <Badge key={visual} visual={visual}>
-            {visual}
+        {badgeRecipe.variantMap.variant.map((variant) => (
+          <Badge key={variant} variant={variant}>
+            {variant}
           </Badge>
         ))}
       </HStack>
@@ -90,7 +90,7 @@ export const StatusBothThemes: Story = {
 export const WithGradient: Story = {
   args: {
     children: 'New',
-    visual: 'primary',
+    variant: 'primary',
     withGradient: true,
   },
 };

@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react';
 
 export const LABEL_COLOR_VARS = {
-  background: '--mav-label-bg',
-  border: '--mav-label-border',
-  color: '--mav-label-color',
-  gradient: '--mav-label-gradient',
+  background: '--beckui-label-bg',
+  border: '--beckui-label-border',
+  color: '--beckui-label-color',
+  gradient: '--beckui-label-gradient',
 };
 
 /** Downstream apps pass CSS values (tokens, vars, or literals) for label surfaces. */

@@ -25,8 +25,8 @@ describe('Tag', () => {
       Draft: 'info',
     })) {
       const chip = screen.getByText(text);
-      expect(chip.style.getPropertyValue('--mav-label-bg')).toBe(`var(--beckui--colors-${status})`);
-      expect(chip.style.getPropertyValue('--mav-label-color')).toBe(
+      expect(chip.style.getPropertyValue('--beckui-label-bg')).toBe(`var(--beckui--colors-${status})`);
+      expect(chip.style.getPropertyValue('--beckui-label-color')).toBe(
         'var(--beckui--colors-background)',
       );
     }
@@ -50,7 +50,7 @@ describe('Tag', () => {
         Active
       </Tag>,
     );
-    expect(screen.getByText('Active').style.getPropertyValue('--mav-label-color')).toBe(
+    expect(screen.getByText('Active').style.getPropertyValue('--beckui-label-color')).toBe(
       'var(--beckui--colors-text)',
     );
   });

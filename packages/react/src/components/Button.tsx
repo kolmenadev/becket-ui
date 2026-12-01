@@ -72,9 +72,9 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
       );
     }
     const recipeClassName = (button)({
-      visual: variant ?? visual ?? 'outline',
+      variant: variant ?? visual ?? 'outline',
       size,
-      borderRadius: radius ?? borderRadius ?? 'md',
+      radius: radius ?? borderRadius ?? 'md',
       withGradient,
       fullWidth,
     });

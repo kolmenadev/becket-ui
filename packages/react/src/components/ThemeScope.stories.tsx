@@ -37,7 +37,7 @@ const meta: Meta<{ page: 'light' | 'dark'; region: 'light' | 'dark' }> = {
           >
             <Stack gap="md" align="start">
               <Text>Region: {region}</Text>
-              <Button visual="primary">Save</Button>
+              <Button variant="primary">Save</Button>
               <Card>
                 <CardHeader>
                   <CardTitle>Card</CardTitle>
@@ -59,7 +59,7 @@ const meta: Meta<{ page: 'light' | 'dark'; region: 'light' | 'dark' }> = {
                   <Text>Second panel.</Text>
                 </TabPanel>
               </Tabs>
-              <Button visual="outline" onClick={() => setIsDialogOpen(true)}>
+              <Button variant="outline" onClick={() => setIsDialogOpen(true)}>
                 Open dialog
               </Button>
               <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen} title="Dialog">

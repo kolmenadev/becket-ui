@@ -107,10 +107,10 @@ export const WithComponents: Story = {
   render: () => (
     <Prose>
       <p>A post can embed Becket components:</p>
-      <Card visual="outline">
+      <Card variant="outline">
         <CardHeader>
           <CardTitle>Release 0.2.0</CardTitle>
-          <Badge visual="primary" size="sm">
+          <Badge variant="primary" size="sm">
             New
           </Badge>
         </CardHeader>

@@ -15,24 +15,24 @@ const meta: Meta<typeof Tag> = {
   component: Tag,
   args: {
     children: 'Tag',
-    visual: 'neutral',
+    variant: 'neutral',
     size: 'md',
-    borderRadius: 'full',
+    radius: 'full',
     withGradient: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: tagRecipe.variantMap.visual },
+    variant: { control: { type: 'select' }, options: tagRecipe.variantMap.variant },
     size: { control: { type: 'select' }, options: tagRecipe.variantMap.size },
-    borderRadius: {
+    radius: {
       control: { type: 'select' },
-      options: tagRecipe.variantMap.borderRadius,
+      options: tagRecipe.variantMap.radius,
     },
     withGradient: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
   },
   parameters: {
     controls: {
-      include: ['visual', 'size', 'borderRadius', 'withGradient', 'children'],
+      include: ['variant', 'size', 'radius', 'withGradient', 'children'],
     },
   },
 };
@@ -55,14 +55,14 @@ export const Sizes: Story = {
 export const Visuals: Story = {
   render: () => (
     <HStack gap="sm" align="center" style={{ flexWrap: 'wrap' }}>
-      <Tag visual="primary">Primary</Tag>
-      <Tag visual="secondary">Secondary</Tag>
-      <Tag visual="neutral">Neutral</Tag>
-      <Tag visual="outline">Outline</Tag>
-      <Tag visual="success">Success</Tag>
-      <Tag visual="warning">Warning</Tag>
-      <Tag visual="danger">Danger</Tag>
-      <Tag visual="info">Info</Tag>
+      <Tag variant="primary">Primary</Tag>
+      <Tag variant="secondary">Secondary</Tag>
+      <Tag variant="neutral">Neutral</Tag>
+      <Tag variant="outline">Outline</Tag>
+      <Tag variant="success">Success</Tag>
+      <Tag variant="warning">Warning</Tag>
+      <Tag variant="danger">Danger</Tag>
+      <Tag variant="info">Info</Tag>
     </HStack>
   ),
 };
@@ -70,10 +70,10 @@ export const Visuals: Story = {
 export const Status: Story = {
   render: () => (
     <Flex gap="sm" align="center" wrap="wrap">
-      <Tag visual="success">Active</Tag>
-      <Tag visual="warning">Pending</Tag>
-      <Tag visual="danger">Failed</Tag>
-      <Tag visual="info">Draft</Tag>
+      <Tag variant="success">Active</Tag>
+      <Tag variant="warning">Pending</Tag>
+      <Tag variant="danger">Failed</Tag>
+      <Tag variant="info">Draft</Tag>
     </Flex>
   ),
 };
@@ -82,9 +82,9 @@ export const StatusBothThemes: Story = {
   render: () => (
     <BothThemes>
       <HStack gap="sm" align="center">
-        {tagRecipe.variantMap.visual.map((visual) => (
-          <Tag key={visual} visual={visual}>
-            {visual}
+        {tagRecipe.variantMap.variant.map((variant) => (
+          <Tag key={variant} variant={variant}>
+            {variant}
           </Tag>
         ))}
       </HStack>
@@ -95,10 +95,10 @@ export const StatusBothThemes: Story = {
 export const WithGradient: Story = {
   render: () => (
     <Flex gap="sm" align="center" wrap="wrap">
-      <Tag visual="primary" withGradient>
+      <Tag variant="primary" withGradient>
         Primary
       </Tag>
-      <Tag visual="outline" withGradient>
+      <Tag variant="outline" withGradient>
         Outline
       </Tag>
     </Flex>

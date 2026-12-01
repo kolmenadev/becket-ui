@@ -22,7 +22,7 @@ type Story = StoryObj<SimpleGridProps>;
 
 function DemoCard({ label }: { label: string }) {
   return (
-    <Card size="sm" visual="outline" fullWidth>
+    <Card size="sm" variant="outline" fullWidth>
       <CardBody>
         <CardTitle style={{ fontSize: '0.875rem' }}>{label}</CardTitle>
       </CardBody>
@@ -44,7 +44,7 @@ export const FixedColumns: Story = {
 export const ResponsiveColumns: Story = {
   parameters: { controls: { disable: true } },
   render: () => (
-    <SimpleGrid columns={{ mobile: 1, tablet: 2, desktop: 4 }} gap={{ mobile: 'sm', desktop: 'md' }}>
+    <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap={{ base: 'sm', lg: 'md' }}>
       <DemoCard label="One" />
       <DemoCard label="Two" />
       <DemoCard label="Three" />

@@ -21,7 +21,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       display: 'inline-flex',
       alignItems: 'center',
       flexShrink: 0,
-      height: 'var(--becket-switch-height)',
+      height: 'var(--beckui-switch-height)',
       minHeight: '24px',
       cursor: 'pointer',
       border: 'none',
@@ -39,8 +39,8 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
     },
     track: {
       // 8:5 track, 5:8 thumb: consecutive Fibonacci ratios (about the golden ratio).
-      width: 'calc(var(--becket-switch-height) * 8 / 5)',
-      height: 'var(--becket-switch-height)',
+      width: 'calc(var(--beckui-switch-height) * 8 / 5)',
+      height: 'var(--beckui-switch-height)',
       position: 'relative',
       display: 'inline-flex',
       alignItems: 'center',
@@ -52,9 +52,9 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       },
     },
     thumb: {
-      width: 'calc(var(--becket-switch-height) * 5 / 8)',
-      height: 'calc(var(--becket-switch-height) * 5 / 8)',
-      insetInlineStart: 'calc(var(--becket-switch-height) * 3 / 16)',
+      width: 'calc(var(--beckui-switch-height) * 5 / 8)',
+      height: 'calc(var(--beckui-switch-height) * 5 / 8)',
+      insetInlineStart: 'calc(var(--beckui-switch-height) * 3 / 16)',
       position: 'absolute',
       borderRadius: 'full',
       bg: 'textOnIndicator',
@@ -65,9 +65,10 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
   variants: {
     // Each size sets the track height on the type scale; the rest is Fibonacci proportion.
     size: {
-      sm: { root: { '--becket-switch-height': '{fontSizes.lg}' } },
-      md: { root: { '--becket-switch-height': '{fontSizes.xl}' } },
-      lg: { root: { '--becket-switch-height': '{fontSizes.2xl}' } },
+      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
+      sm: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.lg})' } },
+      md: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.xl})' } },
+      lg: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.2xl})' } },
     },
     checked: {
       true: {
@@ -77,7 +78,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
         // Track width minus thumb minus both insets: (8/5 - 5/8 - 3/8) of the height.
         // translateX is physical, so --becket-dir (theme-base.css) flips it in RTL (MAV-218).
         thumb: {
-          transform: 'translateX(calc(var(--becket-switch-height) * 3 / 5 * var(--becket-dir, 1)))',
+          transform: 'translateX(calc(var(--beckui-switch-height) * 3 / 5 * var(--becket-dir, 1)))',
         },
       },
       false: {},

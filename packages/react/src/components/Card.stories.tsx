@@ -18,21 +18,21 @@ const meta: Meta<typeof Card> = {
   component: Card,
   args: {
     size: 'md',
-    visual: 'subtle',
+    variant: 'subtle',
     fullWidth: false,
   },
   argTypes: {
     size: { control: { type: 'select' }, options: cardRecipe.variantMap.size },
-    visual: {
+    variant: {
       control: { type: 'select' },
-      options: cardRecipe.variantMap.visual,
+      options: cardRecipe.variantMap.variant,
       description:
         'Surface treatment: outline (transparent), subtle (raised fill), elevated (fill + shadow).',
     },
     fullWidth: { control: { type: 'boolean' } },
   },
   parameters: {
-    controls: { include: ['size', 'visual', 'fullWidth'] },
+    controls: { include: ['size', 'variant', 'fullWidth'] },
   },
 };
 export default meta;
@@ -54,7 +54,7 @@ export const Default: Story = {
 
 export const Anatomy: Story = {
   render: (args: CardProps) => (
-    <Card {...args} visual={args.visual ?? 'elevated'}>
+    <Card {...args} variant={args.variant ?? 'elevated'}>
       <CardHeader>
         <Stack gap="1">
           <CardTitle>Project overview</CardTitle>
@@ -69,7 +69,7 @@ export const Anatomy: Story = {
       </CardFooter>
     </Card>
   ),
-  args: { visual: 'elevated' },
+  args: { variant: 'elevated' },
 };
 
 export const Sizes: Story = {
@@ -100,19 +100,19 @@ export const Sizes: Story = {
 export const Visuals: Story = {
   render: () => (
     <Stack gap="md">
-      <Card visual="outline">
+      <Card variant="outline">
         <CardTitle>Outline</CardTitle>
         <CardBody>
           <Text>Transparent surface, border only.</Text>
         </CardBody>
       </Card>
-      <Card visual="subtle">
+      <Card variant="subtle">
         <CardTitle>Subtle</CardTitle>
         <CardBody>
           <Text>Filled surface a step above the page.</Text>
         </CardBody>
       </Card>
-      <Card visual="elevated">
+      <Card variant="elevated">
         <CardTitle>Elevated</CardTitle>
         <CardBody>
           <Text>Filled surface plus shadow.</Text>
@@ -131,7 +131,7 @@ export const WithGrid: Story = {
       <CardBody>
         <SimpleGrid minChildWidth="10rem" gap="md">
           {['Users', 'Projects', 'Storage', 'Uptime'].map((label) => (
-            <Card key={label} size="sm" visual="outline" fullWidth>
+            <Card key={label} size="sm" variant="outline" fullWidth>
               <CardBody>
                 <Text style={{ opacity: 0.72, fontSize: '0.875rem' }}>{label}</Text>
                 <Text style={{ fontWeight: 600 }}>—</Text>

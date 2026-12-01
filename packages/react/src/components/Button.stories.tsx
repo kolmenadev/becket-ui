@@ -18,18 +18,18 @@ const meta: Meta<typeof Button> = {
   component: Button,
   args: {
     children: 'Click me',
-    visual: 'primary',
+    variant: 'primary',
     size: 'md',
-    borderRadius: 'md',
+    radius: 'md',
     withGradient: false,
     fullWidth: false,
   },
   argTypes: {
-    visual: { control: { type: 'select' }, options: buttonRecipe.variantMap.visual },
+    variant: { control: { type: 'select' }, options: buttonRecipe.variantMap.variant },
     size: { control: { type: 'select' }, options: buttonRecipe.variantMap.size },
-    borderRadius: {
+    radius: {
       control: { type: 'select' },
-      options: buttonRecipe.variantMap.borderRadius,
+      options: buttonRecipe.variantMap.radius,
     },
     withGradient: { control: { type: 'boolean' } },
     fullWidth: { control: { type: 'boolean' } },
@@ -45,9 +45,9 @@ const meta: Meta<typeof Button> = {
     },
     controls: {
       include: [
-        'visual',
+        'variant',
         'size',
-        'borderRadius',
+        'radius',
         'withGradient',
         'fullWidth',
         'disabled',
@@ -80,7 +80,7 @@ export const ReducedMotion: Story = {
 export const WithGradient: Story = {
   args: {
     children: 'Gradient',
-    visual: 'primary',
+    variant: 'primary',
     withGradient: true,
   },
 };
@@ -109,14 +109,14 @@ export const BrandTheme: Story = {
     </>
   ),
   args: {
-    visual: 'primary',
+    variant: 'primary',
   },
 };
 
 export const InstanceOverride: Story = {
   args: {
     children: 'One-off override',
-    visual: 'primary',
+    variant: 'primary',
     style: {
       background: 'rebeccapurple',
       borderRadius: '9999px',
@@ -139,14 +139,14 @@ export const DensityOverride: Story = {
     </>
   ),
   args: {
-    visual: 'primary',
+    variant: 'primary',
     size: 'md',
   },
 };
 
 export const AsLink: Story = {
   render: () => (
-    <Button as="a" href="https://github.com/kolmenadev/becket-ui" visual="primary">
+    <Button as="a" href="https://github.com/kolmenadev/becket-ui" variant="primary">
       View on GitHub
     </Button>
   ),

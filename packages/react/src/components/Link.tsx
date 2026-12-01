@@ -32,7 +32,7 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(
         ref={ref}
         {...props}
         className={mergeClassName(
-          linkRecipe({ visual: variant ?? visual ?? 'default', visited }),
+          linkRecipe({ variant: variant ?? visual ?? 'default', visited }),
           className,
         )}
       />

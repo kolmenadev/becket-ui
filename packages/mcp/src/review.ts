@@ -51,7 +51,7 @@ const LINE_RULES: Rule[] = [
     rule: 'no-raw-controls',
     pattern: /<(?:button|input|select|textarea)[\s>/]/,
     message: 'Uses a raw form control.',
-    fix: 'Use Button, TextField / Field + FieldControl, Select, Textarea, Checkbox, RadioGroup + Radio or Switch.',
+    fix: 'Use Button, TextField / Field + FieldInput, Select, Textarea, Checkbox, RadioGroup + Radio or Switch.',
   },
   {
     rule: 'no-color-literals',

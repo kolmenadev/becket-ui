@@ -3,7 +3,7 @@
 /// <reference lib="es2023.array" />
 import { composeStories, type composeStory } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // Markup tier (MAV-151): render every story in jsdom and snapshot its HTML, so a change in what a
 // component outputs (classes, attributes, structure) shows up as a text diff. jsdom applies no CSS,
@@ -16,6 +16,9 @@ const storyFiles = import.meta.glob<Parameters<typeof composeStories>[0]>(
 
 describe('story markup', () => {
   it.each(Object.keys(storyFiles))('%s', async (path) => {
+    // Stories show the current API, so a deprecated name in one fails here (MAV-191). Other
+    // warnings, such as Hide's misuse warning, still print.
+    const warn = vi.spyOn(console, 'warn');
     const sections = [];
     for (const Story of Object.values<ReturnType<typeof composeStory>>(
       composeStories(storyFiles[path]),
@@ -40,6 +43,14 @@ describe('story markup', () => {
           .replace(/></g, '>\n<')}\n`,
       );
       cleanup();
+    }
+    try {
+      expect(
+        warn.mock.calls.filter(([message]) => String(message).includes('deprecated')),
+      ).toEqual([]);
+    } finally {
+      // Restored even when the assertion throws, so later tests get the real console.warn.
+      warn.mockRestore();
     }
     await expect(sections.join('\n')).toMatchFileSnapshot(
       `./__markup__/${path.replace('./components/', '').replace('.stories.tsx', '.html')}`,

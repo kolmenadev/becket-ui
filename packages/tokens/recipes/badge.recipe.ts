@@ -17,9 +17,9 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
     lineHeight: 'tight',
     borderWidth: '1px',
     borderStyle: 'solid',
-    borderColor: 'var(--mav-label-border, transparent)',
-    bg: 'var(--mav-label-bg, transparent)',
-    color: 'var(--mav-label-color, inherit)',
+    borderColor: 'var(--beckui-label-border, transparent)',
+    bg: 'var(--beckui-label-bg, transparent)',
+    color: 'var(--beckui-label-color, inherit)',
     verticalAlign: 'middle',
     userSelect: 'none',
     textTransform: 'uppercase',
@@ -30,7 +30,7 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
       md: { fontSize: 'xs', px: '3', py: '1' },
       lg: { fontSize: 'sm', px: '3', py: '2' },
     },
-    visual: {
+    variant: {
       primary: {},
       secondary: {},
       neutral: {},
@@ -40,7 +40,7 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
       danger: {},
       info: {},
     },
-    borderRadius: {
+    radius: {
       none: { borderRadius: 'none' },
       sm: { borderRadius: 'sm' },
       md: { borderRadius: 'md' },
@@ -57,24 +57,24 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
     {
       withGradient: true,
       css: {
-        ...filledGradient('var(--mav-label-gradient, {gradients.primary})'),
-        color: 'var(--mav-label-color, {colors.neutral.900})',
+        ...filledGradient('var(--beckui-label-gradient, {gradients.primary})'),
+        color: 'var(--beckui-label-color, {colors.neutral.900})',
       },
     },
     {
-      visual: 'outline',
+      variant: 'outline',
       withGradient: true,
       css: {
-        ...outlineGradient('var(--mav-label-gradient, {gradients.primary})'),
-        color: 'var(--mav-label-color, {colors.accent})',
+        ...outlineGradient('var(--beckui-label-gradient, {gradients.primary})'),
+        color: 'var(--beckui-label-color, {colors.accent})',
         textTransform: 'uppercase',
       },
     },
   ],
   defaultVariants: {
     size: 'md',
-    visual: 'neutral',
-    borderRadius: 'full',
+    variant: 'neutral',
+    radius: 'full',
     withGradient: false,
   },
 });

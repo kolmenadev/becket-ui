@@ -1,8 +1,4 @@
---becket-avatar-size
 --becket-dir
---becket-pagination-py
---becket-steps-marker
---becket-switch-height
 --beckui--animations-bounce
 --beckui--animations-ping
 --beckui--animations-pulse
@@ -530,6 +526,7 @@
 --beckui--spacing-unit
 --beckui--spacing-xl
 --beckui--spacing-xs
+--beckui-avatar-size
 --beckui-button-px-md
 --beckui-button-px-sm
 --beckui-button-py-md
@@ -540,6 +537,9 @@
 --beckui-field-py-lg
 --beckui-field-py-md
 --beckui-field-py-sm
+--beckui-pagination-py
+--beckui-steps-marker
+--beckui-switch-height
 --beckui-tag-px-lg
 --beckui-tag-px-md
 --beckui-tag-px-sm

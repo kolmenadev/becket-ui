@@ -72,8 +72,8 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
         className={mergeClassName(
           tag({
             size,
-            visual: variant ?? visual ?? 'neutral',
-            borderRadius: radius ?? borderRadius ?? 'full',
+            variant: variant ?? visual ?? 'neutral',
+            radius: radius ?? borderRadius ?? 'full',
             withGradient,
           }),
           className,

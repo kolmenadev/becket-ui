@@ -3,7 +3,7 @@ import { field as fieldRecipe } from '@becket-ui/tokens/recipes';
 import { defineBecketTheme } from '@becket-ui/tokens/theme';
 import {
   Field,
-  FieldControl,
+  FieldInput,
   FieldError,
   FieldHelper,
   FieldLabel,
@@ -41,7 +41,7 @@ export const Default: Story = {
   render: (args: FieldProps) => (
     <Field {...args}>
       <FieldLabel>Offset</FieldLabel>
-      <FieldControl placeholder="3" />
+      <FieldInput placeholder="3" />
       <FieldHelper>Optional helper text</FieldHelper>
     </Field>
   ),
@@ -52,7 +52,7 @@ export const Invalid: Story = {
   render: (args: FieldProps) => (
     <Field {...args}>
       <FieldLabel>Email</FieldLabel>
-      <FieldControl defaultValue="not-an-email" />
+      <FieldInput defaultValue="not-an-email" />
       <FieldError>Enter a valid email address</FieldError>
     </Field>
   ),
@@ -63,7 +63,7 @@ export const InvalidWithHelper: Story = {
   render: (args: FieldProps) => (
     <Field {...args}>
       <FieldLabel>Email</FieldLabel>
-      <FieldControl defaultValue="not-an-email" />
+      <FieldInput defaultValue="not-an-email" />
       <FieldHelper>Use your work address</FieldHelper>
       <FieldError>Enter a valid email address</FieldError>
     </Field>
@@ -78,11 +78,11 @@ export const Required: Story = {
       </Text>
       <Field {...args}>
         <FieldLabel>Name (required)</FieldLabel>
-        <FieldControl required autoComplete="name" />
+        <FieldInput required autoComplete="name" />
       </Field>
       <Field {...args}>
         <FieldLabel>Company</FieldLabel>
-        <FieldControl autoComplete="organization" />
+        <FieldInput autoComplete="organization" />
       </Field>
     </Stack>
   ),
@@ -93,15 +93,15 @@ export const Sizes: Story = {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <Field size="sm">
         <FieldLabel>Small</FieldLabel>
-        <FieldControl defaultValue="sm" />
+        <FieldInput defaultValue="sm" />
       </Field>
       <Field size="md">
         <FieldLabel>Medium</FieldLabel>
-        <FieldControl defaultValue="md" />
+        <FieldInput defaultValue="md" />
       </Field>
       <Field size="lg">
         <FieldLabel>Large</FieldLabel>
-        <FieldControl defaultValue="lg" />
+        <FieldInput defaultValue="lg" />
       </Field>
     </div>
   ),
@@ -114,11 +114,11 @@ export const DensityOverride: Story = {
       <Stack gap="md" align="start">
         <Field {...args}>
           <FieldLabel>Dense field</FieldLabel>
-          <FieldControl placeholder="md padding vars" />
+          <FieldInput placeholder="md padding vars" />
         </Field>
         <Field {...args} size="sm">
           <FieldLabel>sm (other vars)</FieldLabel>
-          <FieldControl placeholder="sm" />
+          <FieldInput placeholder="sm" />
         </Field>
       </Stack>
     </>

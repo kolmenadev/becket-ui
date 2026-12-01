@@ -63,7 +63,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
           ref={ref}
           {...props}
           className={mergeClassName(
-            card({ size, visual: variant ?? visual ?? 'subtle', fullWidth }).root,
+            card({ size, variant: variant ?? visual ?? 'subtle', fullWidth }).root,
             className,
           )}
         >
@@ -78,7 +78,7 @@ Card.displayName = 'Card';
 
 function useCardStyles() {
   const { size, variant } = useContext(CardContext);
-  return card({ size, visual: variant });
+  return card({ size, variant });
 }
 
 type CardSlotProps = ComponentPropsWithoutRef<'div'> & {

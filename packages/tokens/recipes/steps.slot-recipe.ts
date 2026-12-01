@@ -29,8 +29,8 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-      width: 'var(--becket-steps-marker)',
-      height: 'var(--becket-steps-marker)',
+      width: 'var(--beckui-steps-marker)',
+      height: 'var(--beckui-steps-marker)',
       borderRadius: 'full',
       borderWidth: '2px',
       borderStyle: 'solid',
@@ -75,7 +75,7 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             content: '""',
             flex: '1',
             alignSelf: 'flex-start',
-            marginTop: 'calc(var(--becket-steps-marker) / 2)',
+            marginTop: 'calc(var(--beckui-steps-marker) / 2)',
             borderTopWidth: '2px',
             borderTopStyle: 'solid',
             // Same pairing as the marker's ring: `border` is a light neutral in both themes.
@@ -96,9 +96,9 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           '& > li:not(:last-child)::after': {
             content: '""',
             position: 'absolute',
-            top: 'var(--becket-steps-marker)',
+            top: 'var(--beckui-steps-marker)',
             bottom: 0,
-            insetInlineStart: 'calc(var(--becket-steps-marker) / 2 - 1px)',
+            insetInlineStart: 'calc(var(--beckui-steps-marker) / 2 - 1px)',
             borderInlineStartWidth: '2px',
             borderInlineStartStyle: 'solid',
             borderColor: 'neutral.700',
@@ -113,8 +113,13 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
     size: {
       // Consecutive Fibonacci sizes for a box that stands on its own: 20 and 32px at a 16px root.
-      sm: { root: { '--becket-steps-marker': '{sizes.5}', fontSize: 'sm' } },
-      md: { root: { '--becket-steps-marker': '{sizes.8}', fontSize: 'md' } },
+      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
+      sm: {
+        root: { '--beckui-steps-marker': 'var(--becket-steps-marker, {sizes.5})', fontSize: 'sm' },
+      },
+      md: {
+        root: { '--beckui-steps-marker': 'var(--becket-steps-marker, {sizes.8})', fontSize: 'md' },
+      },
     },
   },
   defaultVariants: { orientation: 'horizontal', size: 'md' },

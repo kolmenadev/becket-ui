@@ -29,7 +29,7 @@ export const Default: Story = {
     const [open, setOpen] = useState(false);
     return (
       <>
-        <Button visual="primary" onClick={() => setOpen(true)}>
+        <Button variant="primary" onClick={() => setOpen(true)}>
           Open dialog
         </Button>
         <Dialog
@@ -38,10 +38,10 @@ export const Default: Story = {
           title="Confirm"
           footer={
             <>
-              <Button visual="outline" onClick={() => setOpen(false)}>
+              <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button visual="primary" onClick={() => setOpen(false)}>
+              <Button variant="primary" onClick={() => setOpen(false)}>
                 Confirm
               </Button>
             </>
@@ -70,7 +70,7 @@ export const Alert: Story = {
     const [open, setOpen] = useState(false);
     return (
       <>
-        <Button visual="primary" onClick={() => setOpen(true)}>
+        <Button variant="primary" onClick={() => setOpen(true)}>
           Delete
         </Button>
         <Dialog
@@ -80,10 +80,10 @@ export const Alert: Story = {
           title="Delete item?"
           footer={
             <>
-              <Button visual="outline" onClick={() => setOpen(false)}>
+              <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button visual="primary" onClick={() => setOpen(false)}>
+              <Button variant="primary" onClick={() => setOpen(false)}>
                 Delete
               </Button>
             </>
@@ -102,7 +102,7 @@ export const Open: Story = {
     const [open, setOpen] = useState(true);
     return (
       <>
-        <Button visual="primary" onClick={() => setOpen(true)}>
+        <Button variant="primary" onClick={() => setOpen(true)}>
           Open dialog
         </Button>
         <Dialog
@@ -111,10 +111,10 @@ export const Open: Story = {
           title="Invite teammate"
           footer={
             <>
-              <Button visual="outline" onClick={() => setOpen(false)}>
+              <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button visual="primary" onClick={() => setOpen(false)}>
+              <Button variant="primary" onClick={() => setOpen(false)}>
                 Send invite
               </Button>
             </>

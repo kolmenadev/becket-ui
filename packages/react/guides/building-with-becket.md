@@ -32,8 +32,8 @@ Raw elements with inline styles are the most common mistake. Use this table:
 | `p` / `span` with font size or color                 | `Text fontSize="sm" color="muted"`                                                                                         |
 | bold `span`                                          | `Text as="strong"`                                                                                                         |
 | `hr`, or a 1px `div`                                 | `Separator` (`orientation="vertical"` inside a row)                                                                        |
-| `button`                                             | `Button visual="primary\|secondary\|neutral\|outline"`                                                                     |
-| `input` + `label`                                    | `Field` + `FieldLabel` + `FieldControl`, or `TextField label`                                                              |
+| `button`                                             | `Button variant="primary\|secondary\|neutral\|outline"`                                                                    |
+| `input` + `label`                                    | `Field` + `FieldLabel` + `FieldInput`, or `TextField label`                                                                |
 | `select` / `textarea`                                | `Select` / `Textarea` (or `FieldSelect` / `FieldTextarea` inside `Field`)                                                  |
 | `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize` (`multiple`, `maxFiles`)                                                                 |
 | searchable `input` + dropdown list (autocomplete)    | `Combobox label options` (`onSearch` for server results, `suggestions` for a group above them)                             |
@@ -70,7 +70,7 @@ ticket):
 ## 3. Prefer props, then tokens. Never classes, never literals
 
 Style with component props, written inline where the component is used. That's Becket's design
-language: `gap`, `align`, `justify`, `visual`, `size`, `invalid`, `columns`.
+language: `gap`, `align`, `justify`, `variant`, `size`, `radius`, `invalid`, `columns`.
 
 - **Spacing:** semantic `gap="xs|sm|md|lg|xl"` (or the Fibonacci steps `1 2 3 5 8 13 21 34`). Never
   pixel numbers, and never Panda's in-between keys (`4`, `6`, `10`, `12`): they exist but are off
@@ -88,7 +88,7 @@ language: `gap`, `align`, `justify`, `visual`, `size`, `invalid`, `columns`.
   element. A reader shouldn't have to look anything up to see how an element looks.
 - **Colors carry meaning:** `primary` (yellow), `secondary` (sage) and `tertiary` (amber) are brand
   identity; `danger`, `warning`, `success` and `info` are status only. For a status chip use
-  `Badge` or `Tag` with `visual="success|warning|danger|info"`, never a brand visual.
+  `Badge` or `Tag` with `variant="success|warning|danger|info"`, never a brand variant.
 
 ## 4. Avoid hasty abstraction: inline first, extract on the third copy
 
@@ -290,7 +290,7 @@ export function WorkspaceSettings() {
           </Text>
         </VStack>
 
-        <Card visual="outline" fullWidth>
+        <Card variant="outline" fullWidth>
           <CardBody>
             <VStack gap="md">
               {PREFERENCES.map((preference, index) => (
