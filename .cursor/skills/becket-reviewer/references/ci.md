@@ -442,6 +442,8 @@ Check before relying on it:
   subagent overhead, task work, and what the stream doesn't record), from the bill's own counts and the
   `prices` table in the config. The table goes to the job summary and `usage.json` to the `bere-usage` artifact for
   90 days. It holds numbers, model names and task ids only, so it outlives the transcript. It never fails the job.
+  It reads both transcript formats: the Agent SDK step's (each message as its dataclass, `usage.json` path
+  `agent-sdk`) and claude-code-action's stream (`claude-code-action`), so older runs still count.
 - Actions are pinned by SHA like ci.yml; update them together.
 
 ## 3. Identity, permissions and forks

@@ -7042,6 +7042,45 @@ def transcript_facts(events):
 
 
 # style-check keep: one caller (cmd_usage), but inlined it would push that command past 200 lines
+def sdk_event(e):
+    # The Agent SDK step writes each message as its dataclass, named by `type`. Read as the stream claude-code-action
+    # wrote, so one parser serves both.
+    if e.get("type") in ("AssistantMessage", "UserMessage"):
+        return {
+            "type": "assistant" if e["type"] == "AssistantMessage" else "user",
+            "parent_tool_use_id": e.get("parent_tool_use_id"),
+            "message": {
+                "id": e.get("message_id"),
+                "model": e.get("model"),
+                "usage": e.get("usage"),
+                # The SDK's content blocks carry no type: their fields tell them apart.
+                "content": [
+                    {
+                        "type": "tool_result"
+                        if "tool_use_id" in c
+                        else "tool_use"
+                        if "input" in c
+                        else "thinking"
+                        if "thinking" in c
+                        else "text",
+                        **c,
+                    }
+                    for c in e.get("content")
+                    if isinstance(c, dict)
+                ]
+                if isinstance(e.get("content"), list)
+                else e.get("content"),
+            },
+        }
+    if e.get("type") == "ResultMessage":
+        return {**e, "type": "result", "modelUsage": e.get("model_usage")}
+    if e.get("type") == "SystemMessage":
+        return {**(e.get("data") or {}), "type": "system"}
+    # The task progress messages: usage reads nothing from them.
+    return e
+
+
+# style-check keep: one caller (cmd_usage), but inlined it would push that command past 200 lines
 def usage_markdown(rec):
     lines = [
         "# Bere usage, measured",
@@ -7113,6 +7152,10 @@ def cmd_usage(args):
         events = json.loads(raw) if raw.startswith("[") else [json.loads(x) for x in raw.splitlines() if x.strip()]
     except ValueError as e:
         sys.exit(f"{args.transcript} is neither a JSON array nor JSON lines: {e}")
+    # style-check keep: decided once over the whole transcript; inlined, the record below would scan it again
+    sdk = any(e.get("type") in ("AssistantMessage", "ResultMessage") for e in events)
+    if sdk:
+        events = [sdk_event(e) for e in events]
     facts = transcript_facts(events)
     if not facts["msgs"]:
         sys.exit(f"{args.transcript} holds no model usage. It is an error, never a zero-cost review.")
@@ -7253,7 +7296,7 @@ def cmd_usage(args):
     rec = {
         "schema": 1,
         "version": VERSION,
-        "path": "claude-code-action",
+        "path": "agent-sdk" if sdk else "claude-code-action",
         "claude_code_version": next((e.get("claude_code_version") for e in events if e.get("subtype") == "init"), None),
         "profile": ws.profile() if ws.pr else facts["profile"],
         "mode": ws.pr.get("mode") or "review" if ws.pr else None,
@@ -7342,8 +7385,8 @@ def main():
     p.set_defaults(fn=cmd_whoami)
     p = sub.add_parser(
         "usage",
-        help="count what a review really cost from its claude-code-action transcript, offline; writes usage.json "
-        "and usage-actual.md",
+        help="count what a review really cost from its transcript (Agent SDK or claude-code-action), offline; writes "
+        "usage.json and usage-actual.md",
     )
     p.add_argument("--transcript", required=True, help="claude-execution-output.json, a JSON array or JSON lines")
     p.add_argument("--ws", required=True)

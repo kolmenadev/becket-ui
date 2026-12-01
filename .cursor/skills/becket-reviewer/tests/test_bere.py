@@ -2648,12 +2648,14 @@ class NextOutput(unittest.TestCase):
 # Real, from claude-code-action v1.0.290 (Claude Code 2.1.332), so the field names are the action's own. Scrubbed to
 # structure and usage numbers: text is filler of the same length, ids are renumbered.
 TRANSCRIPT = Path(__file__).resolve().parent / "fixtures" / "usage-transcript.json"
+# Real, from the Agent SDK step (claude-agent-sdk 0.2.183, Claude Code 2.1.326; CI run 46585959935, a deep review).
+# Scrubbed the same way: text survives only as filler, at its real length where `usage` measures it.
+SDK_TRANSCRIPT = TRANSCRIPT.with_name("usage-transcript-sdk.json")
 
 
 class Usage(unittest.TestCase):
-    def usage(self, events=None):
+    def usage(self, events=None, path=TRANSCRIPT):
         tmp = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name))
-        path = TRANSCRIPT
         if events is not None:
             path = tmp / "transcript.json"
             path.write_text(json.dumps(events))
@@ -2738,6 +2740,37 @@ class Usage(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no model usage", r.stderr)
         self.assertFalse((path.parent / "ws" / "usage.json").exists())
+
+    def test_an_agent_sdk_transcript_is_read_like_the_actions(self):
+        events = json.loads(SDK_TRANSCRIPT.read_text())
+        # style-check keep: the dedup is the thing under test, so it is built once, by the test, and read twice
+        unique = {e["message_id"]: e["usage"] for e in events if e["type"] == "AssistantMessage"}
+        self.assertLess(len(unique), len([e for e in events if e["type"] == "AssistantMessage"]), "the fixture repeats")
+        rec = self.usage(path=SDK_TRANSCRIPT)
+        self.assertEqual(
+            (rec["path"], rec["profile"], rec["num_turns"], rec["subagents"], rec["cancelled"]),
+            ("agent-sdk", "deep", 18, 10, False),
+        )
+        self.assertEqual(
+            sum(
+                cls["cache_read"]
+                for b in ("orchestrator", "subagent_fixed", "subagent_resend", "task")
+                for cls in rec["buckets"][b]["tokens"].values()
+            ),
+            sum(u["cache_read_input_tokens"] for u in unique.values()),
+        )
+        self.assertAlmostEqual(rec["counted_usd"], rec["billed_usd"], delta=0.01 * rec["billed_usd"])
+        self.assertFalse([w for w in rec["warnings"] if "price" in w or "dispatched" in w], rec["warnings"])
+        self.assertEqual(
+            [(t["id"], t["requested"]) for t in rec["tasks"]][:3],
+            [("13.1-01", "haiku"), ("13.5-01", "haiku"), ("13.7-01", "haiku")],
+        )
+        self.assertEqual({t["ran_on"] for t in rec["tasks"] if t["requested"] == "opus"}, {"claude-opus-5-5"})
+
+    def test_a_cut_short_agent_sdk_run_says_it_has_no_bill(self):
+        rec = self.usage([e for e in json.loads(SDK_TRANSCRIPT.read_text()) if e["type"] != "ResultMessage"])
+        self.assertEqual((rec["path"], rec["cancelled"], rec["billed_usd"]), ("agent-sdk", True, None))
+        self.assertGreater(rec["counted_usd"], 0)
 
 
 class Posting(unittest.TestCase):
