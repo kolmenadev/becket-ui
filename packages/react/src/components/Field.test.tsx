@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-import { Field, FieldControl, FieldError, FieldHelper, FieldLabel } from './Field';
+import { Field, FieldControl, FieldError, FieldHelper, FieldInput, FieldLabel } from './Field';
 import { Radio, RadioGroup } from './Radio';
 import { TextField } from './TextField';
 
@@ -63,7 +63,7 @@ describe('Field error messages', () => {
     render(
       <Field invalid>
         <FieldLabel>Name</FieldLabel>
-        <FieldControl />
+        <FieldInput />
         <FieldError>Enter your name</FieldError>
       </Field>,
     );
@@ -100,7 +100,7 @@ describe('Field error messages', () => {
     render(
       <Field invalid>
         <FieldLabel>Email</FieldLabel>
-        <FieldControl />
+        <FieldInput />
         <FieldHelper>Work address</FieldHelper>
         <FieldError>Enter a valid email address</FieldError>
       </Field>,
@@ -114,7 +114,7 @@ describe('Field error messages', () => {
     render(
       <Field invalid>
         <FieldLabel>Email</FieldLabel>
-        <FieldControl />
+        <FieldInput />
         <FieldError dangerouslySetInnerHTML={{ __html: 'Enter a <strong>valid</strong> email' }} />
       </Field>,
     );
@@ -150,5 +150,34 @@ describe('Field error messages', () => {
       screen.getByRole('textbox', { name: 'Email' }).getAttribute('aria-describedby'),
     ).toBeNull();
     expect(console.warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('FieldControl', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders like FieldInput and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Field>
+          <FieldLabel>Old</FieldLabel>
+          <FieldControl />
+        </Field>
+        <Field>
+          <FieldLabel>Again</FieldLabel>
+          <FieldControl />
+        </Field>
+        <Field>
+          <FieldLabel>New</FieldLabel>
+          <FieldInput />
+        </Field>
+      </>,
+    );
+    expect(screen.getByLabelText('Old').className).toBe(screen.getByLabelText('New').className);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
   });
 });

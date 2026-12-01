@@ -41,7 +41,7 @@ export const Default: Story = {
   render: (args: TooltipProps) => (
     <HStack gap="md" align="center" style={{ padding: '4rem' }}>
       <Tooltip {...args}>
-        <Button size="sm" visual="outline">
+        <Button size="sm" variant="outline">
           Hover me
         </Button>
       </Tooltip>
@@ -55,7 +55,7 @@ export const Placements: Story = {
       {/* as const: `placement` takes these literals, not any string. */}
       {(['top', 'bottom', 'left', 'right'] as const).map((placement) => (
         <Tooltip key={placement} content={`Placement: ${placement}`} placement={placement}>
-          <Button size="sm" visual="neutral">
+          <Button size="sm" variant="neutral">
             {placement}
           </Button>
         </Tooltip>

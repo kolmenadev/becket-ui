@@ -1,10 +1,16 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { link as linkRecipe } from '@becket-ui/tokens/recipes';
 
-type LinkVisual = 'default' | 'muted';
+import { warnDeprecated } from '../helpers/deprecate';
+
+// style-check keep: public API, the prop type is named in the published .d.ts
+type LinkVariant = 'default' | 'muted';
 
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {
-  visual?: LinkVisual;
+  variant?: LinkVariant;
+  /** @deprecated Use `variant`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
+  visual?: LinkVariant;
   visited?: boolean;
   as?: ElementType;
 };
@@ -14,12 +20,21 @@ function mergeClassName(...classes: (string | undefined)[]): string {
 }
 
 export const Link = forwardRef<HTMLAnchorElement, LinkProps>(
-  ({ visual = 'default', visited = false, as: Comp = 'a', className, ...props }, ref) => {
+  ({ variant, visual, visited = false, as: Comp = 'a', className, ...props }, ref) => {
+    if (visual !== undefined) {
+      warnDeprecated(
+        'Link.visual',
+        '`Link` prop `visual` is deprecated; use `variant`. Removed in 1.0.',
+      );
+    }
     return (
       <Comp
         ref={ref}
         {...props}
-        className={mergeClassName(linkRecipe({ visual, visited }), className)}
+        className={mergeClassName(
+          linkRecipe({ visual: variant ?? visual ?? 'default', visited }),
+          className,
+        )}
       />
     );
   },

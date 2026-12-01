@@ -3,7 +3,7 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import {
   Field,
-  FieldControl,
+  FieldInput,
   FieldLabel,
   FieldMessages,
   type FieldSize,
@@ -38,7 +38,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
     return (
       <Field id={id} size={size} invalid={invalid} fullWidth={fullWidth}>
         {label != null ? <FieldLabel>{label}</FieldLabel> : null}
-        <FieldControl ref={ref} {...props} />
+        <FieldInput ref={ref} {...props} />
         <FieldMessages helperText={helperText} errorText={errorText} />
       </Field>
     );

@@ -358,7 +358,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       }
       hasWarnedHiddenTrigger = true;
       console.warn(
-        '[Becket UI] Tooltip: the trigger is aria-hidden, so its tab stop has no accessible name. Give an Icon trigger a label.',
+        '[Becket UI] Tooltip: the trigger is aria-hidden, so its tab stop has no accessible name. Give an Icon trigger an aria-label.',
       );
     });
 

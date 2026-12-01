@@ -9,7 +9,7 @@ import { Combobox } from './components/Combobox';
 import { Dialog } from './components/Dialog';
 import { Drawer } from './components/Drawer';
 import { FileUpload } from './components/FileUpload';
-import { Field, FieldControl, FieldHelper, FieldLabel } from './components/Field';
+import { Field, FieldInput, FieldHelper, FieldLabel } from './components/Field';
 import { Icon } from './components/Icon';
 import { Menu, MenuItem } from './components/Menu';
 import { Radio, RadioGroup } from './components/Radio';
@@ -66,7 +66,7 @@ describe('Default primitive axe gate', () => {
     const { container } = render(
       <Field>
         <FieldLabel>Offset</FieldLabel>
-        <FieldControl placeholder="3" />
+        <FieldInput placeholder="3" />
         <FieldHelper>Optional helper text</FieldHelper>
       </Field>,
     );
@@ -114,7 +114,7 @@ describe('Default primitive axe gate', () => {
     await assertNoAxeViolations(
       render(
         <Tooltip content="Info">
-          <Icon label="Info">
+          <Icon aria-label="Info">
             <svg />
           </Icon>
         </Tooltip>,

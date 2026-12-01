@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   breakpointNames,
@@ -12,9 +12,24 @@ import {
 } from './responsive';
 
 describe('responsive breakpoints', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('keeps the deprecated UPPER_SNAKE names as the same references', () => {
     expect(BREAKPOINTS).toBe(breakpointNames);
     expect(SPACING_SCALE).toBe(spacingSteps);
+  });
+
+  it('still resolves a device word and warns once per word', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(resolveBreakpointAlias('tablet')).toBe('md');
+    expect(resolveBreakpointAlias('tablet')).toBe('md');
+    expect(normalizeResponsiveValue({ tablet: 2 })).toEqual({ md: 2 });
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(
+      '[Becket UI] Breakpoint `tablet` is deprecated; use `md`. Removed in 1.0.',
+    );
   });
 
   it('maps semantic aliases to Chakra token breakpoints', () => {
@@ -34,9 +49,7 @@ describe('responsive breakpoints', () => {
   });
 
   it('does not overwrite explicit token keys with semantic aliases', () => {
-    expect(
-      normalizeResponsiveValue({ base: 2, mobile: 1, lg: 3, desktop: 9 }),
-    ).toEqual({
+    expect(normalizeResponsiveValue({ base: 2, mobile: 1, lg: 3, desktop: 9 })).toEqual({
       base: 2,
       lg: 3,
     });

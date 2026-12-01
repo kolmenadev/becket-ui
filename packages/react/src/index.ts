@@ -14,12 +14,13 @@ export {
   FieldLabel,
   FieldHelper,
   FieldError,
+  FieldInput,
   FieldControl,
   FieldSelect,
   FieldTextarea,
   useField,
 } from './components/Field';
-export type { FieldSize, FieldContextValue } from './components/Field';
+export type { FieldSize, FieldContextValue, FieldInputProps } from './components/Field';
 export { TextField } from './components/TextField';
 export type { TextFieldProps } from './components/TextField';
 export { Checkbox } from './components/Checkbox';
@@ -139,7 +140,7 @@ export { AspectRatio } from './components/AspectRatio';
 export type { AspectRatioProps } from './components/AspectRatio';
 export type { ProseProps } from './components/Prose';
 export { Separator } from './components/Separator';
-export type { LabelCustomColors, LabelVisual } from './helpers/labelColors';
+export type { LabelCustomColors, LabelVariant, LabelVisual } from './helpers/labelColors';
 export type {
   Breakpoint,
   BreakpointAlias,

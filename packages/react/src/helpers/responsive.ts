@@ -1,5 +1,7 @@
 import type { ConditionalValue } from '@becket-ui/tokens/types';
 
+import { warnDeprecated } from './deprecate';
+
 /**
  * Responsive props — Chakra-aligned, mobile-first (min-width).
  *
@@ -12,16 +14,16 @@ import type { ConditionalValue } from '@becket-ui/tokens/types';
 /** Token breakpoints (Panda / Chakra keys). */
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
-/**
- * Semantic aliases for layout in consuming apps.
- * Map onto token breakpoints — do not invent separate media queries.
- */
+/** @deprecated Use `base`, `md`, `lg` or `xl`. Removed in 1.0. */
+// style-check keep: public API alias, removed in MAV-288
 export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop';
 
+/** @deprecated Use `Breakpoint` (`base`, `md`, `lg` or `xl` for device words). Removed in 1.0. */
+// style-check keep: public API alias, removed in MAV-288
 export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 
-/** Breakpoint-only keys for responsive object props (token + semantic). */
-export type BreakpointMap<T> = Partial<Record<BreakpointAlias, T>>;
+/** Breakpoint-only keys for responsive object props; the device words stay accepted until 1.0. */
+export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
 
 /**
  * Chakra-style responsive value: single value, per-breakpoint object, or array
@@ -94,8 +96,12 @@ export function isTokenBreakpoint(key: string): key is Breakpoint {
 
 /** Resolve `desktop` → `lg`, leave `md` unchanged. */
 export function resolveBreakpointAlias(key: string): string {
-  if (isSemanticBreakpoint(key)) return SEMANTIC_TO_BREAKPOINT[key];
-  return key;
+  if (!isSemanticBreakpoint(key)) return key;
+  warnDeprecated(
+    `breakpoint.${key}`,
+    `Breakpoint \`${key}\` is deprecated; use \`${SEMANTIC_TO_BREAKPOINT[key]}\`. Removed in 1.0.`,
+  );
+  return SEMANTIC_TO_BREAKPOINT[key];
 }
 
 /**
@@ -125,7 +131,8 @@ export function normalizeResponsiveValue<T>(value: T): T {
       }
       continue;
     }
-    const token = SEMANTIC_TO_BREAKPOINT[key];
+    // resolveBreakpointAlias also warns that the device word is deprecated.
+    const token = resolveBreakpointAlias(key);
     if (out[token] === undefined) {
       out[token] = normalizeResponsiveValue(entry);
     }

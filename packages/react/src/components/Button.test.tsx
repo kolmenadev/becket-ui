@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -6,6 +6,10 @@ import { assertNoAxeViolations } from '@becket-ui/a11y';
 import { Button } from './Button';
 
 describe('Button', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('defaults to type="button"', () => {
     render(<Button>Save</Button>);
     expect(screen.getByRole('button', { name: 'Save' }).getAttribute('type')).toBe('button');
@@ -27,7 +31,13 @@ describe('Button', () => {
 
   it('renders a link with anchor props when as="a"', () => {
     render(
-      <Button as="a" href="https://example.com" target="_blank" rel="noopener noreferrer" visual="primary">
+      <Button
+        as="a"
+        href="https://example.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        variant="primary"
+      >
         Get started
       </Button>,
     );
@@ -76,5 +86,33 @@ describe('Button', () => {
   it('has no axe violations on a named button', async () => {
     const { container } = render(<Button>Save</Button>);
     await assertNoAxeViolations(container);
+  });
+
+  it('renders `visual` like `variant` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Button visual="primary">Old</Button>
+        <Button visual="primary">Again</Button>
+        <Button variant="primary">New</Button>
+      </>,
+    );
+    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
+  });
+
+  it('renders `borderRadius` like `radius` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Button borderRadius="full">Old</Button>
+        <Button borderRadius="full">Again</Button>
+        <Button radius="full">New</Button>
+      </>,
+    );
+    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
   });
 });

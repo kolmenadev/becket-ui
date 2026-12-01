@@ -1,17 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Badge } from './Badge';
 
 describe('Badge', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('fills status visuals with their status token and canvas-colored ink', async () => {
     const { container } = render(
       <>
-        <Badge visual="success">Active</Badge>
-        <Badge visual="warning">Pending</Badge>
-        <Badge visual="danger">Failed</Badge>
-        <Badge visual="info">Draft</Badge>
+        <Badge variant="success">Active</Badge>
+        <Badge variant="warning">Pending</Badge>
+        <Badge variant="danger">Failed</Badge>
+        <Badge variant="info">Draft</Badge>
       </>,
     );
     for (const [text, status] of Object.entries({
@@ -31,7 +35,7 @@ describe('Badge', () => {
 
   it('never uses a brand color for a status, not even with withGradient', () => {
     render(
-      <Badge visual="danger" withGradient>
+      <Badge variant="danger" withGradient>
         Failed
       </Badge>,
     );
@@ -42,12 +46,40 @@ describe('Badge', () => {
 
   it('lets customColors override a status visual', () => {
     render(
-      <Badge visual="success" customColors={{ color: 'var(--beckui--colors-text)' }}>
+      <Badge variant="success" customColors={{ color: 'var(--beckui--colors-text)' }}>
         Active
       </Badge>,
     );
     expect(screen.getByText('Active').style.getPropertyValue('--mav-label-color')).toBe(
       'var(--beckui--colors-text)',
     );
+  });
+
+  it('renders `visual` like `variant` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Badge visual="success">Old</Badge>
+        <Badge visual="success">Again</Badge>
+        <Badge variant="success">New</Badge>
+      </>,
+    );
+    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
+  });
+
+  it('renders `borderRadius` like `radius` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Badge borderRadius="sm">Old</Badge>
+        <Badge borderRadius="sm">Again</Badge>
+        <Badge radius="sm">New</Badge>
+      </>,
+    );
+    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
   });
 });

@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { field, selectRecipe, textFieldRecipe, textareaRecipe } from '@becket-ui/tokens/recipes';
 
+import { warnDeprecated } from '../helpers/deprecate';
 import { WarningIcon } from './Glyphs';
 
 // The component tsconfig does not load @types/node, and tsc fails on a bare process name
@@ -248,10 +249,12 @@ export function FieldMessages({
   );
 }
 
-type FieldControlProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
+/** Native input props without `size`, which `FieldInput` takes from its parent `Field`. */
+// style-check keep: public API, exported from the package index
+export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
 
 /** Native text input wired to the parent Field (id, aria, size, invalid). */
-export const FieldControl = forwardRef<HTMLInputElement, FieldControlProps>(
+export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();
     const controlClass = textFieldRecipe({ size, invalid });
@@ -267,6 +270,18 @@ export const FieldControl = forwardRef<HTMLInputElement, FieldControlProps>(
     );
   },
 );
+
+FieldInput.displayName = 'FieldInput';
+
+/** @deprecated Use `FieldInput`. Removed in 1.0. */
+// style-check keep: public API alias, removed in MAV-288
+export const FieldControl = forwardRef<HTMLInputElement, FieldInputProps>((props, ref) => {
+  warnDeprecated(
+    'FieldControl',
+    '`FieldControl` is deprecated; use `FieldInput`. Removed in 1.0.',
+  );
+  return <FieldInput ref={ref} {...props} />;
+});
 
 FieldControl.displayName = 'FieldControl';
 
