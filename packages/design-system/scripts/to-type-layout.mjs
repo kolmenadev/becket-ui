@@ -169,7 +169,7 @@ for (const name of names) {
 <script src="../lib/react-dom.js"></script>
 <script src="../bundle.js"></script>
 <script>
-${script.replaceAll('</script', '<\\/script')}
+${script.replace(/<\/(script)/gi, '<\\/$1')}
 </script>
 </body>
 </html>

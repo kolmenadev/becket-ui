@@ -204,6 +204,21 @@ describe('to-type-layout invalid input', () => {
       assert.equal(await readFile(join(out, 'project', 'marker.txt'), 'utf8'), 'previous');
     }
   });
+
+  it('escapes a closing script tag in any letter case inside a preview script', async () => {
+    const copy = join(work, 'input-uppercase-script');
+    await cp(fixture, copy, { recursive: true });
+    await writeFile(join(copy, '_preview', 'Button.js'), 'console.log("</SCRIPT> </Script> </script>");\n');
+    const out = join(work, 'uppercase-script');
+    assert.equal(run(['--in', copy, '--out', out]).status, 0);
+    // The inline script must not contain a tag close the HTML tokenizer would end it on.
+    assert.doesNotMatch(
+      (await readFile(join(out, 'project', 'components', 'Button', 'preview.html'), 'utf8'))
+        .split('<script>\n')[1]
+        .split('\n</script>')[0],
+      /<\/script/i,
+    );
+  });
 });
 
 describe('--check rules', () => {
