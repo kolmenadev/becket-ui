@@ -115,9 +115,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue);
     const current = value !== undefined ? value : uncontrolledValue;
     const [query, setQuery] = useState(current?.label ?? '');
-    const [isOpenRequested, setIsOpen] = useState(false);
-    // Read-only or disabled hides the list, also when that changes while it's open.
-    const isOpen = isOpenRequested && !readOnly && !disabled;
+    const [isOpen, setIsOpen] = useState(false);
+    // Read-only or disabled closes the list, also when that changes while it's open. Closed, not
+    // hidden: disabling drops focus without a blur, so a hidden list would come back unfocused.
+    if (isOpen && (readOnly || disabled)) setIsOpen(false);
     const [hasTyped, setHasTyped] = useState(false);
     // Kept by value, not position, so new `options` can't move it onto an option the user never
     // reached.

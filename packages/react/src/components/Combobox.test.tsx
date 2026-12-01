@@ -532,7 +532,7 @@ describe('Combobox', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('hides the list and its options when it turns read-only or disabled while open', async () => {
+  it('closes the list when it turns read-only or disabled while open', async () => {
     const onValueChange = vi.fn();
     const { rerender } = render(
       <Combobox label="Fruit" options={fruits} onValueChange={onValueChange} />,
@@ -543,6 +543,9 @@ describe('Combobox', () => {
     expect(input().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     rerender(<Combobox label="Fruit" options={fruits} onValueChange={onValueChange} disabled />);
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    rerender(<Combobox label="Fruit" options={fruits} onValueChange={onValueChange} />);
     expect(input().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     expect(onValueChange).not.toHaveBeenCalled();
