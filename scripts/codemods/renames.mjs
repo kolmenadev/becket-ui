@@ -61,35 +61,27 @@ export default function transformer(file, api, options = {}) {
   if (imported.get('FieldControl') === 'FieldControl') {
     // style-check keep: inlined, it would be looked up again for every identifier
     const programScope = root.find(j.Program).paths()[0].scope;
-    root.find(j.JSXIdentifier, { name: 'FieldControl' }).forEach((path) => {
-      // A parameter or local of the same name in an inner scope is not the import.
-      if (path.scope?.lookup('FieldControl') !== programScope) return;
-      edits.push({ start: path.node.start, end: path.node.end, text: 'FieldInput' });
-    });
-    // Every other reference bound to the import: `typeof`, aliases, object values, re-exports.
     // Shorthand nodes share one range for key and value, so each range is edited once.
     const editedStarts = new Set();
+    // ast-types counts JSXIdentifier as an Identifier, so JSX tags and every other reference bound
+    // to the import (`typeof`, aliases, object values, re-exports) go through one check.
     root.find(j.Identifier, { name: 'FieldControl' }).forEach((path) => {
       const { node, parent } = path;
-      // ast-types counts JSXIdentifier as an Identifier; those are renamed above.
-      if (node.type !== 'Identifier' || editedStarts.has(node.start)) return;
-      if (parent.node.type === 'ImportSpecifier') return;
+      if (editedStarts.has(node.start) || parent.node.type === 'ImportSpecifier') return;
+      // A parameter or local of the same name in an inner scope is not the import.
       if (path.scope?.lookup('FieldControl') !== programScope) return;
-      // A non-shorthand property key is a name, not a reference to the import.
+      // Name positions, which never refer to a binding: any non-computed `key` (properties,
+      // methods, signatures), any non-computed `property` (JS and JSX members), the right of a
+      // qualified type name, an attribute name, a label, and a re-export's outer name.
       if (
-        ['ObjectProperty', 'Property', 'ClassProperty', 'TSPropertySignature'].includes(
-          parent.node.type,
-        ) &&
-        parent.node.key === node &&
-        !parent.node.computed &&
-        !parent.node.shorthand
-      ) {
-        return;
-      }
-      if (
-        ['MemberExpression', 'OptionalMemberExpression'].includes(parent.node.type) &&
-        parent.node.property === node &&
-        !parent.node.computed
+        (parent.node.key === node && !parent.node.computed && !parent.node.shorthand) ||
+        (parent.node.property === node && !parent.node.computed) ||
+        (parent.node.type === 'TSQualifiedName' && parent.node.right === node) ||
+        (parent.node.type === 'JSXAttribute' && parent.node.name === node) ||
+        parent.node.label === node ||
+        (parent.node.type === 'ExportSpecifier' &&
+          parent.node.exported === node &&
+          parent.node.local.start !== node.start)
       ) {
         return;
       }

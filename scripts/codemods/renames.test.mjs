@@ -160,6 +160,52 @@ export const A = () => <FieldInput />;
 `,
   },
   {
+    name: 'FieldControl in a JSX member or attribute name stays',
+    before: `import { FieldControl } from '@becket-ui/react';
+export const A = () => (
+  <Form.FieldControl FieldControl="x">
+    <FieldControl />
+  </Form.FieldControl>
+);
+`,
+    after: `import { FieldInput } from '@becket-ui/react';
+export const A = () => (
+  <Form.FieldControl FieldControl="x">
+    <FieldInput />
+  </Form.FieldControl>
+);
+`,
+  },
+  {
+    name: 'FieldControl as a method, signature, qualified or exported name stays',
+    before: `import { FieldControl } from '@becket-ui/react';
+import { Other } from './other';
+const api = { FieldControl() {} };
+class Store {
+  FieldControl() {}
+}
+interface Shape {
+  FieldControl(): void;
+}
+type Qualified = typeof Form.FieldControl;
+export { Other as FieldControl };
+const Control = FieldControl;
+`,
+    after: `import { FieldInput } from '@becket-ui/react';
+import { Other } from './other';
+const api = { FieldControl() {} };
+class Store {
+  FieldControl() {}
+}
+interface Shape {
+  FieldControl(): void;
+}
+type Qualified = typeof Form.FieldControl;
+export { Other as FieldControl };
+const Control = FieldInput;
+`,
+  },
+  {
     name: 'FieldControl is dropped from an import that already has FieldInput',
     before: `import { FieldControl, FieldInput } from '@becket-ui/react';
 import { Field, FieldControl as Old } from '@becket-ui/react';
