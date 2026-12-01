@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
@@ -101,10 +102,11 @@ describe('to-type-layout output', () => {
     assert.equal(index.lastChange.via, `Claude Code · kolmenadev/becket-ui@${sha}`);
     assert.deepEqual(
       index.libraries.map(({ name, version, global, file }) => ({ name, version, global, file })),
+      // The installed React's version, read the way the script reads it, so a React bump doesn't fail this.
       [
-        { name: 'react', version: '19.3.0', global: 'React', file: 'components/lib/react.js' },
-        { name: 'react-dom', version: '19.3.0', global: 'ReactDOM', file: 'components/lib/react-dom.js' },
-      ],
+        { name: 'react', global: 'React', file: 'components/lib/react.js' },
+        { name: 'react-dom', global: 'ReactDOM', file: 'components/lib/react-dom.js' },
+      ].map((library) => ({ ...library, version: createRequire(import.meta.url)('react/package.json').version })),
     );
   });
 
