@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -205,6 +205,17 @@ DEFAULTS = {
     "only_changed_lines": True,
     "status_context": "bere",
     "routing_overrides": {},
+    # Dollars per million tokens, for `usage`. On the checked date they matched the price list and, to the cent,
+    # what claude-code-action billed for three real reviews.
+    "prices": {
+        "checked": "2026-11-30",
+        "per_mtok": {
+            "claude-opus-5-5": {"input": 4.0, "write_5m": 5.0, "write_1h": 8.0, "cache_read": 0.2, "output": 20.0},
+            "claude-sonnet-5-5": {"input": 2.0, "write_5m": 2.5, "write_1h": 4.0, "cache_read": 0.1, "output": 10.0},
+            # Up to 100K prompt tokens, which no Bere task reaches.
+            "claude-haiku-5-5": {"input": 0.1, "write_5m": 0.125, "write_1h": 0.2, "cache_read": 0.01, "output": 0.5},
+        },
+    },
 }
 
 
@@ -6949,6 +6960,371 @@ def cmd_whoami(args):
     )
 
 
+TOKEN_CLASSES = ("input", "write_5m", "write_1h", "cache_read", "output")
+USAGE_BUCKETS = ("orchestrator", "subagent_fixed", "subagent_resend", "task", "not_in_transcript")
+
+
+def usage_classes(u):
+    return {
+        "input": u.get("input_tokens", 0),
+        # A usage block with no split counts every cache write as a 5-minute one.
+        "write_5m": (u.get("cache_creation") or {}).get(
+            "ephemeral_5m_input_tokens",
+            u.get("cache_creation_input_tokens", 0)
+            - (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0),
+        ),
+        "write_1h": (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0),
+        "cache_read": u.get("cache_read_input_tokens", 0),
+        "output": u.get("output_tokens", 0),
+    }
+
+
+def plus_tokens(into, *, model, cls):
+    return {**into, model: {c: into.get(model, {}).get(c, 0) + cls.get(c, 0) for c in TOKEN_CLASSES}}
+
+
+def usage_cost(tokens, prices):
+    if any(m not in prices for m in tokens):
+        return None
+    return sum(cls[c] * prices[m][c] for m, cls in tokens.items() for c in TOKEN_CLASSES) / 1e6
+
+
+# style-check keep: one caller (cmd_usage), but inlined it would push that command past 200 lines
+def transcript_facts(events):
+    facts = {"msgs": {}, "dispatch": {}, "routed": {}, "escalated": set(), "read": {}, "wrote": {}, "profile": None}
+    tools = {}
+    for e in events:
+        parent = e.get("parent_tool_use_id")
+        # A system event's message is plain text.
+        m = e.get("message") if isinstance(e.get("message"), dict) else {}
+        if e.get("type") == "assistant" and m.get("id") and m.get("usage"):
+            # The stream repeats a message once per content block, each time with the same usage: count it once.
+            facts["msgs"][m["id"]] = (m.get("model"), parent, m["usage"])
+        for c in m.get("content") if isinstance(m.get("content"), list) else []:
+            if not isinstance(c, dict):
+                continue
+            inp = c.get("input") or {}
+            if c.get("type") == "tool_use":
+                tools[c.get("id")] = (c.get("name"), str(inp.get("file_path") or ""))
+            if c.get("type") == "tool_use" and c.get("name") in ("Agent", "Task") and parent is None:
+                facts["dispatch"][c["id"]] = {
+                    "tid": next(iter(re.findall(r"briefs/([\w.:-]+)\.md", inp.get("prompt") or "")), None),
+                    "requested": inp.get("model"),
+                    "prompt": estimate_tokens(inp.get("prompt") or ""),
+                }
+            if c.get("type") == "tool_use" and parent and c.get("name") in ("Write", "Edit"):
+                facts["wrote"][parent] = facts["wrote"].get(parent, 0) + estimate_tokens(
+                    inp.get("content") or inp.get("new_string") or ""
+                )
+            if c.get("type") != "tool_result":
+                continue
+            text = c.get("content")
+            if isinstance(text, list):
+                text = "".join(x.get("text", "") for x in text if isinstance(x, dict))
+            text = text if isinstance(text, str) else ""
+            tool = tools.get(c.get("tool_use_id"), (None, ""))
+            # The step instructions are read by every task, like the system prompt: overhead, not task work.
+            # task_tokens leaves them out too.
+            if parent and tool[0] == "Read" and "/becket-reviewer/" not in tool[1]:
+                facts["read"][parent] = facts["read"].get(parent, 0) + estimate_tokens(text)
+            facts["profile"] = facts["profile"] or next(iter(re.findall(r"routing profile (\w+)", text)), None)
+            if tool[0] != "Bash" or not text.lstrip().startswith("{"):
+                continue
+            # Only `next` prints a JSON object, and its task list is what Bere asked for.
+            try:
+                for t in json.loads(text).get("tasks") or []:
+                    facts["routed"].setdefault(t.get("id"), set()).add(t.get("model"))
+                    if t.get("escalated_from"):
+                        facts["escalated"].add(t.get("id"))
+            except ValueError:
+                continue
+    return facts
+
+
+# style-check keep: one caller (cmd_usage), but inlined it would push that command past 200 lines
+def sdk_event(e):
+    # The Agent SDK step writes each message as its dataclass, named by `type`. Read as the stream claude-code-action
+    # wrote, so one parser serves both.
+    if e.get("type") in ("AssistantMessage", "UserMessage"):
+        return {
+            "type": "assistant" if e["type"] == "AssistantMessage" else "user",
+            "parent_tool_use_id": e.get("parent_tool_use_id"),
+            "message": {
+                "id": e.get("message_id"),
+                "model": e.get("model"),
+                "usage": e.get("usage"),
+                # The SDK's content blocks carry no type: their fields tell them apart.
+                "content": [
+                    {
+                        "type": "tool_result"
+                        if "tool_use_id" in c
+                        else "tool_use"
+                        if "input" in c
+                        else "thinking"
+                        if "thinking" in c
+                        else "text",
+                        **c,
+                    }
+                    for c in e.get("content")
+                    if isinstance(c, dict)
+                ]
+                if isinstance(e.get("content"), list)
+                else e.get("content"),
+            },
+        }
+    if e.get("type") == "ResultMessage":
+        return {**e, "type": "result", "modelUsage": e.get("model_usage")}
+    if e.get("type") == "SystemMessage":
+        return {**(e.get("data") or {}), "type": "system"}
+    # The task progress messages: usage reads nothing from them.
+    return e
+
+
+# style-check keep: one caller (cmd_usage), but inlined it would push that command past 200 lines
+def usage_markdown(rec):
+    lines = [
+        "# Bere usage, measured",
+        "",
+        "Path {} · profile {} · {} turns · {} subagents · {} escalations · {}".format(
+            rec["path"],
+            rec["profile"] or "unknown",
+            rec["num_turns"] if rec["num_turns"] is not None else "?",
+            rec["subagents"],
+            rec["escalations"],
+            "cancelled or cut short" if rec["cancelled"] else "finished",
+        ),
+        "",
+        "| Bucket | Cost | Share | Input | 5m write | 1h write | Cache read | Output |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for b in USAGE_BUCKETS:
+        cost = rec["buckets"][b]["cost_usd"]
+        lines.append(
+            "| {} | {} | {} | {} |".format(
+                b,
+                "-" if cost is None else f"${cost:.4f}",
+                "-" if cost is None or not rec["counted_usd"] else f"{cost / rec['counted_usd']:.0%}",
+                " | ".join(str(sum(cls[c] for cls in rec["buckets"][b]["tokens"].values())) for c in TOKEN_CLASSES),
+            )
+        )
+    lines += [
+        "",
+        "Billed: {}. Counted: {}. Prices checked {}.".format(
+            "-" if rec["billed_usd"] is None else f"${rec['billed_usd']:.4f}",
+            "-" if rec["counted_usd"] is None else f"${rec['counted_usd']:.4f}",
+            rec["prices_checked"],
+        ),
+    ]
+    if rec["overhead_share"]:
+        lines.append(
+            "Overhead (orchestrator and subagent overhead): {:.0%} of cost; {:.0%} if what the transcript leaves "
+            "out is overhead too.".format(rec["overhead_share"]["low"], rec["overhead_share"]["high"])
+        )
+    lines += [
+        "",
+        "| Task | Requested | Ran on | Routed | Turns | Floor in/out | Cost |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for t in rec["tasks"]:
+        lines.append(
+            "| {} | {} | {} | {} | {} | {}/{} ({}) | {} |".format(
+                t["id"] or "?",
+                t["requested"] or "default",
+                t["ran_on"] or "-",
+                ", ".join(t["routed"]) or "-",
+                t["turns"],
+                t["floor_in"],
+                t["floor_out"],
+                t["floor_from"],
+                "-" if t["cost_usd"] is None else f"${t['cost_usd']:.4f}",
+            )
+        )
+    lines += [""] + ["- " + w for w in rec["warnings"]]
+    return "\n".join(lines) + "\n"
+
+
+def cmd_usage(args):
+    ws = Workspace(args.ws)
+    raw = read_text(args.transcript).strip()
+    if not raw:
+        sys.exit(f"{args.transcript} is missing or empty: there is no usage to count.")
+    try:
+        events = json.loads(raw) if raw.startswith("[") else [json.loads(x) for x in raw.splitlines() if x.strip()]
+    except ValueError as e:
+        sys.exit(f"{args.transcript} is neither a JSON array nor JSON lines: {e}")
+    # style-check keep: decided once over the whole transcript; inlined, the record below would scan it again
+    sdk = any(e.get("type") in ("AssistantMessage", "ResultMessage") for e in events)
+    if sdk:
+        events = [sdk_event(e) for e in events]
+    facts = transcript_facts(events)
+    if not facts["msgs"]:
+        sys.exit(f"{args.transcript} holds no model usage. It is an error, never a zero-cost review.")
+    result = next((e for e in reversed(events) if e.get("type") == "result"), None)
+    prices = (ws.cfg.get("prices") or DEFAULTS["prices"])["per_mtok"]
+    tokens = {b: {} for b in USAGE_BUCKETS}
+    by_agent = {}
+    for model, parent, u in facts["msgs"].values():
+        if parent is None:
+            tokens["orchestrator"] = plus_tokens(tokens["orchestrator"], model=model, cls=usage_classes(u))
+        else:
+            by_agent.setdefault(parent, []).append((model, usage_classes(u)))
+    # The stream records a message when it starts, before its last output tokens. The result's usage is the main
+    # thread's final count; it is trusted only when its input side matches what the stream recorded.
+    if result and len(tokens["orchestrator"]) == 1:
+        orch = next(iter(tokens["orchestrator"].values()))
+        # style-check keep: built once; inlined, the generator below would rebuild it for every class
+        final = usage_classes(result.get("usage") or {})
+        if all(final[c] == orch[c] for c in TOKEN_CLASSES[:-1]):
+            orch["output"] = max(orch["output"], final["output"])
+    tasks, warnings = [], []
+    for did, d in facts["dispatch"].items():
+        ms = by_agent.get(did) or []
+        st = ws.state["tasks"].get(d["tid"]) if d["tid"] else None
+        # The workspace's estimate when the review's files are there, else the same estimate from what the
+        # subagent read and wrote.
+        row = dict(
+            zip(
+                ("floor_in", "floor_out", "floor_from"),
+                (*task_tokens(st), "workspace")
+                if st and Path(st["brief"]).is_file()
+                else (facts["read"].get(did, 0) + d["prompt"], facts["wrote"].get(did, 0), "transcript"),
+            )
+        )
+        total = {}
+        for model, cls in ms:
+            total = plus_tokens(total, model=model, cls=cls)
+        if ms:
+            model = ms[0][0]
+            first_in = sum(ms[0][1][c] for c in TOKEN_CLASSES[:-1])
+            # The brief reaches the subagent by path, so its first request is the system prompt, the tool schemas
+            # and a one-line prompt: overhead every task pays. The task's own text arrives in later turns.
+            # style-check keep: computed once; inlined, the comprehension below would redo it for every class
+            share = max(0, first_in - d["prompt"]) / first_in if first_in else 0
+            fixed = {c: round(ms[0][1][c] * share) for c in TOKEN_CLASSES[:-1]}
+            tokens["subagent_fixed"] = plus_tokens(tokens["subagent_fixed"], model=model, cls=fixed)
+            left, task = row["floor_in"], {}
+            # The task's text is billed where it first lands: written to the cache, else read as fresh input.
+            for c in ("write_5m", "write_1h", "input", "cache_read"):
+                task[c] = min(left, total[model][c] - fixed[c])
+                left -= task[c]
+            task["output"] = min(row["floor_out"], total[model]["output"])
+            tokens["task"] = plus_tokens(tokens["task"], model=model, cls=task)
+            for m, cls in total.items():
+                tokens["subagent_resend"] = plus_tokens(
+                    tokens["subagent_resend"],
+                    model=m,
+                    cls={c: cls[c] - (fixed.get(c, 0) + task.get(c, 0) if m == model else 0) for c in TOKEN_CLASSES},
+                )
+        ran_on = ms[0][0] if ms else None
+        routed = sorted(x for x in facts["routed"].get(d["tid"], set()) if x)
+        if (routed and d["requested"] not in routed) or (ran_on and d["requested"] and d["requested"] not in ran_on):
+            warnings.append(
+                "Task {} was dispatched at {} but routed at {} and ran on {}.".format(
+                    d["tid"], d["requested"] or "the default model", ", ".join(routed) or "-", ran_on or "-"
+                )
+            )
+        tasks.append(
+            {
+                "id": d["tid"],
+                "requested": d["requested"],
+                "ran_on": ran_on,
+                "routed": routed,
+                "turns": len(ms),
+                **row,
+                "cost_usd": usage_cost(total, prices),
+            }
+        )
+    # A nested Agent call, or a dispatch the stream lost: still subagent work, and named.
+    for parent, ms in by_agent.items():
+        if parent in facts["dispatch"]:
+            continue
+        for model, cls in ms:
+            tokens["subagent_resend"] = plus_tokens(tokens["subagent_resend"], model=model, cls=cls)
+        warnings.append(
+            f"{len(ms)} subagent message{'' if len(ms) == 1 else 's'} with no dispatch of Bere's: counted as re-send."
+        )
+    if not result:
+        warnings.append(
+            "No result event (a cancelled or cut-short run): nothing to check the buckets against, and the last "
+            "output tokens of each message are missing."
+        )
+    billed = result.get("total_cost_usd") if result else None
+    for model, mu in ((result or {}).get("modelUsage") or {}).items():
+        # style-check keep: built once; inlined, the comprehension below would rebuild it for every class
+        bill = {
+            "input": mu.get("inputTokens", 0),
+            # A bill with no split counts every cache write as a 5-minute one, as usage_classes does.
+            "write_5m": mu.get(
+                "cacheCreationEphemeral5mInputTokens",
+                mu.get("cacheCreationInputTokens", 0) - mu.get("cacheCreationEphemeral1hInputTokens", 0),
+            ),
+            "write_1h": mu.get("cacheCreationEphemeral1hInputTokens", 0),
+            "cache_read": mu.get("cacheReadInputTokens", 0),
+            "output": mu.get("outputTokens", 0),
+        }
+        gap = {c: bill[c] - sum(tokens[b].get(model, {}).get(c, 0) for b in USAGE_BUCKETS[:-1]) for c in TOKEN_CLASSES}
+        if any(v < 0 for v in gap.values()):
+            warnings.append(
+                f"The transcript counts more {model} tokens than the bill: { {c: v for c, v in gap.items() if v < 0} }."
+            )
+        tokens["not_in_transcript"] = plus_tokens(
+            tokens["not_in_transcript"], model=model, cls={c: max(0, v) for c, v in gap.items()}
+        )
+        if (
+            mu.get("costUSD")
+            and abs((usage_cost({model: bill}, prices) or mu["costUSD"]) - mu["costUSD"]) > 0.01 * (mu["costUSD"])
+        ):
+            warnings.append(
+                f"The price table makes {model} ${usage_cost({model: bill}, prices):.4f}, the bill "
+                f"${mu['costUSD']:.4f}: update `prices`."
+            )
+    buckets = {b: {"tokens": tokens[b], "cost_usd": usage_cost(tokens[b], prices)} for b in USAGE_BUCKETS}
+    missing = sorted({m for b in USAGE_BUCKETS for m in tokens[b] if m not in prices})
+    if missing:
+        warnings.append("No price for {}: add it to `prices` in the config.".format(", ".join(missing)))
+    counted_usd = None if missing else sum(v["cost_usd"] for v in buckets.values())
+    if billed and counted_usd is not None and abs(counted_usd - billed) > 0.05 * billed:
+        warnings.append(
+            f"The buckets come to ${counted_usd:.4f}, {counted_usd / billed - 1:+.0%} off the billed ${billed:.4f}: "
+            "check the prices."
+        )
+    if billed and buckets["not_in_transcript"]["cost_usd"]:
+        warnings.append(
+            "{:.0%} of the billed cost is not in the transcript (mostly subagent output the stream records before "
+            "it ends). It is counted in its own bucket.".format(buckets["not_in_transcript"]["cost_usd"] / billed)
+        )
+    rec = {
+        "schema": 1,
+        "version": VERSION,
+        "path": "agent-sdk" if sdk else "claude-code-action",
+        "claude_code_version": next((e.get("claude_code_version") for e in events if e.get("subtype") == "init"), None),
+        "profile": ws.profile() if ws.pr else facts["profile"],
+        "mode": ws.pr.get("mode") or "review" if ws.pr else None,
+        "num_turns": result.get("num_turns") if result else None,
+        "cancelled": not result or result.get("subtype") != "success",
+        "subagents": len(facts["dispatch"]),
+        "escalations": len(facts["escalated"]),
+        "prices_checked": (ws.cfg.get("prices") or DEFAULTS["prices"])["checked"],
+        "billed_usd": billed,
+        "counted_usd": counted_usd,
+        # D1's measure: the orchestrator and subagent overhead, as a share of cost. The high end counts what the
+        # transcript leaves out as overhead too.
+        "overhead_share": None
+        if not counted_usd
+        else {
+            "low": sum(buckets[b]["cost_usd"] for b in USAGE_BUCKETS[:3]) / counted_usd,
+            "high": (sum(buckets[b]["cost_usd"] for b in USAGE_BUCKETS[:3]) + buckets["not_in_transcript"]["cost_usd"])
+            / counted_usd,
+        },
+        "buckets": buckets,
+        "tasks": tasks,
+        "warnings": warnings,
+    }
+    write_json(ws.f("usage.json"), rec)
+    write_text(ws.f("usage-actual.md"), usage_markdown(rec))
+    print(json.dumps({"usage": str(ws.f("usage.json")), "report": str(ws.f("usage-actual.md"))}, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(prog="bere.py", description="Deterministic toolkit of Bere, the Becket UI reviewer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -7007,6 +7383,16 @@ def main():
     p.add_argument("--repo-dir")
     p.add_argument("--ws", help="use the config of this review")
     p.set_defaults(fn=cmd_whoami)
+    p = sub.add_parser(
+        "usage",
+        help="count what a review really cost from its transcript (Agent SDK or claude-code-action), offline; writes "
+        "usage.json and usage-actual.md",
+    )
+    p.add_argument(
+        "--transcript", required=True, help="the review's transcript (bere-transcript), a JSON array or JSON lines"
+    )
+    p.add_argument("--ws", required=True)
+    p.set_defaults(fn=cmd_usage)
     args = ap.parse_args()
     args.fn(args)
 

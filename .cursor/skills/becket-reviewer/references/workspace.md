@@ -18,6 +18,7 @@ Contents
   00_STATE.md            the state, for people: stage, steps done, what is waiting, the next command
   state.json             the same for the toolkit: step status, tasks, attempts, the log
   usage-log.md           one row per script step and per model task attempt
+  usage.json             `usage`: the measured cost by bucket, model and token class; usage-actual.md, the same as a table
   config.json            the resolved config (Becket defaults + .bere.json or the skill's config.json)
   pr.json                the pull request: number, title, body, head SHA, facts (size, profile, risk files)
   pr.diff                the diff under review

@@ -274,41 +274,44 @@ jobs:
 
           # style-check keep: asyncio.run needs a coroutine, so the loop can't be inlined.
           async def review():
-              transcript = []
               outcome = None
-              try:
-                  # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
-                  # prompt, which the SDK otherwise replaces with an empty one. Only user settings load:
-                  # the skill links from the base checkout, and the checkout's .claude was deleted above.
-                  async for message in query(
-                      prompt=os.environ["PROMPT"],
-                      options=ClaudeAgentOptions(
-                          model="sonnet",
-                          # The cost cap, set from measured runs (ci.md, section 2).
-                          max_turns=40,
-                          permission_mode="default",
-                          system_prompt={"type": "preset", "preset": "claude_code"},
-                          setting_sources=["user"],
-                          skills=["becket-reviewer"],
-                          allowed_tools=[
-                              f"Bash(python3 {os.environ['BERE']} *)",
-                              f"Read(/{temp}/**)",
-                              f"Edit(/{temp}/bere/**)",
-                              "Agent",
-                          ],
-                          cwd=os.environ["GITHUB_WORKSPACE"],
-                      ),
-                  ):
-                      transcript.append({"type": type(message).__name__, **dataclasses.asdict(message)})
-                      if isinstance(message, ResultMessage):
-                          outcome = message
-              except Exception as error:
-                  # A CLI that exits non-zero raises here: keep its message for the log below.
-                  outcome = error
-              finally:
-                  # Written even when query() raises, so the artifact keeps what the model saw.
-                  with open(os.path.join(temp, "claude-execution-output.json"), "w") as file:
-                      json.dump(transcript, file, indent=2, default=str)
+              # One JSON line per message, flushed as it arrives: a run cut off by the timeout or by a newer push
+              # still leaves what it spent for `usage`, and what the model saw for the artifact.
+              with open(os.path.join(temp, "transcript.jsonl"), "w") as transcript:
+                  try:
+                      # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
+                      # prompt, which the SDK otherwise replaces with an empty one. Only user settings load:
+                      # the skill links from the base checkout, and the checkout's .claude was deleted above.
+                      async for message in query(
+                          prompt=os.environ["PROMPT"],
+                          options=ClaudeAgentOptions(
+                              model="sonnet",
+                              # The cost cap, set from measured runs (ci.md, section 2).
+                              max_turns=40,
+                              permission_mode="default",
+                              system_prompt={"type": "preset", "preset": "claude_code"},
+                              setting_sources=["user"],
+                              skills=["becket-reviewer"],
+                              allowed_tools=[
+                                  f"Bash(python3 {os.environ['BERE']} *)",
+                                  f"Read(/{temp}/**)",
+                                  f"Edit(/{temp}/bere/**)",
+                                  "Agent",
+                              ],
+                              cwd=os.environ["GITHUB_WORKSPACE"],
+                          ),
+                      ):
+                          # Each message as its dataclass, named by its class: the shape `usage` reads.
+                          transcript.write(
+                              json.dumps({"type": type(message).__name__, **dataclasses.asdict(message)}, default=str)
+                              + "\n"
+                          )
+                          transcript.flush()
+                          if isinstance(message, ResultMessage):
+                              outcome = message
+                  except Exception as error:
+                      # A CLI that exits non-zero raises here: keep its message for the log below.
+                      outcome = error
               return outcome
 
 
@@ -328,9 +331,27 @@ jobs:
         if: always() && steps.intake.outputs.skip != 'true'
         with:
           name: bere-transcript
-          path: ${{ runner.temp }}/claude-execution-output.json
+          path: ${{ runner.temp }}/transcript.jsonl
           if-no-files-found: warn
           retention-days: 3
+
+      # What the review really cost, read from the transcript offline. It never fails the review.
+      - name: Usage
+        if: always() && steps.intake.outputs.skip != 'true'
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -I "$BERE" usage --transcript "$RUNNER_TEMP/transcript.jsonl" --ws "$WS"
+          cat "$WS/usage-actual.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # Kept 90 days, against the transcript's 3: usage.json holds counts, model names and task ids, no PR content.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.intake.outputs.skip != 'true'
+        with:
+          name: bere-usage
+          path: ${{ runner.temp }}/bere/usage.json
+          if-no-files-found: warn
+          retention-days: 90
 
       - name: Check the reviewer is unchanged
         run: find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
@@ -414,12 +435,23 @@ Check before relying on it:
   still has tasks pending, so a half-done review is never sent. `bere-transcript` keeps the model's run for
   three days for that case.
 - Intake writes `skip` to its step outputs. When it skips (no new commits since the last review, a `wip`
-  title, an opt-out), the wait, the Agent SDK install, the review step and the transcript upload don't
-  run, so the run makes no API call. `Check the review finished` still runs `next`, which reports `skipped`
-  and stages what send posts for a skip (18.22): the skip comment, or nothing after "no new commits". The
-  workspace artifact still uploads, so `send` runs as for any finished review.
+  title, an opt-out), the wait, the Agent SDK install, the review step, the transcript upload and `Usage`
+  don't run, so the run makes no API call. `Check the review finished` still runs `next`, which reports
+  `skipped` and stages what send posts for a skip (18.22): the skip comment, or nothing after "no new
+  commits". The workspace artifact still uploads, so `send` runs as for any finished review.
 - `Wait for more pushes` sleeps 60 seconds before the model starts. A push in that time starts a new run, and
   the concurrency group cancels this one before it has spent anything, so a burst of pushes costs one review.
+- `Usage` runs `bere.py usage` on the transcript: what the review really cost, by bucket (orchestrator,
+  subagent overhead, task work, and what the stream doesn't record), from the bill's own counts and the
+  `prices` table in the config. The table goes to the job summary and `usage.json` to the `bere-usage` artifact for
+  90 days. It holds numbers, model names and task ids only, so it outlives the transcript. It never fails the job.
+  It reads both transcript formats: the Agent SDK step's `transcript.jsonl` (each message as its dataclass,
+  `usage.json` path `agent-sdk`) and claude-code-action's stream (`claude-code-action`), so older runs still
+  count. The review step writes one line per message and flushes it, so a run the timeout or a newer push cuts
+  off still leaves what it spent: `Usage` then reports it as cancelled, with no bill to check against. On a
+  failed or cancelled review it still runs (`if: always()`); with no transcript, or one with no usage, it fails
+  on its own (`continue-on-error`) and says so, never a zero-cost review. On a skip there is no transcript, so
+  it doesn't run.
 - Actions are pinned by SHA like ci.yml; update them together.
 
 ## 3. Identity, permissions and forks
