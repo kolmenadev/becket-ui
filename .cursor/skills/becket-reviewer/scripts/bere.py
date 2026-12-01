@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
