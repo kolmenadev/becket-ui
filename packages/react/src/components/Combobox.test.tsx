@@ -551,6 +551,19 @@ describe('Combobox', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  it('starts again from the first option after turning read-only while open', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Combobox label="Fruit" options={fruits} />);
+    await user.click(input());
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    rerender(<Combobox label="Fruit" options={fruits} readOnly />);
+    rerender(<Combobox label="Fruit" options={fruits} />);
+    await user.keyboard('{ArrowDown}');
+    expect(input().getAttribute('aria-activedescendant')).toBe(
+      screen.getAllByRole('option')[0].id,
+    );
+  });
+
   it('opens and closes from the button while focus stays in the input', async () => {
     const user = userEvent.setup();
     render(<Combobox label="Fruit" options={fruits} />);

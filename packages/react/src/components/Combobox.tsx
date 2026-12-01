@@ -116,13 +116,16 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const current = value !== undefined ? value : uncontrolledValue;
     const [query, setQuery] = useState(current?.label ?? '');
     const [isOpen, setIsOpen] = useState(false);
-    // Read-only or disabled closes the list, also when that changes while it's open. Closed, not
-    // hidden: disabling drops focus without a blur, so a hidden list would come back unfocused.
-    if (isOpen && (readOnly || disabled)) setIsOpen(false);
     const [hasTyped, setHasTyped] = useState(false);
     // Kept by value, not position, so new `options` can't move it onto an option the user never
     // reached.
     const [activeValue, setActiveValue] = useState<string | null>(null);
+    // Read-only or disabled closes the list, also when that changes while it's open. Closed, not
+    // hidden: disabling drops focus without a blur, so a hidden list would come back unfocused.
+    if (isOpen && (readOnly || disabled)) {
+      setIsOpen(false);
+      setActiveValue(null);
+    }
     const [results, setResults] = useState<ComboboxOption[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [hasError, setHasError] = useState(false);
