@@ -30,6 +30,7 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       display: 'inline-flex',
       alignItems: 'flex-start',
       gap: 'sm',
+      minHeight: '24px',
       cursor: 'pointer',
       color: 'text',
       _disabled: { opacity: 0.6, cursor: 'not-allowed' },

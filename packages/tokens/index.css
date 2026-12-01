@@ -798,6 +798,8 @@
       box-sizing: border-box;
       width: var(--beckui--sizes-field);
       max-width: 100%;
+      min-width: 24px;
+      min-height: 24px;
     }
     .beckui--button:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
       opacity: 0.6;
@@ -1117,6 +1119,7 @@
       background-repeat: no-repeat;
       background-size: var(--beckui--font-sizes-md);
       width: 100%;
+      min-height: 24px;
       padding-right: var(--beckui--spacing-8);
     }
     [data-theme='light'] .beckui--select {
@@ -1231,6 +1234,7 @@
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
       width: 100%;
+      min-height: 24px;
     }
     [data-theme='light'] .beckui--textField {
       border-color: var(--beckui--colors-neutral-400);
@@ -1268,6 +1272,7 @@
       resize: vertical;
       line-height: var(--beckui--line-heights-normal);
       width: 100%;
+      min-height: 24px;
     }
     [data-theme='light'] .beckui--textarea {
       border-color: var(--beckui--colors-neutral-400);
@@ -1768,7 +1773,7 @@
       padding-block: var(--beckui-field-py-sm);
       font-size: var(--beckui--font-sizes-sm);
       height: var(--beckui--sizes-21);
-      min-height: var(--beckui--sizes-21);
+      min-height: 24px;
     }
     .beckui--textarea--size_md {
       padding-inline: var(--beckui-field-px-md);
@@ -2145,6 +2150,7 @@
       align-items: flex-start;
       cursor: pointer;
       color: var(--beckui--colors-text);
+      min-height: 24px;
     }
     .beckui--checkbox__root:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
       opacity: 0.6;
@@ -2425,6 +2431,8 @@
       font-size: var(--beckui--font-sizes-sm);
       background-color: var(--beckui--colors-surface);
       color: var(--beckui--colors-text);
+      min-width: 24px;
+      min-height: 24px;
     }
     [data-theme='light'] .beckui--menu__trigger {
       border-color: var(--beckui--colors-neutral-400);
@@ -2472,6 +2480,7 @@
       font-size: var(--beckui--font-sizes-sm);
       cursor: pointer;
       width: 100%;
+      min-height: 24px;
     }
     [data-theme='light'] .beckui--menu__item:is(:hover, [data-hover]) {
       background-color: var(--beckui--colors-neutral-100);
@@ -2569,6 +2578,7 @@
       align-items: flex-start;
       cursor: pointer;
       color: var(--beckui--colors-text);
+      min-height: 24px;
     }
     .beckui--radio__root:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
       opacity: 0.6;
@@ -2721,6 +2731,7 @@
       flex-shrink: 0;
       cursor: pointer;
       height: var(--becket-switch-height);
+      min-height: 24px;
     }
     .beckui--switch__root:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
       opacity: 0.6;
@@ -2840,6 +2851,7 @@
       font-weight: var(--beckui--font-weights-medium);
       font-size: var(--beckui--font-sizes-sm);
       cursor: pointer;
+      min-height: 24px;
       border-bottom-width: 2px;
       border-bottom-style: solid;
       border-bottom-color: var(--beckui--colors-transparent);

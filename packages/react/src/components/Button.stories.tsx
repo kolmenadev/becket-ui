@@ -37,6 +37,12 @@ const meta: Meta<typeof Button> = {
     children: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. The button is at least 24px high and wide, even when density sets its vertical padding to 0; `sm` measures 25px high in Chrome and Firefox.',
+      },
+    },
     controls: {
       include: [
         'visual',

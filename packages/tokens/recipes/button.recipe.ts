@@ -17,6 +17,9 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     width: 'field',
     maxWidth: '100%',
     boxSizing: 'border-box',
+    // WCAG 2.5.8: a literal, so density can't lower it.
+    minWidth: '24px',
+    minHeight: '24px',
     _focus: { outline: '2px solid transparent', outlineOffset: '2px', boxShadow: 'outline' },
     _disabled: { opacity: 0.6, cursor: 'not-allowed' },
   },

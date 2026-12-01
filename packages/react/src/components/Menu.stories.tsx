@@ -11,6 +11,12 @@ const meta: Meta<typeof Menu> = {
     label: { control: { type: 'text' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          'Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox.',
+      },
+    },
     controls: { include: ['label'] },
   },
 };
