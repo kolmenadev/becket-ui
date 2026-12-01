@@ -697,6 +697,53 @@ class Markers(unittest.TestCase):
                 json.loads((ws / "findings.json").read_text())[0].get("duplicate", False), duplicate, author
             )
 
+    def test_a_point_coderabbit_already_raised_is_listed_not_posted(self):
+        for user, reply, line, duplicate in (
+            ("coderabbitai[bot]", None, 12, True),
+            ("coderabbitai", None, 12, True),
+            ("coderabbit[bot]", None, 12, False),
+            ("notcoderabbitai", None, 12, False),
+            ("coderabbitai[bot]", None, 40, False),
+            ("coderabbitai[bot]", 99, 12, False),
+            ("someone-else", None, 12, False),
+        ):
+            ws = followup_ws()
+            (ws / "context/threads.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": 1,
+                            "path": "x.ts",
+                            "line": line,
+                            "user": user,
+                            "body": "_⚠️ Potential issue_ | _🟠 Major_\n\n**Unchecked null on the ref**\n\nDetails.",
+                            "fingerprint": None,
+                            "in_reply_to": reply,
+                        }
+                    ]
+                )
+            )
+            (ws / "findings.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "F001",
+                            "path": "x.ts",
+                            "start": 10,
+                            "end": 11,
+                            "title": "Unchecked null on the ref",
+                            "fingerprint": "abcdef123456",
+                        }
+                    ]
+                )
+            )
+            run("run", "16.2", "--ws", str(ws))
+            self.assertEqual(
+                json.loads((ws / "findings.json").read_text())[0].get("duplicate", False),
+                duplicate,
+                (user, reply, line),
+            )
+
     def test_review_threads_are_bere_s_only_when_bere_wrote_them(self):
         threads = json.loads((self.review("someone-else", {})[1] / "context/review-threads.json").read_text())
         self.assertEqual(
@@ -2159,6 +2206,25 @@ class SecondOpinion(unittest.TestCase):
         self.assertFalse((ws / "out/second-opinion.json").exists())
         ws = event_ws(findings=critical, cfg={"second_opinion": ["unclear_blocking"]})
         self.assertFalse((ws / "out/second-opinion.json").exists(), "High isn't a reason this config lists")
+
+    def test_bere_asks_coderabbit_when_the_pr_changes_ci_scripts_or_python(self):
+        for path in (".github/workflows/ci.yml", "scripts/pack-check.mjs", ".cursor/skills/becket-reviewer/x.py"):
+            ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "config", "hunks": []}])
+            note = json.loads((ws / "out/second-opinion.json").read_text())
+            self.assertIn("the PR changes CI, scripts or Python tooling", note["payload"]["body"], path)
+            self.assertEqual(
+                json.loads((ws / "out/second-opinion-label.json").read_text())["payload"],
+                {"labels": ["coderabbit-review"]},
+                path,
+            )
+        for path, cfg in (
+            ("packages/react/src/components/Button.tsx", None),
+            (".github/workflows/ci.yml", {"second_opinion": ["high"]}),
+            (".github/workflows/ci.yml", {"second_opinion_paths": []}),
+        ):
+            ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "config", "hunks": []}], cfg=cfg)
+            self.assertFalse((ws / "out/second-opinion.json").exists(), (path, cfg))
+            self.assertFalse((ws / "out/second-opinion-label.json").exists(), (path, cfg))
 
     def test_no_pr_or_no_head_neither_asks_nor_says_it_did(self):
         # A diff given with --pr but no --head has a number and no SHA to mark the ask with.
