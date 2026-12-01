@@ -222,7 +222,8 @@ jobs:
                       prompt=os.environ["PROMPT"],
                       options=ClaudeAgentOptions(
                           model="sonnet",
-                          max_turns=80,
+                          # The cost cap, set from measured runs (ci.md, section 2).
+                          max_turns=40,
                           permission_mode="default",
                           system_prompt={"type": "preset", "preset": "claude_code"},
                           setting_sources=["user"],
@@ -253,8 +254,10 @@ jobs:
           # Say why, so a billing or API error shows in the log and not only in the artifact.
           if isinstance(outcome, Exception):
               sys.exit(f"The review run failed: {outcome}")
-          if outcome is None or outcome.is_error:
-              sys.exit(f"The review run failed: {outcome.result if outcome else 'no result message'}")
+          # The subtype too, not only is_error: a run cut off at max_turns ends as error_max_turns, and
+          # whether is_error is set for it has changed between CLI versions. It must fail, not send.
+          if outcome is None or outcome.is_error or outcome.subtype != "success":
+              sys.exit(f"The review run failed: {(outcome.result or outcome.subtype) if outcome else 'no result message'}")
           print(f"Review run finished: {outcome.num_turns} turns, ${outcome.total_cost_usd or 0:.2f}")
           EOF
 
