@@ -1,6 +1,8 @@
 import { Component, createRef, forwardRef, StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
@@ -497,5 +499,33 @@ describe('Tooltip', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('hydrates server markup without a mismatch and mounts the hidden tip afterwards', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(
+      <Tooltip content="Short glossary hint.">
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+
+    await act(async () => {
+      hydrateRoot(
+        container,
+        <Tooltip content="Short glossary hint.">
+          <Button>Save</Button>
+        </Tooltip>,
+      );
+    });
+
+    expect(console.error).not.toHaveBeenCalled();
+    expect(
+      document.getElementById(
+        screen.getByRole('button', { name: 'Save' }).getAttribute('aria-describedby') ?? '',
+      )?.textContent,
+    ).toBe('Short glossary hint.');
+    container.remove();
   });
 });

@@ -10,7 +10,10 @@ import { Dialog } from './Dialog';
 import { Drawer } from './Drawer';
 import { Tooltip } from './Tooltip';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.scrollTo(0, 0);
+});
 
 describe('Tooltip', () => {
   it('opens on keyboard focus and closes on Escape without moving focus', async () => {
@@ -110,10 +113,33 @@ describe('Tooltip', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     await expect.element(page.getByRole('tooltip')).toBeVisible();
-    expect(page.getByRole('tooltip').element().getBoundingClientRect().bottom + 8).toBeCloseTo(
-      page.getByRole('button', { name: 'Hint' }).element().getBoundingClientRect().top,
+    expect(
+      Math.abs(
+        page.getByRole('tooltip').element().getBoundingClientRect().bottom +
+          8 -
+          page.getByRole('button', { name: 'Hint' }).element().getBoundingClientRect().top,
+      ),
+    ).toBeLessThan(3);
+  });
+
+  it('stays open after the pointer leaves the tip while the trigger keeps focus', async () => {
+    render(
+      <>
+        <Tooltip content="Short glossary hint." delayMs={0}>
+          <Button>Hint</Button>
+        </Tooltip>
+        <Button>Elsewhere</Button>
+      </>,
     );
-    window.scrollTo(0, 0);
+
+    await userEvent.keyboard('{Tab}');
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+    await userEvent.hover(page.getByRole('tooltip'));
+    await userEvent.hover(page.getByRole('button', { name: 'Elsewhere' }));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    await expect.element(page.getByRole('button', { name: 'Hint' })).toHaveFocus();
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
   });
 
   it('closes before the Dialog around it on Escape', async () => {

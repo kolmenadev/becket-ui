@@ -130,6 +130,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     const isHovered = useRef(false);
     const [open, setOpen] = useState(false);
     const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+    const [isMounted, setIsMounted] = useState(false);
     const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
     const [shouldAddTabStop, setShouldAddTabStop] = useState(false);
     const [isWrapped, setIsWrapped] = useState(false);
@@ -281,6 +282,10 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       setDialog(triggerRef.current?.closest('dialog') ?? null);
     });
 
+    // The portal needs document, which the server lacks, so the first client render has to match the
+    // server's and the tip mounts after hydration.
+    useEffect(() => setIsMounted(true), []);
+
     const hoverHandlers = {
       onMouseEnter: () => {
         clearHideTimer();
@@ -292,7 +297,10 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         clearShowTimer();
         clearHideTimer();
         // WCAG 1.4.13 hoverable: 100ms is long enough to cross the gap from trigger to tip.
-        hideTimer.current = setTimeout(close, 100);
+        // WCAG 1.4.13 persistent: a trigger that keeps keyboard focus keeps its tip; blur closes it.
+        hideTimer.current = setTimeout(() => {
+          if (!triggerRef.current?.contains(document.activeElement)) close();
+        }, 100);
       },
       onFocus: scheduleOpen,
       onBlur: close,
@@ -379,7 +387,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
             {children}
           </span>
         )}
-        {canOpen && typeof document !== 'undefined'
+        {canOpen && isMounted
           ? createPortal(
               <div
                 ref={tipRef}
