@@ -164,6 +164,7 @@ Use `@becket-ui/tokens/jsx` primitives (e.g., `VisuallyHidden`) when needed for 
 - Do not inline literal color values in components; use tokens (e.g., `primary`, `neutral.600`).
 - Variants (e.g., `variant`, `size`, `radius`) come from recipes. Use `variantMap` to drive Storybook controls.
 - Shared style behavior that is reused by multiple React components should live in `packages/react/src/helpers`, not under `packages/react/src/components`.
+- A slot recipe can't override another component's variant styles: `recipes.slots` comes before `recipes.variants` in the cascade layers, so the child's variant wins. Size the child through its own props (`fullWidth`, `size`) instead.
 
 ### Sizing and spacing: pick the scale before the number
 

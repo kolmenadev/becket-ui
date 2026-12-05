@@ -87,7 +87,9 @@ describe('Tooltip', () => {
         <Tooltip content="Short glossary hint." delayMs={0}>
           <Button>Hint</Button>
         </Tooltip>
-        <Button>Elsewhere</Button>
+        <div style={{ marginBlockStart: '200px' }}>
+          <Button>Elsewhere</Button>
+        </div>
       </>,
     );
 
@@ -128,7 +130,9 @@ describe('Tooltip', () => {
         <Tooltip content="Short glossary hint." delayMs={0}>
           <Button>Hint</Button>
         </Tooltip>
-        <Button>Elsewhere</Button>
+        <div style={{ marginBlockStart: '200px' }}>
+          <Button>Elsewhere</Button>
+        </div>
       </>,
     );
 

@@ -57,10 +57,6 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       alignItems: 'center',
       gap: 'sm',
       mt: 'md',
-      '& > *': {
-        width: 'auto',
-        flex: '0 1 auto',
-      },
     },
     close: {
       appearance: 'none',
