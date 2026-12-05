@@ -25,6 +25,14 @@ os.environ.pop("GITHUB_OUTPUT", None)
 # With a key in the environment the guides checker never starts (step 20.1), so a developer's own key would skip it.
 os.environ.pop("ANTHROPIC_API_KEY", None)
 
+# A child of a test hung a whole run twice (a `bere.py send` that never exited), outside CI and never reproduced. CI gives
+# its children /dev/null, so every child gets that here, plus a deadline: a hang then fails one test instead of the run.
+# style-check keep: the patched subprocess.run calls the original, which the patch itself replaces
+run_without_stdin = subprocess.run
+subprocess.run = lambda *args, **kw: run_without_stdin(
+    *args, **({"stdin": subprocess.DEVNULL} if "input" not in kw else {}), **{"timeout": 300, **kw}
+)
+
 
 def tearDownModule():
     ROOT.cleanup()
@@ -1827,7 +1835,7 @@ elif a[:2] == ["api", "-X"]:
     if any(x in a[3] for x in {list(failing)!r}):
         sys.exit(1)
     with open(d + "/calls.jsonl", "a") as fh:
-        fh.write(json.dumps([a[2], a[3], json.loads(sys.stdin.read() or "null")]) + "\\n")
+        fh.write(json.dumps([a[2], a[3], json.loads(sys.stdin.read()) if "--input" in a else None]) + "\\n")
     print("{{}}")
 else:
     sys.exit(1)
