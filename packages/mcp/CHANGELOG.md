@@ -1,5 +1,12 @@
 # @becket-ui/mcp
 
+## 0.11.0
+
+### Patch Changes
+
+- 844616d: Components: none. Internal cleanup of the MCP server sources and build script to follow
+  the style guide. Tool output is unchanged.
+
 ## 0.10.0
 
 ### Minor Changes
