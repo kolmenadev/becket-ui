@@ -28,7 +28,8 @@ The same check runs in two more places:
 
 - **Bere** ([becket-reviewer](./.cursor/skills/becket-reviewer/SKILL.md)) reviews every pull request from a branch of this repo: the guides above, accessibility (WCAG 2.2 AA, keyboard and ARIA behaviour), the public API, changesets, and the PR size.
 - **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit has reviewed. Anyone with write access can add the label too.
-- Answer both the same way, and resolve the threads you fixed.
+- Answer each review thread with the verdict and the reason: `Valid` or `Invalid`, then the commit or the evidence. Don't resolve it yet. The author resolves a thread once the reviewer has confirmed it (Bere's follow-up, CodeRabbit's reply or the person's), so a reply that arrives after you resolved it isn't lost.
+- Before you merge, read every thread and comment on the PR again, replies posted after yours included. Merge only when none is open or unanswered. Green checks don't cover this: Bere and CodeRabbit can report a pass or skip while a thread is still waiting on you.
 
 ## Develop
 
