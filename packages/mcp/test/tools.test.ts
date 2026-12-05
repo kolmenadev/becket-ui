@@ -16,13 +16,19 @@ beforeAll(() => {
 
 describe('catalog', () => {
   it('covers every public component export in @becket-ui/react', () => {
-    const index = readFileSync(join(__dirname, '..', '..', 'react', 'src', 'index.ts'), 'utf8');
-    const exported = [...index.matchAll(/export\s+\{([^}]*)\}\s+from\s+'\.\/components\//g)]
-      .flatMap(([, names]) => names.split(','))
-      .map((name) => name.trim())
-      .filter((name) => /^[A-Z]/.test(name));
+    // style-check keep: the filter callback below checks every export against this set; inlined, it would be rebuilt per name.
     const catalogued = new Set(data.catalog.components.flatMap((component) => component.exports));
-    expect(exported.filter((name) => !catalogued.has(name))).toEqual([]);
+    expect(
+      [
+        ...readFileSync(join(__dirname, '..', '..', 'react', 'src', 'index.ts'), 'utf8').matchAll(
+          /export\s+\{([^}]*)\}\s+from\s+'\.\/components\//g,
+        ),
+      ]
+        .flatMap(([, names]) => names.split(','))
+        .map((name) => name.trim())
+        .filter((name) => /^[A-Z]/.test(name))
+        .filter((name) => !catalogued.has(name)),
+    ).toEqual([]);
   });
 
   it('finds components by part and family names', () => {
@@ -34,9 +40,8 @@ describe('catalog', () => {
 
 describe('tools', () => {
   it('installation names the CSS import and the theme on <html>', () => {
-    const text = installation(data);
-    expect(text).toContain("import '@becket-ui/tokens/index.css'");
-    expect(text).toContain('data-theme');
+    expect(installation(data)).toContain("import '@becket-ui/tokens/index.css'");
+    expect(installation(data)).toContain('data-theme');
   });
 
   it('list_components groups components and flags client ones', () => {
@@ -52,15 +57,14 @@ describe('tools', () => {
   });
 
   it('get_component_example returns one story or all of them', () => {
-    expect(componentExample(data, 'Dialog', 'Open')).toContain('useState(true)');
-    expect(componentExample(data, 'Dialog')).toContain('## Alert');
-    expect(componentExample(data, 'Dialog', 'Nope')).toContain('Available: Default, ForcedColors, Alert, Open');
+    expect(componentExample({ data, name: 'Dialog', story: 'Open' })).toContain('useState(true)');
+    expect(componentExample({ data, name: 'Dialog' })).toContain('## Alert');
+    expect(componentExample({ data, name: 'Dialog', story: 'Nope' })).toContain('Available: Default, ForcedColors, Alert, Open');
   });
 
   it('get_theme returns dark and light values', () => {
-    const text = theme(data, 'colors');
-    expect(text).toMatch(/\| background \| `var\(--beckui--colors-background\)` \| oklch\([^|]+\| oklch\(/);
-    expect(theme(data, 'nope' as never)).toContain('Unknown token group');
+    expect(theme(data, 'colors')).toMatch(/\| background \| `var\(--beckui--colors-background\)` \| oklch\([^|]+\| oklch\(/);
+    expect(theme(data, 'nope')).toContain('Unknown token group');
   });
 
   it('get_guidelines filters by section', () => {
@@ -74,18 +78,20 @@ describe('tools', () => {
 });
 
 describe('review_usage', () => {
-  // Trimmed from a real Claude Design → Claude Code handoff (2026-10-13).
-  const handoff = `import { Badge, Switch, Spacer } from '@becket-ui/react';
-<div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-  <h1 style={{ margin: 0, fontSize: 'var(--beckui--font-sizes-2xl)' }}>Workspace settings</h1>
-  <span style={{ color: '#8a8a8a', fontWeight: 600 }}>Muted</span>
-  <div style={{ height: 1, background: 'var(--beckui--colors-border)' }} />
-  <button onClick={save}>Save</button>
-</div>`;
-
   it('flags each raw pattern with its Becket fix', () => {
-    const rules = reviewUsage(handoff, data).map((finding) => finding.rule);
-    expect(rules).toEqual(
+    // Trimmed from a real Claude Design → Claude Code handoff (2026-10-13).
+    expect(
+      reviewUsage(
+        `import { Badge, Switch, Spacer } from '@becket-ui/react';
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+          <h1 style={{ margin: 0, fontSize: 'var(--beckui--font-sizes-2xl)' }}>Workspace settings</h1>
+          <span style={{ color: '#8a8a8a', fontWeight: 600 }}>Muted</span>
+          <div style={{ height: 1, background: 'var(--beckui--colors-border)' }} />
+          <button onClick={save}>Save</button>
+        </div>`,
+        data,
+      ).map((finding) => finding.rule),
+    ).toEqual(
       expect.arrayContaining([
         'unknown-export',
         'no-raw-flex-or-grid',
@@ -100,7 +106,9 @@ describe('review_usage', () => {
   });
 
   it('passes Becket code and honors TODO-acknowledged gaps', () => {
-    const clean = `import { Container, Heading, Separator, Text, VStack } from '@becket-ui/react';
+    expect(
+      reviewUsage(
+        `import { Container, Heading, Separator, Text, VStack } from '@becket-ui/react';
 <Container as="main" size="md">
   <VStack gap="xl">
     <Heading as="h1" size="2xl">Workspace settings</Heading>
@@ -108,8 +116,10 @@ describe('review_usage', () => {
     <Separator />
     <div style={{ display: 'grid' }} /> {/* TODO (MAV-90): Grid */}
   </VStack>
-</Container>`;
-    expect(reviewUsage(clean, data)).toEqual([]);
+</Container>`,
+        data,
+      ),
+    ).toEqual([]);
     expect(formatReview([])).toContain('No issues found');
   });
 });

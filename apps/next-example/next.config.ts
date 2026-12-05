@@ -1,8 +1,6 @@
 import type { NextConfig } from 'next';
 
 // Packed tarballs only, never an alias to monorepo src/: the example proves what consumers install.
-const nextConfig: NextConfig = {
+export default {
   reactStrictMode: true,
-};
-
-export default nextConfig;
+} satisfies NextConfig;

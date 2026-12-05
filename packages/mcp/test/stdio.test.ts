@@ -6,12 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { brandManualPDF } from './brandFixtures';
 
 // End to end: spawn the built server the way Claude Code / Cursor / VS Code do.
-const serverPath = join(__dirname, '..', 'dist', 'server.js');
 let client: Client;
 
 beforeAll(async () => {
   client = new Client({ name: 'becket-mcp-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [serverPath] }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(__dirname, '..', 'dist', 'server.js')] }));
 });
 
 afterAll(async () => {
@@ -19,12 +18,13 @@ afterAll(async () => {
 });
 
 const textOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
+  // `content` is a union of block types; this server only returns text blocks.
   (result.content as { type: string; text: string }[]).map((part) => part.text).join('\n');
 
 describe('stdio server', () => {
   it('lists the tools', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual([
       'get_component_example',
       'get_component_props',
       'get_guidelines',
@@ -38,9 +38,7 @@ describe('stdio server', () => {
   });
 
   it('sets a theme over the wire', async () => {
-    const text = textOf(
-      await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }),
-    );
+    const text = textOf(await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }));
     expect(text).toContain('All 66 required pairs reach their threshold in dark and light.');
     expect(text).not.toMatch(/known gap/i);
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
@@ -71,7 +69,8 @@ describe('stdio server', () => {
   });
 
   it('reviews code over the wire', async () => {
-    const result = await client.callTool({ name: 'review_usage', arguments: { code: "<h1 style={{ color: '#fff' }}>Hi</h1>" } });
-    expect(textOf(result)).toContain('[no-raw-heading]');
+    expect(
+      textOf(await client.callTool({ name: 'review_usage', arguments: { code: "<h1 style={{ color: '#fff' }}>Hi</h1>" } })),
+    ).toContain('[no-raw-heading]');
   });
 });

@@ -4,15 +4,15 @@ import { useState } from 'react';
 import { Button, Dialog, Stack, Switch, Text } from '@becket-ui/react';
 
 export function ClientIsland() {
-  const [enabled, setEnabled] = useState(false);
+  const [isEnabled, setIsEnabled] = useState(false);
   const [open, setOpen] = useState(false);
 
   return (
     <Stack gap="md" align="start">
       <Text>Client island (Switch + Dialog)</Text>
       <Switch
-        checked={enabled}
-        onCheckedChange={setEnabled}
+        checked={isEnabled}
+        onCheckedChange={setIsEnabled}
         aria-label="Demo switch"
       />
       <Button type="button" variant="primary" onClick={() => setOpen(true)}>

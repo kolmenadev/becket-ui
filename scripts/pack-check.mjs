@@ -20,12 +20,10 @@ function packedFiles(filter) {
   if (start < 0) {
     throw new Error(`No JSON in pack output for ${filter}:\n${raw.slice(0, 400)}`);
   }
-  const json = JSON.parse(raw.slice(start));
-  const files = json.files ?? [];
-  return files.map((f) => (typeof f === 'string' ? f : f.path));
+  return (JSON.parse(raw.slice(start)).files ?? []).map((f) => (typeof f === 'string' ? f : f.path));
 }
 
-function assertIncludes(files, needles, label) {
+function assertIncludes({ files, needles, label }) {
   const missing = needles.filter((n) => !files.some((f) => String(f).includes(n)));
   if (missing.length) {
     console.error(`${label} pack is missing:\n  ${missing.join('\n  ')}`);
@@ -34,7 +32,7 @@ function assertIncludes(files, needles, label) {
   }
 }
 
-function assertNone(files, needles, label) {
+function assertNone({ files, needles, label }) {
   const found = needles.filter((n) => files.some((f) => String(f).includes(n)));
   if (found.length) {
     console.error(`${label} pack should not include:\n  ${found.join('\n  ')}`);
@@ -43,6 +41,7 @@ function assertNone(files, needles, label) {
 }
 
 // Plain Node ESM import (MAV-120): bundlers forgive extensionless imports; Node doesn't.
+// style-check keep: inlined, these 150 lines would sit a level deeper inside the main try; the guide's goal (read it top to bottom) wins.
 function assertConsumer() {
   const consumer = mkdtempSync(join(tmpdir(), 'becket-import-'));
   try {
@@ -66,10 +65,9 @@ function assertConsumer() {
       symlinkSync(realpathSync(join(root, 'packages', 'mcp', 'node_modules', dependency)), join(modules, dependency));
     }
     writeFileSync(join(consumer, 'package.json'), '{"type":"module","private":true}\n');
-    const probe = "const m = await import('@becket-ui/react'); if (!m.Button || !m.Container) throw new Error('missing exports'); console.log(Object.keys(m).length);";
     let exportCount;
     try {
-      exportCount = execSync(`node --input-type=module -e ${JSON.stringify(probe)}`, { cwd: consumer, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+      exportCount = execSync(`node --input-type=module -e ${JSON.stringify("const m = await import('@becket-ui/react'); if (!m.Button || !m.Container) throw new Error('missing exports'); console.log(Object.keys(m).length);")}`, { cwd: consumer, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     } catch (error) {
       console.error(`@becket-ui/react can't be imported with Node ESM:\n${String(error.stderr || error.message).split('\n').slice(0, 3).join('\n')}`);
       process.exit(1);
@@ -168,14 +166,16 @@ function assertConsumer() {
         process.exit(1);
       }
     }
-    const requests = [
-      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'pack-check', version: '0' } } },
-      { jsonrpc: '2.0', method: 'notifications/initialized' },
-      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
-    ];
     const server = spawnSync('node', [join(modules, '@becket-ui', 'mcp', 'dist', 'server.js')], {
       cwd: consumer,
-      input: requests.map((request) => JSON.stringify(request)).join('\n') + '\n',
+      input:
+        [
+          { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'pack-check', version: '0' } } },
+          { jsonrpc: '2.0', method: 'notifications/initialized' },
+          { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        ]
+          .map((request) => JSON.stringify(request))
+          .join('\n') + '\n',
       encoding: 'utf8',
       timeout: 10_000,
     });
@@ -196,9 +196,9 @@ function assertConsumer() {
 
 try {
   const tokens = packedFiles('@becket-ui/tokens');
-  assertIncludes(
-    tokens,
-    [
+  assertIncludes({
+    files: tokens,
+    needles: [
       'styled-system/recipes',
       'styled-system/css',
       'index.css',
@@ -211,17 +211,33 @@ try {
       'theme.example.css',
       'README.md',
     ],
-    '@becket-ui/tokens',
-  );
-  assertNone(tokens, ['theme/index.test.mjs', 'theme/contrast.test.mjs', 'theme/derive.test.mjs'], '@becket-ui/tokens');
+    label: '@becket-ui/tokens',
+  });
+  assertNone({
+    files: tokens,
+    needles: ['theme/index.test.mjs', 'theme/contrast.test.mjs', 'theme/derive.test.mjs'],
+    label: '@becket-ui/tokens',
+  });
 
   const react = packedFiles('@becket-ui/react');
-  assertIncludes(react, ['dist/index.js', 'dist/index.d.ts', 'guides/building-with-becket.md', 'README.md'], '@becket-ui/react');
-  assertNone(react, ['.test.', '.stories.', '.examples.', 'compositions', 'src/components'], '@becket-ui/react');
+  assertIncludes({
+    files: react,
+    needles: ['dist/index.js', 'dist/index.d.ts', 'guides/building-with-becket.md', 'README.md'],
+    label: '@becket-ui/react',
+  });
+  assertNone({
+    files: react,
+    needles: ['.test.', '.stories.', '.examples.', 'compositions', 'src/components'],
+    label: '@becket-ui/react',
+  });
 
   const mcp = packedFiles('@becket-ui/mcp');
-  assertIncludes(mcp, ['dist/server.js', 'dist/data/catalog.json', 'dist/data/theme.json', 'dist/data/guidelines.md', 'README.md'], '@becket-ui/mcp');
-  assertNone(mcp, ['src/', 'test/', 'scripts/'], '@becket-ui/mcp');
+  assertIncludes({
+    files: mcp,
+    needles: ['dist/server.js', 'dist/data/catalog.json', 'dist/data/theme.json', 'dist/data/guidelines.md', 'README.md'],
+    label: '@becket-ui/mcp',
+  });
+  assertNone({ files: mcp, needles: ['src/', 'test/', 'scripts/'], label: '@becket-ui/mcp' });
 
   const { exportCount, toolCount } = assertConsumer();
 

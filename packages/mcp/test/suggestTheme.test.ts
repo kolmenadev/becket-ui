@@ -87,7 +87,9 @@ describe('extracting brand colors from logos', () => {
 
   it('a 2000×2000 PNG takes under a second', () => {
     // Drawn before the clock starts: only the extraction is timed.
+    // style-check keep: the image must be drawn before the clock starts; inlined into the timed call it would be timed.
     const bytes = bigLogo();
+    // style-check keep: the clock must start after bigLogo() draws the image and before extraction; inlining either would change what is timed.
     const start = performance.now();
     expect(close(brandOf(bytes)[0], '#0a3d91')).toBe(true);
     expect(performance.now() - start).toBeLessThan(1000);

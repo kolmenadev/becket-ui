@@ -35,7 +35,9 @@ export type Data = { catalog: Catalog; theme: Theme; guidelines: string };
 export function loadData(dataDir = join(dirname(fileURLToPath(import.meta.url)), 'data')): Data {
   const read = (file: string) => readFileSync(join(dataDir, file), 'utf8');
   return {
+    // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
     catalog: JSON.parse(read('catalog.json')) as Catalog,
+    // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
     theme: JSON.parse(read('theme.json')) as Theme,
     guidelines: read('guidelines.md'),
   };

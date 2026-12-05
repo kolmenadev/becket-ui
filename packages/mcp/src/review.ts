@@ -2,15 +2,9 @@ import type { Data } from './data';
 
 export type Finding = { line: number; rule: string; message: string; fix: string };
 
-type Rule = {
-  rule: string;
-  pattern: RegExp;
-  message: string;
-  fix: string;
-};
-
 // Heuristic on purpose: it flags the patterns agents most often write instead of Becket components.
-const LINE_RULES: Rule[] = [
+// style-check keep: the reviewUsage callback runs once per line; inlined, the array and its regexes would be rebuilt on every line.
+const lineRules: { rule: string; pattern: RegExp; message: string; fix: string }[] = [
   {
     rule: 'no-chakra',
     pattern: /from\s+['"]@chakra-ui\//,
@@ -73,14 +67,21 @@ const LINE_RULES: Rule[] = [
   },
 ];
 
-function unknownImports(code: string, data: Data): Finding[] {
+export function reviewUsage(code: string, data: Data): Finding[] {
+  const findings: Finding[] = [];
+  code.split('\n').forEach((text, index) => {
+    if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
+    for (const rule of lineRules) {
+      if (rule.pattern.test(text)) findings.push({ line: index + 1, rule: rule.rule, message: rule.message, fix: rule.fix });
+    }
+  });
+  // style-check keep: the loop below checks every imported name against this set; inlined, it would be rebuilt per name.
   const known = new Set([
     ...data.catalog.components.flatMap((component) => [...component.exports, ...component.hooks, ...component.types]),
     ...data.catalog.helpers.flatMap((helper) => [...helper.exports, ...helper.types]),
   ]);
-  const findings: Finding[] = [];
-  const statement = /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g;
-  for (const match of code.matchAll(statement)) {
+  for (const match of code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g)) {
+    // style-check keep: inlined, the code before the import would be split again for every imported name.
     const line = code.slice(0, match.index).split('\n').length;
     for (const raw of match[1].split(',')) {
       const name = raw.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0].trim();
@@ -94,24 +95,12 @@ function unknownImports(code: string, data: Data): Finding[] {
       }
     }
   }
-  return findings;
-}
-
-export function reviewUsage(code: string, data: Data): Finding[] {
-  const findings: Finding[] = [];
-  code.split('\n').forEach((text, index) => {
-    if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
-    for (const rule of LINE_RULES) {
-      if (rule.pattern.test(text)) findings.push({ line: index + 1, rule: rule.rule, message: rule.message, fix: rule.fix });
-    }
-  });
-  return [...findings, ...unknownImports(code, data)].sort((a, b) => a.line - b.line);
+  return findings.toSorted((a, b) => a.line - b.line);
 }
 
 export function formatReview(findings: Finding[]): string {
   if (findings.length === 0) {
     return 'No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, theme, imports).';
   }
-  const rows = findings.map((finding) => `- line ${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`);
-  return `${findings.length} issue(s):\n${rows.join('\n')}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
+  return `${findings.length} issue(s):\n${findings.map((finding) => `- line ${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`).join('\n')}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
 }

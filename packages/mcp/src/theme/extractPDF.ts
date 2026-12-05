@@ -158,7 +158,7 @@ export async function extractPDF(source: Source): Promise<Findings> {
     .toSorted((a, b) => b.characters - a.characters)
     .map(({ family, page }) => ({ family, page }));
 
-  // Summed once here, not per color inside the flatMap below.
+  // style-check keep: summed once here; inlined, it would be re-summed for every color in the flatMap below.
   const total = [...fills.values()].reduce((sum, count) => sum + count, 0);
   return {
     label: source.label,

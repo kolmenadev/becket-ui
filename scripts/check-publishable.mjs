@@ -5,33 +5,32 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PUBLISHABLE = new Set(['@becket-ui/react', '@becket-ui/tokens', '@becket-ui/mcp']);
+const publishable = new Set(['@becket-ui/react', '@becket-ui/tokens', '@becket-ui/mcp']);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-function readPackage(dir) {
-  const file = join(dir, 'package.json');
-  return existsSync(file) ? { dir, json: JSON.parse(readFileSync(file, 'utf8')) } : null;
-}
 
 const packages = ['apps', 'packages']
   .filter((group) => existsSync(join(root, group)))
   .flatMap((group) =>
     readdirSync(join(root, group), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => readPackage(join(root, group, entry.name))),
+      .map((entry) => {
+        const dir = join(root, group, entry.name);
+        const file = join(dir, 'package.json');
+        return existsSync(file) ? { dir, json: JSON.parse(readFileSync(file, 'utf8')) } : null;
+      }),
   )
   .filter(Boolean);
 
-const rootPackage = readPackage(root);
+// style-check keep: read once, not on every pass of the loop below that checks each dependency.
 const privateNames = new Set(packages.filter(({ json }) => json.private).map(({ json }) => json.name));
 const errors = [];
 
-if (!rootPackage.json.private) errors.push('package.json (root): must be "private": true');
+if (!JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).private) errors.push('package.json (root): must be "private": true');
 
 for (const { dir, json } of packages) {
   const where = relative(root, dir);
-  if (!PUBLISHABLE.has(json.name)) {
+  if (!publishable.has(json.name)) {
     if (!json.private) {
       errors.push(`${where} (${json.name}): not in the publish allowlist, so it must be "private": true`);
     }
@@ -50,7 +49,7 @@ for (const { dir, json } of packages) {
   }
 }
 
-for (const name of PUBLISHABLE) {
+for (const name of publishable) {
   if (!packages.some(({ json }) => json.name === name)) errors.push(`publish allowlist names ${name}, but no package has that name`);
 }
 
@@ -58,4 +57,4 @@ if (errors.length > 0) {
   console.error('publish check failed:\n  ' + errors.join('\n  '));
   process.exit(1);
 }
-console.log(`publish check ok: ${[...PUBLISHABLE].join(', ')} publishable; ${packages.length - PUBLISHABLE.size} private`);
+console.log(`publish check ok: ${[...publishable].join(', ')} publishable; ${packages.length - publishable.size} private`);

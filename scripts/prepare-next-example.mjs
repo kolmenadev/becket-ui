@@ -8,11 +8,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const example = join(root, 'apps/next-example');
 const vendor = join(example, 'vendor');
 
-// Version-free names so apps/next-example/package.json survives every version bump.
-const TOKENS_TGZ = 'becket-ui-tokens.tgz';
-const REACT_TGZ = 'becket-ui-react.tgz';
-
+// style-check keep: used twice, and two copies of these 11 lines (the one-new-tarball check and the rename) would drift.
 function pack(filter, tarball) {
+  // style-check keep: the snapshot must be taken before `pnpm pack` runs, or the new tarball can't be told apart.
   const before = new Set(readdirSync(vendor));
   execSync(`pnpm --filter ${filter} pack --pack-destination ${vendor}`, {
     cwd: root,
@@ -34,8 +32,9 @@ if (!existsSync(join(root, 'packages/react/dist/index.js'))) {
 
 rmSync(vendor, { recursive: true, force: true });
 mkdirSync(vendor, { recursive: true });
-pack('@becket-ui/tokens', TOKENS_TGZ);
-pack('@becket-ui/react', REACT_TGZ);
+// Version-free names so apps/next-example/package.json survives every version bump.
+pack('@becket-ui/tokens', 'becket-ui-tokens.tgz');
+pack('@becket-ui/react', 'becket-ui-react.tgz');
 
 // npm, not pnpm: nested dirs still pick up the parent workspace even with --ignore-workspace.
 // file: tarball names never change — drop lock + install so npm does not reuse a stale integrity hash.
