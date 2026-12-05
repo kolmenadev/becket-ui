@@ -4,6 +4,7 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -16,10 +17,20 @@ import {
 } from 'react';
 import { tabs as tabsRecipe } from '@becket-ui/tokens/recipes';
 
+// Types the process global, since the component tsconfig does not load @types/node.
+declare const process: { env: { NODE_ENV?: string } };
+
+type TabEntry = { value: string; disabled: boolean };
+
 type TabsContextValue = {
   value: string;
   setValue: (value: string) => void;
   baseId: string;
+  registered: TabEntry[];
+  registry: {
+    register: (value: string, disabled: boolean) => void;
+    unregister: (value: string) => void;
+  };
 };
 
 const TabsContext = createContext<TabsContextValue | null>(null);
@@ -48,6 +59,49 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const selected = isControlled ? value : uncontrolled;
     const baseId = useId();
     const styles = tabsRecipe();
+    // The tabs in mount order, so a `value` that matches no tab can still hand the tab stop to the first
+    // one that can take focus. The ref is what the warning reads: state lags the commit by one render, so
+    // a tab added together with the value that selects it would look unknown.
+    const registeredRef = useRef<TabEntry[]>([]);
+    const [registered, setRegistered] = useState<TabEntry[]>([]);
+    const warnedValueRef = useRef<string | undefined>(undefined);
+    // style-check keep: its identity must hold across renders; each Tab's layout effects re-run when it changes, which would loop.
+    const registry = useMemo(
+      () => ({
+        // Updates in place, so a tab that toggles `disabled` keeps its position.
+        register: (tab: string, disabled: boolean) => {
+          registeredRef.current = registeredRef.current.some((each) => each.value === tab)
+            ? registeredRef.current.map((each) => (each.value === tab ? { value: tab, disabled } : each))
+            : [...registeredRef.current, { value: tab, disabled }];
+          setRegistered(registeredRef.current);
+        },
+        unregister: (tab: string) => {
+          registeredRef.current = registeredRef.current.filter((each) => each.value !== tab);
+          setRegistered(registeredRef.current);
+        },
+      }),
+      [],
+    );
+
+    // Warns about a stale or mistyped `value`, which no test or axe run would show.
+    // style-check keep: syncs with the console, outside React, once the tabs have registered.
+    useEffect(() => {
+      if (
+        registeredRef.current.length === 0 ||
+        registeredRef.current.some((tab) => tab.value === selected) ||
+        warnedValueRef.current === selected
+      )
+        return;
+      // Read inside try rather than behind typeof process: bundlers replace process.env.NODE_ENV
+      // but don't define process, and unbundled ESM in a browser has no process at all.
+      try {
+        if (process.env.NODE_ENV === 'production') return;
+      } catch {
+        return;
+      }
+      warnedValueRef.current = selected;
+      console.warn(`Becket UI: Tabs value "${selected}" matches no Tab, so none is selected.`);
+    }, [registered, selected]);
 
     const onValueChangeRef = useRef(onValueChange);
     const isControlledRef = useRef(isControlled);
@@ -61,7 +115,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 
     return (
       <TabsContext.Provider
-        // Memoized on baseId and selected so unrelated parent renders don't re-render every Tab;
+        // Memoized on baseId, selected and registered so unrelated parent renders don't re-render every Tab;
         // setValue stays correct because it reads the latest props through the refs.
         value={useMemo(
           () => ({
@@ -71,8 +125,10 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
               onValueChangeRef.current?.(next);
             },
             baseId,
+            registered,
+            registry,
           }),
-          [baseId, selected],
+          [baseId, selected, registered, registry],
         )}
       >
         <div ref={ref} {...props} className={mergeClassName(styles.root, className)}>
@@ -149,9 +205,18 @@ type TabProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export const Tab = forwardRef<HTMLButtonElement, TabProps>(
   ({ value, className, type = 'button', ...props }, ref) => {
-    const { value: selected, setValue, baseId } = useTabs();
+    const { value: selected, setValue, baseId, registered, registry } = useTabs();
     const styles = tabsRecipe();
     const selectedNow = selected === value;
+    // Registers at commit, in mount order. Two effects, so a `disabled` change updates the entry
+    // where it is instead of unregistering the tab and moving it to the end.
+    // style-check keep: registers this tab with its parent's list; not derived state.
+    useLayoutEffect(
+      () => registry.register(value, props.disabled === true),
+      [registry, value, props.disabled],
+    );
+    // style-check keep: removes this tab from its parent's list when it unmounts or its value changes; not derived state.
+    useLayoutEffect(() => () => registry.unregister(value), [registry, value]);
     return (
       <button
         ref={ref}
@@ -159,8 +224,17 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
         role="tab"
         id={`${baseId}-tab-${value}`}
         aria-selected={selectedNow}
-        aria-controls={`${baseId}-panel-${value}`}
-        tabIndex={selectedNow ? 0 : -1}
+        // Only the selected tab's panel is rendered, so an inactive tab would point at nothing.
+        aria-controls={selectedNow ? `${baseId}-panel-${value}` : undefined}
+        // With no tab selected, the first registered tab that can take focus stays reachable (a
+        // disabled button can't); no tab looks selected either way.
+        tabIndex={
+          selectedNow ||
+          (!registered.some((tab) => tab.value === selected) &&
+            value === registered.find((tab) => !tab.disabled)?.value)
+            ? 0
+            : -1
+        }
         {...props}
         className={mergeClassName(styles.tab, className)}
         onClick={(event) => {

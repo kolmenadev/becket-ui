@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -35,6 +35,10 @@ function AlphaBetaGamma(props: TabsProps & { children?: never }) {
 }
 
 describe('Tabs', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('sets horizontal orientation', () => {
     render(<DemoTabs />);
     expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe('horizontal');
@@ -100,6 +104,86 @@ describe('Tabs', () => {
     rerender(<AlphaBetaGamma defaultValue="a" />);
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Gamma' }));
     expect(screen.getByRole('tab', { name: 'Gamma' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('keeps the tablist reachable by keyboard when value matches no tab, and warns once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Tabs value="nope">
+        <TabList>
+          <Tab value="one">Overview</Tab>
+          <Tab value="two">Activity</Tab>
+        </TabList>
+        <TabPanel value="one">First panel.</TabPanel>
+        <TabPanel value="two">Second panel.</TabPanel>
+      </Tabs>,
+    );
+    await userEvent.setup().tab();
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Overview' }));
+    expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-selected'))).toEqual([
+      'false',
+      'false',
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain('"nope"');
+  });
+
+  it('does not warn when a tab and the value that selects it arrive together', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { rerender } = render(
+      <Tabs value="a">
+        <TabList>
+          <Tab value="a">Alpha</Tab>
+        </TabList>
+      </Tabs>,
+    );
+    rerender(
+      <Tabs value="c">
+        <TabList>
+          <Tab value="a">Alpha</Tab>
+          <Tab value="c">Gamma</Tab>
+        </TabList>
+      </Tabs>,
+    );
+    expect(screen.getByRole('tab', { name: 'Gamma' }).getAttribute('aria-selected')).toBe('true');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('gives the fallback tab stop to the first tab that is not disabled', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Tabs value="nope">
+        <TabList>
+          <Tab value="one" disabled>
+            Overview
+          </Tab>
+          <Tab value="two">Activity</Tab>
+        </TabList>
+      </Tabs>,
+    );
+    await userEvent.setup().tab();
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Activity' }));
+  });
+
+  it('points aria-controls only at a panel that is in the document', async () => {
+    // style-check keep: one user-event session for both clicks; inlined, each pass of the loop starts a new one.
+    const user = userEvent.setup();
+    render(<DemoTabs />);
+    for (const name of ['Overview', 'Activity']) {
+      await user.click(screen.getByRole('tab', { name }));
+      const controls = screen
+        .getAllByRole('tab')
+        .flatMap((tab) => tab.getAttribute('aria-controls') ?? []);
+      expect(controls).toHaveLength(1);
+      expect(document.getElementById(controls[0] ?? '')).toBe(screen.getByRole('tabpanel'));
+      expect(screen.getByRole('tab', { name }).getAttribute('aria-controls')).toBe(controls[0]);
+    }
+  });
+
+  it('has no aria-controls when value matches no tab', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<AlphaBetaGamma value="nope" />);
+    for (const tab of screen.getAllByRole('tab')) expect(tab.hasAttribute('aria-controls')).toBe(false);
   });
 
   it('has no axe violations', async () => {
