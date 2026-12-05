@@ -2,15 +2,17 @@ import type { Preview } from '@storybook/react';
 import { createElement } from 'react';
 import '../../../packages/tokens/index.css';
 
-const preview: Preview = {
+export default {
   decorators: [
     (Story, context) => {
       // Only follow an explicit background pick. With none selected, :root
       // already renders dark, and hosts that reuse these decorators (the
       // Claude Design sync) keep control of data-theme.
-      const selectedBackground = context.globals.backgrounds?.value;
-      if (selectedBackground) {
-        document.documentElement.setAttribute('data-theme', selectedBackground === 'light' ? 'light' : 'dark');
+      if (context.globals.backgrounds?.value) {
+        document.documentElement.setAttribute(
+          'data-theme',
+          context.globals.backgrounds?.value === 'light' ? 'light' : 'dark',
+        );
       }
       // Paint stories on Becket's own surface so hosts with their own page
       // chrome (Claude Design preview cards) don't put light text on white.
@@ -53,6 +55,4 @@ const preview: Preview = {
       },
     },
   },
-};
-
-export default preview;
+} satisfies Preview;

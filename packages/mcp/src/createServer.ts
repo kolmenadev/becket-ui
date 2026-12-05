@@ -56,7 +56,7 @@ export function createServer(data: Data = loadData()): McpServer {
       },
       annotations: readOnly,
     },
-    async ({ name, story }) => text(componentExample(data, name, story)),
+    async ({ name, story }) => text(componentExample({ data, name, story })),
   );
 
   server.registerTool(

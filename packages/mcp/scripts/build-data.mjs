@@ -6,154 +6,86 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..', '..');
 const reactDir = join(repo, 'packages', 'react');
-const tokensDir = join(repo, 'packages', 'tokens');
 const out = join(here, '..', 'dist', 'data');
 
 const read = (path) => readFileSync(path, 'utf8');
 
-// -- exports: src/index.ts is the source of truth for the public API --------
-function parseExports(indexSource) {
-  const byFile = new Map();
-  const statement = /export\s+(type\s+)?\{([^}]*)\}\s+from\s+'\.\/(components|helpers)\/([\w-]+)'/g;
-  for (const [, isType, names, folder, file] of indexSource.matchAll(statement)) {
-    const key = `${folder}/${file}`;
-    const entry = byFile.get(key) ?? { folder, file, values: [], types: [] };
-    const list = names.split(',').map((name) => name.trim()).filter(Boolean);
-    (isType ? entry.types : entry.values).push(...list);
-    byFile.set(key, entry);
-  }
-  return [...byFile.values()];
-}
-
-// -- stories: group from the title, one example per exported story ----------
-function parseStories(source) {
-  const title = source.match(/title:\s*'([^']+)'/)?.[1] ?? null;
-  const examples = [];
-  const lines = source.split('\n');
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = lines[i].match(/^export const (\w+)(?::\s*\w+(?:<[^>]*>)?)?\s*=/);
-    if (!match) continue;
-    const start = i;
-    // A story ends at the first top-level line that closes it.
-    let end = i;
-    while (end < lines.length && !/^\};?\s*$/.test(lines[end]) && !(end === start && /;\s*$/.test(lines[end]))) end += 1;
-    const docStart = start > 0 && /^\s*\*\/\s*$/.test(lines[start - 1])
-      ? lines.slice(0, start).findLastIndex((line) => /^\s*\/\*\*/.test(line))
-      : start;
-    examples.push({ name: match[1], code: lines.slice(docStart, end + 1).join('\n') });
-  }
-  return { title, examples };
-}
-
-function summaryOf(source, name) {
-  const at = source.search(new RegExp(`export const ${name}\\b`));
-  if (at < 0) return null;
-  const before = source.slice(0, at).trimEnd();
-  if (!before.endsWith('*/')) return null;
-  const doc = before.slice(before.lastIndexOf('/**'));
-  return doc.replace(/^\/\*\*|\*\/$/g, '').replace(/^\s*\* ?/gm, '').trim() || null;
-}
-
-async function loadRecipes() {
-  const recipes = await import('@becket-ui/tokens/recipes');
-  return Object.fromEntries(
-    Object.entries(recipes)
-      .filter(([, recipe]) => recipe && recipe.variantMap)
-      .map(([key, recipe]) => [key, recipe.variantMap]),
-  );
-}
-
-function recipeFor(name, recipes) {
-  const camel = name[0].toLowerCase() + name.slice(1);
-  return recipes[camel] ? camel : recipes[`${camel}Recipe`] ? `${camel}Recipe` : null;
-}
-
-// -- theme: semantic tokens, dark (base) and light values -------------------
-function parseTheme(css) {
-  const block = (selector) => {
-    const start = css.indexOf(selector);
-    if (start < 0) return '';
-    const open = css.indexOf('{', start);
-    let depth = 0;
-    for (let i = open; i < css.length; i += 1) {
-      if (css[i] === '{') depth += 1;
-      if (css[i] === '}' && --depth === 0) return css.slice(open + 1, i);
-    }
-    return '';
-  };
-  const vars = (text) =>
-    Object.fromEntries([...text.matchAll(/(--beckui--[\w-]+):\s*([^;}]+);?/g)].map(([, name, value]) => [name, value.trim()]));
-  const base = vars(block(':where(:root, :host) {'));
-  const light = { ...base, ...vars(block("[data-theme='light'] {")) };
-  // Scales are `calc(<unit> * n)`; show the computed length so agents see 1.25rem, not a formula.
-  const multiply = (value) => value.replace(/^calc\(([\d.]+)(r?em) \* ([\d.]+)\)$/, (_, unit, suffix, factor) => `${Number((unit * factor).toFixed(4))}${suffix}`);
-  const resolve = (table, value, depth = 0) =>
-    depth > 5
-      ? value
-      : multiply(value.replace(/var\((--beckui--[\w-]+)\)/g, (whole, name) => (table[name] ? resolve(table, table[name], depth + 1) : whole)));
-
-  const groups = {
-    colors: ['background', 'text', 'muted', 'surface', 'border', 'primary', 'secondary', 'tertiary', 'accent', 'danger', 'warning', 'success', 'info', 'link', 'link-hover', 'link-visited'],
-    spacing: ['unit', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '0', '1', '2', '3', '5', '8', '13', '21', '34', 'text-unit', 'text-1', 'text-2', 'text-3', 'text-5', 'text-8', 'text-13'],
-    radii: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
-    sizes: ['5', '8', '13', '21', '34', '55', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', 'prose', 'field'],
-    'font-sizes': ['base', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl'],
-    shadows: ['sm', 'md', 'lg', 'elevated'],
-  };
-  return Object.fromEntries(
-    Object.entries(groups).map(([group, keys]) => [
-      group,
-      keys
-        .map((key) => `--beckui--${group}-${key}`)
-        .filter((name) => base[name])
-        .map((name) => {
-          const dark = resolve(base, base[name]);
-          const lightValue = resolve(light, light[name]);
-          return { token: name.replace(`--beckui--${group}-`, ''), cssVar: `var(${name})`, value: dark, ...(lightValue !== dark ? { light: lightValue } : {}) };
-        }),
-    ]),
-  );
-}
-
 // -- build -----------------------------------------------------------------
-const recipes = await loadRecipes();
+const recipes = Object.fromEntries(
+  Object.entries(await import('@becket-ui/tokens/recipes'))
+    .filter(([, recipe]) => recipe && recipe.variantMap)
+    .map(([key, recipe]) => [key, recipe.variantMap]),
+);
 const pkg = JSON.parse(read(join(reactDir, 'package.json')));
 const components = [];
 const helpers = [];
 
-for (const entry of parseExports(read(join(reactDir, 'src', 'index.ts')))) {
+// src/index.ts is the source of truth for the public API.
+const byFile = new Map();
+for (const [, isType, names, folder, file] of read(join(reactDir, 'src', 'index.ts')).matchAll(
+  /export\s+(type\s+)?\{([^}]*)\}\s+from\s+'\.\/(components|helpers)\/([\w-]+)'/g,
+)) {
+  const key = `${folder}/${file}`;
+  const entry = byFile.get(key) ?? { folder, file, values: [], types: [] };
+  (isType ? entry.types : entry.values).push(...names.split(',').map((name) => name.trim()).filter(Boolean));
+  byFile.set(key, entry);
+}
+
+for (const entry of byFile.values()) {
   if (entry.folder !== 'components') {
     helpers.push({ file: entry.file, exports: entry.values, types: entry.types });
     continue;
   }
-  const sourcePath = join(reactDir, 'src', 'components', `${entry.file}.tsx`);
   const dtsPath = join(reactDir, 'dist', 'components', `${entry.file}.d.ts`);
   const storiesPath = join(reactDir, 'src', 'components', `${entry.file}.stories.tsx`);
   if (!existsSync(dtsPath)) throw new Error(`Missing ${dtsPath}; build @becket-ui/react first.`);
 
-  const source = read(sourcePath);
-  const stories = existsSync(storiesPath) ? parseStories(read(storiesPath)) : { title: null, examples: [] };
+  const source = read(join(reactDir, 'src', 'components', `${entry.file}.tsx`));
+  // Components without stories get an empty source: no title, no examples.
+  const storiesSource = existsSync(storiesPath) ? read(storiesPath) : '';
+  const storyTitle = storiesSource.match(/title:\s*'([^']+)'/)?.[1] ?? null;
+  // One example per exported story.
+  const examples = [];
+  const lines = storiesSource.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = lines[i].match(/^export const (\w+)(?::\s*\w+(?:<[^>]*>)?)?\s*=/);
+    if (!match) continue;
+    // A story ends at the first top-level line that closes it.
+    let end = i;
+    while (end < lines.length && !/^\};?\s*$/.test(lines[end]) && !(end === i && /;\s*$/.test(lines[end]))) end += 1;
+    examples.push({
+      name: match[1],
+      code: lines
+        .slice(i > 0 && /^\s*\*\/\s*$/.test(lines[i - 1]) ? lines.slice(0, i).findLastIndex((line) => /^\s*\/\*\*/.test(line)) : i, end + 1)
+        .join('\n'),
+    });
+  }
   const componentExports = entry.values.filter((name) => /^[A-Z]/.test(name));
   // A file exporting a family (Glyphs: CheckIcon, CloseIcon, …) is listed under the file name.
   const primary = componentExports.includes(entry.file) || componentExports.length !== 1 ? entry.file : componentExports[0];
-  const hooks = entry.values.filter((name) => /^use[A-Z]/.test(name));
 
-  // Files like Glyphs export a family of components without stories of their own.
-  const recipe = recipeFor(primary, recipes);
+  const camel = primary[0].toLowerCase() + primary.slice(1);
+  const recipe = recipes[camel] ? camel : recipes[`${camel}Recipe`] ? `${camel}Recipe` : null;
+
+  const summaryAt = source.search(new RegExp(`export const ${primary}\\b`));
+  const beforeSummary = source.slice(0, summaryAt).trimEnd();
   components.push({
     name: primary,
     file: entry.file,
     exports: componentExports,
-    hooks,
+    hooks: entry.values.filter((name) => /^use[A-Z]/.test(name)),
     types: entry.types,
-    group: stories.title ? stories.title.split('/')[0] : null,
-    storyTitle: stories.title,
+    group: storyTitle ? storyTitle.split('/')[0] : null,
+    storyTitle,
     client: /^\s*['"]use client['"]/.test(source),
-    summary: summaryOf(source, primary),
+    summary:
+      summaryAt >= 0 && beforeSummary.endsWith('*/')
+        ? beforeSummary.slice(beforeSummary.lastIndexOf('/**')).replace(/^\/\*\*|\*\/$/g, '').replace(/^\s*\* ?/gm, '').trim() || null
+        : null,
     recipe,
     variants: recipe ? recipes[recipe] : null,
     dts: read(dtsPath).trim(),
-    examples: stories.examples,
+    examples,
   });
 }
 
@@ -162,7 +94,59 @@ writeFileSync(
   join(out, 'catalog.json'),
   JSON.stringify({ package: pkg.name, version: pkg.version, components, helpers }, null, 2) + '\n',
 );
-writeFileSync(join(out, 'theme.json'), JSON.stringify(parseTheme(read(join(tokensDir, 'index.css'))), null, 2) + '\n');
+const css = read(join(repo, 'packages', 'tokens', 'index.css'));
+const [base, lightOverrides] = [':where(:root, :host) {', "[data-theme='light'] {"].map((selector) => {
+  let text = '';
+  const start = css.indexOf(selector);
+  if (start >= 0) {
+    const open = css.indexOf('{', start);
+    let depth = 0;
+    for (let i = open; i < css.length; i += 1) {
+      if (css[i] === '{') depth += 1;
+      if (css[i] === '}' && --depth === 0) {
+        text = css.slice(open + 1, i);
+        break;
+      }
+    }
+  }
+  return Object.fromEntries([...text.matchAll(/(--beckui--[\w-]+):\s*([^;}]+);?/g)].map(([, name, value]) => [name, value.trim()]));
+});
+const light = { ...base, ...lightOverrides };
+// Scales are `calc(<unit> * n)`; the second replace shows the computed length so agents see 1.25rem, not a formula.
+const resolve = ({ table, value, depth = 0 }) =>
+  depth > 5
+    ? value
+    : value
+        .replace(/var\((--beckui--[\w-]+)\)/g, (whole, name) => (table[name] ? resolve({ table, value: table[name], depth: depth + 1 }) : whole))
+        .replace(/^calc\(([\d.]+)(r?em) \* ([\d.]+)\)$/, (_, unit, suffix, factor) => `${Number((unit * factor).toFixed(4))}${suffix}`);
+
+writeFileSync(
+  join(out, 'theme.json'),
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries({
+        colors: ['background', 'text', 'muted', 'surface', 'border', 'primary', 'secondary', 'tertiary', 'accent', 'danger', 'warning', 'success', 'info', 'link', 'link-hover', 'link-visited'],
+        spacing: ['unit', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '0', '1', '2', '3', '5', '8', '13', '21', '34', 'text-unit', 'text-1', 'text-2', 'text-3', 'text-5', 'text-8', 'text-13'],
+        radii: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
+        sizes: ['5', '8', '13', '21', '34', '55', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', 'prose', 'field'],
+        'font-sizes': ['base', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl'],
+        shadows: ['sm', 'md', 'lg', 'elevated'],
+      }).map(([group, keys]) => [
+        group,
+        keys
+          .map((key) => `--beckui--${group}-${key}`)
+          .filter((name) => base[name])
+          .map((name) => {
+            const dark = resolve({ table: base, value: base[name] });
+            const lightValue = resolve({ table: light, value: light[name] });
+            return { token: name.replace(`--beckui--${group}-`, ''), cssVar: `var(${name})`, value: dark, ...(lightValue !== dark ? { light: lightValue } : {}) };
+          }),
+      ]),
+    ),
+    null,
+    2,
+  ) + '\n',
+);
 copyFileSync(join(reactDir, 'guides', 'building-with-becket.md'), join(out, 'guidelines.md'));
 
 console.log(`mcp data: ${components.length} component files, ${components.reduce((n, c) => n + c.exports.length, 0)} component exports, @becket-ui/react ${pkg.version}`);

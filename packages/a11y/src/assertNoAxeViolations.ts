@@ -2,17 +2,6 @@ import axe, { type RunOptions } from 'axe-core';
 
 import { axeExceptions } from './exceptions';
 
-function formatViolations(violations: axe.Result[]): string {
-  return violations
-    .map((violation) => {
-      const nodes = violation.nodes
-        .map((node) => `    ${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
-        .join('\n');
-      return `${violation.id} (${violation.impact ?? 'unknown'}): ${violation.help}\n${nodes}`;
-    })
-    .join('\n\n');
-}
-
 export async function assertNoAxeViolations(
   container: Element,
   {
@@ -100,5 +89,14 @@ export async function assertNoAxeViolations(
     return;
   }
 
-  throw new Error(`axe violations:\n${formatViolations(failing)}`);
+  throw new Error(
+    `axe violations:\n${failing
+      .map(
+        (violation) =>
+          `${violation.id} (${violation.impact ?? 'unknown'}): ${violation.help}\n${violation.nodes
+            .map((node) => `    ${node.target.join(' ')} — ${node.failureSummary ?? ''}`)
+            .join('\n')}`,
+      )
+      .join('\n\n')}`,
+  );
 }

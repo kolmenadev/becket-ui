@@ -166,7 +166,7 @@ export function extractImageColors(source: Source): {
     const embedded = [...svg.matchAll(/data:image\/(?:png|jpeg);base64,([A-Za-z0-9+/=\s]+)/g)].map(
       ([, data]) => Buffer.from(data.replace(/\s+/g, ''), 'base64'),
     );
-    // Summed once here, not per color inside the map below.
+    // style-check keep: summed once here; inlined, it would be re-summed for every color in the map below.
     const total = [...counts.values()].reduce((sum, entry) => sum + entry.count, 0);
     return {
       colors: mergeClose([

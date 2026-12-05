@@ -136,7 +136,7 @@ export function brandManualPDF(): Buffer {
     offsets.push(out.length);
     out += `${index + 1} 0 obj\n${body}\nendobj\n`;
   });
-  // Where the xref table starts, taken before it's appended.
+  // style-check keep: out.length must be read before the xref table is appended; inlined below, it would be read after.
   const xref = out.length;
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;

@@ -100,10 +100,12 @@ if (previous !== '/?page=4') {
   throw new Error(`/?page=5: Previous should link to /?page=4, got ${JSON.stringify(previous)}`);
 }
 
-const hasCss =
-  haystack.includes('beckui--colors-background') ||
-  files.some((f) => f.endsWith('.css') && readFileSync(f, 'utf8').includes('--beckui--'));
-if (!hasCss) {
+if (
+  !(
+    haystack.includes('beckui--colors-background') ||
+    files.some((f) => f.endsWith('.css') && readFileSync(f, 'utf8').includes('--beckui--'))
+  )
+) {
   throw new Error('Prerendered Next output has no Becket CSS (FOUC / missing index.css)');
 }
 
@@ -113,19 +115,19 @@ if (!/--beckui--colors-primary:\s*oklch\(0\.55 0\.22 280\)/.test(haystack)) {
   );
 }
 
-const packedCssPath = join(exampleDir, 'node_modules/@becket-ui/tokens/index.css');
-if (!existsSync(packedCssPath)) {
+const packedCSSPath = join(exampleDir, 'node_modules/@becket-ui/tokens/index.css');
+if (!existsSync(packedCSSPath)) {
   throw new Error('Packed @becket-ui/tokens/index.css missing — run pnpm example:prepare first');
 }
-const packedCss = readFileSync(packedCssPath, 'utf8');
+const packedCSS = readFileSync(packedCSSPath, 'utf8');
 if (
   !/--beckui--colors-primary-hover:\s*color-mix\(in oklch, var\(--beckui--colors-primary\)/.test(
-    packedCss,
+    packedCSS,
   )
 ) {
   throw new Error('Packed tokens CSS alias graph still points hover at brand yellow, not primary');
 }
-if (/--beckui--colors-primary-hover:[^;]*brand-becket-yellow/.test(packedCss)) {
+if (/--beckui--colors-primary-hover:[^;]*brand-becket-yellow/.test(packedCSS)) {
   throw new Error('Packed tokens CSS primary-hover still references brand-becket-yellow');
 }
 

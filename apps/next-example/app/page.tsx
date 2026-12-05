@@ -22,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   // Named for its four uses below: the three range checks and the page itself.
   const requested = Number((await searchParams).page);
   return (
+    // style-check keep: the example page needs a 2rem inset and a 40rem measure; Stack has no padding or max-width prop, and changing the values would change the rendered page.
     <Stack gap="md" align="start" style={{ padding: '2rem', maxWidth: '40rem' }}>
       <Heading as="h1" size="2xl">
         Becket UI Next example
@@ -37,7 +38,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       <Button type="button" variant="primary" withGradient>
         Server gradient
       </Button>
-      <TextField label="Brand field" placeholder="sizes.field → 16rem" />
+      <TextField
+        label="Brand field"
+        // style-check keep: copy naming the 16rem that layout.tsx sets as sizes.field, not a style; changing it would change the rendered page.
+        placeholder="sizes.field → 16rem"
+      />
       <Card>
         <CardHeader>
           <CardTitle>Server card</CardTitle>

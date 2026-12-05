@@ -2,7 +2,7 @@ import type { StorybookConfig } from '@storybook/react-vite';
 import path from 'path';
 const repoRoot = path.resolve(process.cwd(), '../..');
 
-const config: StorybookConfig = {
+export default {
   framework: {
     name: '@storybook/react-vite',
     options: {},
@@ -28,14 +28,11 @@ const config: StorybookConfig = {
     config.base = process.env.STORYBOOK_BASE ?? '/';
     config.resolve = config.resolve || {};
     config.resolve.dedupe = [...(config.resolve.dedupe || []), 'react', 'react-dom'];
-    const conditions = new Set([...(config.resolve.conditions || []), 'import', 'default']);
-    config.resolve.conditions = [...conditions];
-    const aliases = config.resolve.alias;
-    const aliasList = Array.isArray(aliases)
-      ? aliases
-      : Object.entries(aliases || {}).map(([find, replacement]) => ({ find, replacement }));
+    config.resolve.conditions = [...new Set([...(config.resolve.conditions || []), 'import', 'default'])];
     config.resolve.alias = [
-      ...aliasList,
+      ...(Array.isArray(config.resolve.alias)
+        ? config.resolve.alias
+        : Object.entries(config.resolve.alias || {}).map(([find, replacement]) => ({ find, replacement }))),
       {
         find: /^@becket-ui\/tokens\/theme$/,
         replacement: path.join(repoRoot, 'packages/tokens/theme/index.mjs'),
@@ -53,6 +50,4 @@ const config: StorybookConfig = {
     ];
     return config;
   },
-};
-
-export default config;
+} satisfies StorybookConfig;
