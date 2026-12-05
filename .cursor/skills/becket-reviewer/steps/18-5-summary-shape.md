@@ -21,7 +21,7 @@ Decide what the summary block holds and whether it also appears in the walkthrou
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.5 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.5
 ```
 
 ## 4. Done when

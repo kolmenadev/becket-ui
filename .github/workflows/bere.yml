@@ -1,30 +1,76 @@
-# Bere: Becket UI's automatic PR reviewer (.cursor/skills/becket-reviewer).
+# Bere: Becket UI's automatic PR reviewer (.cursor/skills/becket-reviewer), the keyed half. It runs when a
+# bere-prep.yml run finishes, always from the default branch, and runs nothing the PR controls.
 # Setup and the reasons behind each step: .cursor/skills/becket-reviewer/references/ci.md
 name: Bere
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [Bere prep]
+    types: [completed]
 
 permissions: {}
 
 jobs:
-  review:
-    # Same-repo PRs only (forks get no secrets and their code must not run here), no drafts, no bots
-    # (the Changesets "Version Packages" PR is opened by github-actions[bot]; the release job covers it).
+  # Which pull request and which commit: from the event only, never from the prep run's artifact.
+  target:
+    # A finished run of bere-prep.yml for one same-repo pull request. Another workflow a branch names "Bere prep", a
+    # push-triggered run and a fork (whose workflow_run lists no pull request) don't count. A head branch with several
+    # PRs is skipped, since the event doesn't say which one the run was for.
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.user.type != 'Bot'
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/bere-prep.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0] != null &&
+      github.event.workflow_run.pull_requests[1] == null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      review: ${{ steps.check.outputs.review }}
+      pr: ${{ steps.check.outputs.pr }}
+      head_sha: ${{ steps.check.outputs.head_sha }}
+    steps:
+      # bere-prep.yml's conditions live in a file the PR can edit, so they're checked again here. The head must still
+      # be the commit prep ran on: newer commits get their own prep run, which starts their review.
+      - name: Check the pull request
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          why=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
+            if .state != "open" then "it is \(.state)"
+            elif .draft then "it is a draft"
+            elif .user.type == "Bot" then "a bot opened it"
+            elif .head.repo.full_name != env.GITHUB_REPOSITORY then "its head is in a fork"
+            elif .head.sha != env.HEAD_SHA then "it has newer commits, whose own prep run starts their review"
+            else "" end')
+          if [ -n "$why" ]; then
+            echo "::notice::No review of #$PR: $why."
+            echo "review=false" >> "$GITHUB_OUTPUT"
+          else
+            { echo "review=true"; echo "pr=$PR"; echo "head_sha=$HEAD_SHA"; } >> "$GITHUB_OUTPUT"
+          fi
+
+  review:
+    needs: target
+    if: needs.target.outputs.review == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # ANTHROPIC_API_KEY is a secret of this environment, which deploys only from main. A workflow a PR adds or edits
+    # runs on the PR's ref, so it can't read the key (ci.md, section 3).
+    environment: bere
     # A new push cancels the review it makes stale. Only this job: send is never cut off mid-post.
     concurrency:
-      group: bere-review-${{ github.event.pull_request.number }}
+      group: bere-review-${{ needs.target.outputs.pr }}
       cancel-in-progress: true
-    # Read-only: claude-code-action exports its GitHub token to Claude's tools, so the token this job holds
-    # must not be able to post. Writing happens in the send job, after the model is gone.
+    # Read-only: the Review step hands this job's token to Claude's tools (GH_TOKEN), so it must not be able to
+    # post. Writing happens in the send job, after the model is gone.
     permissions:
+      actions: read # the prep run's guides result
       contents: read
       pull-requests: read
       issues: read
@@ -32,67 +78,88 @@ jobs:
       checks: read
     outputs:
       base_sha: ${{ steps.prepare.outputs.base_sha }}
+      # A skip still sends its note; a review a newer push made stale sends nothing.
+      send: ${{ steps.intake.outputs.skip == 'true' || steps.wait.outputs.go == 'true' }}
+    env:
+      PR: ${{ needs.target.outputs.pr }}
+      HEAD_SHA: ${{ needs.target.outputs.head_sha }}
     steps:
-      # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
+      # The reviewer: Bere as it is on the default branch, at the commit this run started from. Not the PR's base
+      # branch, which anyone who can push a branch could have written.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      # The reviewer: Bere as it is on the base branch, so a PR that edits Bere cannot review itself. The
-      # branch, not the event's base.sha, which stays at an older commit after the base branch moves.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          ref: ${{ github.event.pull_request.base.ref }}
-          path: .bere-base
+          ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: .cursor/skills/becket-reviewer
+
+      # The reviewed code, as data: the PR head, moved out of the folder where the Review step starts Claude Code.
+      # Nothing in this job runs it: no install, no checker, and git reads only the config actions/checkout wrote.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ needs.target.outputs.head_sha }}
+          path: .pr
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare Bere
         id: prepare
         run: |
-          # send checks out this same commit, even if the base branch moves while the review runs.
-          echo "base_sha=$(git -C .bere-base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          mv .bere-base "$RUNNER_TEMP/bere-base"
+          # A folder the PR commits can look like a bare repository; git then reads its config, which can name
+          # commands. From here on, every git in this job opens only the repositories it's pointed at explicitly.
+          git config --global safe.bareRepository explicit
+          # send checks out this same commit.
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          mv .pr "$HOME/bere-pr"
+          mkdir -p "$RUNNER_TEMP/bere-base/.cursor/skills"
+          cp -R .cursor/skills/becket-reviewer "$RUNNER_TEMP/bere-base/.cursor/skills/"
           # Read-only and fingerprinted: the job fails if anything rewrote the reviewer during the review.
           chmod -R a-w "$RUNNER_TEMP/bere-base"
           find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort > "$RUNNER_TEMP/bere-base.sha256"
           echo "BERE=$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer/scripts/bere.py" >> "$GITHUB_ENV"
           echo "WS=$RUNNER_TEMP/bere" >> "$GITHUB_ENV"
-          # Nothing the PR ships may steer its own review: no .claude at any depth (settings, hooks, rules,
-          # agents, commands, skills), no CLAUDE.md at any depth, files or links, no MCP servers. Intake
-          # quotes the guides from the base.
-          rm -f .mcp.json
-          find . -path ./.git -prune -o -name .claude -prune -exec rm -rf {} +
-          find . \( -type f -o -type l \) \( -name CLAUDE.md -o -name CLAUDE.local.md \) -not -path './.git/*' -print -delete
-          # A user skill, because the action replaces the checkout's .claude with the base branch's.
+          # Bere reads the guides check from the prep run, and never runs node here (step 20.1).
+          echo "BERE_GUIDES_FROM=$RUNNER_TEMP/prep/guides.json" >> "$GITHUB_ENV"
+          # The only checkout Bere may read: the model can edit the workspace, and its pr.json names the checkout.
+          echo "BERE_REPO_DIR=$HOME/bere-pr" >> "$GITHUB_ENV"
+          # A user skill, because the Review step loads user settings only.
           mkdir -p ~/.claude/skills
           ln -s "$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer" ~/.claude/skills/becket-reviewer
-
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 22
-          cache: pnpm
-      # The guides checker loads @typescript/typescript6 from the workspace. No PR code runs here: no
-      # install scripts, and no .pnpmfile.cjs hooks, which pnpm runs even with --ignore-scripts.
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 
       - name: Intake
         id: intake
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          python3 "$BERE" intake --ws "$WS"
-          --pr ${{ github.event.pull_request.number }} --repo ${{ github.repository }}
-          --repo-dir "$GITHUB_WORKSPACE"
+        run: python3 -I "$BERE" intake --ws "$WS" --pr "$PR" --repo "$GITHUB_REPOSITORY" --repo-dir "$HOME/bere-pr"
 
-      # One review per burst of pushes: a push during this wait cancels the run (the concurrency group above)
-      # before the model starts. Nothing to wait for when intake skipped.
-      - name: Wait for more pushes
+      # The checker's findings from the prep run, as JSON. Missing, 20.1 says so and the review prompts check the
+      # rules instead.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.intake.outputs.skip != 'true'
-        run: sleep 60
+        continue-on-error: true
+        with:
+          name: bere-guides
+          path: ${{ runner.temp }}/prep
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # One review per burst of pushes. A push starts a new prep run, whose review only queues (and cancels this one)
+      # minutes later, so after the wait this run checks the head itself and leaves the model unstarted if it moved.
+      # Nothing to wait for when intake skipped.
+      - name: Wait for more pushes
+        id: wait
+        if: steps.intake.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 60
+          # On its own line, so a failed lookup fails the step instead of reading as a moved head.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          if [ "$head" = "$HEAD_SHA" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::#$PR has newer commits; their own prep run starts their review."
+          fi
 
       # The Agent SDK, not claude-code-action: the API key's promotional credit covers Agent SDK and
       # API usage but not Claude Code, so the action's runs failed with "Credit balance is too low".
@@ -100,10 +167,13 @@ jobs:
       # set is claude-agent-sdk 0.2.183 resolved with `--uploaded-prior-to 2026-11-17`, so every
       # release was at least two weeks old when this was written. Each line lists the hash of every
       # CPython manylinux x86_64 wheel of that version, so a new Python on the runner still installs.
+      # The list is this file's own, and a workflow_run job always runs the default branch's file: nothing
+      # from the PR or the prep run's artifact reaches pip or the venv. No key in this step.
       - name: Install the Agent SDK
-        if: steps.intake.outputs.skip != 'true'
+        if: steps.wait.outputs.go == 'true'
+        working-directory: ${{ runner.temp }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/agent-sdk"
+          python3 -I -m venv "$RUNNER_TEMP/agent-sdk"
           cat > "$RUNNER_TEMP/agent-sdk.txt" <<'EOF'
           annotated-types==0.8.0 \
               --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0
@@ -190,34 +260,76 @@ jobs:
           uvicorn==0.54.0 \
               --hash=sha256:505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf
           EOF
-          "$RUNNER_TEMP/agent-sdk/bin/pip" install --quiet --require-hashes --no-deps --only-binary=:all: \
+          "$RUNNER_TEMP/agent-sdk/bin/pip" install --quiet --isolated --require-hashes --no-deps --only-binary=:all: \
             -r "$RUNNER_TEMP/agent-sdk.txt"
 
       # A skipped intake (no new commits, a `wip` title, an opt-out) needs no model: `next` below still reports it.
+      # The only step that sees the API key. `-I` and the temp folder keep the working directory and PYTHON*
+      # variables out of the interpreter that holds it.
       - name: Review (dry run, read-only token)
-        if: steps.intake.outputs.skip != 'true'
+        if: steps.wait.outputs.go == 'true'
+        working-directory: ${{ runner.temp }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # This job's read-only token, so nothing the review runs can post.
           GH_TOKEN: ${{ github.token }}
           PROMPT: |
             /becket-reviewer Automation mode. Intake is already done in the workspace ${{ env.WS }}.
-            K is ${{ env.BERE }}; run it exactly as `python3 ${{ env.BERE }} <command>`.
+            K is ${{ env.BERE }}. Run every command exactly as
+            `python3 -I ${{ env.BERE }} <command> --ws ${{ env.WS }}` followed by its other arguments,
+            with nothing before it and no pipe, redirect or `;`. Only plan, next, run and check are allowed.
             Run the plan and the loop as a dry run, dispatching each task as a subagent at its model.
             Run every subagent in the foreground and wait for its result: this run ends when your turn
             does, and a background subagent ends with it. Keep running `next` until it prints done or
             skipped. Do not post and do not run send.
         run: |
-          "$RUNNER_TEMP/agent-sdk/bin/python" - <<'EOF'
+          "$RUNNER_TEMP/agent-sdk/bin/python" -I - <<'EOF'
           import asyncio
           import dataclasses
           import json
           import os
+          import re
           import sys
 
-          from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+          from claude_agent_sdk import ClaudeAgentOptions, HookMatcher, ResultMessage, query
 
           temp = os.environ["RUNNER_TEMP"]
+          # The loop's own commands on this workspace, nothing else: the hook below and the allow rules both use it.
+          loop = [
+              f"python3 -I {os.environ['BERE']} {command} --ws {os.environ['WS']}"
+              for command in ("plan", "next", "run", "check")
+          ]
+          # Claude Code and every command it runs inherit this environment. Nothing they run needs the runner's
+          # command files, so a redirect can't reach the environment, path or outputs of the steps after this one.
+          for name in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_STEP_SUMMARY"):
+              os.environ.pop(name, None)
+
+
+          # style-check keep: the SDK calls it before every Bash command, so it must be a named coroutine.
+          async def gate(hook_input, tool_use_id, context):
+              # Deny by default. Claude Code runs read-only commands (echo, cat, ls, read-only git) with no allow
+              # rule at all, and they would see the key. Only a loop command passes, with plain arguments after
+              # it: nothing chained, redirected, expanded, quoted or prefixed, and no word that is --ws or --post or
+              # a start of either (Bere takes no abbreviations, but the hook doesn't rely on that).
+              words = str(hook_input.get("tool_input", {}).get("command", "")).split(" ")
+              if " ".join(words[:6]) in loop and all(
+                  re.fullmatch(r"[\w./:=@%+,-]+", word)
+                  and not any(
+                      len(name) >= 3 and option.startswith(name)
+                      for name in (word.split("=", 1)[0],)
+                      for option in ("--post", "--ws")
+                  )
+                  for word in words[6:]
+              ):
+                  return {}
+              return {
+                  "hookSpecificOutput": {
+                      "hookEventName": "PreToolUse",
+                      "permissionDecision": "deny",
+                      "permissionDecisionReason": "Only these run here, each followed by plain arguments: "
+                      + "; ".join(loop),
+                  }
+              }
 
 
           # style-check keep: asyncio.run needs a coroutine, so the loop can't be inlined.
@@ -228,8 +340,9 @@ jobs:
               with open(os.path.join(temp, "transcript.jsonl"), "w") as transcript:
                   try:
                       # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
-                      # prompt, which the SDK otherwise replaces with an empty one. Only user settings load:
-                      # the skill links from the base checkout, and the checkout's .claude was deleted above.
+                      # prompt, which the SDK otherwise replaces with an empty one. Only user settings load: the
+                      # skill links from the default branch's Bere, and the working folder is the default branch's
+                      # checkout, so nothing the PR ships (.claude, CLAUDE.md, .mcp.json) is read.
                       async for message in query(
                           prompt=os.environ["PROMPT"],
                           options=ClaudeAgentOptions(
@@ -240,20 +353,61 @@ jobs:
                               system_prompt={"type": "preset", "preset": "claude_code"},
                               setting_sources=["user"],
                               skills=["becket-reviewer"],
+                              # Bash runs only the loop's commands, with or without more arguments. Read covers Bere
+                              # and the workspace, not the runner's own files in the same temp folder; Edit only the
+                              # workspace.
                               allowed_tools=[
-                                  f"Bash(python3 {os.environ['BERE']} *)",
-                                  f"Read(/{temp}/**)",
+                                  *(f"Bash({command})" for command in loop),
+                                  *(f"Bash({command} *)" for command in loop),
+                                  f"Read(/{temp}/bere/**)",
+                                  f"Read(/{temp}/bere-base/**)",
                                   f"Edit(/{temp}/bere/**)",
                                   "Agent",
                               ],
+                              # The only tools Claude Code has: what a review uses, and Bash as the one that runs
+                              # commands, so no other tool that runs or fetches anything gets past the hook.
+                              tools=["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
+                              # Deny beats allow. Only scripts write these workspace files: the checkout's path, the
+                              # config, the state, what intake read and the verification outputs. No kernel views.
+                              disallowed_tools=[
+                                  "WebFetch",
+                                  "WebSearch",
+                                  *(
+                                      f"Edit(/{temp}/bere/{name})"
+                                      for name in (
+                                          "pr.json",
+                                          "config.json",
+                                          "state.json",
+                                          "00_STATE.md",
+                                          "usage-log.md",
+                                          "usage.json",
+                                          "pr.diff",
+                                          "files.json",
+                                          "hunks.json",
+                                          "guides.json",
+                                          "last-run.json",
+                                          "patches/**",
+                                          "context/**",
+                                          "briefs/**",
+                                          "verify/*/output-*",
+                                          "verify/*/ran-*",
+                                      )
+                                  ),
+                                  "Read(//proc/**)",
+                                  "Read(//sys/**)",
+                                  "Read(//dev/**)",
+                              ],
+                              hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[gate], on_failure="block")]},
                               cwd=os.environ["GITHUB_WORKSPACE"],
                           ),
                       ):
-                          # Each message as its dataclass, named by its class: the shape `usage` reads.
-                          transcript.write(
-                              json.dumps({"type": type(message).__name__, **dataclasses.asdict(message)}, default=str)
-                              + "\n"
-                          )
+                          # Each message as its dataclass, named by its class: the shape `usage` reads. The key and
+                          # anything shaped like one are blanked out before the line is written, so an exception
+                          # or a cut-off run can't leave one in the artifact.
+                          line = json.dumps({"type": type(message).__name__, **dataclasses.asdict(message)}, default=str)
+                          if os.environ.get("ANTHROPIC_API_KEY"):
+                              line = line.replace(os.environ["ANTHROPIC_API_KEY"], "[redacted]")
+                          transcript.write(re.sub(r"sk-ant-[\w-]+", "[redacted]", line) + "\n")
                           transcript.flush()
                           if isinstance(message, ResultMessage):
                               outcome = message
@@ -274,44 +428,58 @@ jobs:
           print(f"Review run finished: {outcome.num_turns} turns, ${outcome.total_cost_usd or 0:.2f}")
           EOF
 
-      # Kept for 3 days so a review that stopped early can be read; it holds what the model saw and did.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.intake.outputs.skip != 'true'
-        with:
-          name: bere-transcript
-          path: ${{ runner.temp }}/transcript.jsonl
-          if-no-files-found: warn
-          retention-days: 3
-
       # What the review really cost, read from the transcript offline. It never fails the review.
       - name: Usage
-        if: always() && steps.intake.outputs.skip != 'true'
+        if: always() && steps.wait.outputs.go == 'true'
         continue-on-error: true
         working-directory: ${{ runner.temp }}
         run: |
           python3 -I "$BERE" usage --transcript "$RUNNER_TEMP/transcript.jsonl" --ws "$WS"
           cat "$WS/usage-actual.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check the reviewer is unchanged
+        run: find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
+
+      # The model can end its run with tasks still pending; `next` runs only scripts and says where the loop is.
+      - name: Check the review finished
+        if: steps.intake.outputs.skip == 'true' || steps.wait.outputs.go == 'true'
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$BERE" next --ws "$WS" --finished > "$RUNNER_TEMP/next.json"
+
+      # Nothing leaves this job carrying an API key. It looks only for the pattern, holds no key, and prints file
+      # names, never their lines. The uploads below go only when it passed.
+      - name: Check the uploads hold no key
+        id: nokey
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: |
+          if grep -rlE 'sk-ant-[A-Za-z0-9_-]+' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
+            echo "::error::Something shaped like an API key is in the files above, so nothing is uploaded."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+
+      # Kept for 3 days so a review that stopped early can be read; it holds what the model saw and did.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.wait.outputs.go == 'true' && steps.nokey.outputs.clean == 'true'
+        with:
+          name: bere-transcript
+          path: ${{ runner.temp }}/transcript.jsonl
+          if-no-files-found: warn
+          retention-days: 3
+
       # Kept 90 days, against the transcript's 3: usage.json holds counts, model names and task ids, no PR content.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.intake.outputs.skip != 'true'
+        if: always() && steps.wait.outputs.go == 'true' && steps.nokey.outputs.clean == 'true'
         with:
           name: bere-usage
           path: ${{ runner.temp }}/bere/usage.json
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Check the reviewer is unchanged
-        run: find "$RUNNER_TEMP/bere-base" -type f -exec sha256sum {} + | sort | diff -q - "$RUNNER_TEMP/bere-base.sha256"
-
-      # The model can end its run with tasks still pending; `next` runs only scripts and says where the loop is.
-      - name: Check the review finished
-        run: |
-          python3 "$BERE" next --ws "$WS" > "$RUNNER_TEMP/next.json"
-          python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["state"]; sys.exit(None if s in ("done", "skipped") else "The model stopped before the review finished: next says %s." % s)' "$RUNNER_TEMP/next.json"
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        # Also when an earlier step failed, for debugging; not for a review a newer push made stale.
+        if: always() && steps.wait.outputs.go != 'false' && steps.nokey.outputs.clean == 'true'
         with:
           name: bere-workspace
           path: ${{ runner.temp }}/bere
@@ -320,12 +488,13 @@ jobs:
           retention-days: 3
 
   send:
-    needs: review
+    needs: [target, review]
+    if: needs.review.outputs.send == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One send per PR at a time, each run to the end. A send for an older head refuses on its own.
     concurrency:
-      group: bere-send-${{ github.event.pull_request.number }}
+      group: bere-send-${{ needs.target.outputs.pr }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -333,7 +502,7 @@ jobs:
       statuses: write # the `bere` commit status
       issues: write # the walkthrough comment lives on the PR's issue thread
     steps:
-      # Only the base branch's Bere: send runs no model and reads no PR code.
+      # Only the default branch's Bere, at the commit the review used: send runs no model and reads no PR code.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ needs.review.outputs.base_sha }}
@@ -346,55 +515,13 @@ jobs:
           name: bere-workspace
           path: ${{ runner.temp }}/bere
 
-      # The model wrote the workspace, so the target comes from the event and the config from the base
-      # checkout; send refuses any write the workspace stages that doesn't fit them.
+      # The model wrote the workspace, so the target comes from the event (through the target job) and the config
+      # from the default branch's checkout; send refuses any write the workspace stages that doesn't fit them.
       - name: Send
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ needs.target.outputs.pr }}
+          HEAD_SHA: ${{ needs.target.outputs.head_sha }}
         run: >-
           python3 .bere-base/.cursor/skills/becket-reviewer/scripts/bere.py send --ws "$RUNNER_TEMP/bere"
           --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir .bere-base
-
-  # main requires the `bere` status, and review skips bot PRs, so the Changesets "Version Packages" PR would never
-  # get one and could never merge. It passes without a review only while it holds nothing but what Changesets
-  # writes: removed changesets, changelogs, and package.json lines that set a version. Commit authors are not
-  # checked, since anyone can write them. The bot's pushes start this run only once a maintainer approves it.
-  release:
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
-      github.event.pull_request.head.ref == 'changeset-release/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      pull-requests: read
-      statuses: write
-    steps:
-      - name: Pass the release PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          # Every read below must see HEAD_SHA, the commit the status goes on: a push mid-run fails it.
-          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
-          # A package.json line passes only as one half of a bump: each key added is a key removed. A missing
-          # patch (too large to show) counts as a change, so it fails.
-          others=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | select((
-              (.status == "removed" and (.filename | test("^\\.changeset/[^/]+\\.md$"))) or
-              (.status == "modified" and (.filename | test("^packages/[^/]+/CHANGELOG\\.md$"))) or
-              (.status == "modified" and (.filename | test("^packages/[^/]+/package\\.json$")) and
-                ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))] as $lines
-                  | ($lines | all(test("^[-+] *\"(version|@becket-ui/[a-z-]+)\": \"\\^?[0-9]+\\.[0-9]+\\.[0-9]+[^\"]*\",?$")))
-                    and ([$lines[] | select(startswith("+")) | capture("\"(?<key>[^\"]+)\"").key] | sort)
-                      == ([$lines[] | select(startswith("-")) | capture("\"(?<key>[^\"]+)\"").key] | sort)))
-            ) | not) | .filename')
-          if [ -n "$others" ]; then
-            echo "::error::The release PR changes more than Changesets writes: $others"
-            exit 1
-          fi
-          [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
-            -f description="Version Packages PR: only bumps and changelogs, so no review."

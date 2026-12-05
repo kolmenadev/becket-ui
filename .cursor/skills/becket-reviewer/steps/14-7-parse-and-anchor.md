@@ -25,7 +25,7 @@ Turn text into records that every later step can filter, verify and post, each t
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 14.7 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 14.7
 ```
 
 ## 4. Done when

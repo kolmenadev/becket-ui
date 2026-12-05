@@ -22,7 +22,7 @@ Never repeat a comment the author has already seen. Repeats are listed, not repo
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 16.2 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 16.2
 ```
 
 ## 4. Done when

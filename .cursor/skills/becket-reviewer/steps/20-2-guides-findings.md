@@ -22,7 +22,7 @@ Put the checker's serious findings in the same stream as the model's, so they ar
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 20.2 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 20.2
 ```
 
 ## 4. Done when

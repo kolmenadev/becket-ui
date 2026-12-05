@@ -23,7 +23,7 @@ Stop an oversized diff from being sent, truncated or paid for. A file that canno
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 13.3 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 13.3
 ```
 
 ## 4. Done when

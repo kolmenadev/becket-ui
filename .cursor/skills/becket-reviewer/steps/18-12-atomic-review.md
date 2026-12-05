@@ -22,7 +22,7 @@ Deliver the review as one unit. The reader gets one notification, not one per co
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.12 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.12
 ```
 
 ## 4. Done when

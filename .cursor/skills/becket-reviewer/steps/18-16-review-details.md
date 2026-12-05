@@ -21,7 +21,7 @@ Let the reader see the limits of the review: which files it read, which it skipp
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.16 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.16
 ```
 
 ## 4. Done when

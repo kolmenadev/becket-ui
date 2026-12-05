@@ -33,8 +33,8 @@ These go into the brief of step 13.1, word for word.
 ## 4. How to run it
 
 ```bash
-python3 scripts/bere.py run 13.2 --phase pre --ws <workspace>
-python3 scripts/bere.py run 13.2 --phase parse --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 13.2 --phase pre
+python3 -I scripts/bere.py run --ws <workspace> 13.2 --phase parse
 ```
 
 ## 5. Done when

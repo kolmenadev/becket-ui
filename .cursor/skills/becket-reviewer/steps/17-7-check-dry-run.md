@@ -26,7 +26,7 @@ The orchestrator sends you a brief: the task in one sentence, the input paths, t
 To start it on its own:
 
 ```bash
-python3 scripts/bere.py run 17.7 --ws <workspace> --name "<name>" --instructions "<instructions>" --mode warning
+python3 -I scripts/bere.py run --ws <workspace> 17.7 --name "<name>" --instructions "<instructions>" --mode warning
 ```
 
 On its own: Give it a rule and a diff and it reports how the rule would judge that diff.

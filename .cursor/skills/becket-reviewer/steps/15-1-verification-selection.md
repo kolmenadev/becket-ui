@@ -24,7 +24,7 @@ Spend verification only where it can change the outcome: on findings that depend
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 15.1 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 15.1
 ```
 
 ## 4. Done when

@@ -21,7 +21,7 @@ Give the whole review at a glance, and keep what was not posted inline one click
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.15 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.15
 ```
 
 ## 4. Done when

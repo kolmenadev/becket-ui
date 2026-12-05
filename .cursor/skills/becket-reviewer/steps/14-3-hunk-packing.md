@@ -27,7 +27,7 @@ The open-source predecessor made one call per file and left out hunks that did n
 ## 4. How to run it
 
 ```bash
-python3 scripts/bere.py run 14.3 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 14.3
 ```
 
 ## 5. Done when

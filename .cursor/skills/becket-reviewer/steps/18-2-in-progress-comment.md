@@ -22,7 +22,7 @@ Tell the reader at once that a review is running, in the comment that will later
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.2 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.2
 ```
 
 ## 4. Done when

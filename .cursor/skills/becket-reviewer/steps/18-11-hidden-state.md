@@ -22,7 +22,7 @@ Carry the review's memory on the pull request itself, so an incremental run work
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.11 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.11
 ```
 
 ## 4. Done when

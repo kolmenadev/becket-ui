@@ -24,7 +24,7 @@ Let each file be reviewed with knowledge of the whole change, at the price of on
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 13.7 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 13.7
 ```
 
 `scripts/bere.py` is in this skill's folder; give its full path. Either it finishes the step and prints one line, or it prints the model task to dispatch: its id, model, effort and the path of its brief.

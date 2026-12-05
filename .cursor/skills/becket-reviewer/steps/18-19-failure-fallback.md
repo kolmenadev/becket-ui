@@ -22,7 +22,7 @@ Lose one comment to a bad anchor, not the whole review.
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.19 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.19
 ```
 
 ## 4. Done when

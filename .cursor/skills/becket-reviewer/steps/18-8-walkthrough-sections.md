@@ -26,7 +26,7 @@ Show the reader what the team chose to see, and nothing they switched off.
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.8 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.8
 ```
 
 ## 4. Done when

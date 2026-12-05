@@ -22,6 +22,8 @@ ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
 os.environ["BERE_HOME"] = os.path.join(ROOT.name, "home")
 # In CI, intake would append its step outputs to the test step's own; the test that checks them sets its own file.
 os.environ.pop("GITHUB_OUTPUT", None)
+# With a key in the environment the guides checker never starts (step 20.1), so a developer's own key would skip it.
+os.environ.pop("ANTHROPIC_API_KEY", None)
 
 
 def tearDownModule():
@@ -437,6 +439,147 @@ class Safety(unittest.TestCase):
         self.assertEqual(g["status"], "skipped")
         self.assertIn("changes the guides checker", g["reason"])
 
+    def test_a_re_review_runs_no_command_from_a_bare_repository_s_config(self):
+        # A PR can commit a folder git takes for a bare repository, and a pr.json the model edited can point
+        # --repo-dir at it: the diff since the last review must not run that folder's diff.external.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-bare-", dir=ROOT.name))
+        repo, base, diff = git_repo(
+            tmp, {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})}, {"docs/a.md": "b\n"}
+        )
+        subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(tmp / "bare")], check=True)
+        (tmp / "diff.sh").write_text(f"#!/bin/sh\ntouch {tmp / 'ran'}\n")
+        (tmp / "diff.sh").chmod(0o755)
+        subprocess.run(["git", "-C", str(tmp / "bare"), "config", "diff.external", str(tmp / "diff.sh")], check=True)
+        env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
+        env.pop("GITHUB_ACTIONS", None)
+        (tmp / "gh/pr.diff").write_text(diff)
+        (tmp / "gh/pr.json").write_text(
+            json.dumps(
+                {
+                    "number": 5,
+                    "title": "t",
+                    "body": "",
+                    "baseRefName": "main",
+                    "headRefName": "fix/docs/a",
+                    "headRefOid": subprocess.run(
+                        ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
+                    ).stdout.strip(),
+                    "baseRefOid": base,
+                    "isDraft": False,
+                    "author": {"login": "someone"},
+                    "labels": [],
+                    "state": "OPEN",
+                    "url": "https://github.com/o/r/pull/5",
+                    "closingIssuesReferences": [],
+                    "changedFiles": 1,
+                }
+            )
+        )
+        # Bere's own walkthrough says it reviewed the base commit last, so intake diffs from there.
+        (tmp / "gh/issue-comments.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "id": 9,
+                        "user": {"login": "mkolmena"},
+                        "body": "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
+                            base64.b64encode(json.dumps({"head_sha": base}).encode()).decode()
+                        ),
+                    }
+                ]
+            )
+        )
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / "ws"), "--pr", "5", "--repo", "o/r"]
+            + ["--repo-dir", str(tmp / "bare")],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(json.loads((tmp / "ws/pr.json").read_text()).get("incremental"), "it took the re-review path")
+        self.assertFalse((tmp / "ran").exists())
+
+    def test_the_keyed_job_reads_the_checker_result_from_prep_and_never_starts_node(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-keyed-", dir=ROOT.name))
+        chk = ".cursor/skills/becket-guides/scripts/style-check.mjs"
+        marker = tmp / "node-ran"
+        repo, base, diff = git_repo(
+            tmp,
+            {
+                chk: f"import {{ writeFileSync }} from 'node:fs';\nwriteFileSync({json.dumps(str(marker))}, 'ran');\n",
+                "src/a.ts": "const a = 1;\n",
+            },
+            {"src/a.ts": "const a = 2;\n"},
+        )
+        # pnpm's layout, untracked, so without the variable the checker would run here
+        (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
+        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
+        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+            repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
+        )
+        (tmp / "pr.diff").write_text(diff)
+        run(
+            "intake",
+            "--ws",
+            str(tmp / "ws"),
+            "--diff",
+            str(tmp / "pr.diff"),
+            "--title",
+            "t",
+            "--base",
+            base,
+            "--repo-dir",
+            str(repo),
+        )
+        (tmp / "prep.json").write_text(
+            json.dumps(
+                {
+                    "status": "ran",
+                    "base": base,
+                    "findings": [
+                        {"file": "src/a.ts", "line": 1, "level": "must", "message": "Inline `a`.", "in_scope": False},
+                        {"file": "src/a.ts", "line": "1", "level": "must", "message": "a line that isn't a number"},
+                        {"file": "src/a.ts", "line": 1, "level": "critical", "message": "no checker prints this"},
+                        "not a finding",
+                    ],
+                    "counts": {"must": 99},
+                }
+            )
+        )
+        for prep, status in (("prep.json", "ran"), ("missing.json", "skipped")):
+            subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+                capture_output=True,
+                check=True,
+                env={**os.environ, "BERE_GUIDES_FROM": str(tmp / prep)},
+            )
+            g = json.loads((tmp / "ws/guides.json").read_text())
+            self.assertFalse(marker.exists(), "node never starts where the API key is")
+            self.assertEqual(g["status"], status, g["reason"])
+        self.assertIn("prep job left no checker result", g["reason"])
+        # Without the variable but with the API key in the environment, it still fails closed.
+        subprocess.run(
+            [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+            capture_output=True,
+            check=True,
+            env={**os.environ, "ANTHROPIC_API_KEY": "sk-ant-test"},
+        )
+        self.assertFalse(marker.exists(), "node never starts next to the API key")
+        self.assertIn("API key", json.loads((tmp / "ws/guides.json").read_text())["reason"])
+        run("run", "20.1", "--ws", str(tmp / "ws"))
+        self.assertTrue(marker.exists(), "without the variable, this same checkout runs the checker")
+        # The prep result is data from a job that ran PR code: only well-formed checker lines count, scoped again.
+        subprocess.run(
+            [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+            capture_output=True,
+            check=True,
+            env={**os.environ, "BERE_GUIDES_FROM": str(tmp / "prep.json")},
+        )
+        g = json.loads((tmp / "ws/guides.json").read_text())
+        self.assertEqual([(f["line"], f["level"], f["in_scope"]) for f in g["findings"]], [(1, "must", True)])
+        self.assertEqual(g["counts"]["must"], 1)
+
 
 class Verification(unittest.TestCase):
     @classmethod
@@ -487,6 +630,119 @@ class Verification(unittest.TestCase):
         )
         output = self.tmp / "ws/verify" / finding / "output-1.txt"
         return finding, printed, output.read_text() if output.exists() else None
+
+    def test_only_a_workspace_script_runs_and_a_refusal_never_quotes_a_key(self):
+        # A refusal quotes what it refused, so a file outside the workspace (/proc/self/environ, say) could be read
+        # back through one, and a finding id names a folder in the workspace.
+        (self.tmp / "environ").write_text("ANTHROPIC_API_KEY=sk-ant-api03-outside\n")
+        (self.tmp / "ws/verify/F900").mkdir(parents=True)
+        (self.tmp / "ws/verify/F900/script-1.sh").write_text("cat README.md\n")
+        for finding, script in (
+            ("F900", self.tmp / "environ"),
+            ("../../F900", self.tmp / "ws/verify/F900/script-1.sh"),
+        ):
+            printed = run("run", "15.3", "--ws", str(self.tmp / "ws"), "--finding", finding, "--script", str(script))
+            self.assertIn("REFUSED", printed)
+            self.assertNotIn("sk-ant-", printed)
+        self.assertFalse((self.tmp / "ws/verify/F900/output-1.txt").exists())
+        # The review's own script, with a key in a command and in a variable: refused, and neither is quoted.
+        finding, printed, output = self.verify(
+            "ANTHROPIC_API_KEY=sk-ant-api03-inside cat README.md\necho $sk-ant-api03-again\n" + "x" * 300
+        )
+        self.assertIsNone(output)
+        self.assertIn("REFUSED: the script is not read-only.", printed)
+        self.assertNotIn("sk-ant-", printed)
+        self.assertNotIn("x" * 41, printed, "only a short start of what was refused")
+
+    def test_a_workspace_that_moves_the_checkout_reads_nothing_outside_it(self):
+        # The second review's case: the model edits pr.json so the checkout root is `/`, then reads any file (a
+        # process's environ, in CI) through its own verification script.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-root-", dir=ROOT.name))
+        (tmp / "environ").write_text("ANTHROPIC_API_KEY=sk-ant-api03-SECRETVALUE\n")
+        shutil.copytree(self.tmp / "ws", tmp / "ws", ignore=shutil.ignore_patterns("verify"))
+        (tmp / "ws/verify/F1").mkdir(parents=True)
+        (tmp / "ws/verify/F1/script-1.sh").write_text(f"cat {tmp}/environ\n")
+        pr = json.loads((tmp / "ws/pr.json").read_text())
+        for repo_dir in ("/", str(tmp)):
+            (tmp / "ws/pr.json").write_text(json.dumps(pr | {"repo_dir": repo_dir}))
+            # style-check keep: read for what it printed and for the files it left
+            r = subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "--ws", str(tmp / "ws"), "15.3", "--finding", "F1"]
+                + ["--script", str(tmp / "ws/verify/F1/script-1.sh")],
+                capture_output=True,
+                text=True,
+                # The second time as in CI, which names the checkout and knows its temp folder.
+                env={**os.environ, "BERE_REPO_DIR": str(self.repo), "RUNNER_TEMP": str(tmp / "ws")}
+                if repo_dir != "/"
+                else os.environ,
+            )
+            self.assertNotIn("SECRETVALUE", r.stdout + r.stderr)
+            self.assertFalse((tmp / "ws/verify/F1/output-1.txt").exists(), repo_dir)
+        self.assertIn("pr.json names a checkout other than BERE_REPO_DIR", r.stderr)
+        self.assertNotEqual(r.returncode, 0)
+        # The checkout CI names still runs, and intake refuses any other.
+        (tmp / "ws/pr.json").write_text(json.dumps(pr))
+        self.assertIn(
+            "REFUSED: the script is not read-only.",
+            subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "--ws", str(tmp / "ws"), "15.3", "--finding", "F1"]
+                + ["--script", str(tmp / "ws/verify/F1/script-1.sh")],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "BERE_REPO_DIR": str(self.repo)},
+            ).stdout,
+        )
+        self.assertIn(
+            "--repo-dir must be BERE_REPO_DIR",
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    str(BERE),
+                    "intake",
+                    "--ws",
+                    str(tmp / "ws2"),
+                    "--diff",
+                    str(self.tmp / "pr.diff"),
+                ]
+                + ["--title", "t", "--repo-dir", str(tmp)],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "BERE_REPO_DIR": str(self.repo)},
+            ).stderr,
+        )
+
+    def test_the_runner_s_temp_folder_and_the_kernel_s_views_are_off_limits(self):
+        # RUNNER_TEMP inside the checkout stands in for a checkout root that contains it, such as $HOME.
+        os.makedirs(self.repo / "temp", exist_ok=True)
+        (self.repo / "temp/set_env").write_text("K=sk-ant-api03-x\n")
+        for script, env in (
+            ("cat temp/set_env", {"RUNNER_TEMP": str(self.repo / "temp")}),
+            ("cat README.md", {"RUNNER_TEMP": str(self.repo)}),
+        ):
+            finding = f"F{next(self.findings):03d}"
+            (self.tmp / "ws/verify" / finding).mkdir(parents=True)
+            (self.tmp / "ws/verify" / finding / "script-1.sh").write_text(script + "\n")
+            printed = subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "--ws", str(self.tmp / "ws"), "15.3", "--finding", finding]
+                + ["--script", str(self.tmp / "ws/verify" / finding / "script-1.sh")],
+                capture_output=True,
+                text=True,
+                env={**os.environ, **env},
+            ).stdout
+            self.assertIn("REFUSED: the script is not read-only.", printed)
+            self.assertNotIn("sk-ant-", printed)
+        self.assertIn("is not a checkout a script may run in", printed)
+        if Path("/proc/self/environ").exists():
+            self.assertIn("outside the repository", self.verify("cat /proc/self/environ")[1])
+        # And Bere takes no abbreviated option, so `--p` can't mean `--post`.
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "next", "--ws", str(self.tmp / "ws"), "--p"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("unrecognized arguments: --p", r.stderr)
 
     def test_scripts_that_run_programs_write_files_or_read_outside_are_refused(self):
         for script in [
@@ -973,12 +1229,249 @@ class MoreChecks(unittest.TestCase):
         self.assertIn("cancel-in-progress: true", wf.split("\n  send:")[0])
         self.assertLess(wf.index("id: intake"), wf.index("name: Wait for more pushes"))
         self.assertLess(wf.index("name: Wait for more pushes"), wf.index("name: Review (dry run"))
-        for step in (
-            "name: Wait for more pushes",
-            "name: Install the Agent SDK",
-            "name: Review (dry run, read-only token)",
-        ):
-            self.assertEqual(wf.split(step + "\n")[1].split("\n")[0].strip(), "if: steps.intake.outputs.skip != 'true'")
+        self.assertEqual(
+            wf.split("name: Wait for more pushes\n")[1].split("\n")[1].strip(),
+            "if: steps.intake.outputs.skip != 'true'",
+        )
+        # The wait says go only when intake didn't skip and the head is still the reviewed commit (MAV-313). Nothing is
+        # installed for a run that starts no model.
+        self.assertLess(wf.index("name: Wait for more pushes"), wf.index("name: Install the Agent SDK"))
+        self.assertLess(wf.index("name: Install the Agent SDK"), wf.index("name: Review (dry run"))
+        for step in ("name: Install the Agent SDK", "name: Review (dry run, read-only token)"):
+            self.assertEqual(wf.split(step + "\n")[1].split("\n")[0].strip(), "if: steps.wait.outputs.go == 'true'")
+
+    def test_the_key_stays_in_a_job_a_pr_cannot_edit_and_that_runs_no_pr_code(self):
+        wfs = BERE.parents[4] / ".github/workflows"
+        keyed, prep = (wfs / "bere.yml").read_text(), (wfs / "bere-prep.yml").read_text()
+        self.assertIn(
+            prep, (BERE.parents[1] / "references/ci.md").read_text(), "ci.md shows the prep workflow as it is"
+        )
+        # Comments say what the steps don't do; only the steps themselves count.
+        code = "\n".join(line for line in keyed.split("\n") if not line.strip().startswith("#"))
+        trigger, jobs = code.split("\njobs:\n")
+        self.assertIn("workflow_run:", trigger, "GitHub runs it from the default branch, never a PR's copy")
+        self.assertNotIn("pull_request", trigger)
+        self.assertNotIn("secrets.", prep)
+        self.assertEqual(code.count("secrets."), 1)
+        self.assertEqual(
+            code.split("secrets.")[0].rsplit("- name: ", 1)[1].split("\n")[0], "Review (dry run, read-only token)"
+        )
+        # The key is named only in that step, in its own env (no job-level env, no other step) and in the script that
+        # blanks it out of the transcript.
+        step = code.split("- name: Review (dry run, read-only token)\n")[1].split("\n      - ")[0]
+        self.assertEqual(code.count("ANTHROPIC_API_KEY"), step.count("ANTHROPIC_API_KEY"))
+        self.assertLess(step.index("env:"), step.index("ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}"))
+        self.assertLess(step.index("ANTHROPIC_API_KEY:"), step.index("run: |"))
+        target, review = jobs.split("\n  review:\n")
+        review, send = review.split("\n  send:\n")
+        self.assertIn("environment: bere", review, "the key is a secret of an environment that deploys from main only")
+        # Nothing is uploaded until a step without the key has found nothing shaped like one in the files, after the
+        # last step that writes them.
+        self.assertLess(review.index("name: Check the review finished"), review.index("id: nokey"))
+        self.assertLess(review.index("id: nokey"), review.index("uses: actions/upload-artifact"))
+        self.assertEqual(review.count("uses: actions/upload-artifact"), 3)
+        self.assertEqual(review.count(" && steps.nokey.outputs.clean == 'true'\n"), 3)
+        for word in ("pnpm", "setup-node", "npm ", "node ", "python3 -c", "pull_request.", "claude-code-action"):
+            self.assertNotIn(word, jobs)
+        # The SDK comes from this file's own hashed list, never from the PR or the prep artifact, in a step without
+        # the key.
+        install = review.split("- name: Install the Agent SDK\n")[1].split("\n      - ")[0]
+        self.assertNotIn("secrets.", install)
+        self.assertIn("cat > \"$RUNNER_TEMP/agent-sdk.txt\" <<'EOF'", install)
+        self.assertIn(
+            '/agent-sdk/bin/pip" install --quiet --isolated --require-hashes --no-deps --only-binary=:all:', install
+        )
+        lines = install.split("\n")
+        pins = [i for i, line in enumerate(lines) if "==" in line and line.endswith(" \\")]
+        self.assertEqual(len(pins), 30)
+        self.assertTrue(all("--hash=sha256:" in lines[i + 1] for i in pins))
+        self.assertEqual(review.count("/agent-sdk/bin/pip"), 1, "nothing else installs into the venv")
+        # The PR and its head come from the event, in `target`; the jobs after it read them from `target` only.
+        self.assertIn("github.event.workflow_run.pull_requests[0].number", target)
+        self.assertIn("github.event.workflow_run.head_sha", target)
+        for job in (review, send):
+            self.assertNotIn("github.event.workflow_run.pull_requests", job)
+            self.assertNotIn("workflow_run.head_sha", job)
+        self.assertIn("ref: ${{ needs.target.outputs.head_sha }}", review)
+        self.assertIn("PR: ${{ needs.target.outputs.pr }}", send)
+        self.assertIn("HEAD_SHA: ${{ needs.target.outputs.head_sha }}", send)
+        # The PR's tree leaves the folder where Claude Code starts, and every Python runs isolated from where it's run.
+        self.assertIn('mv .pr "$HOME/bere-pr"', review)
+        self.assertIn('BERE_GUIDES_FROM=$RUNNER_TEMP/prep/guides.json" >> "$GITHUB_ENV"', review)
+        # The workspace can't move Bere's checkout: CI names it, and Bere refuses a pr.json that disagrees.
+        self.assertLess(review.index('BERE_REPO_DIR=$HOME/bere-pr" >> "$GITHUB_ENV"'), review.index("id: intake"))
+        self.assertIn('--repo-dir "$HOME/bere-pr"', review)
+        runs = [line.strip() for line in review.split("\n") if line.strip().startswith(("python3", "run: python3"))]
+        self.assertEqual(len(runs), 4, runs)
+        self.assertTrue(all("python3 -I " in line for line in runs), runs)
+        self.assertIn("\"$RUNNER_TEMP/agent-sdk/bin/python\" -I - <<'EOF'", step)
+        self.assertIn("working-directory: ${{ runner.temp }}", step)
+        self.assertIn('next --ws "$WS" --finished', review)
+        # Git opens no bare repository a PR commits.
+        self.assertLess(review.index("git config --global safe.bareRepository explicit"), review.index("id: intake"))
+        self.assertIn("github.event.workflow_run.path == '.github/workflows/bere-prep.yml'", target)
+        self.assertIn("github.event.workflow_run.pull_requests[1] == null", target)
+
+    def test_the_review_step_lets_claude_run_only_the_loop_and_touch_only_bere_and_the_workspace(self):
+        # The Review step's own script, run against a stand-in SDK that records what it was asked to start and asks
+        # the step's hook about each command below.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-sdk-", dir=ROOT.name))
+        command_files = ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_STEP_SUMMARY")
+        loop = [f"python3 -I /bere-base/bere.py {c} --ws {tmp}/bere" for c in ("plan", "next", "run", "check")]
+        allowed = loop + [
+            f"python3 -I /bere-base/bere.py run --ws {tmp}/bere 15.3 --finding F1 --script {tmp}/bere/verify/F1/s-1.sh",
+            f"python3 -I /bere-base/bere.py check --ws {tmp}/bere 14.2-b01",
+            f"python3 -I /bere-base/bere.py next --ws {tmp}/bere --finished",
+        ]
+        denied = [
+            "echo $ANTHROPIC_API_KEY",
+            "printenv",
+            "env",
+            "cat /proc/self/environ",
+            "git log",
+            loop[1] + "; printenv",
+            loop[1] + " && cat /proc/self/environ",
+            loop[1] + " | cat",
+            loop[1] + " > /tmp/x",
+            loop[1] + " 2>&1",
+            loop[1] + "\nprintenv",
+            "ANTHROPIC_BASE_URL=http://x " + loop[1],
+            f"python3 -I /bere-base/bere.py next --ws {tmp}/other",
+            loop[1] + f" --ws {tmp}/other",
+            loop[1] + f" --w={tmp}/other",
+            loop[1] + " --post",
+            loop[2] + " 18.1 --po",
+            loop[2] + " 18.1 --p",
+            loop[1] + " --pos",
+            loop[1] + " --w",
+            loop[1] + " --post=1",
+            loop[2] + " 15.3 --script $HOME/x",
+            loop[2] + " 15.3 --script `printenv`",
+            loop[2] + " 15.3 --script '/proc/self/environ'",
+            f"python3 /bere-base/bere.py next --ws {tmp}/bere",
+            f"python3 -I /bere-base/bere.py send --ws {tmp}/bere",
+            f"python3 -I /bere-base/bere.py whoami --ws {tmp}/bere",
+            loop[1] + " ",
+        ]
+        (tmp / "claude_agent_sdk").mkdir()
+        (tmp / "claude_agent_sdk/__init__.py").write_text(
+            "import dataclasses, json, os\n\n\n"
+            "class ClaudeAgentOptions(dict):\n"
+            "    def __init__(self, **options):\n"
+            "        super().__init__(options)\n\n\n"
+            "class HookMatcher:\n"
+            "    def __init__(self, matcher, hooks, on_failure):\n"
+            "        self.matcher, self.hooks, self.on_failure = matcher, hooks, on_failure\n\n\n"
+            "@dataclasses.dataclass\n"
+            "class ResultMessage:\n"
+            "    is_error: bool\n"
+            "    result: str\n"
+            "    num_turns: int\n"
+            "    total_cost_usd: float\n"
+            "    subtype: str = 'success'\n\n\n"
+            "async def query(prompt, options):\n"
+            "    [matcher] = options.pop('hooks')['PreToolUse']\n"
+            "    decisions = {}\n"
+            "    for command in json.loads(os.environ['COMMANDS']):\n"
+            "        out = await matcher.hooks[0]({'tool_input': {'command': command}}, 'id', None)\n"
+            "        decisions[command] = out.get('hookSpecificOutput', {}).get('permissionDecision', 'none')\n"
+            "    with open(os.path.join(os.environ['RUNNER_TEMP'], 'started.json'), 'w') as file:\n"
+            "        json.dump({'options': options, 'hook': [matcher.matcher, matcher.on_failure],\n"
+            "                   'decisions': decisions, 'env': sorted(os.environ)}, file)\n"
+            "    key = os.environ['ANTHROPIC_API_KEY']\n"
+            "    yield ResultMessage(False, 'printed ' + key + ' and sk-ant-other-9', 3, 0.5)\n"
+            "    if prompt == 'fail':\n"
+            "        raise RuntimeError('Credit balance is too low')\n"
+        )
+        (tmp / "review.py").write_text(
+            (BERE.parents[4] / ".github/workflows/bere.yml")
+            .read_text()
+            .split("- name: Review (dry run, read-only token)\n")[1]
+            .split("<<'EOF'\n")[1]
+            .split("\n          EOF\n")[0]
+            .replace("\n          ", "\n")
+            .removeprefix("          ")
+        )
+        for prompt, code in (("review", 0), ("fail", 1)):
+            r = subprocess.run(
+                # Not -I here: the stand-in SDK sits next to the script.
+                [sys.executable, str(tmp / "review.py")],
+                capture_output=True,
+                text=True,
+                env={
+                    "PATH": os.environ["PATH"],
+                    "RUNNER_TEMP": str(tmp),
+                    "GITHUB_WORKSPACE": str(tmp / "default-branch"),
+                    "BERE": "/bere-base/bere.py",
+                    "WS": str(tmp / "bere"),
+                    "PROMPT": prompt,
+                    "ANTHROPIC_API_KEY": "sk-ant-api03-test",
+                    "GITHUB_ACTIONS": "true",
+                    "COMMANDS": json.dumps(allowed + denied),
+                }
+                | {name: str(tmp / name) for name in command_files},
+            )
+            self.assertEqual(r.returncode, code, r.stderr)
+            # A failure says why in the log, not only in the artifact.
+            self.assertIn(
+                "Review run finished: 3 turns, $0.50"
+                if code == 0
+                else "The review run failed: Credit balance is too low",
+                r.stdout + r.stderr,
+            )
+            started = json.loads((tmp / "started.json").read_text())
+            self.assertEqual(
+                started["options"],
+                {
+                    "model": "sonnet",
+                    "max_turns": 40,
+                    "permission_mode": "default",
+                    "system_prompt": {"type": "preset", "preset": "claude_code"},
+                    "setting_sources": ["user"],
+                    "skills": ["becket-reviewer"],
+                    "allowed_tools": [f"Bash({c})" for c in loop]
+                    + [f"Bash({c} *)" for c in loop]
+                    + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
+                    "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
+                    "disallowed_tools": ["WebFetch", "WebSearch"]
+                    + [
+                        f"Edit(/{tmp}/bere/{name})"
+                        for name in (
+                            "pr.json",
+                            "config.json",
+                            "state.json",
+                            "00_STATE.md",
+                            "usage-log.md",
+                            "usage.json",
+                            "pr.diff",
+                            "files.json",
+                            "hunks.json",
+                            "guides.json",
+                            "last-run.json",
+                            "patches/**",
+                            "context/**",
+                            "briefs/**",
+                            "verify/*/output-*",
+                            "verify/*/ran-*",
+                        )
+                    ]
+                    + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
+                    "cwd": str(tmp / "default-branch"),
+                },
+            )
+            self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
+            # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
+            self.assertEqual(started["hook"], ["Bash", "block"])
+            self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
+            self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
+            # Claude Code needs the key and Bere the Actions flag; no command it runs learns the runner's command files.
+            self.assertLessEqual({"ANTHROPIC_API_KEY", "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
+            self.assertFalse(set(command_files) & set(started["env"]))
+            # The transcript is written either way, also when the run raises, and holds no key.
+            self.assertEqual(
+                json.loads((tmp / "transcript.jsonl").read_text().splitlines()[0])["result"],
+                "printed [redacted] and [redacted]",
+            )
 
     def test_wip_is_a_whole_word(self):
         c = Case([file_diff("docs/x.md", ["x"])])
@@ -2643,6 +3136,19 @@ class NextOutput(unittest.TestCase):
             json.loads(run("next", "--ws", str(c.ws)))["tasks"][0],
             {**out["tasks"][0], "effort": "low", "escalated_from": "haiku minimal"},
         )
+
+    def test_next_finished_fails_while_tasks_are_pending_and_passes_on_a_skip(self):
+        c = Case([file_diff("packages/react/src/components/Button.tsx", [BUTTON])])
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "next", "--ws", str(c.ws), "--finished"], capture_output=True, text=True
+        )
+        self.assertNotEqual(r.returncode, 0, "send must not post a review the model left half done")
+        self.assertIn("The model stopped before the review finished: next says tasks.", r.stderr)
+        self.assertEqual(json.loads(r.stdout)["state"], "tasks", "it still says where the loop is")
+        tmp = Path(tempfile.mkdtemp(prefix="bere-finished-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(file_diff("docs/x.md", ["x"]) + "\n")
+        run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "WIP: drawer")
+        self.assertEqual(json.loads(run("next", "--ws", str(tmp / "ws"), "--finished"))["state"], "skipped")
 
 
 # Real, from claude-code-action v1.0.290 (Claude Code 2.1.332), so the field names are the action's own. Scrubbed to

@@ -25,7 +25,7 @@ Make every comment read the same way, so the author finds the problem, the evide
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.14 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.14
 ```
 
 ## 4. Done when

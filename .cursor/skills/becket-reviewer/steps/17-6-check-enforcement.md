@@ -22,7 +22,7 @@ Make the consequence of a failed check predictable: a warning informs, an error 
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 17.6 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 17.6
 ```
 
 ## 4. Done when

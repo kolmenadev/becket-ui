@@ -34,7 +34,7 @@ Tell the author, on the thread itself and in a glance, that a comment was dealt 
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 19.3 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 19.3
 ```
 
 ## 4. Done when

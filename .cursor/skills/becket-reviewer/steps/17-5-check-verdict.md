@@ -22,7 +22,7 @@ Give step 18 one clean list of verdicts. A check with no usable result is inconc
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 17.5 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 17.5
 ```
 
 ## 4. Done when

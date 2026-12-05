@@ -21,7 +21,7 @@ Give other tools the review in a form they can read line by line, with no pull r
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.23 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.23
 ```
 
 ## 4. Done when

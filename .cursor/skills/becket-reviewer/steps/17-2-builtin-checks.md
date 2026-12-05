@@ -22,7 +22,7 @@ Check the pull request as a whole against three standing rules, each with its ow
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 17.2 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 17.2
 ```
 
 `scripts/bere.py` is in this skill's folder; give its full path. Either it finishes the step and prints one line, or it prints the model task to dispatch: its id, model, effort and the path of its brief.

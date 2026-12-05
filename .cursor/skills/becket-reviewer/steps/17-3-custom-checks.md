@@ -30,7 +30,7 @@ State four things in the instructions: what to review, when to fail, what not to
 ## 4. How to run it
 
 ```bash
-python3 scripts/bere.py run 17.3 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 17.3
 ```
 
 ## 5. Done when

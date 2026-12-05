@@ -22,7 +22,7 @@ Print the line numbers in the prompt so the reviewer reads them and never has to
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 14.4 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 14.4
 ```
 
 ## 4. Output format

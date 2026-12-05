@@ -47,7 +47,7 @@ One script, `scripts/bere.py`, does almost everything: it runs the script steps,
 LOCATE → INTAKE → PLAN → CONFIRM → LOOP ( next → dispatch → next … ) → REPORT
 ```
 
-`K` is the full path of `scripts/bere.py` in this skill's folder. Run it with `python3`.
+`K` is the full path of `scripts/bere.py` in this skill's folder. Run it with `python3 -I`, as the commands it prints do.
 
 **Step 1 — Locate.**
 - **What to review.** A PR number or URL on `kolmenadev/becket-ui`, when `gh` is installed and signed in. Otherwise a diff file: `git diff origin/main...HEAD > /tmp/pr.diff`. For "review my branch" before a PR exists, use the diff route from the checkout and pass `--branch "$(git branch --show-current)"`.
@@ -57,22 +57,22 @@ LOCATE → INTAKE → PLAN → CONFIRM → LOOP ( next → dispatch → next …
 **Step 2 — Intake.** One command reads the change, applies the filters, splits the hunks, sorts files into groups, marks risk files, cuts the guide sections for each group and reads the earlier state.
 
 ```bash
-python3 K intake --ws <workspace> --pr <number> --repo kolmenadev/becket-ui --repo-dir <checkout>
-python3 K intake --ws <workspace> --diff <file> --title "<title>" --branch <branch> --base main --repo-dir <checkout>
+python3 -I K intake --ws <workspace> --pr <number> --repo kolmenadev/becket-ui --repo-dir <checkout>
+python3 -I K intake --ws <workspace> --diff <file> --title "<title>" --branch <branch> --base main --repo-dir <checkout>
 ```
 
 Read the lines it prints. `guides: … MISSING` means a guide file moved: say so, the review still runs. `SKIP` means the review won't run; `next` finishes it. `--full` reviews everything again rather than only the new commits.
 
-**Step 3 — Plan.** `python3 K plan --ws <workspace>`. Show the plan table as printed, plus:
+**Step 3 — Plan.** `python3 -I K plan --ws <workspace>`. Show the plan table as printed, plus:
 
 ```
 Budget: <n> haiku · <n> sonnet · <n> opus (name the opus calls) · <n> script steps at no model cost
 This turn's own model: designed for Sonnet at low effort.
 ```
 
-**Step 4 — Confirm.** In one message, unless already answered: "Proceed?" and "Dry run, or post to the PR?" Dry run is the default. If the user says post, run `python3 K whoami --ws <workspace>` and show the login before going on: the workspace holds the config from the base branch, which is what posting uses. If it allows no login, ask the user for a trusted `--config` at intake; never edit the reviewed checkout.
+**Step 4 — Confirm.** In one message, unless already answered: "Proceed?" and "Dry run, or post to the PR?" Dry run is the default. If the user says post, run `python3 -I K whoami --ws <workspace>` and show the login before going on: the workspace holds the config from the base branch, which is what posting uses. If it allows no login, ask the user for a trusted `--config` at intake; never edit the reviewed checkout.
 
-**Step 5 — Loop.** `python3 K next --ws <workspace>`, with `--post` on every call only if the user chose to post. It runs script steps until model tasks are pending, then prints JSON:
+**Step 5 — Loop.** `python3 -I K next --ws <workspace>`, with `--post` on every call only if the user chose to post. It runs script steps until model tasks are pending, then prints JSON:
 
 - `"state": "tasks"`: dispatch every task in the list in one message (they are independent), then run `next` again.
 - `"state": "done"`: go to step 6.
@@ -96,13 +96,13 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 | "Review PR 77", "bere 77", "review my branch" | Section 2, all six steps |
 | "What would a review cost?", "plan only" | Intake and plan. Stop. |
 | "Review again", new commits pushed | Intake again in the same workspace: only the new commits. `--full` starts over. |
-| "Post it", after a dry run | Run `python3 K whoami --ws <workspace>`, confirm the PR and the login once, then `python3 K send --ws <workspace>`. No model runs again. It refuses if the PR closed or has new commits. |
+| "Post it", after a dry run | Run `python3 -I K whoami --ws <workspace>`, confirm the PR and the login once, then `python3 -I K send --ws <workspace>`. No model runs again. It refuses if the PR closed or has new commits. |
 | "Did they fix what you flagged?" | Nothing extra: every re-review follows up on Bere's own open comments (pass 19): 🚀 on a fix, 👍 on a fair "Invalid", a short reply only for what a fix still misses or where the author's argument doesn't hold. The author resolves the threads. |
 | "Where are we?" | Read `<workspace>/00_STATE.md`. No tasks. |
 | "Why Opus there?", "use a cheaper model" | `references/model-routing.md`; changes go in `routing_overrides`. |
 | "Why did Bere flag / skip X?" | `references/becket.md`, then the finding in `findings.json` (its `dropped` reason). |
-| "Try this check: …" | `python3 K run 17.7 --ws <workspace> --name "…" --instructions "…"`, dispatch the task, report `checks/dryrun-<name>.json`. Nothing saved or posted. |
-| "Run only step 20.3" | `python3 K run <step> --ws <workspace>` |
+| "Try this check: …" | `python3 -I K run --ws <workspace> 17.7 --name "…" --instructions "…"`, dispatch the task, report `checks/dryrun-<name>.json`. Nothing saved or posted. |
+| "Run only step 20.3" | `python3 -I K run --ws <workspace> <step>` |
 | "Stop flagging X", "Bere is wrong about Y" | Offer the line for `.cursor/skills/becket-reviewer/learnings.md` (`references/config.md` §3). The user adds it. If the finding came from the guides checker, the fix is in the code or a `// style-check keep:` reason, not a learning. |
 | "Check only the style of these files" | That's the becket-guides skill, not a PR review. |
 
@@ -111,7 +111,7 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 `references/becket.md` has the detail. In short:
 
 - **Guides by file group.** A component call carries becket.mdc's Golden rules, Component API rules and Accessibility checklist; a story call the Storybook rules; a recipe call the scale table and brand vs status colors; every code call the CODING-STYLE judgment list. A call carries only the sections its files need.
-- **The checker runs first.** Step 20.1 runs `style-check.mjs --base <PR base>` in the checkout. Its `must` findings on reviewed lines become inline comments (step 20.2). Every level is counted in the walkthrough (CI annotates them too). The review prompts are told not to repeat what the checker decides, so model tokens go to judgment.
+- **The checker runs first.** Step 20.1 runs `style-check.mjs --base <PR base>` in the checkout (in CI, the keyless prep job runs it and the keyed review job reads its result: `BERE_GUIDES_FROM`). Its `must` findings on reviewed lines become inline comments (step 20.2). Every level is counted in the walkthrough (CI annotates them too). The review prompts are told not to repeat what the checker decides, so model tokens go to judgment.
 - **Risk is Becket's risk.** APG widgets (Dialog, Drawer, Menu, Tabs, Tooltip, Switch, Popover…), the public entry points and package manifests, tokens and theme, the MCP server's text, release and CI, and the gates themselves review at the risk setting. Their tests and stories don't.
 - **Shipping checks cost nothing.** Step 20.3 decides by script: the branch name, the changeset and its bump (fixed group, below 1.0 a breaking change is `minor` and says what to migrate), the 100-file PR limit, no internal material in READMEs or shipped guides, axe plus keyboard tests for interactive components, and a `VERSION` bump when Bere itself changes. An `error` check that fails sets the `bere` commit status to failure.
 - **Blocking is for what matters.** With `request_changes_workflow` on (Becket UI turns it on), a finding at `request_changes_at` (`major`) or above requests changes and fails the `bere` status until it's fixed or fairly argued; then Bere dismisses its own review. Lesser findings stay comments.
@@ -120,7 +120,7 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 
 - **Full**: subagents with a model setting. Each task runs at its own setting; a stage's tasks run in parallel.
 - **Inline**: no subagent tool. Do one task at a time: read its brief and step instructions, write its outputs, run `next`. Before each, say in one line what it was designed for ("next: 14.5-b02, designed for Opus at medium effort") so the user can switch.
-- **Automation** (GitHub Actions, a scheduled run): no confirmation. Post only if the config says `post: true` or the caller sends afterwards with `send`. When the request says intake is done and to keep it a dry run, do exactly that. On `blocked`, stop and leave the state. `references/ci.md` has the workflow.
+- **Automation** (GitHub Actions, a scheduled run): no confirmation. Post only if the config says `post: true` or the caller sends afterwards with `send`. When the request says intake is done and to keep it a dry run, do exactly that. In CI, every command is `python3 -I K <command> --ws <workspace>` and its arguments, with nothing chained, redirected or prefixed: anything else is denied. On `blocked`, stop and leave the state. `references/ci.md` has the workflow.
 
 ## 6. Report format
 
