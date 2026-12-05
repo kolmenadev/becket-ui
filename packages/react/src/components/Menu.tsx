@@ -37,6 +37,8 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
   ({ label, className, children, onKeyDown, ...props }, ref) => {
     const detailsRef = useRef<HTMLDetailsElement>(null);
     const [expanded, setExpanded] = useState(false);
+    // Which item gets focus once the menu has opened: ArrowUp asks for the last, anything else the first.
+    const openFocusIndexRef = useRef(0);
     const styles = menuRecipe();
 
     const close = () => {
@@ -86,8 +88,8 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
       const items = menuItems(details);
       if (items.length === 0) return;
       if (!details.open) {
+        openFocusIndexRef.current = event.key === 'ArrowUp' ? -1 : 0;
         details.open = true;
-        requestAnimationFrame(() => focusItem(event.key === 'ArrowUp' ? -1 : 0));
         return;
       }
       const current = document.activeElement;
@@ -127,7 +129,12 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
             const next = event.currentTarget.open;
             setExpanded(next);
             if (next) {
-              requestAnimationFrame(() => focusItem(0));
+              // One focus decision per open: the keydown above only records its choice, because a
+              // second frame scheduled here would run later and move focus back to the first item.
+              requestAnimationFrame(() => {
+                focusItem(openFocusIndexRef.current);
+                openFocusIndexRef.current = 0;
+              });
             }
           }}
           onKeyDown={onMenuKeyDown}
