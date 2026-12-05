@@ -25,8 +25,9 @@ os.environ.pop("GITHUB_OUTPUT", None)
 # With a key in the environment the guides checker never starts (step 20.1), so a developer's own key would skip it.
 os.environ.pop("ANTHROPIC_API_KEY", None)
 
-# A child of a test hung a whole run twice (a `bere.py send` that never exited), outside CI and never reproduced. CI gives
-# its children /dev/null, so every child gets that here, plus a deadline: a hang then fails one test instead of the run.
+# A child of a test hung a whole run twice (a `bere.py send` that never exited), outside CI and never reproduced. CI
+# gives its children /dev/null, so every child gets that here, plus a deadline: a hang then fails one test instead of
+# the run.
 # style-check keep: the patched subprocess.run calls the original, which the patch itself replaces
 run_without_stdin = subprocess.run
 subprocess.run = lambda *args, **kw: run_without_stdin(
@@ -589,7 +590,9 @@ class Safety(unittest.TestCase):
         self.assertEqual(g["counts"]["must"], 1)
         # A config that switches the check off wins over a prep result that ran.
         cfg = json.loads((tmp / "ws/config.json").read_text())
-        (tmp / "ws/config.json").write_text(json.dumps({**cfg, "guides_check": {**cfg["guides_check"], "enabled": False}}))
+        (tmp / "ws/config.json").write_text(
+            json.dumps({**cfg, "guides_check": {**cfg["guides_check"], "enabled": False}})
+        )
         subprocess.run(
             [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
             capture_output=True,
