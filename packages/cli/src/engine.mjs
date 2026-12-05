@@ -113,11 +113,12 @@ export function check({ repo, mode, base, paths = [], config }) {
   host.readFile = (path) => contents.get(path) ?? ts.sys.readFile(path);
   host.fileExists = (path) => contents.has(path) || existsSync(path);
   const program = ts.createProgram([...contents.keys()], options, host);
-  // style-check keep: read once per file in the loop below; inlined, every file would refilter.
   const enabled = rules.filter(
     (rule) => presets[config.preset].includes(rule.id) && config.rules[rule.id] !== 'off',
   );
 
+  // One object per rule for the whole run, so a rule can compare what it saw in different files.
+  const shared = new Map(enabled.map((rule) => [rule.id, {}]));
   const findings = [];
   for (const [file, lines] of scope) {
     const source = program.getSourceFile(join(repo, file));
@@ -159,6 +160,9 @@ export function check({ repo, mode, base, paths = [], config }) {
       isPublicAPI:
         config.publicAPI.some((glob) => matchesGlob(file, glob)) &&
         !/\.(stories|test|examples|fixture)\.|\/scripts\//.test(file),
+      // The Storybook conventions (CSF names) follow the `storybook` rule: a preset that runs it
+      // opts in, and turning the rule off opts out.
+      isStorybook: enabled.some((rule) => rule.id === 'storybook'),
       isComponent:
         config.components.some((glob) => matchesGlob(file, glob)) &&
         !/\.(stories|test|examples)\.[cm]?[jt]sx?$/.test(file),
@@ -166,6 +170,7 @@ export function check({ repo, mode, base, paths = [], config }) {
     const runs = enabled.map((rule) =>
       rule.check({
         ...context,
+        shared: shared.get(rule.id),
         report: ({ node, line = lineOf(node), level, message, isKeepable = true }) =>
           findings.push({
             file,
@@ -184,6 +189,7 @@ export function check({ repo, mode, base, paths = [], config }) {
     visit(source);
     for (const run of runs) run.finish?.();
   }
+  for (const rule of enabled) rule.finishAll?.(shared.get(rule.id));
 
   // A `// style-check keep: <reason>` line right above a finding moves it to the kept list, unless
   // its rule says the guide never excuses it. The marker is read from the content that was checked

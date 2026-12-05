@@ -2,7 +2,27 @@
 export default {
   id: 'hasty-abstraction',
   guide: 'CODING-STYLE § Avoid hasty abstraction',
-  check: ({ ts, checker, source, inScope, lineOf, report }) => {
+  // The same function copied into three files is the guide's third copy: report it once as a
+  // helper to extract, instead of "used once; inline it" in every file.
+  finishAll({ copies }) {
+    for (const entries of copies?.values() ?? []) {
+      const files = [...new Set(entries.map((entry) => entry.file))].toSorted();
+      if (files.length < 3) {
+        for (const { report, node, message } of entries)
+          if (message) report({ node, level: 'must', message });
+        continue;
+      }
+      const [first] = entries.toSorted((a, b) => a.file.localeCompare(b.file));
+      first.report({
+        node: first.node,
+        level: 'must',
+        message: `${first.name}: the same function is defined in ${files.length} files (${files.slice(0, 3).join(', ')}${files.length > 3 ? `, and ${files.length - 3} more` : ''}); that is the third copy the guide extracts, so keep one in a shared place and import it`,
+      });
+    }
+  },
+  check: ({ ts, checker, source, file, inScope, lineOf, isStorybook, shared, report }) => {
+    // Every function in scope by its text, whatever its uses, so copies in other files add up.
+    shared.copies ??= new Map();
     // Every named declaration in scope that the guide counts as an abstraction, with its uses.
     const declarations = [];
     const references = new Map();
@@ -59,6 +79,9 @@ export default {
             report({ node: declaration, level: 'must', message: `${name}: declared, never used` });
             continue;
           }
+          // CSF: Storybook's own convention names the default export `meta` and the story type `Story`.
+          if (isStorybook && /\.stories\.[cm]?[jt]sx?$/.test(file) && ['meta', 'Story'].includes(name))
+            continue;
           if (
             initializer &&
             (ts.isIdentifier(initializer) ||
@@ -73,40 +96,42 @@ export default {
             });
             continue;
           }
+          const isFunction =
+            ts.isFunctionDeclaration(declaration) ||
+            (initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)));
+          let message;
           if (
             uses.length === 2 &&
-            (ts.isFunctionDeclaration(declaration) ||
+            (isFunction ||
               ts.isTypeAliasDeclaration(declaration) ||
               ts.isInterfaceDeclaration(declaration) ||
-              ts.isClassDeclaration(declaration) ||
-              (initializer &&
-                (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))))
-          ) {
-            report({
-              node: declaration,
-              level: 'must',
-              message: `${name}: helper used 2× (lines ${uses.map(lineOf).join(', ')}); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once`,
-            });
+              ts.isClassDeclaration(declaration))
+          )
+            message = `${name}: helper used 2× (lines ${uses.map(lineOf).join(', ')}); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once`;
+          else if (uses.length === 1) {
+            // Inlining into a loop or callback re-runs the work; flag it so the fix checks for that.
+            // A loop's header runs once; only its body (and a callback's body) repeats.
+            let [child, node] = [uses[0], uses[0].parent];
+            let crossesBoundary = false;
+            while (node && !(declaration.pos >= node.pos && declaration.end <= node.end)) {
+              if (
+                ts.isFunctionLike(node) ||
+                (ts.isIterationStatement(node, false) && child === node.statement)
+              )
+                crossesBoundary = true;
+              [child, node] = [node, node.parent];
+            }
+            message = `${name}: used once (line ${lineOf(uses[0])}); inline it${crossesBoundary ? ' (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)' : ''}`;
+          }
+          if (!isFunction) {
+            if (message) report({ node: declaration, level: 'must', message });
             continue;
           }
-          if (uses.length !== 1) continue;
-          // Inlining into a loop or callback re-runs the work; flag it so the fix checks for that.
-          // A loop's header runs once; only its body (and a callback's body) repeats.
-          let [child, node] = [uses[0], uses[0].parent];
-          let crossesBoundary = false;
-          while (node && !(declaration.pos >= node.pos && declaration.end <= node.end)) {
-            if (
-              ts.isFunctionLike(node) ||
-              (ts.isIterationStatement(node, false) && child === node.statement)
-            )
-              crossesBoundary = true;
-            [child, node] = [node, node.parent];
-          }
-          report({
-            node: declaration,
-            level: 'must',
-            message: `${name}: used once (line ${lineOf(uses[0])}); inline it${crossesBoundary ? ' (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)' : ''}`,
-          });
+          const body = declaration.getText(source).replace(/\s+/g, ' ');
+          shared.copies.set(body, [
+            ...(shared.copies.get(body) ?? []),
+            { file, name, node: declaration, report, message },
+          ]);
         }
       },
     };

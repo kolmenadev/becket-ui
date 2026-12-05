@@ -29,8 +29,36 @@ export const pair = [double(1), double(2)];
   return values.map((v) => v * factor);
 }
 `,
+      'src/copies/a.ts': `function pad(text: string) {
+  return text.padStart(4, '0');
+}
+export const a = pad('1');
+`,
+      'src/copies/b.ts': `function pad(text: string) {
+  return text.padStart(4, '0');
+}
+export const b = pad('2');
+`,
+      'src/copies/c.ts': `function pad(text: string) {
+  return text.padStart(4, '0');
+}
+export const c = pad('3');
+`,
+      'src/pair/a.ts': `function wrap(text: string) {
+  return '[' + text + ']';
+}
+export const a = wrap('1');
+`,
+      'src/pair/b.ts': `function wrap(text: string) {
+  return '[' + text + ']';
+}
+export const b = wrap('2');
+`,
     },
     expect: [
+      'src/copies/a.ts:1  [must] pad: the same function is defined in 3 files (src/copies/a.ts, src/copies/b.ts, src/copies/c.ts); that is the third copy the guide extracts, so keep one in a shared place and import it',
+      'src/pair/a.ts:1  [must] wrap: used once (line 4); inline it',
+      'src/pair/b.ts:1  [must] wrap: used once (line 4); inline it',
       "src/alias.ts:2  [must] items: alias of `input.items`, used 1×; write `input.items` where it's used",
       "src/helper.ts:1  [must] double: helper used 2× (lines 4, 4); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once",
       'src/loop.ts:2  [must] factor: used once (line 3); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)',
@@ -49,6 +77,12 @@ function countdown(n: number): number {
   return n === 0 ? 0 : countdown(n - 1);
 }
 export { countdown };
+`,
+      'src/Thing.stories.tsx': `const meta = { title: 'Buttons/Thing' };
+export default meta;
+type Story = { args?: object };
+export const Default: Story = {};
+export const Other: Story = {};
 `,
       'src/ambient.ts': `declare const process: { env: { NODE_ENV?: string } };
 export const isProduction = process.env.NODE_ENV === 'production';

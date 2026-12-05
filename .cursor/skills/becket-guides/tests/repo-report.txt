@@ -5,7 +5,7 @@ packages/react/src/components/Pagination.tsx:90  [prefer] .sort() mutates in pla
     kept: `filter` returned a new array this owns; the build's lib predates `toSorted`.
 scripts/assert-next-example.mjs:47  [must] server: used once (line 68); inline it
     kept: evaluation order; the server starts before the requests and is stopped after them.
-Becket guides check: 671 finding(s) (563 must, 98 prefer, 10 review)
+Becket guides check: 578 finding(s) (470 must, 98 prefer, 10 review)
 .cursor/skills/becket-guides/scripts/style-check.mjs:2  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 apps/docs/.storybook/main.ts:5  [must] config: used once (line 58); inline it  — CODING-STYLE § Avoid hasty abstraction
 apps/docs/.storybook/main.ts:31  [must] conditions: used once (line 32); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -131,40 +131,28 @@ packages/react/scripts/add-js-extensions.mjs:17  [must] SPECIFIER: UPPER_SNAKE_C
 packages/react/scripts/add-js-extensions.mjs:17  [must] SPECIFIER: used once (line 33); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/scripts/add-js-extensions.mjs:37  [must] fileProbe: used once (line 40); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/scripts/add-js-extensions.mjs:38  [must] indexProbe: used once (line 41); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/AspectRatio.stories.tsx:9  [must] meta: used once (line 10); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/AspectRatio.stories.tsx:12  [must] Story: helper used 2× (lines 14, 22); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/AspectRatio.stories.tsx:34  [must] `as AspectRatioProps['ratio']` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/AspectRatio.tsx:4  [must] AspectRatioValue: used once (line 8); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/AspectRatio.tsx:11  [must] mergeClassName: used once (line 21); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Avatar.stories.tsx:7  [must] meta: used once (line 17); inline it  — CODING-STYLE § Avoid hasty abstraction
+packages/react/src/components/AspectRatio.tsx:11  [must] mergeClassName: the same function is defined in 40 files (packages/react/src/components/AspectRatio.tsx, packages/react/src/components/Avatar.tsx, packages/react/src/components/Badge.tsx, and 37 more); that is the third copy the guide extracts, so keep one in a shared place and import it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Avatar.tsx:6  [must] AvatarSize: used once (line 14); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Avatar.tsx:17  [must] mergeClassName: used once (line 39); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Avatar.tsx:21  [must] initialsOf: used once (line 45); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Avatar.tsx:24  [must] first: used once (line 26); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Avatar.tsx:25  [must] last: used once (line 26); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Avatar.tsx:37  [must] showImage: used once (line 40); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Badge.stories.tsx:4  [prefer] a package import after a relative one; third-party, then absolute, then relative  — CODING-STYLE § Prefer sorted imports
-packages/react/src/components/Badge.stories.tsx:6  [must] meta: used once (line 32); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Badge.tsx:10  [must] BadgeSize: used once (line 14); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Badge.tsx:11  [must] BadgeBorderRadius: used once (line 16); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Badge.tsx:22  [must] mergeClassName: used once (line 49); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Badge.tsx:41  [must] recipeClassName: used once (line 49); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Badge.tsx:42  [must] colorVars: used once (line 48); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Blockquote.stories.tsx:4  [must] meta: used once (line 5); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Blockquote.stories.tsx:7  [must] Story: helper used 2× (lines 9, 17); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Blockquote.tsx:12  [must] mergeClassName: helper used 2× (lines 17, 32); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Blockquote.tsx:29  [must] captions: used once (line 36); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Blockquote.tsx:30  [must] quote: used once (line 34); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Box.stories.tsx:7  [must] meta: used once (line 20); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Box.tsx:4  [must] BoxSpacing: used once (line 9); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Box.tsx:5  [must] BoxBackground: used once (line 11); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Box.tsx:6  [must] BoxRadius: used once (line 12); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Box.tsx:16  [must] mergeClassName: used once (line 28); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Button.stories.tsx:8  [must] brandThemeCss: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Button.stories.tsx:8  [must] brandThemeCss: used once (line 83); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Button.stories.tsx:12  [must] densityCss: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Button.stories.tsx:12  [must] densityCss: used once (line 126); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Button.stories.tsx:16  [must] meta: used once (line 53); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Button.stories.tsx:74  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Button.stories.tsx:101  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Button.stories.tsx:118  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
@@ -176,9 +164,7 @@ packages/react/src/components/Button.tsx:7  [must] ButtonBorderRadius: used once
 packages/react/src/components/Button.tsx:9  [must] VISUAL_TO_RECIPE: UPPER_SNAKE_CASE is for environment variables; use camelCase  — CODING-STYLE § Name consistency
 packages/react/src/components/Button.tsx:9  [must] VISUAL_TO_RECIPE: used once (line 57); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Button.tsx:33  [must] PolymorphicButton: used once (line 73); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Button.tsx:37  [must] mergeClassName: used once (line 69); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Button.tsx:56  [must] recipeClassName: used once (line 69); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Card.stories.tsx:16  [must] meta: used once (line 38); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Card.tsx:13  [must] CardSize: helper used 2× (lines 17, 28); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Card.tsx:14  [must] CardVisual: helper used 2× (lines 18, 29); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Card.tsx:16  [must] CardContextValue: used once (line 21); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -188,25 +174,14 @@ packages/react/src/components/Card.tsx:84  [must] styles: used once (line 86); i
 packages/react/src/components/Card.tsx:94  [must] styles: used once (line 96); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Card.tsx:104  [must] styles: used once (line 106); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Card.tsx:114  [must] styles: used once (line 116); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Center.stories.tsx:7  [must] meta: used once (line 8); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Center.stories.tsx:10  [must] Story: helper used 2× (lines 12, 22); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Center.tsx:10  [must] mergeClassName: used once (line 16); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Checkbox.stories.tsx:7  [must] meta: used once (line 25); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Checkbox.tsx:4  [must] CheckboxSize: used once (line 9); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Checkbox.tsx:12  [must] mergeClassName: used once (line 25); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Checkbox.tsx:18  [must] autoId: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Checkbox.tsx:18  [must] autoId: used once (line 19); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Checkbox.tsx:19  [must] inputId: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Checkbox.tsx:20  [must] descriptionId: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
-packages/react/src/components/Code.stories.tsx:5  [must] meta: used once (line 6); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Code.stories.tsx:8  [must] Story: used once (line 10); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Code.tsx:6  [must] mergeClassName: used once (line 12); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Container.stories.tsx:9  [must] meta: used once (line 21); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Container.stories.tsx:49  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Container.tsx:4  [must] ContainerSize: used once (line 9); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Container.tsx:5  [must] ContainerPadding: used once (line 11); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Container.tsx:16  [must] mergeClassName: used once (line 25); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Dialog.stories.tsx:7  [must] meta: used once (line 14); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Dialog.stories.tsx:81  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Dialog.test.tsx:11  [must] `as 'dialog' | 'alertdialog'` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Dialog.test.tsx:47  [must] labelledBy: used once (line 49); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -231,7 +206,6 @@ packages/react/src/components/Dialog.tsx:162  [review] an effect: confirm it syn
 packages/react/src/components/Dialog.tsx:182  [must] styles: used once (line 188); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Dialog.tsx:195  [must] DialogCloseProps: used once (line 197); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Dialog.tsx:200  [must] styles: used once (line 208); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Drawer.stories.tsx:8  [must] meta: used once (line 19); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Drawer.stories.tsx:54  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Drawer.test.tsx:10  [must] `as 'dialog' | 'alertdialog'` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Drawer.test.tsx:36  [must] labelledBy: used once (line 38); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -256,7 +230,6 @@ packages/react/src/components/Drawer.tsx:182  [must] styles: used once (line 188
 packages/react/src/components/Drawer.tsx:198  [must] styles: used once (line 206); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Field.stories.tsx:14  [must] fieldDensityCss: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Field.stories.tsx:14  [must] fieldDensityCss: used once (line 85); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Field.stories.tsx:18  [must] meta: used once (line 35); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Field.stories.tsx:79  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Field.test.tsx:18  [must] `as string` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Field.test.tsx:25  [must] `as string` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
@@ -285,10 +258,6 @@ packages/react/src/components/Field.tsx:198  [must] FieldSelectProps: used once 
 packages/react/src/components/Field.tsx:203  [must] controlClass: used once (line 211); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Field.tsx:219  [must] FieldTextareaProps: used once (line 221); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Field.tsx:224  [must] controlClass: used once (line 232); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Figure.stories.tsx:6  [must] meta: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Figure.stories.tsx:9  [must] Story: used once (line 11); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Figure.tsx:9  [must] mergeClassName: used once (line 17); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Flex.stories.tsx:16  [must] meta: used once (line 46); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.stories.tsx:149  [must] gapLabelClass: used once (line 157); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.tsx:12  [must] AlignVariant: helper used 2× (lines 16, 40); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.tsx:13  [must] JustifyVariant: helper used 2× (lines 24, 41); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
@@ -297,7 +266,6 @@ packages/react/src/components/Flex.tsx:16  [must] ALIGN_MAP: UPPER_SNAKE_CASE is
 packages/react/src/components/Flex.tsx:16  [must] ALIGN_MAP: used once (line 82); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.tsx:24  [must] JUSTIFY_MAP: UPPER_SNAKE_CASE is for environment variables; use camelCase  — CODING-STYLE § Name consistency
 packages/react/src/components/Flex.tsx:24  [must] JUSTIFY_MAP: used once (line 83); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Flex.tsx:33  [must] mergeClassName: used once (line 103); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.tsx:74  [must] resolvedGap: used once (line 81); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.tsx:75  [must] resolvedDirection: used once (line 80); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Flex.tsx:78  [must] recipeClassName: used once (line 104); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -305,12 +273,9 @@ packages/react/src/components/Flex.tsx:80  [must] `as FlexOptions['direction']` 
 packages/react/src/components/Flex.tsx:81  [must] `as FlexOptions['gap']` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Flex.tsx:94  [must] gradientBorderClassName: used once (line 105); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Glyphs.tsx:1  [must] no Glyphs.stories.tsx next to the component  — becket.mdc § Storybook rules
-packages/react/src/components/Grid.stories.tsx:6  [must] meta: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Grid.stories.tsx:9  [must] Story: helper used 2× (lines 18, 35); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Grid.stories.tsx:17  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Grid.stories.tsx:34  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Grid.tsx:7  [must] Span: helper used 2× (lines 18, 42); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Grid.tsx:22  [must] mergeClassName: helper used 2× (lines 50, 69); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Grid.tsx:29  [must] mapResponsive: helper used 2× (lines 53, 70); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Grid.tsx:30  [must] `as unknown` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Grid.tsx:30  [must] `as never` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
@@ -323,18 +288,12 @@ packages/react/src/components/Grid.tsx:53  [must] `as never` without a comment s
 packages/react/src/components/Grid.tsx:54  [must] `as never` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Grid.tsx:70  [must] `as never` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Heading.stories.tsx:3  [prefer] a package import after a relative one; third-party, then absolute, then relative  — CODING-STYLE § Prefer sorted imports
-packages/react/src/components/Heading.stories.tsx:6  [must] meta: used once (line 23); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Heading.tsx:4  [must] HeadingSize: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Heading.tsx:12  [must] mergeClassName: used once (line 36); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Heading.tsx:27  [must] recipeClassName: used once (line 36); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Hide.stories.tsx:8  [must] meta: used once (line 20); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Hide.stories.tsx:21  [must] Story: helper used 2× (lines 23, 32); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Hide.tsx:1  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
-packages/react/src/components/Hide.tsx:12  [must] mergeClassName: used once (line 78); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Hide.tsx:16  [must] HideBreakpoint: used once (line 18); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Hide.tsx:18  [must] asHideBreakpoint: helper used 2× (lines 64, 65); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Hide.tsx:67  [must] recipeClassName: used once (line 78); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Icon.stories.tsx:24  [must] meta: used once (line 36); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Icon.stories.tsx:40  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Icon.stories.tsx:52  [must] GLYPHS: UPPER_SNAKE_CASE is for environment variables; use camelCase  — CODING-STYLE § Name consistency
 packages/react/src/components/Icon.stories.tsx:52  [must] GLYPHS: used once (line 72); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
@@ -343,31 +302,14 @@ packages/react/src/components/Icon.stories.tsx:94  [prefer] documentation commen
 packages/react/src/components/Icon.test.tsx:15  [must] icon: used once (line 16); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Icon.test.tsx:23  [must] icon: used once (line 24); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Icon.tsx:4  [must] IconSize: used once (line 8); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Icon.tsx:15  [must] mergeClassName: used once (line 25); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Image.stories.tsx:7  [must] meta: used once (line 17); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Image.stories.tsx:19  [must] Story: helper used 2× (lines 21, 25); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Image.tsx:4  [must] ImageFit: used once (line 10); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Image.tsx:5  [must] ImageRadius: used once (line 11); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Image.tsx:14  [must] mergeClassName: used once (line 26); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Kbd.stories.tsx:5  [must] meta: used once (line 6); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Kbd.stories.tsx:8  [must] Story: used once (line 10); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Kbd.tsx:6  [must] mergeClassName: used once (line 12); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Link.stories.tsx:7  [must] meta: used once (line 26); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Link.tsx:4  [must] LinkVisual: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Link.tsx:12  [must] mergeClassName: used once (line 22); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/List.stories.tsx:5  [must] meta: used once (line 15); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/List.tsx:4  [must] ListSpacing: used once (line 10); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/List.tsx:5  [must] ListMarker: used once (line 11); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/List.tsx:14  [must] mergeClassName: used once (line 23); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Mark.stories.tsx:5  [must] meta: used once (line 6); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Mark.stories.tsx:8  [must] Story: used once (line 10); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Mark.tsx:6  [must] mergeClassName: used once (line 12); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Menu.stories.tsx:6  [must] meta: used once (line 17); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Menu.stories.tsx:19  [must] Story: helper used 2× (lines 21, 38); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Menu.stories.tsx:37  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Menu.test.tsx:10  [must] user: used once (line 22); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Menu.tsx:17  [must] MenuContextValue: used once (line 21); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Menu.tsx:23  [must] mergeClassName: helper used 2× (lines 105, 147); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Menu.tsx:48  [must] next: used once (line 49); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Menu.tsx:52  [must] onMenuKeyDown: a handler inside a component is handleMenuKeyDown  — CODING-STYLE § Name props onX and handlers handleX
 packages/react/src/components/Menu.tsx:52  [must] onMenuKeyDown: used once (line 114); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -380,17 +322,13 @@ packages/react/src/components/Menu.tsx:138  [must] menu: used once (line 150); i
 packages/react/src/components/Menu.tsx:139  [must] styles: used once (line 147); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Pagination.stories.tsx:29  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Pagination.stories.tsx:52  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
-packages/react/src/components/Prose.stories.tsx:8  [must] meta: used once (line 19); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Prose.stories.tsx:23  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Prose.stories.tsx:107  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Prose.test.tsx:7  [must] markdownOutput: used once (line 19); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Prose.test.tsx:20  [must] article: used once (line 21); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Prose.tsx:4  [must] ProseSize: used once (line 8); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Prose.tsx:13  [must] mergeClassName: used once (line 23); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Radio.stories.tsx:10  [must] meta: used once (line 30); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.stories.tsx:116  [must] data: used once (line 117); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.tsx:19  [must] RadioGroupContextValue: used once (line 29); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Radio.tsx:31  [must] mergeClassName: helper used 2× (lines 99, 155); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.tsx:35  [must] fieldRadioSize: used once (line 74); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.tsx:70  [must] autoName: used once (line 72); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.tsx:75  [must] describedBy: used once (line 98); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -402,13 +340,8 @@ packages/react/src/components/Radio.tsx:139  [must] descriptionId: initialisms k
 packages/react/src/components/Radio.tsx:140  [must] name: used once (line 163); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.tsx:142  [must] invalid: alias of `group?.invalid`, used 1×; write `group?.invalid` where it's used  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Radio.tsx:143  [must] size: used once (line 151); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Select.stories.tsx:15  [must] meta: used once (line 37); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Separator.stories.tsx:7  [must] meta: used once (line 25); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Separator.tsx:4  [must] SeparatorOrientation: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Separator.tsx:12  [must] mergeClassName: used once (line 22); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/SimpleGrid.stories.tsx:6  [must] meta: used once (line 19); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SimpleGrid.tsx:9  [must] ColumnCount: helper used 2× (lines 19, 20); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/SimpleGrid.tsx:11  [must] mergeClassName: used once (line 121); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SimpleGrid.tsx:19  [must] resolveGridTemplateColumns: used once (line 53); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SimpleGrid.tsx:20  [must] `as ColumnCount` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/SimpleGrid.tsx:37  [must] buildGridStyles: used once (line 97); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
@@ -423,16 +356,9 @@ packages/react/src/components/SiteKit.test.tsx:89  [must] `as HTMLImageElement` 
 packages/react/src/components/SiteKit.test.tsx:129  [must] css: used once (line 141); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SiteKit.test.tsx:138  [must] classes: used once (line 139); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SiteKit.test.tsx:139  [must] missing: used once (line 142); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/SkipLink.stories.tsx:5  [must] meta: used once (line 6); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SkipLink.stories.tsx:5  [prefer] story group "Accessibility" isn't one of Layout, Typography, Buttons, Forms, Overlays, Disclosure, Feedback, Data Display, Navigation  — becket.mdc § Storybook rules
-packages/react/src/components/SkipLink.stories.tsx:8  [must] Story: used once (line 11); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/SkipLink.stories.tsx:10  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
-packages/react/src/components/SkipLink.tsx:6  [must] mergeClassName: used once (line 16); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Spinner.stories.tsx:6  [must] meta: used once (line 17); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Spinner.stories.tsx:19  [must] Story: helper used 2× (lines 21, 23); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Spinner.tsx:4  [must] SpinnerSize: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Spinner.tsx:10  [must] mergeClassName: used once (line 22); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Stack.stories.tsx:14  [must] meta: used once (line 30); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:12  [must] AlignVariant: helper used 2× (lines 16, 40); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:13  [must] JustifyVariant: helper used 2× (lines 24, 41); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:14  [must] BorderProp: used once (line 42); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -440,23 +366,18 @@ packages/react/src/components/Stack.tsx:16  [must] ALIGN_MAP: UPPER_SNAKE_CASE i
 packages/react/src/components/Stack.tsx:16  [must] ALIGN_MAP: used once (line 73); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:24  [must] JUSTIFY_MAP: UPPER_SNAKE_CASE is for environment variables; use camelCase  — CODING-STYLE § Name consistency
 packages/react/src/components/Stack.tsx:24  [must] JUSTIFY_MAP: used once (line 74); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Stack.tsx:33  [must] mergeClassName: used once (line 89); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:65  [must] resolvedGap: used once (line 72); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:66  [must] resolvedDirection: used once (line 71); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:69  [must] recipeClassName: used once (line 90); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Stack.tsx:71  [must] `as StackOptions['direction']` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Stack.tsx:72  [must] `as StackOptions['gap']` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Stack.tsx:80  [must] gradientBorderClassName: used once (line 91); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Switch.stories.tsx:5  [must] meta: used once (line 22); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Switch.stories.tsx:64  [must] on: booleans start with is, has, does, should or can  — CODING-STYLE § Name consistency › Boolean
 packages/react/src/components/Switch.tsx:14  [must] SwitchSize: used once (line 20); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Switch.tsx:25  [must] mergeClassName: used once (line 75); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Switch.tsx:46  [must] generatedId: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Switch.tsx:46  [must] generatedId: used once (line 47); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Switch.tsx:52  [must] setChecked: used once (line 62); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Switch.tsx:60  [must] toggle: helper used 2× (lines 79, 86); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Table.stories.tsx:6  [must] meta: used once (line 17); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Table.stories.tsx:19  [must] Story: helper used 2× (lines 21, 54); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Table.tsx:6  [must] TableSize: helper used 2× (lines 8, 15); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Table.tsx:20  [must] styles: used once (line 23); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Table.tsx:37  [must] styles: used once (line 38); inline it  — CODING-STYLE § Avoid hasty abstraction
@@ -466,8 +387,6 @@ packages/react/src/components/Table.tsx:61  [must] styles: used once (line 62); 
 packages/react/src/components/Table.tsx:69  [must] styles: used once (line 70); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Table.tsx:77  [must] styles: used once (line 78); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Table.tsx:85  [must] styles: used once (line 86); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tabs.stories.tsx:5  [must] meta: used once (line 12); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tabs.stories.tsx:14  [must] Story: used once (line 16); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tabs.tsx:17  [must] TabsContextValue: used once (line 23); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tabs.tsx:20  [must] baseId: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Tabs.tsx:25  [must] useTabs: helper used 2× (lines 128, 159); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
@@ -485,27 +404,19 @@ packages/react/src/components/Tabs.tsx:153  [must] TabPanelProps: used once (lin
 packages/react/src/components/Tabs.tsx:160  [must] styles: used once (line 170); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tag.stories.tsx:7  [must] tagDensityCss: initialisms keep one case (userID, inviteURL, parseHTML)  — CODING-STYLE § Initialisms
 packages/react/src/components/Tag.stories.tsx:7  [must] tagDensityCss: used once (line 114); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tag.stories.tsx:11  [must] meta: used once (line 37); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tag.stories.tsx:108  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/components/Tag.tsx:10  [must] TagSize: used once (line 14); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tag.tsx:11  [must] TagBorderRadius: used once (line 16); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tag.tsx:22  [must] mergeClassName: used once (line 49); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tag.tsx:41  [must] recipeClassName: used once (line 49); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tag.tsx:42  [must] colorVars: used once (line 48); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Text.stories.tsx:5  [must] meta: used once (line 19); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Text.tsx:4  [must] BaseElement: used once (line 6); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Text.tsx:11  [must] mergeClassName: used once (line 20); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Text.tsx:17  [must] `as ElementType` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Text.tsx:18  [must] `as JsxStyleProps` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Text.tsx:18  [must] styleClassName: used once (line 20); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Text.tsx:20  [must] `as any` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Text.tsx:20  [must] `any` (and `as any`, even with a comment); use `unknown` and narrow it, or write the real type  — CODING-STYLE § Must not use any
-packages/react/src/components/Textarea.stories.tsx:6  [must] meta: used once (line 28); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Textarea.tsx:35  [must] rowCount: used once (line 39); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/TextField.stories.tsx:5  [prefer] a package import after a relative one; third-party, then absolute, then relative  — CODING-STYLE § Prefer sorted imports
-packages/react/src/components/TextField.stories.tsx:7  [must] meta: used once (line 28); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tooltip.stories.tsx:6  [must] meta: used once (line 22); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tooltip.stories.tsx:24  [must] Story: helper used 2× (lines 26, 44); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.test.tsx:52  [must] tip: used once (line 53); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.test.tsx:60  [must] user: used once (line 72); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.tsx:3  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
@@ -513,7 +424,6 @@ packages/react/src/components/Tooltip.tsx:41  [must] OFFSET_PX: UPPER_SNAKE_CASE
 packages/react/src/components/Tooltip.tsx:43  [must] NATIVE_FOCUSABLE: UPPER_SNAKE_CASE is for environment variables; use camelCase  — CODING-STYLE § Name consistency
 packages/react/src/components/Tooltip.tsx:43  [must] NATIVE_FOCUSABLE: used once (line 87); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.tsx:45  [must] TriggerProps: helper used 2× (lines 83, 229); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/Tooltip.tsx:56  [must] mergeClassName: used once (line 269); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.tsx:60  [must] assignRef: helper used 2× (lines 71, 160); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.tsx:68  [must] mergeRefs: used once (line 235); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.tsx:83  [must] triggerNeedsTabIndex: used once (line 241); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
@@ -536,11 +446,8 @@ packages/react/src/components/Tooltip.tsx:229  [must] `as ReactElement<TriggerPr
 packages/react/src/components/Tooltip.tsx:230  [must] `as { ref?: Ref<HTMLElement> }` without a comment saying why  — CODING-STYLE § Prefer inference inside, explicit types at boundaries
 packages/react/src/components/Tooltip.tsx:230  [must] childRef: used once (line 235); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/Tooltip.tsx:231  [must] describedBy: used once (line 240); inline it  — CODING-STYLE § Avoid hasty abstraction
-packages/react/src/components/VisuallyHidden.stories.tsx:6  [must] meta: used once (line 7); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/VisuallyHidden.stories.tsx:6  [prefer] story group "Accessibility" isn't one of Layout, Typography, Buttons, Forms, Overlays, Disclosure, Feedback, Data Display, Navigation  — becket.mdc § Storybook rules
-packages/react/src/components/VisuallyHidden.stories.tsx:9  [must] Story: used once (line 12); inline it  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/components/VisuallyHidden.stories.tsx:11  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
-packages/react/src/components/VisuallyHidden.tsx:8  [must] mergeClassName: used once (line 15); inline it (the use is inside a loop or callback: keep it only if inlining would repeat real work, and say so in a comment)  — CODING-STYLE § Avoid hasty abstraction
 packages/react/src/helpers/gradientBorder.ts:6  [prefer] documentation comment; delete it, or keep only the why the code can’t say  — CODING-STYLE § Avoid documentation comments
 packages/react/src/helpers/gradientBorder.ts:33  [must] getGradientBorderClassName: drop the get prefix and name what it does (select, find, format, to…)  — CODING-STYLE § Avoid implied keywords in function names
 packages/react/src/helpers/labelColors.ts:3  [must] LABEL_COLOR_VARS: UPPER_SNAKE_CASE is for environment variables; use camelCase  — CODING-STYLE § Name consistency

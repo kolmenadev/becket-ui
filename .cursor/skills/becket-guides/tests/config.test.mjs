@@ -96,6 +96,36 @@ describe('config', () => {
     );
   });
 
+  it('reads the CSF names meta and Story as convention only where the preset runs the storybook rule', () => {
+    for (const [preset, expected] of [
+      [
+        'coding-style',
+        [
+          'src/Thing.stories.tsx:1  [must] meta: used once (line 2); inline it',
+          "src/Thing.stories.tsx:3  [must] Story: helper used 2× (lines 4, 5); the guide abstracts at the third copy, so write it out at each use or restructure so it's needed once",
+        ],
+      ],
+      ['becket-library', []],
+    ]) {
+      const { findings } = check({
+        repo: repoWith({
+          'becket.config.json': `{ "preset": "${preset}" }`,
+          'src/Thing.stories.tsx': `const meta = { title: 'Buttons/Thing' };
+export default meta;
+type Story = { args?: object };
+export const Default: Story = {};
+export const Other: Story = {};
+`,
+        }),
+      });
+      assert.deepEqual(
+        findings.map((line) => line.split('  — ')[0]),
+        expected,
+        preset,
+      );
+    }
+  });
+
   it('checks the story group in stories of any extension', () => {
     const { findings } = check({
       repo: repoWith({
