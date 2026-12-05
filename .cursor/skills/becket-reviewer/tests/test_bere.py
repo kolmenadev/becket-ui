@@ -579,6 +579,18 @@ class Safety(unittest.TestCase):
         g = json.loads((tmp / "ws/guides.json").read_text())
         self.assertEqual([(f["line"], f["level"], f["in_scope"]) for f in g["findings"]], [(1, "must", True)])
         self.assertEqual(g["counts"]["must"], 1)
+        # A config that switches the check off wins over a prep result that ran.
+        cfg = json.loads((tmp / "ws/config.json").read_text())
+        (tmp / "ws/config.json").write_text(json.dumps({**cfg, "guides_check": {**cfg["guides_check"], "enabled": False}}))
+        subprocess.run(
+            [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+            capture_output=True,
+            check=True,
+            env={**os.environ, "BERE_GUIDES_FROM": str(tmp / "prep.json")},
+        )
+        g = json.loads((tmp / "ws/guides.json").read_text())
+        self.assertEqual((g["status"], g["findings"]), ("skipped", []))
+        self.assertIn("switched off", g["reason"])
 
 
 class Verification(unittest.TestCase):

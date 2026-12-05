@@ -3875,7 +3875,10 @@ def s_20_1(ws):
     # The keyed CI job (bere.yml) sets this, and nothing in the workspace can: the checker loads the PR's own
     # dependencies, so it runs in the keyless prep job, and node never runs where the API key is. The prep job ran PR
     # code, so its result is only data: each finding is rebuilt from a checker line's fields, and scoped again below.
-    if "BERE_GUIDES_FROM" in os.environ:
+    # The switch is read first, so a config that turns the check off also turns off a prep result.
+    if not gc.get("enabled", True):
+        res["reason"] = "switched off in the config"
+    elif "BERE_GUIDES_FROM" in os.environ:
         prep = read_json(os.environ["BERE_GUIDES_FROM"])
         if not isinstance(prep, dict):
             res["reason"] = "the keyless prep job left no checker result"
@@ -3907,8 +3910,6 @@ def s_20_1(ws):
     # next to the API key.
     elif "ANTHROPIC_API_KEY" in os.environ:
         res["reason"] = "the API key is in this environment, so the checker is not run here"
-    elif not gc.get("enabled", True):
-        res["reason"] = "switched off in the config"
     elif not repo or not pr.get("is_git"):
         res["reason"] = "no git checkout to run it in"
     elif pr.get("checkout_note"):
