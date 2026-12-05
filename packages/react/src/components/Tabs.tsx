@@ -208,7 +208,7 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
     const { value: selected, setValue, baseId, registered, registry } = useTabs();
     const styles = tabsRecipe();
     const selectedNow = selected === value;
-    // Registers at commit, in tree order. Two effects, so a `disabled` change updates the entry
+    // Registers at commit, in mount order. Two effects, so a `disabled` change updates the entry
     // where it is instead of unregistering the tab and moving it to the end.
     // style-check keep: registers this tab with its parent's list; not derived state.
     useLayoutEffect(
@@ -226,8 +226,8 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
         aria-selected={selectedNow}
         // Only the selected tab's panel is rendered, so an inactive tab would point at nothing.
         aria-controls={selectedNow ? `${baseId}-panel-${value}` : undefined}
-        // With no tab selected, the first one that can take focus stays reachable (a disabled button
-        // can't); no tab looks selected either way.
+        // With no tab selected, the first registered tab that can take focus stays reachable (a
+        // disabled button can't); no tab looks selected either way.
         tabIndex={
           selectedNow ||
           (!registered.some((tab) => tab.value === selected) &&

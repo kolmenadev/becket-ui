@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -35,6 +35,10 @@ function AlphaBetaGamma(props: TabsProps & { children?: never }) {
 }
 
 describe('Tabs', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('sets horizontal orientation', () => {
     render(<DemoTabs />);
     expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe('horizontal');
@@ -122,7 +126,6 @@ describe('Tabs', () => {
     ]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('"nope"');
-    warn.mockRestore();
   });
 
   it('does not warn when a tab and the value that selects it arrive together', () => {
@@ -144,7 +147,6 @@ describe('Tabs', () => {
     );
     expect(screen.getByRole('tab', { name: 'Gamma' }).getAttribute('aria-selected')).toBe('true');
     expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 
   it('gives the fallback tab stop to the first tab that is not disabled', async () => {
