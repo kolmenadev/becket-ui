@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -4585,6 +4585,23 @@ def s_19_1(ws):
         ]
         if t.get("reply"):
             sec += ["The author's last reply:", "", "> " + " ".join(t["reply"]["body"].split())[:1000], ""]
+            # An "Invalid" that rests on a guide can't be weighed without it: with no section to check, the verdict
+            # is `unclear` and the thread stays silent and open. Quote only what the reply names, from the base-ref
+            # text intake wrote, so a thread that cites nothing costs nothing.
+            cited = {}
+            for guide_file in sorted((ws.p / "context" / "guides").glob("*.md")):
+                for block in re.split(r"\n(?=### From `)", read_text(guide_file).strip()):
+                    head = re.match(r"### From `([^`]+)`(?: § (.+))?", block)
+                    if head and "/" not in str(head.group(2)):
+                        reply = t["reply"]["body"]
+                        if (
+                            re.sub(r"^\d+\.\s*", "", head.group(2).lower()) in reply.lower()
+                            if head.group(2)
+                            else head.group(1).rsplit("/", 1)[-1] in reply
+                        ):
+                            cited[block.split("\n", 1)[0]] = block
+            if cited:
+                sec += ["The guide sections the reply cites, from the base branch:", "", *cited.values(), ""]
         f = files.get(t["path"])
         if inc and f:
             txt = "\n\n".join(fmt_hunk(h) for h in hunks.get(f["fid"], []))

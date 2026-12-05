@@ -2317,6 +2317,35 @@ class Sending(unittest.TestCase):
         run("run", "19.1", "--ws", str(ws))
         self.assertEqual(json.loads((ws / "followup/candidates.json").read_text())["open"], 0)
 
+    def test_a_guide_the_author_cites_is_quoted_in_the_follow_up_input(self):
+        guides = (
+            "### From `.cursor-config/becket.mdc` § Sizing and spacing\n\nProportions are Fibonacci ratios.\n\n"
+            "### From `.cursor-config/becket.mdc` § Golden rules\n\nUnrelated rule.\n"
+        )
+        thread = {
+            "thread_id": "T1",
+            "resolved": False,
+            "outdated": False,
+            "path": "x.ts",
+            "body": "**Title** b",
+            "comment_id": 11,
+            "answered": False,
+        }
+        cited = followup_ws(
+            threads=[
+                thread | {"reply": {"comment_id": 12, "body": "Invalid: becket.mdc § Sizing and spacing allows it."}}
+            ]
+        )
+        plain = followup_ws(threads=[thread | {"reply": {"comment_id": 12, "body": "Invalid: it is intended."}}])
+        for ws in (cited, plain):
+            (ws / "context/guides").mkdir()
+            (ws / "context/guides/recipe.md").write_text(guides)
+            run("run", "19.1", "--ws", str(ws))
+        quoted = (cited / "followup/input.md").read_text()
+        self.assertIn("Proportions are Fibonacci ratios.", quoted)
+        self.assertNotIn("Unrelated rule.", quoted)
+        self.assertNotIn("Fibonacci", (plain / "followup/input.md").read_text())
+
 
 def followup_ws(threads=(), candidates=(), verdicts=(), cfg=None):
     ws = Path(tempfile.mkdtemp(prefix="bere-followup-", dir=ROOT.name)) / "ws"
