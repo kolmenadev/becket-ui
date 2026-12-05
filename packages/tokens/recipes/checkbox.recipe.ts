@@ -2,10 +2,6 @@ import { defineSlotRecipe } from '@pandacss/dev';
 
 import { checkedHighContrast } from './controlStyles';
 
-// A mask only reads the shape's alpha, so the stroke color is arbitrary; `textOnIndicator` paints it.
-const checkMark =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.2 6.6 11.2 12.5 4.8' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
-
 export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'checkbox',
   description: 'Native checkbox with visible control, label, and optional description',
@@ -41,7 +37,9 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             width: '100%',
             height: '100%',
             backgroundColor: 'textOnIndicator',
-            maskImage: checkMark,
+            // A mask only reads the shape's alpha, so the stroke color is arbitrary; `textOnIndicator` paints it.
+            maskImage:
+              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.2 6.6 11.2 12.5 4.8' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
             maskRepeat: 'no-repeat',
             maskPosition: 'center',
             maskSize: '80%',

@@ -105,6 +105,7 @@ test('defineBecketTheme exposes one unit per scale', () => {
   assert.match(css, /--beckui--spacing-unit: 0\.2rem;/);
   assert.match(css, /--beckui--spacing-text-unit: 0\.3em;/);
   assert.match(css, /--beckui--font-sizes-base: 1\.0625rem;/);
+  // style-check keep: read once; inlined, the file would be read again on every pass of the loop below.
   const built = readFileSync(join(tokensRoot, 'index.css'), 'utf8');
   for (const name of ['--beckui--spacing-unit', '--beckui--spacing-text-unit', '--beckui--font-sizes-base']) {
     assert.match(built, new RegExp(`${name}:`));
@@ -133,8 +134,7 @@ test('generated index.css semantic text/background follow data-theme', () => {
 });
 
 test('package.json exports ./theme for Storybook and Vite conditions', () => {
-  const pkg = JSON.parse(readFileSync(join(tokensRoot, 'package.json'), 'utf8'));
-  const theme = pkg.exports['./theme'];
+  const theme = JSON.parse(readFileSync(join(tokensRoot, 'package.json'), 'utf8')).exports['./theme'];
   assert.equal(theme.types, './theme/index.d.ts');
   for (const condition of ['storybook', 'module', 'browser', 'import', 'default']) {
     assert.equal(theme[condition], './theme/index.mjs', condition);
@@ -150,8 +150,7 @@ test('theme.example.css documents the public primary / field / radius contract',
 });
 
 test('empty config does not emit :root overrides', () => {
-  const css = defineBecketTheme({});
-  assert.doesNotMatch(css, /:root/);
+  assert.doesNotMatch(defineBecketTheme({}), /:root/);
 });
 
 test('generated index.css alias graph follows primary / tertiary / secondary', () => {

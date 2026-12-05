@@ -17,6 +17,7 @@ import {
 // against stale values.
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.css'), 'utf8');
 
+// style-check keep: used twice; two copies of the brace-matching loop would drift apart.
 function block(selector) {
   const start = css.indexOf(selector);
   assert.ok(start >= 0, `index.css has no ${selector} block`);
