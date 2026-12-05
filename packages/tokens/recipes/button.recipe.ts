@@ -14,7 +14,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     paddingInline: 'var(--beckui-button-px-md)',
     paddingBlock: 'var(--beckui-button-py-md)',
     transition: 'all 0.2s',
-    width: 'field',
+    width: 'auto',
     maxWidth: '100%',
     boxSizing: 'border-box',
     // WCAG 2.5.8: a literal, so density can't lower it.
@@ -78,7 +78,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     },
     fullWidth: {
       true: { width: '100%' },
-      false: { width: 'field', maxWidth: '100%' },
+      false: {},
     },
   },
   compoundVariants: [

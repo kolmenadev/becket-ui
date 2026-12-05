@@ -823,7 +823,7 @@
       cursor: pointer;
       font-weight: var(--beckui--font-weights-bold);
       box-sizing: border-box;
-      width: var(--beckui--sizes-field);
+      width: auto;
       max-width: 100%;
       min-width: 24px;
       min-height: 24px;
@@ -1549,10 +1549,6 @@
     }
     .beckui--button--fullWidth_true {
       width: 100%;
-    }
-    .beckui--button--fullWidth_false {
-      width: var(--beckui--sizes-field);
-      max-width: 100%;
     }
     .beckui--center--inline_true {
       display: inline-flex;
@@ -2505,10 +2501,6 @@
       align-items: center;
       margin-top: var(--beckui--spacing-md);
     }
-    .beckui--dialog__footer > * {
-      flex: 0 1 auto;
-      width: auto;
-    }
     .beckui--dialog__title {
       margin: var(--beckui--spacing-0);
       font-family: var(--beckui--fonts-sans);
@@ -2576,10 +2568,6 @@
       justify-content: flex-end;
       align-items: center;
       margin-top: var(--beckui--spacing-md);
-    }
-    .beckui--drawer__footer > * {
-      flex: 0 1 auto;
-      width: auto;
     }
     .beckui--drawer__title {
       margin: var(--beckui--spacing-0);
