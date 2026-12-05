@@ -3,10 +3,8 @@
 // the checker reads scope from git (ls-files, diffs, the index).
 import { spawnSync } from 'node:child_process';
 import {
-  closeSync,
   mkdirSync,
   mkdtempSync,
-  openSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -62,20 +60,15 @@ export function makeRepo(files = {}, prefix = 'style-check-') {
 export const removeRepo = (repo) => rmSync(repo, { recursive: true, force: true });
 
 export function check({ repo, args = ['--all'], input, env = {}, script = checker }) {
-  // Output goes to a file, not a pipe: the checker calls process.exit() right after printing, and
-  // Node drops whatever a pipe hasn't taken yet (about 64 KB), so a long report arrives cut off.
-  const outputDir = mkdtempSync(join(tmpdir(), 'style-check-output-'));
-  const outputFile = openSync(join(outputDir, 'output.txt'), 'w');
-  // style-check keep: evaluation order; the checker must finish before its output file is read.
   const result = spawnSync(process.execPath, [script, '--repo', repo, ...args], {
     cwd: repo,
     input,
-    stdio: ['pipe', outputFile, outputFile],
+    encoding: 'utf8',
+    // A report over 64 KB is the case the pipe test needs; spawnSync's default cap is 1 MB.
+    maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, GITHUB_ACTIONS: '', ...env },
   });
-  closeSync(outputFile);
-  const output = readFileSync(join(outputDir, 'output.txt'), 'utf8');
-  rmSync(outputDir, { recursive: true, force: true });
+  const output = result.stdout + result.stderr;
   return {
     status: result.status,
     output,

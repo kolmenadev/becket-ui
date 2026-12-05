@@ -295,3 +295,20 @@ describe('GitHub annotations', () => {
     assert.match(output, /^::notice file=src\/a\.ts,line=5::kept: a reason — \[must\] getB: /m);
   });
 });
+
+describe('output', () => {
+  it('delivers a report over 64 KB whole through a pipe', () => {
+    const { status, output, findings } = check({
+      repo: repoWith({
+        'src/many.ts': Array.from(
+          { length: 700 },
+          (_, index) => `export function getItem${index}() {\n  return ${index};\n}\n`,
+        ).join(''),
+      }),
+    });
+    assert.equal(status, 1);
+    assert.ok(output.length > 64 * 1024, `the report is only ${output.length} bytes`);
+    assert.equal(findings.length, Number(output.match(/check: (\d+) finding\(s\)/)[1]));
+    assert.ok(output.endsWith('\n'));
+  });
+});

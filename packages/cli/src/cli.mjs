@@ -95,37 +95,42 @@ if (kept.length > 0 && !args.includes('--hook') && !args.includes('--once'))
     ].join('\n'),
   );
 
-if (blocking.length === 0) process.exit(0);
-const reportText = [
-  `Becket guides check: ${blocking.length} finding(s) (${['must', 'prefer', 'review'].map((level) => `${blocking.filter((finding) => finding.level === level).length} ${level}`).join(', ')})`,
-  ...blocking
-    .toSorted((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
-    .map(
-      (finding) =>
-        `${finding.file}:${finding.line}  [${finding.level}] ${finding.message}  — ${finding.rule}`,
-    ),
-].join('\n');
+// The exit code is set, not passed to process.exit(): exit drops whatever a pipe hasn't taken yet
+// (about 64 KB), so a long report piped to `wc` or `tee` would arrive cut off (MAV-176).
+if (blocking.length > 0) {
+  const reportText = [
+    `Becket guides check: ${blocking.length} finding(s) (${['must', 'prefer', 'review'].map((level) => `${blocking.filter((finding) => finding.level === level).length} ${level}`).join(', ')})`,
+    ...blocking
+      .toSorted((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+      .map(
+        (finding) =>
+          `${finding.file}:${finding.line}  [${finding.level}] ${finding.message}  — ${finding.rule}`,
+      ),
+  ].join('\n');
 
-// GitHub Actions turns these lines into annotations on the PR's changed lines.
-if (process.env.GITHUB_ACTIONS === 'true')
-  for (const finding of blocking)
-    console.log(
-      `::warning file=${finding.file},line=${finding.line}::[${finding.level}] ${finding.message} — ${finding.rule}`,
+  // GitHub Actions turns these lines into annotations on the PR's changed lines.
+  if (process.env.GITHUB_ACTIONS === 'true')
+    for (const finding of blocking)
+      console.log(
+        `::warning file=${finding.file},line=${finding.line}::[${finding.level}] ${finding.message} — ${finding.rule}`,
+      );
+  if (!args.includes('--hook') && !args.includes('--once')) {
+    console.log(reportText);
+    process.exitCode = 1;
+  } else {
+    const seenPath = resolve(
+      repo,
+      execFileSync('git', ['-C', repo, 'rev-parse', '--git-path', 'becket-guides-seen'], {
+        encoding: 'utf8',
+      }).trim(),
     );
-if (!args.includes('--hook') && !args.includes('--once')) {
-  console.log(reportText);
-  process.exit(1);
+    const hash = createHash('sha256').update(reportText).digest('hex');
+    if (!(existsSync(seenPath) && readFileSync(seenPath, 'utf8') === hash)) {
+      writeFileSync(seenPath, hash);
+      console.error(
+        `${reportText}\n\nCommit blocked once by the becket-guides check. Fix every finding, restage and commit again. Keep something only for a reason the guide accepts (for names: 3+ uses, recursion, public API, or inlining would change behavior), written on the line above it as // style-check keep: <reason>. "review" items need a look, not necessarily a change. Re-running the same commit unchanged passes.`,
+      );
+      process.exitCode = 2;
+    }
+  }
 }
-const seenPath = resolve(
-  repo,
-  execFileSync('git', ['-C', repo, 'rev-parse', '--git-path', 'becket-guides-seen'], {
-    encoding: 'utf8',
-  }).trim(),
-);
-const hash = createHash('sha256').update(reportText).digest('hex');
-if (existsSync(seenPath) && readFileSync(seenPath, 'utf8') === hash) process.exit(0);
-writeFileSync(seenPath, hash);
-console.error(
-  `${reportText}\n\nCommit blocked once by the becket-guides check. Fix every finding, restage and commit again. Keep something only for a reason the guide accepts (for names: 3+ uses, recursion, public API, or inlining would change behavior), written on the line above it as // style-check keep: <reason>. "review" items need a look, not necessarily a change. Re-running the same commit unchanged passes.`,
-);
-process.exit(2);
