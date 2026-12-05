@@ -109,9 +109,9 @@ export const CustomColors: Story = {
   render: () => (
     <Tag
       customColors={{
-        background: 'color-mix(in srgb, #6366f1 24%, transparent)',
-        color: '#c7d2fe',
-        border: 'color-mix(in srgb, #6366f1 40%, transparent)',
+        background: 'var(--beckui--colors-tertiary)',
+        color: 'var(--beckui--colors-neutral-900)',
+        border: 'var(--beckui--colors-tertiary)',
       }}
     >
       Custom
