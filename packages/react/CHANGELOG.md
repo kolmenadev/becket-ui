@@ -1,5 +1,22 @@
 # @becket-ui/react
 
+## 0.11.0
+
+### Patch Changes
+
+- 875e04f: Components: Menu. ArrowUp on a closed menu now opens it and focuses the last item, as the
+  APG menu button pattern says; it focused the first item, because the frame Menu scheduled when it
+  opened moved focus back after the key handler had focused the last. ArrowDown, Enter, Space and a
+  click still focus the first item.
+- 53dfc6c: Components: Tabs. A `value` that matches no tab no longer leaves the tablist unreachable
+  by keyboard: the first registered tab that isn't disabled takes the tab stop (none looks selected)
+  and development builds warn once with the unknown value. An inactive tab no longer sets
+  `aria-controls`, because its panel isn't rendered, so the attribute pointed at an id that wasn't
+  in the page.
+- Updated dependencies [0f2025b]
+- Updated dependencies [14afec0]
+  - @becket-ui/tokens@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

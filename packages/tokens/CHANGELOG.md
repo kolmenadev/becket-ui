@@ -1,5 +1,19 @@
 # @becket-ui/tokens
 
+## 0.11.0
+
+### Minor Changes
+
+- 0f2025b: Components: Button, Dialog, Drawer. A Button without `fullWidth` now sizes to its label
+  plus padding instead of a fixed 12.5rem (`field`), and the Dialog and Drawer footer rules that
+  tried to do this and never applied are removed. Migration: add `fullWidth`, or a width, where the
+  200px box was wanted.
+
+### Patch Changes
+
+- 14afec0: Components: none. Internal cleanup of the theme and recipe sources to follow the style
+  guide. The built `index.css` and the public API are unchanged.
+
 ## 0.10.0
 
 ### Minor Changes
