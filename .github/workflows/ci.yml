@@ -56,7 +56,9 @@ jobs:
       - run: pnpm test:api-report
       - run: pnpm test:wcag-claims
       - run: pnpm test:package-readmes
+      - run: pnpm test:size-budget
       - run: pnpm pack:check
+      - run: pnpm size:check
       - run: pnpm --filter docs build-storybook
       - run: pnpm example:build
       - run: node scripts/assert-next-example.mjs
