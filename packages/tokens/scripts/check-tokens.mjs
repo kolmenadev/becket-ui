@@ -12,9 +12,9 @@ const report = checkBecketThemeContrast({}, { version });
 
 console.log(
   [
-    ['pair', 'theme', 'ratio', 'minimum', 'level', 'result'],
+    ['use', 'theme', 'ratio', 'minimum', 'level', 'result'],
     ...report.results.map((result) => [
-      `${result.foreground} on ${result.background}`,
+      result.use,
       result.theme,
       `${result.ratio}:1`,
       `${result.minimum}:1`,
@@ -35,7 +35,7 @@ console.log(
 
 const problems = [
   ...report.failures.map((result) => {
-    const pair = `${result.foreground} on ${result.background} (${result.theme}) is ${result.ratio}:1, needs ${result.minimum}:1`;
+    const pair = `${result.use} (${result.theme}) is ${result.ratio}:1, needs ${result.minimum}:1`;
     if (result.level !== 'known-gap') return pair;
     if (!/^MAV-\d+$/.test(result.issue ?? ''))
       return `${pair}: a known gap needs an issue such as MAV-132`;
@@ -49,13 +49,11 @@ const problems = [
       (pair) =>
         pair.level === 'known-gap' &&
         report.results
-          .filter(
-            (result) =>
-              result.foreground === pair.foreground && result.background === pair.background,
-          )
+          // By `use`, not by tokens: two pairs can name the same tokens at different minimums.
+          .filter((result) => result.use === pair.use)
           .every((result) => result.passes),
     )
-    .map((pair) => `${pair.foreground} on ${pair.background} now passes: promote to required`),
+    .map((pair) => `${pair.use} now passes: promote to required`),
   ...Object.entries(
     findScaleProblems(readFileSync(new URL('../index.css', import.meta.url), 'utf8')),
   ).flatMap(([check, found]) => found.map((problem) => `index.css ${check}: ${problem}`)),

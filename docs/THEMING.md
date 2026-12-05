@@ -111,7 +111,22 @@ Becket UI is designed toward WCAG 2.2 AA and the ARIA Authoring Practices. Confo
 
 - One to three brand colors, most important first: hex, `rgb()`, `hsl()` or `oklch()`. Only lightness moves; the hue never does. A color that already passes is used exactly.
 - `pinned: { background: { dark: '…', light: '…' } }` keeps colors you must match. They're checked and never shaded (defineBecketTheme writes them in OKLCH, the same color within rounding), and anything on them is shaded to fit.
-- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. A known-gap row, a pair Becket's own default theme misses too, is reported in `knownGaps` but not enforced until the release it's due in (`until`), and names the issue that fixes it. The default theme has none. `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
+- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. A known-gap row, a pair Becket's own default theme misses too, is reported in `knownGaps` but not enforced until the release it's due in (`until`), and names the issue that fixes it. The default theme has eleven failing results across nine pairs (MAV-212, due in 0.12.0), listed below. `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
+
+A pair can name different tokens per theme (`foregroundByTheme`, `backgroundByTheme`), such as a border that is `neutral.400` in dark and `neutral.500` in light. Beyond text, these pairs are measured in both themes:
+
+| Pair | Minimum | Default theme |
+| --- | --- | --- |
+| Unchecked checkbox and radio border on `surface` | 3:1 | passes |
+| Label on a neutral Tag, Badge or Button (dark `neutral.50` on `neutral.800`, light `neutral.900` on `neutral.200`) | 4.5:1 | passes |
+| Tooltip and Avatar text on their fill | 4.5:1 | passes |
+| Gradient Heading end stop (`tertiary`) on `background`, as large text | 3:1 | passes |
+| Input and select border on `surface` | 3:1 | known gap: light |
+| Switch off-track on `surface` and on `background`, and the thumb on the off-track | 3:1 | known gap: both themes |
+| Neutral Button, Tag and Badge fill on `surface` (MAV-72) | 3:1 | known gap: both themes |
+| Muted link against body text, without an underline | 3:1 | known gap: dark |
+| Gradient Heading end stop on `background`, as body text | 4.5:1 | known gap: light |
+| `success` and `warning` text on `surface` | 4.5:1 | known gap: dark |
 
 With an agent, the Becket MCP does this for you: `suggest_theme` reads a logo or brand manual PDF and asks you one decision at a time; `set_theme` returns the CSS. See the [MCP README](../packages/mcp/README.md#brand-themes).
 

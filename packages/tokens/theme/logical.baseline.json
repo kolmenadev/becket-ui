@@ -1,11 +1,5 @@
 [
   {
-    "file": "select.recipe.ts",
-    "match": "backgroundPosition",
-    "reason": "physical by nature; mirrored via `[dir=rtl]` / `--becket-dir` (MAV-218)",
-    "until": "2027-08-20"
-  },
-  {
     "file": "switch.recipe.ts",
     "match": "translateX",
     "reason": "physical by nature; mirrored via `[dir=rtl]` / `--becket-dir` (MAV-218)",

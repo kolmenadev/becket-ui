@@ -5,7 +5,7 @@ import { setTheme, type SetThemeInput } from '../src/theme/setTheme';
 describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
-    expect(text).toContain('All 66 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 78 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(/```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/);
     expect(text).toContain(":root, [data-theme='dark'] {");
     expect(text).toContain("\n[data-theme='light'] {");
@@ -15,21 +15,21 @@ describe('set_theme', () => {
     expect(text).toMatch(/- link: Brand color 1 used as is in light/);
   });
 
-  it('enforces the label over the tertiary end of a gradient, with no known gaps left', () => {
-    expect(setTheme({ colors: { secondary: '#8fb339' } })).not.toMatch(/known gap|advisory/i);
+  it('enforces the label over the tertiary end of a gradient, and lists the tracked known gaps', () => {
+    // Becket's own default theme misses these (MAV-212), so a theme can't be blamed for them.
+    expect(setTheme({ colors: { secondary: '#8fb339' } })).toContain('(MAV-212, due in 0.12.0)');
     // The tertiary Becket shipped before MAV-166 raised it.
     const text = setTheme({ colors: { tertiary: 'oklch(0.60 0.16 48)' } });
     expect(text).toMatch(
       /\| light \| label over the tertiary end of a gradient fill \| 4\.13:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );
-    expect(text).not.toMatch(/known gap/i);
   });
 
   it('keeps exact tokens and reports the pairs they fail, without calling it shippable', () => {
     const text = setTheme({ colors: { primary: '#0a3d91' } });
     // Re-serialised: #0a3d91 in OKLCH.
     expect(text).toContain('--beckui--colors-primary: oklch(0.3856 0.1483 260.54);');
-    expect(text).toMatch(/\d+ of 66 required pairs below threshold/);
+    expect(text).toMatch(/\d+ of 78 required pairs below threshold/);
     expect(text).toMatch(
       /\| dark \| label on a filled primary control \| 1\.\d+:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );
