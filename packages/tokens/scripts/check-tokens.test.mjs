@@ -35,8 +35,8 @@ function checkTokensWith(edit) {
   }
 }
 
-// The default theme has no known gap left (MAV-166 closed the last), so the gap cases add one that
-// fails in both themes: no canvas text reaches 21:1.
+// The gap cases add one that fails in both themes (no canvas text reaches 21:1), on top of the
+// default theme's own MAV-212 gaps.
 function withSyntheticGap(fields) {
   return {
     file: 'theme/contrast.mjs',
@@ -45,22 +45,24 @@ function withSyntheticGap(fields) {
   };
 }
 
-test('the default theme passes with no known gaps', () => {
+test('the default theme passes, and its known gaps are the tracked MAV-212 rows', () => {
   const run = checkTokensWith();
   assert.equal(run.status, 0, run.stderr);
-  assert.doesNotMatch(run.stdout, / known gap$/m);
+  for (const row of run.stdout.match(/^.* known gap$/gm) ?? [])
+    assert.match(row, /known-gap MAV-212 until 0\.12\.0/);
   // Every pair is checked in dark and light; counted from the table so a new pair doesn't break this.
-  assert.ok(
-    run.stdout.includes(`${contrastPairs.length * 2} contrast rows: 0 failures, 0 known gaps.`),
+  assert.match(
     run.stdout,
+    new RegExp(`${contrastPairs.length * 2} contrast rows: 0 failures, \\d+ known gaps\\.`),
   );
 });
 
 test('a known gap before its until is tolerated in both themes', () => {
+  const own = checkTokensWith().stdout.match(/ known gap$/gm)?.length ?? 0;
   const run = checkTokensWith(withSyntheticGap("minimum: 21, issue: 'MAV-1', until: '99.0.0'"));
   assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.stdout.match(/ known gap$/gm)?.length, 2);
-  assert.ok(run.stdout.includes('0 failures, 2 known gaps.'), run.stdout);
+  assert.equal(run.stdout.match(/ known gap$/gm)?.length, own + 2);
+  assert.ok(run.stdout.includes(`0 failures, ${own + 2} known gaps.`), run.stdout);
 });
 
 test('a known gap without an issue fails the build and names the pair', () => {
@@ -68,7 +70,7 @@ test('a known gap without an issue fails the build and names the pair', () => {
   assert.equal(run.status, 1);
   assert.match(
     run.stderr,
-    /text on background \(dark\) is [\d.]+:1, needs 21:1: a known gap needs an issue/,
+    /synthetic gap \(dark\) is [\d.]+:1, needs 21:1: a known gap needs an issue/,
   );
 });
 
@@ -81,14 +83,14 @@ test('a known gap fails the build once the package reaches its until', () => {
   assert.equal(run.status, 1);
   assert.match(
     run.stderr,
-    /text on background \(dark\) is [\d.]+:1, needs 21:1: known gap MAV-1 expired/,
+    /synthetic gap \(dark\) is [\d.]+:1, needs 21:1: known gap MAV-1 expired/,
   );
 });
 
 test('a known gap that now passes in every theme must be promoted to required', () => {
   const run = checkTokensWith(withSyntheticGap("minimum: 1, issue: 'MAV-1', until: '99.0.0'"));
   assert.equal(run.status, 1);
-  assert.match(run.stderr, /text on background now passes: promote to required/);
+  assert.match(run.stderr, /synthetic gap now passes: promote to required/);
 });
 
 test('a required pair below its minimum fails the build with its ratio', () => {
@@ -98,8 +100,8 @@ test('a required pair below its minimum fails the build with its ratio', () => {
     replace: "primary: 'oklch(0.55 0.15 78)'",
   });
   assert.equal(run.status, 1);
-  assert.match(run.stdout, /neutral\.900 on primary\s+dark\s+3\.52:1\s+4\.5:1\s+required\s+FAIL/);
-  assert.match(run.stderr, /neutral\.900 on primary \(dark\) is 3\.52:1, needs 4\.5:1/);
+  assert.match(run.stdout, /label on a filled primary control\s+dark\s+3\.52:1\s+4\.5:1\s+required\s+FAIL/);
+  assert.match(run.stderr, /label on a filled primary control \(dark\) is 3\.52:1, needs 4\.5:1/);
 });
 
 test('an off-scale key, a missing token or a raw length in a recipe fails the build', () => {

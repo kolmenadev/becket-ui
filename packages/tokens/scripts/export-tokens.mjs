@@ -180,7 +180,10 @@ let knownGapsBelow = 0;
 for (const mode of ['dark', 'light']) {
   for (const pair of contrastPairs) {
     const ratio = contrastRatio(
-      ...[pair.foreground, pair.background].map((key) =>
+      ...[
+        pair.foregroundByTheme?.[mode] ?? pair.foreground,
+        pair.backgroundByTheme?.[mode] ?? pair.background,
+      ].map((key) =>
         formatHex(colors.get(`colors.${key}`)?.[mode] ?? fail(`contrast pair needs colors.${key}`)),
       ),
     );

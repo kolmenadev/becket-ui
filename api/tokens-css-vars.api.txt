@@ -538,6 +538,7 @@
 --beckui-field-py-md
 --beckui-field-py-sm
 --beckui-pagination-py
+--beckui-select-arrow
 --beckui-steps-marker
 --beckui-switch-height
 --beckui-tag-px-lg

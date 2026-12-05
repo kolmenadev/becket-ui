@@ -126,6 +126,126 @@ export const contrastPairs = [
     })),
   ),
   {
+    foreground: 'neutral.400',
+    foregroundByTheme: { dark: 'neutral.400', light: 'neutral.500' },
+    background: 'surface',
+    minimum: 3,
+    level: 'required',
+    use: 'unchecked checkbox and radio border on surface',
+  },
+  {
+    foreground: 'neutral.500',
+    foregroundByTheme: { dark: 'neutral.500', light: 'neutral.400' },
+    background: 'surface',
+    minimum: 3,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    note: 'Input and select borders are too faint in light (WCAG 1.4.11).',
+    use: 'input and select border on surface',
+  },
+  ...['surface', 'background'].map((canvas) => ({
+    foreground: 'neutral.600',
+    foregroundByTheme: { dark: 'neutral.600', light: 'neutral.300' },
+    background: canvas,
+    minimum: 3,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    note: 'The switch off-track is too faint against the canvas (WCAG 1.4.11).',
+    use: `switch off-track on ${canvas}`,
+  })),
+  {
+    foreground: 'textOnIndicator',
+    background: 'neutral.600',
+    backgroundByTheme: { dark: 'neutral.600', light: 'neutral.300' },
+    minimum: 3,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    note: 'The switch thumb is too faint on the light off-track (WCAG 1.4.11).',
+    use: 'switch thumb on its off-track',
+  },
+  {
+    foreground: 'neutral.50',
+    background: 'neutral.800',
+    minimum: text,
+    level: 'required',
+    use: 'label on a neutral Tag, Badge or Button in dark',
+  },
+  {
+    foreground: 'neutral.900',
+    background: 'neutral.200',
+    minimum: text,
+    level: 'required',
+    use: 'label on a neutral Button in light',
+  },
+  {
+    foreground: 'neutral.800',
+    foregroundByTheme: { dark: 'neutral.800', light: 'neutral.200' },
+    background: 'surface',
+    minimum: 3,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    // MAV-72 (boundary ring) separates the fill from surface; until then the fill equals surface in dark.
+    note: 'The neutral Button, Tag and Badge fill is the same color as surface in dark (MAV-72).',
+    use: 'neutral Button, Tag and Badge fill on surface',
+  },
+  {
+    foreground: 'text',
+    background: 'surface',
+    backgroundByTheme: { dark: 'surface', light: 'neutral.100' },
+    minimum: text,
+    level: 'required',
+    use: 'Tooltip text on its fill',
+  },
+  {
+    foreground: 'text',
+    background: 'surface',
+    backgroundByTheme: { dark: 'surface', light: 'neutral.200' },
+    minimum: text,
+    level: 'required',
+    use: 'Avatar initials on their fill',
+  },
+  {
+    foreground: 'muted',
+    background: 'text',
+    minimum: 3,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    note: 'A muted Link barely differs from body text in dark, and has no underline (WCAG 1.4.1).',
+    use: 'muted link against body text',
+  },
+  {
+    foreground: 'tertiary',
+    background: 'background',
+    minimum: 3,
+    level: 'required',
+    use: 'gradient Heading end stop on background, large text',
+  },
+  {
+    foreground: 'tertiary',
+    background: 'background',
+    minimum: text,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    note: 'The gradient Heading end stop misses 4.5:1 in light; it passes as large text (3:1).',
+    use: 'gradient Heading end stop on background, 4.5:1',
+  },
+  ...['success', 'warning'].map((status) => ({
+    foreground: status,
+    background: 'surface',
+    minimum: text,
+    level: 'known-gap',
+    issue: 'MAV-212',
+    until: '0.12.0',
+    note: `${status} text on surface misses 4.5:1 in dark.`,
+    use: `${status} text on surface`,
+  })),
+  {
     foreground: 'textOnIndicator',
     background: 'indicator',
     minimum: 3,
@@ -202,14 +322,18 @@ export function checkBecketThemeContrast(theme = {}, { version } = {}) {
   const colors = resolveBecketColors(theme);
   const results = ['dark', 'light'].flatMap((mode) =>
     contrastPairs.map((pair) => {
-      const ratio = contrastRatio(colors[mode][pair.foreground], colors[mode][pair.background]);
+      // A pair that names different tokens per theme (a border that lightens or darkens) says so
+      // in foregroundByTheme or backgroundByTheme; `foreground` and `background` stay the dark ones.
+      const foreground = colors[mode][pair.foregroundByTheme?.[mode] ?? pair.foreground];
+      const background = colors[mode][pair.backgroundByTheme?.[mode] ?? pair.background];
+      const ratio = contrastRatio(foreground, background);
       return {
         ...pair,
         theme: mode,
         ratio: Math.floor(ratio * 100) / 100,
         passes: ratio >= pair.minimum,
-        foregroundColor: formatOklch(colors[mode][pair.foreground]),
-        backgroundColor: formatOklch(colors[mode][pair.background]),
+        foregroundColor: formatOklch(foreground),
+        backgroundColor: formatOklch(background),
       };
     }),
   );
