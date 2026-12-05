@@ -12,9 +12,7 @@ export {
 export { contrastPairs, checkBecketThemeContrast, resolveBecketColors } from './contrast.mjs';
 export { deriveBecketTheme } from './derive.mjs';
 
-const PREFIX = '--beckui--';
-
-const COLOR_FLAT = [
+const colorFlat = [
   'primary',
   'secondary',
   'tertiary',
@@ -23,7 +21,7 @@ const COLOR_FLAT = [
   'lightText',
 ];
 
-const COLOR_THEMED = [
+const colorThemed = [
   'background',
   'text',
   'muted',
@@ -38,22 +36,18 @@ const COLOR_THEMED = [
   'linkHover',
   'linkVisited',
 ];
-const NEUTRAL_STEPS = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900'];
-const DENSITY_SIZES = {
+const neutralSteps = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900'];
+const densitySizes = {
   button: ['sm', 'md'],
   field: ['sm', 'md', 'lg'],
   tag: ['sm', 'md', 'lg'],
 };
 
-function kebab(value) {
-  return value.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
-}
-
 function cssVar(parts) {
-  return `${PREFIX}${parts.map(kebab).join('-')}`;
+  return `--beckui--${parts.map((part) => part.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)).join('-')}`;
 }
 
-function assertAllowedKeys(object, allowed, label) {
+function assertAllowedKeys({ object, allowed, label }) {
   for (const key of Object.keys(object)) {
     if (!allowed.includes(key)) {
       throw new Error(`Unknown Becket theme key "${label}.${key}"`);
@@ -116,18 +110,24 @@ function sheet(selector, decls) {
  * @returns {string}
  */
 export function defineBecketTheme(config = {}) {
-  assertAllowedKeys(
-    config,
-    ['colors', 'radii', 'fontSizes', 'spacing', 'sizes', 'fonts', 'density'],
-    'theme',
-  );
+  assertAllowedKeys({
+    object: config,
+    allowed: ['colors', 'radii', 'fontSizes', 'spacing', 'sizes', 'fonts', 'density'],
+    label: 'theme',
+  });
 
   if (config.colors) {
-    assertAllowedKeys(config.colors, [...COLOR_FLAT, ...COLOR_THEMED, 'neutral'], 'colors');
+    assertAllowedKeys({
+      object: config.colors,
+      allowed: [...colorFlat, ...colorThemed, 'neutral'],
+      label: 'colors',
+    });
   }
-  if (config.density) assertAllowedKeys(config.density, Object.keys(DENSITY_SIZES), 'density');
+  if (config.density) {
+    assertAllowedKeys({ object: config.density, allowed: Object.keys(densitySizes), label: 'density' });
+  }
   // style-check keep: read three times below, once per selector; inlined, every color would be parsed three times.
-  const colorsByKey = [...COLOR_FLAT, ...COLOR_THEMED].map((key) => {
+  const colorsByKey = [...colorFlat, ...colorThemed].map((key) => {
     const value = config.colors?.[key];
     const name = cssVar(['colors', key]);
     // A plain string is the color in both themes, so it goes in the block every `[data-theme]` element
@@ -135,7 +135,7 @@ export function defineBecketTheme(config = {}) {
     if (value == null || typeof value !== 'object') {
       return { both: toDecls({ name, path: `colors.${key}`, value, kind: 'color' }), dark: [], light: [] };
     }
-    if (COLOR_FLAT.includes(key)) throw new Error(`colors.${key} must be a CSS color string`);
+    if (colorFlat.includes(key)) throw new Error(`colors.${key} must be a CSS color string`);
     const dark = toDecls({ name, path: `colors.${key}.dark`, value: value.dark, kind: 'color' });
     const light = toDecls({ name, path: `colors.${key}.light`, value: value.light, kind: 'color' });
     // A `{ dark }` value with no `light` has always applied in the light theme too: the unlayered :root
@@ -143,12 +143,12 @@ export function defineBecketTheme(config = {}) {
     return light.length ? { both: [], dark, light } : { both: dark, dark: [], light: [] };
   });
   if (config.colors?.neutral) {
-    assertAllowedKeys(config.colors.neutral, NEUTRAL_STEPS, 'colors.neutral');
+    assertAllowedKeys({ object: config.colors.neutral, allowed: neutralSteps, label: 'colors.neutral' });
   }
 
   const css = `${sheet(':root, [data-theme]', [
     ...colorsByKey.flatMap(({ both }) => both),
-    ...NEUTRAL_STEPS.flatMap((step) =>
+    ...neutralSteps.flatMap((step) =>
       toDecls({
         name: cssVar(['colors', 'neutral', step]),
         path: `colors.neutral.${step}`,
@@ -171,7 +171,7 @@ export function defineBecketTheme(config = {}) {
       ['fonts', ['sans', 'mono'], 'font family'],
     ].flatMap(([group, keys, kind]) => {
       if (!config[group]) return [];
-      assertAllowedKeys(config[group], keys, group);
+      assertAllowedKeys({ object: config[group], allowed: keys, label: group });
       return keys.flatMap((key) =>
         toDecls({
           name: cssVar([group, key]),
@@ -181,14 +181,14 @@ export function defineBecketTheme(config = {}) {
         }),
       );
     }),
-    ...Object.keys(DENSITY_SIZES).flatMap((component) => {
+    ...Object.keys(densitySizes).flatMap((component) => {
       const sizes = config.density?.[component];
       if (!sizes) return [];
-      assertAllowedKeys(sizes, DENSITY_SIZES[component], `density.${component}`);
-      return DENSITY_SIZES[component].flatMap((size) => {
+      assertAllowedKeys({ object: sizes, allowed: densitySizes[component], label: `density.${component}` });
+      return densitySizes[component].flatMap((size) => {
         const box = sizes[size];
         if (!box) return [];
-        assertAllowedKeys(box, ['px', 'py'], `density.${component}.${size}`);
+        assertAllowedKeys({ object: box, allowed: ['px', 'py'], label: `density.${component}.${size}` });
         return ['px', 'py'].flatMap((axis) =>
           toDecls({
             name: `--beckui-${component}-${axis}-${size}`,
@@ -215,8 +215,8 @@ export function defineBecketTheme(config = {}) {
   return css;
 }
 
-export const becketPublicColorKeys = [...COLOR_FLAT, ...COLOR_THEMED];
-export const becketPublicNeutralSteps = NEUTRAL_STEPS;
+export const becketPublicColorKeys = [...colorFlat, ...colorThemed];
+export const becketPublicNeutralSteps = neutralSteps;
 
 /** @deprecated Use `becketPublicColorKeys`. Removed in 1.0. */
 // style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
