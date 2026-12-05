@@ -121,9 +121,7 @@ describe('Menu', () => {
     expect(page.getByRole('menuitem', { name: item }).element()).toHaveFocus();
   });
 
-  // Fails on main in Chrome and Firefox: ArrowUp focuses Archive, then the frame Menu schedules on
-  // toggle moves focus back to Edit. Reported from MAV-209; drop `.fails` once Archive keeps focus.
-  it.fails('opens on ArrowUp from the summary and focuses the last item', async () => {
+  it('opens on ArrowUp from the summary and focuses the last item', async () => {
     render(
       <Menu label="Actions">
         <MenuItem>Edit</MenuItem>
