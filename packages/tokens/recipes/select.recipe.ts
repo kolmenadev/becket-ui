@@ -11,9 +11,9 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     appearance: 'none',
     cursor: 'pointer',
     // Two half-triangles meet in a down arrow: a data URI can't reference a theme token, gradients can.
-    // Each half is a quarter of the type-scale size, so the arrow is as wide as the old chevron
-    // glyph (half of its box); one property keeps the size, position and RTL position in step.
-    '--beckui-select-arrow': 'calc({fontSizes.md} / 4)',
+    // The arrow is 5/8 of the type-scale size wide (a Fibonacci ratio) and is split into two
+    // halves; one property keeps the size, position and RTL position in step.
+    '--beckui-select-arrow': 'calc({fontSizes.md} * 5 / 8 / 2)',
     backgroundImage:
       'linear-gradient(45deg, transparent 50%, {colors.muted} 50%), linear-gradient(135deg, {colors.muted} 50%, transparent 50%)',
     backgroundRepeat: 'no-repeat',

@@ -1129,7 +1129,7 @@
       color: var(--beckui--colors-muted);
     }
     .beckui--select {
-      --beckui-select-arrow: calc(var(--beckui--font-sizes-md) / 4);
+      --beckui-select-arrow: calc(var(--beckui--font-sizes-md) * 5 / 8 / 2);
       border-width: 1px;
       border-style: solid;
       border-color: var(--beckui--colors-neutral-500);
