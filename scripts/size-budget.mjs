@@ -31,9 +31,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   ]) {
     // pnpm pack has no --dry-run: pack to a temp dir, measure the .tgz and delete it.
     const dir = mkdtempSync(join(tmpdir(), 'becket-size-'));
-    execFileSync('pnpm', ['--filter', name, 'pack', '--pack-destination', dir], { cwd: root, stdio: 'ignore' });
-    sizes[measure] = statSync(join(dir, readdirSync(dir)[0])).size;
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      // stderr stays on so a failing prepack or a missing build shows its cause in the CI log.
+      execFileSync('pnpm', ['--filter', name, 'pack', '--pack-destination', dir], {
+        cwd: root,
+        stdio: ['ignore', 'ignore', 'inherit'],
+      });
+      sizes[measure] = statSync(join(dir, readdirSync(dir)[0])).size;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 
   const rows = compareSizes(sizes, JSON.parse(readFileSync(join(root, 'scripts/size-budget.json'), 'utf8')));
