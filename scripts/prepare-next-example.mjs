@@ -37,10 +37,14 @@ pack('@becket-ui/tokens', 'becket-ui-tokens.tgz');
 pack('@becket-ui/react', 'becket-ui-react.tgz');
 
 // npm, not pnpm: nested dirs still pick up the parent workspace even with --ignore-workspace.
-// file: tarball names never change — drop lock + install so npm does not reuse a stale integrity hash.
+// The lockfile pins the whole `next` tree; the two packed tarballs are installed after it, outside
+// the lockfile, because their integrity changes on every build.
 rmSync(join(example, 'node_modules'), { recursive: true, force: true });
-rmSync(join(example, 'package-lock.json'), { force: true });
-execSync('npm install', { cwd: example, stdio: 'inherit' });
+execSync('npm ci --ignore-scripts', { cwd: example, stdio: 'inherit' });
+execSync(
+  `npm install --no-save --ignore-scripts ${join(vendor, 'becket-ui-tokens.tgz')} ${join(vendor, 'becket-ui-react.tgz')}`,
+  { cwd: example, stdio: 'inherit' },
+);
 
 const reactPkg = JSON.parse(
   readFileSync(join(example, 'node_modules/@becket-ui/react/package.json'), 'utf8'),

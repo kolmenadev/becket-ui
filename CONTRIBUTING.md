@@ -100,6 +100,8 @@ node scripts/assert-next-example.mjs
 
 The page renders per request (`?page=` picks the current page), so the assertion starts the built app on a free port and checks the HTML it serves, before any client JS.
 
+The example installs with `npm ci --ignore-scripts` from the committed `apps/next-example/package-lock.json`, so the `next` tree only moves when someone edits it. The two packed tarballs go in afterwards with `npm install --no-save`, outside the lockfile, because their integrity changes on every build. To bump `next` or another dependency, edit `apps/next-example/package.json`, run `npm install --package-lock-only --ignore-scripts` in `apps/next-example`, and commit both files; a `package.json` edit without the lockfile makes `npm ci` fail, and so the `check` job.
+
 Example app: `http://localhost:3002`.
 
 Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` has no package linters yet.
