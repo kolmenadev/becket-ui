@@ -11,18 +11,19 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     appearance: 'none',
     cursor: 'pointer',
     // Two half-triangles meet in a down arrow: a data URI can't reference a theme token, gradients can.
+    // Each half is a quarter of the type-scale size, so the arrow is half as wide as the old chevron box.
     backgroundImage:
       'linear-gradient(45deg, transparent 50%, {colors.muted} 50%), linear-gradient(135deg, {colors.muted} 50%, transparent 50%)',
     backgroundRepeat: 'no-repeat',
     backgroundPosition:
-      'calc(100% - {spacing.3} - {spacing.2}) center, calc(100% - {spacing.3}) center',
-    backgroundSize: '{spacing.2} {spacing.2}',
+      'calc(100% - {spacing.3} - {fontSizes.md} / 4) center, calc(100% - {spacing.3}) center',
+    backgroundSize: 'calc({fontSizes.md} / 4) calc({fontSizes.md} / 4)',
     paddingInlineEnd: '8',
     // background-position has no logical value, so RTL swaps the offset by hand (MAV-218).
     // :dir() reads the element's resolved direction (own dir, dir=auto, nearest ancestor), not an ancestor attribute.
     // A bare length is measured from the left edge.
     '&:dir(rtl)': {
-      backgroundPosition: '{spacing.3} center, calc({spacing.3} + {spacing.2}) center',
+      backgroundPosition: '{spacing.3} center, calc({spacing.3} + {fontSizes.md} / 4) center',
     },
   },
   variants: {
