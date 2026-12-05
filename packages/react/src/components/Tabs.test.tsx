@@ -125,6 +125,44 @@ describe('Tabs', () => {
     warn.mockRestore();
   });
 
+  it('does not warn when a tab and the value that selects it arrive together', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { rerender } = render(
+      <Tabs value="a">
+        <TabList>
+          <Tab value="a">Alpha</Tab>
+        </TabList>
+      </Tabs>,
+    );
+    rerender(
+      <Tabs value="c">
+        <TabList>
+          <Tab value="a">Alpha</Tab>
+          <Tab value="c">Gamma</Tab>
+        </TabList>
+      </Tabs>,
+    );
+    expect(screen.getByRole('tab', { name: 'Gamma' }).getAttribute('aria-selected')).toBe('true');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('gives the fallback tab stop to the first tab that is not disabled', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Tabs value="nope">
+        <TabList>
+          <Tab value="one" disabled>
+            Overview
+          </Tab>
+          <Tab value="two">Activity</Tab>
+        </TabList>
+      </Tabs>,
+    );
+    await userEvent.setup().tab();
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Activity' }));
+  });
+
   it('points aria-controls only at a panel that is in the document', async () => {
     // style-check keep: one user-event session for both clicks; inlined, each pass of the loop starts a new one.
     const user = userEvent.setup();
