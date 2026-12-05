@@ -24,7 +24,7 @@ Produce everything the reader sees at pull-request level. These texts are writte
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 13.6 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 13.6
 ```
 
 `scripts/bere.py` is in this skill's folder; give its full path. Either it finishes the step and prints one line, or it prints the model task to dispatch: its id, model, effort and the path of its brief.

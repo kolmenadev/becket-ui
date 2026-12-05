@@ -28,7 +28,7 @@ Each result is `pass`, `fail` or `inconclusive`, with an explanation and a resol
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 20.3 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 20.3
 ```
 
 ## 4. Done when

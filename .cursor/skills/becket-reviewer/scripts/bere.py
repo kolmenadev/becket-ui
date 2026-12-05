@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.12.1"
+VERSION = "0.13.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -949,6 +949,14 @@ class Workspace:
         self.p = Path(path).expanduser().resolve()
         self.cfg = read_json(self.p / "config.json", {})
         self.pr = read_json(self.p / "pr.json", {})
+        # CI names the checkout (BERE_REPO_DIR). Every git call and every verification script takes its root from
+        # repo_dir, so a pr.json that names any other folder, `/` say, is refused rather than followed.
+        if (
+            os.environ.get("BERE_REPO_DIR")
+            and self.pr
+            and os.path.realpath(str(self.pr.get("repo_dir") or "")) != os.path.realpath(os.environ["BERE_REPO_DIR"])
+        ):
+            sys.exit(f"pr.json names a checkout other than BERE_REPO_DIR ({os.environ['BERE_REPO_DIR']}): refused.")
         self.state = read_json(self.p / "state.json", {"steps": {}, "tasks": {}, "stage": 0, "log": []})
 
     def f(self, *parts):
@@ -1274,7 +1282,8 @@ def changed_since(last, pr, *, repo_dir, paths):
         == 0
     ):
         r = subprocess.run(
-            ["git", "-C", repo_dir, "diff", "-U0", "--no-color", last, head, "--"]
+            # A folder the PR commits can be a bare repository with its own config: no external diff or textconv.
+            ["git", "-C", repo_dir, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", last, head, "--"]
             + (paths if len(paths) <= 400 else []),
             capture_output=True,
             text=True,
@@ -1306,6 +1315,8 @@ def cmd_intake(args):
             shutil.rmtree(old) if old.is_dir() else old.unlink()
     repo_dir = args.repo_dir or (os.getcwd() if Path(".git").exists() else "")
     repo_dir = str(Path(repo_dir).expanduser().resolve()) if repo_dir else ""
+    if os.environ.get("BERE_REPO_DIR") and repo_dir != os.path.realpath(os.environ["BERE_REPO_DIR"]):
+        sys.exit(f"--repo-dir must be BERE_REPO_DIR ({os.environ['BERE_REPO_DIR']}) when that is set.")
     cfg = load_config(args.config, repo_dir)
     is_git = (
         bool(repo_dir)
@@ -1710,7 +1721,7 @@ def cmd_intake(args):
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write(f"skip={'true' if pr.get('skip_reason') else 'false'}\n")
-    print(f"NEXT    python3 {Path(__file__).resolve()} plan --ws {ws}")
+    print(f"NEXT    python3 -I {Path(__file__).resolve()} plan --ws {ws}")
 
 
 # style-check keep: prompt text: moved into a function, a triple-quoted string would take on its indentation
@@ -2834,7 +2845,7 @@ def t_15_2(ws):
         {f["id"]: f for f in read_json(ws.f("findings.json"), [])},
     )
     ids, n, out = plan["selected"], max(1, ws.cfg["verify"].get("batch", 6)), []
-    me = f"python3 {Path(__file__).resolve()}"
+    me = f"python3 -I {Path(__file__).resolve()}"
     for i in range(0, len(ids), n):
         chunk = [fs[x] for x in ids[i : i + n]]
         hot = any(f["severity"] == "critical" or f["type"] == "security" or f["risk_file"] for f in chunk)
@@ -2851,10 +2862,10 @@ def t_15_2(ws):
             "",
             "HOW TO RUN A CHECK (the only way to run anything):",
             "  1. Write the script to {}/<finding id>/script-<round>.sh".format(ws.f("verify")),
-            f"  2. {me} run 15.3 --ws {ws.p} --finding <finding id> --script <that path>",
+            f"  2. {me} run --ws {ws.p} 15.3 --finding <finding id> --script <that path>",
             "     It checks the script against the read-only allowlist, runs it in the checkout with a time",
             "     limit, and prints the output file path. It refuses when the rounds are used up.",
-            f"  3. {me} run 15.4 --ws {ws.p} --finding <finding id>   prints the rounds left.",
+            f"  3. {me} run --ws {ws.p} 15.4 --finding <finding id>   prints the rounds left.",
             "     Allowed: grep, find, cat, sed -n 'N,Mp', head, tail, wc, ls, read-only git (log, show, grep, blame,",
             (
                 "     diff, ls-files, rev-parse, cat-file, branch), jq, sort, uniq, cut, tr, echo, nl. Pipes "
@@ -2941,11 +2952,34 @@ def v_15_2(ws, t):
 
 
 # style-check keep: one caller (s_15_3), but inlined it would push that step past 290 lines
+def shown(token):
+    # A refusal names what it refused, but only a short printable start of it with keys and tokens blanked: the
+    # model reads refusals, and they land in the transcript.
+    return re.sub(
+        r"sk-ant-[\w-]*|gh[opsu]_\w*|github_pat_\w*",
+        "[redacted]",
+        "".join(c if c.isprintable() else "?" for c in token[:40]),
+    )
+
+
+def off_limits(path):
+    # The kernel's views of processes and devices (a process's environ holds its keys), and the runner's temp folder
+    # (the workspace, the runner's own files): no verification script reads them, whatever its checkout.
+    real = os.path.realpath(path)
+    return any(
+        real == top or real.startswith(top + "/")
+        for top in ["/proc", "/sys", "/dev"]
+        + ([os.path.realpath(os.environ["RUNNER_TEMP"])] if os.environ.get("RUNNER_TEMP") else [])
+    )
+
+
 def run_readonly(text, *, repo, timeout_s):
     # Never through a shell: every stage starts directly, so nothing in the script can expand, redirect or chain
     # beyond `|`.
     # style-check keep: read on every argument of every stage
     root = os.path.realpath(repo)
+    if root == "/" or off_limits(root):
+        return [f"`{shown(root)}` is not a checkout a script may run in"]
 
     # style-check keep: grep, tail, sort and git use it
     def has_long(args, *options):
@@ -2981,7 +3015,9 @@ def run_readonly(text, *, repo, timeout_s):
         # A trailing `$p` is sed's last-line address, not a variable.
         var = next((t for t in toks if re.search(r"\$[\w{?@*#!-]", t.removesuffix("$p"))), None)
         if var:
-            bad.append(f"line {ln:d}: `{var}` is a variable, and nothing expands: the script is not run by a shell")
+            bad.append(
+                f"line {ln:d}: `{shown(var)}` is a variable, and nothing expands: the script is not run by a shell"
+            )
             continue
         stages = [[]]
         for t in toks:
@@ -3021,9 +3057,9 @@ def run_readonly(text, *, repo, timeout_s):
                 "dirname",
                 "nl",
             }:
-                why = f"command `{cmd}` is not on the read-only allowlist"
+                why = f"command `{shown(cmd)}` is not on the read-only allowlist"
             elif not exe:
-                why = f"`{cmd}` is not installed on this machine; use grep -rn, find, cat or sed -n"
+                why = f"`{shown(cmd)}` is not installed on this machine; use grep -rn, find, cat or sed -n"
             elif any(re.match(r"-[^-][^/~]*(~|/.)", a) for a in args):
                 # `-L/dir` or `-f/abs/file`: the path check below only sees a value in its own argument.
                 why = "a short option may not carry a path in the same argument: give the value as its own argument"
@@ -3140,14 +3176,20 @@ def run_readonly(text, *, repo, timeout_s):
                             x.startswith("~")
                             or (
                                 os.path.lexists(os.path.join(repo, x))
-                                and os.path.commonpath([root, os.path.realpath(os.path.join(repo, x))]) != root
+                                and (
+                                    os.path.commonpath([root, os.path.realpath(os.path.join(repo, x))]) != root
+                                    or off_limits(os.path.join(repo, x))
+                                )
                             )
                         )
                     ),
                     None,
                 )
             ) is not None:
-                why = f"`{outside}` is outside the repository (paths must resolve inside the checkout, links included)"
+                why = (
+                    f"`{shown(outside)}` is outside the repository (paths must resolve inside the checkout, links "
+                    "included)"
+                )
             if why:
                 bad.append(f"line {ln:d}: {why}")
                 break
@@ -3163,6 +3205,10 @@ def run_readonly(text, *, repo, timeout_s):
                         "diff.external=",
                         "-c",
                         "core.hooksPath=/dev/null",
+                        # A folder in the checkout that looks like a bare repository is not opened as one, so its
+                        # config (gpg.program, say) never runs.
+                        "-c",
+                        "safe.bareRepository=explicit",
                         "--no-pager",
                         sub,
                     ]
@@ -3236,6 +3282,10 @@ def s_15_3(ws, finding=None, script=None):
     if not finding:
         n = sum(rounds_used(ws, d.name) for d in ws.f("verify").glob("F*")) if ws.f("verify").exists() else 0
         return f"{n:d} verification scripts were run in the checkout, read-only"
+    # The finding names a folder in the workspace, so it may not climb out of it.
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", finding):
+        print("REFUSED: a finding id is letters, digits, `_` and `-`, such as F3.")
+        return None
     v = ws.cfg["verify"]
     used = rounds_used(ws, finding)
     if used >= v["max_rounds"]:
@@ -3248,7 +3298,12 @@ def s_15_3(ws, finding=None, script=None):
     if not repo or not Path(repo).is_dir():
         print("REFUSED: there is no local checkout to run in. Write an inconclusive verdict.")
         return None
-    script = Path(script).expanduser().resolve()
+    script = Path(script or "").expanduser().resolve()
+    # Only a script the review wrote: a refusal quotes what it refused, so any other file could be read back through
+    # it (/proc/self/environ, say).
+    if not script.is_relative_to(ws.p):
+        print(f"REFUSED: the script must be in the workspace, under {ws.f('verify')}/<finding id>/.")
+        return None
     if not script.is_file():
         print(f"REFUSED: no script at {script}")
         return None
@@ -3817,8 +3872,44 @@ def s_20_1(ws):
     res = {"status": "skipped", "reason": "", "base": "", "findings": [], "kept": [], "counts": {}}
     repo = pr.get("repo_dir") or ""
     script = Path(repo) / gc.get("script", "") if repo else None
+    # The keyed CI job (bere.yml) sets this, and nothing in the workspace can: the checker loads the PR's own
+    # dependencies, so it runs in the keyless prep job, and node never runs where the API key is. The prep job ran PR
+    # code, so its result is only data: each finding is rebuilt from a checker line's fields, and scoped again below.
+    # The switch is read first, so a config that turns the check off also turns off a prep result.
     if not gc.get("enabled", True):
         res["reason"] = "switched off in the config"
+    elif "BERE_GUIDES_FROM" in os.environ:
+        prep = read_json(os.environ["BERE_GUIDES_FROM"])
+        if not isinstance(prep, dict):
+            res["reason"] = "the keyless prep job left no checker result"
+        elif prep.get("status") != "ran":
+            res["reason"] = "not run in the keyless prep job: {}".format(str(prep.get("reason") or "no reason")[:300])
+        else:
+            res["status"], res["base"] = "ran", str(prep.get("base") or "")[:64]
+            for section in ("findings", "kept"):
+                for g in prep[section] if isinstance(prep.get(section), list) else []:
+                    if not (
+                        isinstance(g, dict)
+                        and isinstance(g.get("file"), str)
+                        and type(g.get("line")) is int
+                        and g.get("level") in ("must", "prefer", "review")
+                        and isinstance(g.get("message"), str)
+                    ):
+                        continue
+                    res[section].append(
+                        {
+                            "file": g["file"],
+                            "line": g["line"],
+                            "level": g["level"],
+                            "message": g["message"][:500],
+                            "rule": str(g.get("rule") or "")[:200],
+                        }
+                        | ({"reason": str(g.get("reason") or "")[:300]} if section == "kept" else {})
+                    )
+    # Fails closed if the variable above is ever lost: the checker loads the PR's dependencies, which must never run
+    # next to the API key.
+    elif "ANTHROPIC_API_KEY" in os.environ:
+        res["reason"] = "the API key is in this environment, so the checker is not run here"
     elif not repo or not pr.get("is_git"):
         res["reason"] = "no git checkout to run it in"
     elif pr.get("checkout_note"):
@@ -6112,7 +6203,7 @@ def write_logs(ws):
             "",
         ]
         + (["- {} ({}, {}) → {}".format(t["id"], t["model"], t["effort"], t["brief"]) for t in pend] or ["- nothing"])
-        + ["", "## Next action", "", f"python3 {Path(__file__).resolve()} next --ws {ws.p}"]
+        + ["", "## Next action", "", f"python3 -I {Path(__file__).resolve()} next --ws {ws.p}"]
     )
     write_text(ws.f("00_STATE.md"), "\n".join(st) + "\n")
 
@@ -6147,12 +6238,16 @@ def rewrite_retry(ws, t, *, fails):
         write_text(t["brief"], base + "\n" + note + "\n")
 
 
-def finish(ws, state, *, extra=None):
+def finish(ws, state, *, extra=None, finished=False):
     write_logs(ws)
     ws.save()
     out = {"state": state}
     out.update(extra or {})
     print(json.dumps(out, indent=1))
+    # CI's finish check (`next --finished`): the model can end its run with tasks still pending, and send must not
+    # post half a review.
+    if finished and state not in ("done", "skipped"):
+        sys.exit(f"The model stopped before the review finished: next says {state}.")
 
 
 # Kept outside the workspace, which the next run wipes: every finding, posted or dropped, with the reason, the
@@ -6256,7 +6351,7 @@ def cmd_next(args):
                 for s in STEPS:
                     ws.state["steps"].setdefault(s, {"status": "skipped", "note": "review skipped"})
                 ws.state["stage"] = len(stages(ws))
-                return finish(ws, "skipped", extra={"reason": ws.state["skip"], "ran": ran})
+                return finish(ws, "skipped", extra={"reason": ws.state["skip"], "ran": ran}, finished=args.finished)
         if (key + ":tasks") not in prog:
             ids = []
             for m in stg["models"]:
@@ -6319,6 +6414,7 @@ def cmd_next(args):
                         "task, or approve a higher model."
                     ),
                 },
+                finished=args.finished,
             )
         if pending:
             for t in pending:
@@ -6336,6 +6432,7 @@ def cmd_next(args):
                         for t in pending
                     ],
                 },
+                finished=args.finished,
             )
         for m in stg["models"]:
             if m in STEPS and ws.state["steps"].get(m, {}).get("status") != "done":
@@ -6357,7 +6454,7 @@ def cmd_next(args):
         for s in STEPS:
             ws.state["steps"].setdefault(s, {"status": "skipped", "note": "follow-up only: nothing new to review"})
     write_archive(ws)
-    return finish(ws, "done", extra={"ran": ran, "report": report_text(ws)})
+    return finish(ws, "done", extra={"ran": ran, "report": report_text(ws)}, finished=args.finished)
 
 
 # style-check keep: one caller (cmd_plan), but inlined it would push plan past 150 lines
@@ -6509,7 +6606,7 @@ def cmd_plan(args):
             else "off (dry run): payloads are written to out/, nothing is sent"
         ),
         "Raise a setting only after a failed check: one fix at the same setting, then one step up the ladder.",
-        f"NEXT  python3 {Path(__file__).resolve()} next --ws {ws.p}",
+        f"NEXT  python3 -I {Path(__file__).resolve()} next --ws {ws.p}",
     ]
     write_json(
         ws.f("plan.json"), [{"step": r[0], "what": r[1], "runs": r[2], "setting": r[3], "note": r[4]} for r in rows]
@@ -7326,8 +7423,13 @@ def cmd_usage(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="bere.py", description="Deterministic toolkit of Bere, the Becket UI reviewer.")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    # No abbreviated options: `--p` would otherwise mean `--post`, and CI's hook judges the words it sees.
+    ap = argparse.ArgumentParser(
+        prog="bere.py", description="Deterministic toolkit of Bere, the Becket UI reviewer.", allow_abbrev=False
+    )
+    sub = ap.add_subparsers(
+        dest="cmd", required=True, parser_class=lambda **kw: argparse.ArgumentParser(allow_abbrev=False, **kw)
+    )
     p = sub.add_parser("intake", help="fetch or read the pull request and prepare the workspace")
     p.add_argument("--ws", required=True)
     p.add_argument("--pr")
@@ -7351,6 +7453,11 @@ def main():
     p = sub.add_parser("next", help="run script steps until model tasks are pending, or the review is done")
     p.add_argument("--ws", required=True)
     p.add_argument("--post", action="store_true", help="send the writes to the pull request")
+    p.add_argument(
+        "--finished",
+        action="store_true",
+        help="exit with an error unless the review is done or skipped: CI's check that the model didn't stop early",
+    )
     p.set_defaults(fn=cmd_next)
     p = sub.add_parser("run", help="run one step on its own")
     p.add_argument("step")

@@ -21,7 +21,7 @@ Send to review only what needs it: files triaged `NEEDS_REVIEW`, minus those ski
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 14.1 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 14.1
 ```
 
 ## 4. Done when

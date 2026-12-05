@@ -23,7 +23,7 @@ Review a mechanical change once, not once per file. Three files with the same im
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 13.4 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 13.4
 ```
 
 ## 4. Done when

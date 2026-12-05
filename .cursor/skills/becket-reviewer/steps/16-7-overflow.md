@@ -23,7 +23,7 @@ Keep the review readable. Past a cap, the weakest findings are listed in the rev
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 16.7 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 16.7
 ```
 
 ## 4. Done when

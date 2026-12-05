@@ -22,7 +22,7 @@ Let a first answer raise a follow-up question, and stop there. An open-ended loo
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 15.4 --ws <workspace> --finding <finding id>
+python3 -I scripts/bere.py run --ws <workspace> 15.4 --finding <finding id>
 ```
 
 ## 4. Done when

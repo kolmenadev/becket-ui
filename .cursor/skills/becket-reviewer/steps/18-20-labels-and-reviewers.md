@@ -21,7 +21,7 @@ Act on suggestions only with the team's standing permission. Both switches are o
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.20 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.20
 ```
 
 ## 4. Done when

@@ -22,7 +22,7 @@ Name the pull request from what it changes, only when the author asked by puttin
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.6 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.6
 ```
 
 `scripts/bere.py` is in this skill's folder; give its full path. Either it finishes the step and prints one line, or it prints the model task to dispatch: its id, model, effort and the path of its brief.

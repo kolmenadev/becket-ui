@@ -32,7 +32,7 @@ Make the reviewer's output machine-readable without asking it for JSON, which br
 ## 4. How to run it
 
 ```bash
-python3 scripts/bere.py run 14.6 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 14.6
 ```
 
 ## 5. Output format

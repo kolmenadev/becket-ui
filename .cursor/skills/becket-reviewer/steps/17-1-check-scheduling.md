@@ -22,7 +22,7 @@ Run the checks the team switched on, every time the pull request opens or update
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 17.1 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 17.1
 ```
 
 ## 4. Done when

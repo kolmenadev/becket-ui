@@ -23,7 +23,7 @@ Build each review prompt by template, in a fixed order, so no model spends token
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 14.2 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 14.2
 ```
 
 ## 4. Done when

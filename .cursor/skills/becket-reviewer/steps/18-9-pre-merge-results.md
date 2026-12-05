@@ -21,7 +21,7 @@ Put the verdicts where the author looks first, failures on top.
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.9 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.9
 ```
 
 ## 4. Done when

@@ -14,17 +14,18 @@ Let the repo's own checker decide every rule a parser can, so no model is paid t
 
 ## 2. What the script does
 
-1. Skip with a reason when the check is off, there is no git checkout, the checkout is not at the reviewed commit, the checker script is missing, or `node` is not installed.
-2. Pick the base: the PR's base commit, else `origin/<base branch>`, else `origin/main`, else `main`, whichever the checkout knows.
-3. Run `node .cursor/skills/becket-guides/scripts/style-check.mjs --base <base>` in the checkout, with `GITHUB_ACTIONS` removed so the output is plain text. Exit 0 means no findings, 1 means findings; anything else is a failure, recorded with the last lines of its error.
-4. Parse every `path:line [level] message — rule` line, and the "Kept on purpose" list with each reason.
-5. Mark a finding in scope when its line is one this review covers (the PR's own changes; on a re-review, the lines changed since). Count the in-scope findings per level.
-6. When the check ran, the review prompts (14.2) say which rules were decided by the script, so the reviewers leave them alone.
+1. In CI's keyed review job, `BERE_GUIDES_FROM` names the `guides.json` the keyless prep job wrote: read it as data, keep only well-formed checker lines, and go on at step 6. Node never starts there, whatever the workspace says (references/ci.md).
+2. Skip with a reason when the check is off, there is no git checkout, the checkout is not at the reviewed commit, the checker script is missing, or `node` is not installed.
+3. Pick the base: the PR's base commit, else `origin/<base branch>`, else `origin/main`, else `main`, whichever the checkout knows.
+4. Run `node .cursor/skills/becket-guides/scripts/style-check.mjs --base <base>` in the checkout, with `GITHUB_ACTIONS` removed so the output is plain text. Exit 0 means no findings, 1 means findings; anything else is a failure, recorded with the last lines of its error.
+5. Parse every `path:line [level] message — rule` line, and the "Kept on purpose" list with each reason.
+6. Mark a finding in scope when its line is one this review covers (the PR's own changes; on a re-review, the lines changed since). Count the in-scope findings per level.
+7. When the check ran, the review prompts (14.2) say which rules were decided by the script, so the reviewers leave them alone.
 
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 20.1 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 20.1
 ```
 
 It prints one line: the base, the counts per level and the number kept on purpose.

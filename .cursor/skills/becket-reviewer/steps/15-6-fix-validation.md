@@ -23,7 +23,7 @@ A committable suggestion replaces exactly the anchored lines. A fix that does no
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 15.6 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 15.6
 ```
 
 ## 4. Done when

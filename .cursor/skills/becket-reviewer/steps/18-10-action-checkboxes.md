@@ -21,7 +21,7 @@ Let the author ask for a follow-up from the pull request itself, with a tick.
 ## 3. How to run it
 
 ```bash
-python3 scripts/bere.py run 18.10 --ws <workspace>
+python3 -I scripts/bere.py run --ws <workspace> 18.10
 ```
 
 ## 4. Done when
