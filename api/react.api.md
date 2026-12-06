@@ -431,6 +431,7 @@ onOpenChange?: (open: boolean) => void;
 title?: ReactNode;
 footer?: ReactNode;
 role?: DialogRole;
+closeLabel?: string;
 children?: ReactNode;
 } & RefAttributes<HTMLDialogElement>>;
 
@@ -463,6 +464,7 @@ placement?: DrawerPlacement;
 title?: ReactNode;
 footer?: ReactNode;
 role?: DrawerRole;
+closeLabel?: string;
 children?: ReactNode;
 } & RefAttributes<HTMLDialogElement>>;
 

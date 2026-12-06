@@ -175,4 +175,40 @@ describe('Drawer', () => {
     );
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
   });
+
+  it('reopens a controlled Drawer the browser closed when the parent kept it open', async () => {
+    const onOpenChange = vi.fn();
+    render(<Drawer open onOpenChange={onOpenChange} title="Filters" />);
+    const dialog = screen.getByRole('dialog', { name: 'Filters' }) as HTMLDialogElement; // as: the role query types it as HTMLElement
+    const showModal = vi.fn();
+    dialog.showModal = showModal;
+    // A native close the browser did on a non-cancelable Escape: no `cancel` ran.
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(showModal).toHaveBeenCalledTimes(1));
+  });
+
+  it('reports a close the consumer onCancel did once', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Drawer
+        defaultOpen
+        onOpenChange={onOpenChange}
+        title="Filters"
+        onCancel={(event) => event.currentTarget.close()}
+      />,
+    );
+    fireEvent(screen.getByRole('dialog', { name: 'Filters' }), new Event('cancel', { cancelable: true }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('names a close button whose children are null', () => {
+    render(
+      <Drawer open aria-label="T">
+        <DrawerClose>{null}</DrawerClose>
+      </Drawer>,
+    );
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
 });

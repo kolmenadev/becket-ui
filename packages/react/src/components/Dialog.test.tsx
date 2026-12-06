@@ -219,4 +219,40 @@ describe('Dialog', () => {
     const { container } = render(<ConfirmDialog />);
     await assertNoAxeViolations(container);
   });
+
+  it('reopens a controlled Dialog the browser closed when the parent kept it open', async () => {
+    const onOpenChange = vi.fn();
+    render(<Dialog open onOpenChange={onOpenChange} title="Edit" />);
+    const dialog = screen.getByRole('dialog', { name: 'Edit' }) as HTMLDialogElement; // as: the role query types it as HTMLElement
+    const showModal = vi.fn();
+    dialog.showModal = showModal;
+    // A native close the browser did on a non-cancelable Escape: no `cancel` ran.
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(showModal).toHaveBeenCalledTimes(1));
+  });
+
+  it('reports a close the consumer onCancel did once', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog
+        defaultOpen
+        onOpenChange={onOpenChange}
+        title="Edit"
+        onCancel={(event) => event.currentTarget.close()}
+      />,
+    );
+    fireEvent(screen.getByRole('dialog', { name: 'Edit' }), new Event('cancel', { cancelable: true }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('names a close button whose children are null', () => {
+    render(
+      <Dialog open aria-label="T">
+        <DialogClose>{null}</DialogClose>
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
 });

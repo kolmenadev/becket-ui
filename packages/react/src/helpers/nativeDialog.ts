@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type MutableRefObject,
@@ -47,9 +48,11 @@ export function useNativeDialog(
   }, []);
 
   const closingFromProps = useRef(false);
-  // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value.
+  // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value. Synced in a layout effect, not in render, so a discarded render can't leave it wrong.
   const isOpenRef = useRef(isOpen);
-  isOpenRef.current = isOpen;
+  useLayoutEffect(() => {
+    isOpenRef.current = isOpen;
+  });
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -106,9 +109,16 @@ export function useNativeDialog(
         return;
       }
       setOpen(false);
+      if (!isControlled) return;
+      // Chromium makes a second Escape without user activity non-cancelable, so the browser closed the dialog
+      // anyway; a parent that kept `open` true gets it back, or the DOM and the prop disagree.
+      setTimeout(() => {
+        if (isOpenRef.current && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+      });
     },
     handleCancel: (event: SyntheticEvent<HTMLDialogElement>) => {
-      if (event.defaultPrevented) return;
+      // A consumer onCancel that closed the dialog itself: its `close` event reports it, once.
+      if (event.defaultPrevented || !event.currentTarget.open) return;
       // The browser would close the dialog itself; state closes it instead, so a controlled parent can veto.
       event.preventDefault();
       setOpen(false);
