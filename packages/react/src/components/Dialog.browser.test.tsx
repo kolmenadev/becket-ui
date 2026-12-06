@@ -83,13 +83,10 @@ describe('Dialog', () => {
       .toBe(true);
 
     await userEvent.keyboard('{Escape}');
-    // The second Escape without a user action in between is non-cancelable in Chromium; the parent still wins.
-    await userEvent.keyboard('{Escape}');
 
     await expect.element(page.getByText('Native dialog body.')).toBeVisible();
     await expect.poll(() => document.querySelector('dialog')?.open).toBe(true);
-    // A browser that closes it natively on the second Escape reports one `close`; one that honors the veto reports none.
-    expect(onClose.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('never focuses the page behind while Tab and Shift+Tab walk the dialog', async () => {
