@@ -17,7 +17,8 @@ afterEach(async () => {
 function ConfirmDialog({
   role,
   onBehindFocus,
-}: Pick<ComponentProps<typeof Dialog>, 'role'> & { onBehindFocus?: () => void }) {
+  isVetoing = false,
+}: Pick<ComponentProps<typeof Dialog>, 'role'> & { onBehindFocus?: () => void; isVetoing?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -25,7 +26,8 @@ function ConfirmDialog({
       <Button onFocus={onBehindFocus}>Behind</Button>
       <Dialog
         open={open}
-        onOpenChange={setOpen}
+        // A vetoing parent only ever opens it, so Escape has nowhere to go.
+        onOpenChange={isVetoing ? (next) => next && setOpen(true) : setOpen}
         role={role}
         title="Confirm"
         footer={
@@ -64,6 +66,20 @@ describe('Dialog', () => {
 
     expect(document.querySelector('dialog')?.open).toBe(false);
     await expect.element(page.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
+
+  it('stays open on Escape while the parent keeps it open', async () => {
+    render(<ConfirmDialog isVetoing />);
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .poll(() => document.querySelector('dialog')?.contains(document.activeElement))
+      .toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+
+    await expect.element(page.getByText('Native dialog body.')).toBeVisible();
+    expect(document.querySelector('dialog')?.open).toBe(true);
   });
 
   it('never focuses the page behind while Tab and Shift+Tab walk the dialog', async () => {

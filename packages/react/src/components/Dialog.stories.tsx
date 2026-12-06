@@ -127,6 +127,51 @@ export const Open: Story = {
   },
 };
 
+// The parent decides when it closes: Escape and the close button ask, and only "Discard" closes.
+export const Controlled: Story = {
+  render: function ControlledDialogDemo() {
+    const [open, setOpen] = useState(true);
+    const [isConfirming, setIsConfirming] = useState(false);
+    return (
+      <>
+        <Button variant="primary" onClick={() => setOpen(true)}>
+          Open dialog
+        </Button>
+        <Dialog
+          
+          open={open}
+          onOpenChange={(next) => (next ? setOpen(true) : setIsConfirming(true))}
+          title="Edit profile"
+          footer={
+            isConfirming ? (
+              <>
+                <Button variant="outline" onClick={() => setIsConfirming(false)}>
+                  Keep editing
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setIsConfirming(false);
+                    setOpen(false);
+                  }}
+                >
+                  Discard
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" onClick={() => setOpen(false)}>
+                Save
+              </Button>
+            )
+          }
+        >
+          <Text>{isConfirming ? 'Discard changes?' : 'Press Escape: the dialog asks before it closes.'}</Text>
+        </Dialog>
+      </>
+    );
+  },
+};
+
 export const CloseNaming: Story = {
   render: () => (
     <Dialog defaultOpen>

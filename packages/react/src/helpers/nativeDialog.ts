@@ -2,11 +2,14 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   type MutableRefObject,
+  type SyntheticEvent,
   type Ref,
   type RefObject,
 } from 'react';
+import { warnDeprecated } from './deprecate';
 
 type NativeDialogOptions = {
   open?: boolean;
@@ -43,6 +46,11 @@ export function useNativeDialog(
     setSlots((prev) => (prev.description === present ? prev : { ...prev, description: present }));
   }, []);
 
+  const closingFromProps = useRef(false);
+  // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value.
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
   const setOpen = useCallback(
     (next: boolean) => {
       if (!isControlled) setUncontrolled(next);
@@ -56,7 +64,11 @@ export function useNativeDialog(
     if (!el) return;
 
     if (!isOpen) {
-      if (el.open) el.close();
+      if (el.open) {
+        // Only an open dialog fires `close`; setting this on a closed one would swallow the next real close.
+        closingFromProps.current = true;
+        el.close();
+      }
       return;
     }
 
@@ -88,6 +100,27 @@ export function useNativeDialog(
   return {
     isOpen,
     setOpen,
+    handleNativeClose: () => {
+      if (closingFromProps.current) {
+        closingFromProps.current = false;
+        return;
+      }
+      setOpen(false);
+    },
+    handleCancel: (event: SyntheticEvent<HTMLDialogElement>) => {
+      if (event.defaultPrevented) return;
+      // The browser would close the dialog itself; state closes it instead, so a controlled parent can veto.
+      event.preventDefault();
+      setOpen(false);
+      if (!isControlled) return;
+      setTimeout(() => {
+        if (isOpenRef.current)
+          warnDeprecated(
+            'dialog-escape-controlled',
+            'Controlled Dialog/Drawer: update `open` in `onOpenChange`; Escape no longer closes on its own.',
+          );
+      });
+    },
     titleId,
     descriptionId,
     labelledBy,

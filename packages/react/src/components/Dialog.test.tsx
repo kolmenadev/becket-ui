@@ -139,6 +139,82 @@ describe('Dialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('keeps a controlled Dialog open when Escape is vetoed, and warns once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onOpenChange = vi.fn();
+    render(<Dialog open onOpenChange={onOpenChange} title="Edit" />);
+    const cancel = new Event('cancel', { bubbles: false, cancelable: true });
+    fireEvent(screen.getByRole('dialog', { name: 'Edit' }), cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('dialog', { name: 'Edit' }).hasAttribute('open')).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('lets a consumer onCancel veto Escape before state changes', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog
+        open
+        onOpenChange={onOpenChange}
+        title="Edit"
+        onCancel={(event) => event.preventDefault()}
+      />,
+    );
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Edit' }),
+      new Event('cancel', { cancelable: true }),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('closes an uncontrolled Dialog on Escape', () => {
+    render(<Dialog defaultOpen title="Edit" />);
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Edit' }),
+      new Event('cancel', { cancelable: true }),
+    );
+    expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('calls the consumer onClose once and skips onOpenChange when the parent closes it', async () => {
+    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <Dialog open onOpenChange={onOpenChange} onClose={onClose} title="Edit" />,
+    );
+    rerender(
+      <Dialog open={false} onOpenChange={onOpenChange} onClose={onClose} title="Edit" />,
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('merges a consumer aria-labelledby with the title id', () => {
+    const { rerender } = render(<Dialog open title="Edit" aria-labelledby="ext" />);
+    expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBe(
+      `ext ${document.querySelector('h2')?.id}`,
+    );
+    rerender(<Dialog open aria-labelledby="ext" />);
+    expect(screen.getByRole('dialog', { hidden: true }).getAttribute('aria-labelledby')).toBe('ext');
+  });
+
+  it('names the composed close button from closeLabel', () => {
+    render(<Dialog open title="Editar" closeLabel="Cerrar" />);
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeTruthy();
+  });
+
+  it('lets aria-label on the close part win over closeLabel', () => {
+    render(
+      <Dialog open aria-label="T" closeLabel="Cerrar">
+        <DialogClose aria-label="Dismiss" />
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+  });
+
   it('has no axe violations when open', async () => {
     const { container } = render(<ConfirmDialog />);
     await assertNoAxeViolations(container);

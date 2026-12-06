@@ -100,4 +100,79 @@ describe('Drawer', () => {
     const { container } = render(<FiltersDrawer />);
     await assertNoAxeViolations(container);
   });
+  it('keeps a controlled Drawer open when Escape is vetoed, and warns once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onOpenChange = vi.fn();
+    render(<Drawer open onOpenChange={onOpenChange} title="Filters" />);
+    const cancel = new Event('cancel', { bubbles: false, cancelable: true });
+    fireEvent(screen.getByRole('dialog', { name: 'Filters' }), cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('dialog', { name: 'Filters' }).hasAttribute('open')).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('lets a consumer onCancel veto Escape before state changes', () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Drawer
+        open
+        onOpenChange={onOpenChange}
+        title="Filters"
+        onCancel={(event) => event.preventDefault()}
+      />,
+    );
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Filters' }),
+      new Event('cancel', { cancelable: true }),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('closes an uncontrolled Drawer on Escape', () => {
+    render(<Drawer defaultOpen title="Filters" />);
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Filters' }),
+      new Event('cancel', { cancelable: true }),
+    );
+    expect(document.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('calls the consumer onClose once and skips onOpenChange when the parent closes it', async () => {
+    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <Drawer open onOpenChange={onOpenChange} onClose={onClose} title="Filters" />,
+    );
+    rerender(
+      <Drawer open={false} onOpenChange={onOpenChange} onClose={onClose} title="Filters" />,
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('merges a consumer aria-labelledby with the title id', () => {
+    const { rerender } = render(<Drawer open title="Filters" aria-labelledby="ext" />);
+    expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBe(
+      `ext ${document.querySelector('h2')?.id}`,
+    );
+    rerender(<Drawer open aria-labelledby="ext" />);
+    expect(screen.getByRole('dialog', { hidden: true }).getAttribute('aria-labelledby')).toBe('ext');
+  });
+
+  it('names the composed close button from closeLabel', () => {
+    render(<Drawer open title="Editar" closeLabel="Cerrar" />);
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeTruthy();
+  });
+
+  it('lets aria-label on the close part win over closeLabel', () => {
+    render(
+      <Drawer open aria-label="T" closeLabel="Cerrar">
+        <DrawerClose aria-label="Dismiss" />
+      </Drawer>,
+    );
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+  });
 });
