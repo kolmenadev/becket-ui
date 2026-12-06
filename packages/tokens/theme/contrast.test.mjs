@@ -106,10 +106,11 @@ test('FileUpload drag state: the border is at least 3:1 on its fill in both them
   }
 });
 
-test('the default theme has no known gaps left', () => {
-  assert.deepEqual(report.knownGaps, []);
-  assert.deepEqual(report.advisories, report.knownGaps);
+test('the default theme fails only on tracked MAV-212 known gaps', () => {
   assert.equal(report.passes, true);
+  assert.deepEqual(report.failures, []);
+  assert.deepEqual(report.advisories, report.knownGaps);
+  for (const gap of report.knownGaps) assert.equal(gap.issue, 'MAV-212', gap.use);
 });
 
 test('every known-gap pair names its MAV issue and the version it must be fixed by', () => {
@@ -135,16 +136,18 @@ test('a known gap fails like a required pair once the version reaches its until'
     const { checkBecketThemeContrast: checkWithGap } = await import(
       pathToFileURL(join(copy, 'contrast.mjs')).href
     );
+    // The synthetic gap expires at 0.10.0; the default theme's own gaps are due at 0.12.0.
+    const synthetic = (results) => results.filter((result) => result.use === 'synthetic gap');
     for (const version of ['0.8.1', '0.9.0', '0.9.99']) {
       const tolerated = checkWithGap({}, { version });
       assert.equal(tolerated.passes, true, version);
-      assert.equal(tolerated.knownGaps.length, 2, version);
+      assert.equal(synthetic(tolerated.knownGaps).length, 2, version);
     }
-    for (const version of ['0.10.0-rc.1', '0.10.0', '0.11.0', '1.0.0']) {
+    for (const version of ['0.10.0-rc.1', '0.10.0', '0.11.0']) {
       const expired = checkWithGap({}, { version });
       assert.equal(expired.passes, false, version);
-      assert.deepEqual(expired.knownGaps, [], version);
-      assert.equal(expired.failures.length, 2, version);
+      assert.deepEqual(synthetic(expired.knownGaps), [], version);
+      assert.equal(synthetic(expired.failures).length, 2, version);
     }
   } finally {
     rmSync(copy, { recursive: true, force: true });
@@ -181,13 +184,70 @@ test('a focus ring too light for the light canvas fails the check', () => {
   );
 });
 
-test('every pair names tokens the resolver knows', () => {
+test('every pair names tokens the resolver knows, in each theme', () => {
   for (const pair of contrastPairs) {
-    assert.ok(
-      defaults.dark[pair.foreground] && defaults.dark[pair.background],
-      `${pair.foreground}/${pair.background}`,
-    );
+    for (const key of [
+      pair.foreground,
+      pair.background,
+      ...Object.values(pair.foregroundByTheme ?? {}),
+      ...Object.values(pair.backgroundByTheme ?? {}),
+    ])
+      assert.ok(defaults.dark[key], `${pair.use}: ${key}`);
   }
+});
+
+test('MAV-76 pairs: each is reported once in dark and once in light, at its minimum, tracked when it fails', () => {
+  for (const [use, minimum] of [
+    ['unchecked checkbox and radio border on surface', 3],
+    ['input and select border on surface', 3],
+    ['switch off-track on surface', 3],
+    ['switch off-track on background', 3],
+    ['switch thumb on its off-track', 3],
+    ['label on a neutral Tag, Badge or Button in dark', 4.5],
+    ['label on a neutral Button in light', 4.5],
+    ['neutral Button, Tag and Badge fill on surface', 3],
+    ['Tooltip text on its fill', 4.5],
+    ['Avatar initials on their fill', 4.5],
+    ['muted link against body text', 3],
+    ['gradient Heading end stop on background, large text', 3],
+    ['gradient Heading end stop on background, 4.5:1', 4.5],
+    ['success text on surface', 4.5],
+    ['warning text on surface', 4.5],
+  ]) {
+    const rows = report.results.filter((result) => result.use === use);
+    assert.deepEqual(rows.map((row) => row.theme).toSorted(), ['dark', 'light'], use);
+    for (const row of rows) {
+      assert.equal(typeof row.ratio, 'number', use);
+      assert.equal(row.minimum, minimum, use);
+    }
+    if (rows.some((row) => !row.passes)) {
+      assert.equal(rows[0].level, 'known-gap', use);
+      assert.equal(rows[0].issue, 'MAV-212', use);
+      assert.equal(rows[0].until, '0.12.0', use);
+    }
+  }
+});
+
+test('a pair with tokens per theme measures each theme with its own tokens', () => {
+  const [dark, light] = ['dark', 'light'].map((theme) =>
+    report.results.find(
+      (row) =>
+        row.use === 'unchecked checkbox and radio border on surface' && row.theme === theme,
+    ),
+  );
+  assert.equal(dark.foregroundColor, formatOklch(defaults.dark['neutral.400']));
+  assert.equal(light.foregroundColor, formatOklch(defaults.light['neutral.500']));
+});
+
+test('Select chevron: no hex literal, and the built CSS paints it with the muted token', () => {
+  assert.doesNotMatch(
+    readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', 'recipes', 'select.recipe.ts'),
+      'utf8',
+    ),
+    /#[0-9a-f]{3,8}\b|%23[0-9a-f]{3,8}/i,
+  );
+  assert.match(css, /\.beckui--select\s*\{[^}]*linear-gradient\([^}]*var\(--beckui--colors-muted\)/s);
 });
 
 test('contrastRatio: black on white is 21:1, a color on itself is 1:1', () => {

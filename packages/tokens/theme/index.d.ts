@@ -110,8 +110,13 @@ export type BecketColorToken =
   | `neutral.${'50' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900'}`;
 
 export type BecketContrastPair = {
+  /** The dark token when `foregroundByTheme` is set. */
   foreground: BecketColorToken;
+  /** The dark token when `backgroundByTheme` is set. */
   background: BecketColorToken;
+  /** Tokens that differ per theme, such as a border that darkens in light. */
+  foregroundByTheme?: Record<'dark' | 'light', BecketColorToken>;
+  backgroundByTheme?: Record<'dark' | 'light', BecketColorToken>;
   /** 4.5 for text, 3 for non-text (WCAG 2.2 1.4.3 / 1.4.11). */
   minimum: number;
   use: string;

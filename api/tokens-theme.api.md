@@ -39,6 +39,8 @@ export type BecketColorValue = string | { dark?: string; light?: string };
 export type BecketContrastPair = {
     foreground: BecketColorToken;
     background: BecketColorToken;
+    foregroundByTheme?: Record<'dark' | 'light', BecketColorToken>;
+    backgroundByTheme?: Record<'dark' | 'light', BecketColorToken>;
     minimum: number;
     use: string;
     note?: string;

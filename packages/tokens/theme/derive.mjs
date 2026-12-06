@@ -98,6 +98,27 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     label: seeds[2] ? 'Brand color 3' : 'Derived from brand color 1 (hue −30°)',
   });
 
+  // The gradient Heading ends on tertiary over the light background (3:1 for large text), while
+  // tertiary is also a fill under neutral.900 labels, so it can only move down to where both hold.
+  const tertiary = parseColor(colors.tertiary);
+  const headingFit = fitLightness({
+    color: tertiary,
+    against: [canvases.light.background],
+    minimum: 3.1,
+    direction: 'darker',
+  });
+  if (
+    headingFit &&
+    headingFit.L !== tertiary.L &&
+    contrastRatio(headingFit, canvases.dark['neutral.900']) >= textTarget
+  ) {
+    colors.tertiary = formatOklch(headingFit);
+    note(
+      'tertiary',
+      `Darkened to ${describe(headingFit)} so a gradient Heading ends at 3:1 on the light background.`,
+    );
+  }
+
   const onCanvas = ({ token, seed, label }) => {
     const darkFit = fitLightness({
       color: seed,

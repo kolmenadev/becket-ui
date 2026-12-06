@@ -10,16 +10,23 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     ...controlChrome,
     appearance: 'none',
     cursor: 'pointer',
+    // Two half-triangles meet in a down arrow: a data URI can't reference a theme token, gradients can.
+    // The arrow is 5/8 of the type-scale size wide (a Fibonacci ratio) and is split into two
+    // halves; one property keeps the size, position and RTL position in step.
+    '--beckui-select-arrow': 'calc({fontSizes.md} * 5 / 8 / 2)',
     backgroundImage:
-      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 16\' fill=\'none\'%3E%3Cpath d=\'M4 6.5 8 10.5 12 6.5\' stroke=\'%23a1a1aa\' stroke-width=\'1.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")',
+      'linear-gradient(45deg, transparent 50%, {colors.muted} 50%), linear-gradient(135deg, {colors.muted} 50%, transparent 50%)',
     backgroundRepeat: 'no-repeat',
-    backgroundPosition: 'right {spacing.3} center',
-    backgroundSize: '{fontSizes.md}',
+    backgroundPosition:
+      'calc(100% - {spacing.3} - var(--beckui-select-arrow)) center, calc(100% - {spacing.3}) center',
+    backgroundSize: 'var(--beckui-select-arrow) var(--beckui-select-arrow)',
     paddingInlineEnd: '8',
     // background-position has no logical value, so RTL swaps the offset by hand (MAV-218).
     // :dir() reads the element's resolved direction (own dir, dir=auto, nearest ancestor), not an ancestor attribute.
     // A bare length is measured from the left edge.
-    '&:dir(rtl)': { backgroundPosition: '{spacing.3} center' },
+    '&:dir(rtl)': {
+      backgroundPosition: '{spacing.3} center, calc({spacing.3} + var(--beckui-select-arrow)) center',
+    },
   },
   variants: {
     size: controlSizeVariants,
