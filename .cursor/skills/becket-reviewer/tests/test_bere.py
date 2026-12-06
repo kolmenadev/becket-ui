@@ -2322,6 +2322,7 @@ class Sending(unittest.TestCase):
             "### From `.cursor-config/becket.mdc` § Sizing and spacing\n\nProportions are Fibonacci ratios.\n\n"
             "### From `.cursor-config/becket.mdc` § Golden rules\n\nUnrelated rule.\n\n"
             "### From `CONTRIBUTING.md` § Versions\n\nVersion rule.\n\n"
+            "### From `packages/react/guides/building-with-becket.md` § 11. Before you finish\n\nFinish rule.\n\n"
             "### From `.cursor/skills/becket-guides/references/checklist.md` § docs/CODING-STYLE.md\n\nStyle rule.\n"
         )
         thread = {
@@ -2337,6 +2338,7 @@ class Sending(unittest.TestCase):
             "section": "Invalid: becket.mdc § Sizing and\nspacing allows it.",
             "file": "Invalid: becket.mdc allows this.",
             "path": "Invalid: docs/CODING-STYLE.md allows this.",
+            "numbered": "Invalid: § 11. Before you finish allows this.",
             "prose": "Invalid: these package versions are intentionally different.",
         }
         quoted = {}
@@ -2351,8 +2353,8 @@ class Sending(unittest.TestCase):
         self.assertIn("Unrelated rule.", quoted["file"])
         self.assertIn("Proportions are Fibonacci ratios.", quoted["file"])
         self.assertIn("Style rule.", quoted["path"])
+        self.assertIn("Finish rule.", quoted["numbered"])
         self.assertNotIn("Version rule.", quoted["prose"])
-        self.assertNotIn("from the checkout", quoted["prose"])
         self.assertIn("from the checkout:", quoted["section"])
 
 

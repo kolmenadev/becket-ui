@@ -4607,7 +4607,9 @@ def s_19_1(ws):
                     and (
                         section.rsplit("/", 1)[-1].lower() in reply
                         if "/" in section
-                        else re.search(r"§\s*[\"'`“]?" + re.escape(re.sub(r"^\d+\.\s*", "", section.lower())), reply)
+                        else re.search(
+                            r"§\s*(?:\d+\.\s*)?[\"'`“]?" + re.escape(re.sub(r"^\d+\.\s*", "", section.lower())), reply
+                        )
                     )
                 }
                 if named or guide.rsplit("/", 1)[-1].lower() in reply:
