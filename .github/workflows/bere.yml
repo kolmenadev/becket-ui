@@ -497,7 +497,7 @@ jobs:
       group: bere-send-${{ needs.target.outputs.pr }}
       cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write # resolveReviewThread: the Actions token can reply but not resolve without it; send runs no model and no PR code
       pull-requests: write # the review, its inline comments, the summary in the description
       statuses: write # the `bere` commit status
       issues: write # the walkthrough comment lives on the PR's issue thread

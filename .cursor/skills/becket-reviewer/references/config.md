@@ -63,7 +63,7 @@ Contents
 | `second_opinion` | `["high", "inconclusive_major", "unclear_blocking", "tooling"]` | When Bere asks CodeRabbit to review too (step 18.17): the merge risk is High, a major or worse finding couldn't be verified, a reply on a blocking thread couldn't be judged, or the PR changes a file in `second_opinion_paths`. Once per head commit. `[]` never asks. Read from the base, like the other gating keys. |
 | `second_opinion_paths` | CI workflows, `.githooks/`, `scripts/`, skill scripts and Python | Globs for the `tooling` reason, matched against the whole PR. `[]` turns that reason off. Read from the base. |
 | `second_opinion_label` | `coderabbit-review` | The label Bere adds to ask CodeRabbit (step 18.17); it must be one of `reviews.auto_review.labels` in `.coderabbit.yaml`. CodeRabbit ignores `@coderabbitai review` posted by a bot, so a label is how Bere asks. Bere removes it once CodeRabbit has reviewed. `send` adds or removes only this label. Read from the base. |
-| `follow_up` | `{"enabled": true, "resolve": false, "batch": 8}` | Follow-up on this reviewer's earlier comments at each re-review: `enabled`, `resolve` (also resolve an addressed or justified thread; off, because the author resolves), `batch` (comments per task). |
+| `follow_up` | `{"enabled": true, "resolve": false, "batch": 8}` | Follow-up on this reviewer's earlier comments at each re-review: `enabled`, `resolve` (also resolve a thread Bere confirmed, with nothing left to say, when the author replied on it; off by default, on in Becket's `.bere.json`), `batch` (comments per task). |
 | `only_changed_lines` | `true` | Drop a finding that is not on a line the pull request changed (on a re-review: changed since the last review). |
 | `status_context` | `"bere"` | Name of the commit status. |
 | `routing_overrides` | `{}` | Model and effort per routing row; see `model-routing.md` section 8. |
@@ -199,6 +199,6 @@ Learnings are used twice: every review prompt carries them (step 14.2), and step
 
 ## 4. What differs from the reference tool's defaults
 
-Follow-up on earlier comments (pass 19) is on by default. It reacts and replies on threads that were fixed or that the author showed don't apply, and leaves resolving to the author; set `follow_up.resolve` to true to have Bere resolve them too.
+Follow-up on earlier comments (pass 19) is on by default. It reacts and replies on threads that were fixed or that the author showed don't apply, and leaves resolving to the author unless `follow_up.resolve` is true: then Bere resolves a thread it confirmed, with nothing left to say, when the author replied on it.
 
 To save tokens and noise, these start switched off here: sequence diagrams, suggested labels, suggested reviewers, and every pre-merge check. The poem and the "possibly related issues and PRs" sections are not part of this pack. Posting itself is off until `post` is true or the user says to post.

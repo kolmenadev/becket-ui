@@ -10,7 +10,7 @@
 
 ## 1. Mission
 
-Tell the author, on the thread itself and in a glance, that a comment was dealt with. The author already said what changed, so Bere reacts and adds one line rather than retelling the fix. Resolving the thread is the author's job.
+Tell the author, on the thread itself and in a glance, that a comment was dealt with. The author already said what changed, so Bere reacts and adds one line rather than retelling the fix. Where `follow_up.resolve` is on, Bere resolves the thread once it has confirmed and the author has replied; otherwise the author resolves it.
 
 ## 2. What the script does
 
@@ -26,7 +26,7 @@ Tell the author, on the thread itself and in a glance, that a comment was dealt 
    The author already said what they changed, so agreeing is a reaction. A reply only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. The reaction goes on the author's last reply, or on Bere's own comment when the author only pushed a fix.
 
    A Bere reaction on the author's last word answers the thread, and a newer reply from the author reopens it. A reply carries a hidden marker naming the reply it answered, so that reply isn't weighed twice. A reaction that fails counts the action as failed; a later `send` retries it.
-2. Threads stay open: the author resolves them. A repo that wants Bere to resolve an addressed or justified thread sets `follow_up.resolve` to true.
+2. Threads stay open unless `follow_up.resolve` is true. With it on, Bere resolves a thread only for `addressed` or `justified` with no reply of its own to post, and only when the author replied on it. A fix pushed with no reply gets the reaction and stays open for the author.
 3. Comments judged `not_addressed` with no reply from the author, `unclear`, or with no verdict, are left exactly as they are.
 4. Write the counts to `followup/summary.json`. The review details and the report show them.
 5. In a dry run, the default, the actions are written to `out/followup.json` and listed in `out/POSTING-PLAN.md`. They are sent when posting is on, or later by `send`. Sending twice does nothing the second time.
@@ -44,7 +44,7 @@ python3 -I scripts/bere.py run --ws <workspace> 19.3
 
 ## 5. Never
 
-- Resolve a thread unless `follow_up.resolve` is on and the verdict is `addressed` or `justified`.
+- Resolve a thread unless `follow_up.resolve` is on, the verdict is `addressed` or `justified`, there is no "one more thing" to post, and the author replied.
 - Reply on a thread that stays open and nobody answered, to say it is still open.
 - React to a comment outside the thread, or with anything but a GitHub reaction.
 - Resolve another reviewer's thread.
