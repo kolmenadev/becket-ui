@@ -3079,6 +3079,28 @@ class FollowUp(unittest.TestCase):
         self.assertEqual([(x["thread_id"], x["reply_id"]) for x in c], [("T1", 31)])
         self.assertIn("generated at build time", (ws / "followup/input.md").read_text())
 
+    def test_bere_resolves_a_confirmed_thread_only_when_the_author_replied_and_nothing_is_left(self):
+        def candidate(i, reply_id):
+            return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": reply_id}
+
+        ws = followup_ws(
+            candidates=[candidate("T01", 31), candidate("T02", 32), candidate("T03", None), candidate("T04", 34)]
+            + [candidate("T05", 35)],
+            verdicts=[
+                {"id": "T01", "verdict": "justified", "evidence": "The link is generated."},
+                {"id": "T02", "verdict": "addressed", "evidence": "Fixed.", "follow_up": "Add a test."},
+                {"id": "T03", "verdict": "addressed", "evidence": "Gone."},
+                {"id": "T04", "verdict": "not_addressed", "evidence": "Still there."},
+                {"id": "T05", "verdict": "unclear", "evidence": "Cannot tell."},
+            ],
+            cfg={"follow_up": {"enabled": True, "resolve": True, "batch": 8}},
+        )
+        run("run", "19.3", "--ws", str(ws))
+        acts = {a["thread_id"]: a["resolve"] for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
+        self.assertEqual(
+            acts, {"PT01": True, "PT02": False, "PT03": False, "PT04": False}, "unclear gets no action at all"
+        )
+
     def test_each_verdict_gets_its_reaction_and_a_reply_only_when_it_adds_something(self):
         def candidate(i, reply_id):
             return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": reply_id}
