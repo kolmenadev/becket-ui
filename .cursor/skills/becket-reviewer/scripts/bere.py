@@ -16,11 +16,12 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import zlib
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -188,7 +189,7 @@ DEFAULTS = {
         "margin_tokens": 1000,
         "rules_inline_tokens": 1500,
     },
-    "follow_up": {"enabled": True, "resolve": False, "batch": 8},
+    "follow_up": {"enabled": True, "resolve": False, "batch": 8, "thanks": True},
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
     "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling"],
     # `tooling` asks when the PR changes one of these: CodeRabbit's linters and security tools are stronger than
@@ -4672,8 +4673,8 @@ def t_19_2(ws):
                         str(ws.f("followup", f"verdicts-{k:02d}.json")),
                         (
                             '{"threads": [{"id": "T01", "verdict": "addressed|justified|not_addressed|unclear", '
-                            '"evidence": "at most 40 words", "confidence": "certain|likely", "follow_up": "optional: what '
-                            'an addressed fix still misses, at most 30 words"}]}'
+                            '"evidence": "at most 40 words", "confidence": "certain|likely", '
+                            '"follow_up": "optional: what an addressed fix still misses, at most 30 words"}]}'
                         ),
                     )
                 ],
@@ -5276,10 +5277,18 @@ def s_19_3(ws):
             re.I,
         )
         sure = v.get("confidence") == "certain" and not blind_spot
-        held = "" if sure else {"addressed": more, "not_addressed": c["evidence"] if c.get("reply_id") else ""}.get(vd, "")
+        held = {"addressed": more, "not_addressed": c["evidence"] if c.get("reply_id") else ""}.get(vd, "")
+        held = "" if sure else held
         if held:
             lessons.append(
-                {"thread": c["thread_id"], "path": c["path"], "title": c["title"], "held_back": held, "verdict": vd}
+                {
+                    "thread": c["thread_id"],
+                    "comment_id": c["comment_id"],
+                    "path": c["path"],
+                    "title": c["title"],
+                    "held_back": held,
+                    "verdict": vd,
+                }
             )
             more = ""
         # The author already said what they changed, so agreeing is a reaction, not a reply that retells it. A reply
@@ -5292,7 +5301,25 @@ def s_19_3(ws):
             if c.get("reply_id") and sure
             else (None, None),
         }.get(vd, (None, None))
-        if (body or reaction) and c.get("comment_id"):
+        # Sometimes (a third of the threads, picked by the thread id so a rerun picks the same) a confirmed thread
+        # the author answered gets a short friendly reply too. GitHub reactions have no 🫰 💛 🧡, so the emoji go in the
+        # text.
+        # `resolve` below reads `body` before this, so a thanks never keeps a thread open.
+        resolves = bool(fu.get("resolve", False)) and vd in ("addressed", "justified") and bool(c.get("reply_id"))
+        nice = ""
+        pick = zlib.crc32(str(c["thread_id"]).encode())
+        if fu.get("thanks", True) and not body and c.get("reply_id") and pick % 3 == 0:
+            says = (
+                ("🫰 Thanks, noted.", "👀 Noted, I'll keep an eye on it.")
+                if held
+                else ("💛 Fair point, thanks for explaining.", "👍 Makes sense, thanks.")
+                if vd == "justified"
+                else ("🚀 Nice, that fixes it.", "🧡 Thanks, that does it.", "🎉 Looks good now.")
+                if vd == "addressed"
+                else ()
+            )
+            nice = says[pick // 3 % len(says)] if says else ""
+        if (body or reaction or nice) and c.get("comment_id"):
             acts.append(
                 {
                     "thread_id": c["thread_id"],
@@ -5301,14 +5328,12 @@ def s_19_3(ws):
                     "title": c["title"],
                     # Resolved only when Bere confirms with nothing left to say and the author replied: a fix pushed
                     # with no word, or a thread still carrying a reply of Bere's, stays open.
-                    "resolve": bool(fu.get("resolve", False))
-                    and vd in ("addressed", "justified")
-                    and bool(c.get("reply_id"))
-                    and not body,
+                    "resolve": resolves and not body,
                 }
                 # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
                 # is weighed.
                 | ({"body": f"{body}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"} if body else {})
+                | ({"body": f"{nice}\n\n<!-- bere:followup -->"} if nice else {})
                 # With no reply from the author, the reaction goes on Bere's own comment.
                 | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
             )
@@ -7491,6 +7516,14 @@ def cmd_usage(args):
 
 
 def cmd_lessons(args):
+    def thumbed(rec, x):
+        r = gh_api(
+            "GET",
+            "repos/{}/pulls/comments/{}/reactions".format(rec.get("repo"), x.get("comment_id")),
+            ok_fail=True,
+        )
+        return any(isinstance(e, dict) and e.get("content") == "+1" for e in r or [])
+
     root = HOME_DIR / "archive"
     learned = read_text(Path(args.learnings).expanduser()) if args.learnings else ""
     seen, out = set(), []
@@ -7501,6 +7534,8 @@ def cmd_lessons(args):
             if key in seen or str(x.get("held_back")) in learned:
                 continue
             seen.add(key)
+            if args.thumbs_up and not (x.get("comment_id") and thumbed(rec, x)):
+                continue
             out.append((rec, x))
     if not out:
         print("No potential lessons.")
@@ -7593,6 +7628,9 @@ def main():
         "lessons", help="list the points Bere held back as not certain, from past reviews, as lines for learnings.md"
     )
     p.add_argument("--learnings", help="learnings.md: lessons whose text is already in it are left out")
+    p.add_argument(
+        "--thumbs-up", action="store_true", help="only the lessons whose thread comment has a 👍, read from GitHub"
+    )
     p.set_defaults(fn=cmd_lessons)
     args = ap.parse_args()
     args.fn(args)

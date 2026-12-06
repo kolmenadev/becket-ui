@@ -3131,6 +3131,7 @@ class FollowUp(unittest.TestCase):
                 {"id": "T03", "verdict": "not_addressed", "confidence": "likely", "evidence": "Looks unchanged."},
                 {"id": "T04", "verdict": "not_addressed", "confidence": "certain", "evidence": "Line 3 still 404s."},
             ],
+            cfg={"follow_up": {"enabled": True, "thanks": False}},
         )
         run("run", "19.3", "--ws", str(ws))
         acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
@@ -3140,6 +3141,51 @@ class FollowUp(unittest.TestCase):
             [(x["thread"], x["held_back"]) for x in lessons],
             [("PT01", "Maybe a test."), ("PT02", "Drawer is not in this input."), ("PT03", "Looks unchanged.")],
         )
+
+    def test_a_confirmed_thread_gets_a_context_emoji_reply_on_some_threads_and_still_resolves(self):
+        ids = [f"P{k:02d}" for k in range(30)]
+        candidates = [
+            {"id": f"T{k:02d}", "thread_id": ids[k], "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": 31}
+            for k in range(30)
+        ]
+        verdicts = [
+            {"id": f"T{k:02d}", "verdict": ("justified", "addressed")[k % 2], "confidence": "certain", "evidence": "ok"}
+            for k in range(30)
+        ]
+        ws = followup_ws(candidates=candidates, verdicts=verdicts, cfg={"follow_up": {"enabled": True, "resolve": True}})
+        for c in candidates:
+            c["thread_id"] = "P" + c["id"]
+        run("run", "19.3", "--ws", str(ws))
+        acts = json.loads((ws / "out/followup.json").read_text())["actions"]
+        said = {a["thread_id"]: a["body"].split("\n")[0] for a in acts if a.get("body")}
+        emoji = {"🚀", "🧡", "🎉", "💛", "👍"}
+        self.assertTrue(0 < len(said) < len(acts), "sometimes, not always")
+        self.assertTrue(all(x.split(" ")[0] in emoji and len(x) > 3 for x in said.values()), said)
+        self.assertTrue(all(a["resolve"] for a in acts), "a thanks never keeps a thread open")
+        self.assertTrue(all("<!-- bere:followup -->" in a["body"] for a in acts if a.get("body")))
+        run("run", "19.3", "--ws", str(ws))
+        again = json.loads((ws / "out/followup.json").read_text())["actions"]
+        self.assertEqual({a["thread_id"] for a in again if a.get("body")}, set(said), "a rerun picks the same ones")
+
+    def test_the_lessons_command_keeps_only_thumbed_up_ones_with_thumbs_up(self):
+        home = Path(tempfile.mkdtemp(prefix="bere-home-", dir=ROOT.name))
+        lessons = [
+            {"path": "a.ts", "title": "t", "held_back": "Yes one.", "verdict": "addressed", "comment_id": 11},
+            {"path": "b.ts", "title": "t", "held_back": "No one.", "verdict": "addressed", "comment_id": 12},
+        ]
+        (home / "archive/o-r/pr-7").mkdir(parents=True)
+        (home / "archive/o-r/pr-7/a.json").write_text(json.dumps({"repo": "o/r", "pr": 7, "lessons": lessons}))
+        gh = Path(tempfile.mkdtemp(prefix="bere-gh-", dir=ROOT.name)) / "gh"
+        gh.parent.mkdir(exist_ok=True)
+        thumb = '[{"content":"+1"}]'
+        gh.write_text(f"#!/bin/sh\ncase \"$*\" in *comments/11/reactions*) echo '{thumb}';; *) echo '[]';; esac\n")
+        gh.chmod(0o755)
+        env = dict(os.environ, BERE_HOME=str(home), PATH=str(gh.parent) + os.pathsep + os.environ["PATH"])
+        out = subprocess.run(
+            [sys.executable, str(BERE), "lessons", "--thumbs-up"], env=env, capture_output=True, text=True
+        ).stdout
+        self.assertIn("Yes one.", out)
+        self.assertNotIn("No one.", out)
 
     def test_the_lessons_command_lists_held_back_points_once_and_skips_learned_ones(self):
         home = Path(tempfile.mkdtemp(prefix="bere-home-", dir=ROOT.name))
@@ -3184,6 +3230,7 @@ class FollowUp(unittest.TestCase):
                 {"id": "T05", "verdict": "not_addressed", "evidence": "Still there."},
                 {"id": "T06", "verdict": "addressed", "evidence": "Gone."},
             ],
+            cfg={"follow_up": {"enabled": True, "thanks": False}},
         )
         run("run", "19.3", "--ws", str(ws))
         acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
