@@ -18,7 +18,11 @@ function ConfirmDialog({
   role,
   onBehindFocus,
   isVetoing = false,
-}: Pick<ComponentProps<typeof Dialog>, 'role'> & { onBehindFocus?: () => void; isVetoing?: boolean }) {
+  onClose,
+}: Pick<ComponentProps<typeof Dialog>, 'role' | 'onClose'> & {
+  onBehindFocus?: () => void;
+  isVetoing?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -29,6 +33,7 @@ function ConfirmDialog({
         // A vetoing parent only ever opens it, so Escape has nowhere to go.
         onOpenChange={isVetoing ? (next) => next && setOpen(true) : setOpen}
         role={role}
+        onClose={onClose}
         title="Confirm"
         footer={
           <>
@@ -69,7 +74,8 @@ describe('Dialog', () => {
   });
 
   it('stays open on Escape while the parent keeps it open', async () => {
-    render(<ConfirmDialog isVetoing />);
+    const onClose = vi.fn();
+    render(<ConfirmDialog isVetoing onClose={onClose} />);
     page.getByRole('button', { name: 'Open' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect
@@ -82,6 +88,8 @@ describe('Dialog', () => {
 
     await expect.element(page.getByText('Native dialog body.')).toBeVisible();
     await expect.poll(() => document.querySelector('dialog')?.open).toBe(true);
+    // A browser that closes it natively on the second Escape reports one `close`; one that honors the veto reports none.
+    expect(onClose.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it('never focuses the page behind while Tab and Shift+Tab walk the dialog', async () => {

@@ -20,7 +20,11 @@ function FiltersDrawer({
   role,
   onBehindFocus,
   isVetoing = false,
-}: Pick<ComponentProps<typeof Drawer>, 'role'> & { onBehindFocus?: () => void; isVetoing?: boolean }) {
+  onClose,
+}: Pick<ComponentProps<typeof Drawer>, 'role' | 'onClose'> & {
+  onBehindFocus?: () => void;
+  isVetoing?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -31,6 +35,7 @@ function FiltersDrawer({
         // A vetoing parent only ever opens it, so Escape has nowhere to go.
         onOpenChange={isVetoing ? (next) => next && setOpen(true) : setOpen}
         role={role}
+        onClose={onClose}
         title="Filters"
         footer={
           <>
@@ -71,7 +76,8 @@ describe('Drawer', () => {
   });
 
   it('stays open on Escape while the parent keeps it open', async () => {
-    render(<FiltersDrawer isVetoing />);
+    const onClose = vi.fn();
+    render(<FiltersDrawer isVetoing onClose={onClose} />);
     page.getByRole('button', { name: 'Open' }).element().focus();
     await userEvent.keyboard('{Enter}');
     await expect
@@ -84,6 +90,8 @@ describe('Drawer', () => {
 
     await expect.element(page.getByText('Drawer body.')).toBeVisible();
     await expect.poll(() => document.querySelector('dialog')?.open).toBe(true);
+    // A browser that closes it natively on the second Escape reports one `close`; one that honors the veto reports none.
+    expect(onClose.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it('never focuses the page behind while Tab and Shift+Tab walk the drawer', async () => {
