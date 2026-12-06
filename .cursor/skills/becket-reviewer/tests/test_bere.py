@@ -2320,7 +2320,9 @@ class Sending(unittest.TestCase):
     def test_a_guide_the_author_cites_is_quoted_in_the_follow_up_input(self):
         guides = (
             "### From `.cursor-config/becket.mdc` § Sizing and spacing\n\nProportions are Fibonacci ratios.\n\n"
-            "### From `.cursor-config/becket.mdc` § Golden rules\n\nUnrelated rule.\n"
+            "### From `.cursor-config/becket.mdc` § Golden rules\n\nUnrelated rule.\n\n"
+            "### From `CONTRIBUTING.md` § Versions\n\nVersion rule.\n\n"
+            "### From `.cursor/skills/becket-guides/references/checklist.md` § docs/CODING-STYLE.md\n\nStyle rule.\n"
         )
         thread = {
             "thread_id": "T1",
@@ -2331,20 +2333,27 @@ class Sending(unittest.TestCase):
             "comment_id": 11,
             "answered": False,
         }
-        cited = followup_ws(
-            threads=[
-                thread | {"reply": {"comment_id": 12, "body": "Invalid: becket.mdc § Sizing and spacing allows it."}}
-            ]
-        )
-        plain = followup_ws(threads=[thread | {"reply": {"comment_id": 12, "body": "Invalid: it is intended."}}])
-        for ws in (cited, plain):
+        replies = {
+            "section": "Invalid: becket.mdc § Sizing and\nspacing allows it.",
+            "file": "Invalid: becket.mdc allows this.",
+            "path": "Invalid: docs/CODING-STYLE.md allows this.",
+            "prose": "Invalid: these package versions are intentionally different.",
+        }
+        quoted = {}
+        for name, body in replies.items():
+            ws = followup_ws(threads=[thread | {"reply": {"comment_id": 12, "body": body}}])
             (ws / "context/guides").mkdir()
             (ws / "context/guides/recipe.md").write_text(guides)
             run("run", "19.1", "--ws", str(ws))
-        quoted = (cited / "followup/input.md").read_text()
-        self.assertIn("Proportions are Fibonacci ratios.", quoted)
-        self.assertNotIn("Unrelated rule.", quoted)
-        self.assertNotIn("Fibonacci", (plain / "followup/input.md").read_text())
+            quoted[name] = (ws / "followup/input.md").read_text()
+        self.assertIn("Proportions are Fibonacci ratios.", quoted["section"])
+        self.assertNotIn("Unrelated rule.", quoted["section"])
+        self.assertIn("Unrelated rule.", quoted["file"])
+        self.assertIn("Proportions are Fibonacci ratios.", quoted["file"])
+        self.assertIn("Style rule.", quoted["path"])
+        self.assertNotIn("Version rule.", quoted["prose"])
+        self.assertNotIn("from the checkout", quoted["prose"])
+        self.assertIn("from the checkout:", quoted["section"])
 
 
 def followup_ws(threads=(), candidates=(), verdicts=(), cfg=None):

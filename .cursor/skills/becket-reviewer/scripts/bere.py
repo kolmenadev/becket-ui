@@ -4586,22 +4586,39 @@ def s_19_1(ws):
         if t.get("reply"):
             sec += ["The author's last reply:", "", "> " + " ".join(t["reply"]["body"].split())[:1000], ""]
             # An "Invalid" that rests on a guide can't be weighed without it: with no section to check, the verdict
-            # is `unclear` and the thread stays silent and open. Quote only what the reply names, from the base-ref
-            # text intake wrote, so a thread that cites nothing costs nothing.
-            cited = {}
+            # is `unclear` and the thread stays silent and open. Quote only what the reply names, from the text
+            # intake wrote (base commit when it had one), so a thread that cites nothing costs nothing.
+            # Whitespace folded once, as the quote above is, so a name wrapped across a line still matches.
+            reply = " ".join(t["reply"]["body"].split()).lower()
+            by_file = {}
             for guide_file in sorted((ws.p / "context" / "guides").glob("*.md")):
                 for block in re.split(r"\n(?=### From `)", read_text(guide_file).strip()):
                     head = re.match(r"### From `([^`]+)`(?: § (.+))?", block)
-                    if head and "/" not in str(head.group(2)):
-                        reply = t["reply"]["body"]
-                        if (
-                            re.sub(r"^\d+\.\s*", "", head.group(2).lower()) in reply.lower()
-                            if head.group(2)
-                            else head.group(1).rsplit("/", 1)[-1] in reply
-                        ):
-                            cited[block.split("\n", 1)[0]] = block
+                    if head:
+                        by_file.setdefault(head.group(1), {})[block.split("\n", 1)[0]] = (head.group(2), block)
+            cited = {}
+            for guide, blocks in by_file.items():
+                # A section counts when the reply writes `§` before its heading (prose like "versions" is not a
+                # citation), or names the file a path-valued heading points at. Naming only the file quotes it whole.
+                named = {
+                    head: block
+                    for head, (section, block) in blocks.items()
+                    if section
+                    and (
+                        section.rsplit("/", 1)[-1].lower() in reply
+                        if "/" in section
+                        else re.search(r"§\s*[\"'`“]?" + re.escape(re.sub(r"^\d+\.\s*", "", section.lower())), reply)
+                    )
+                }
+                if named or guide.rsplit("/", 1)[-1].lower() in reply:
+                    cited |= named or {head: block for head, (_, block) in blocks.items()}
             if cited:
-                sec += ["The guide sections the reply cites, from the base branch:", "", *cited.values(), ""]
+                sec += [
+                    "The guide sections the reply cites, from {}:".format(ws.pr.get("guides_from") or "the checkout"),
+                    "",
+                    *cited.values(),
+                    "",
+                ]
         f = files.get(t["path"])
         if inc and f:
             txt = "\n\n".join(fmt_hunk(h) for h in hunks.get(f["fid"], []))
