@@ -88,6 +88,8 @@ describe('Drawer', () => {
 
     await expect.element(page.getByText('Drawer body.')).toBeVisible();
     await expect.poll(() => document.querySelector('dialog')?.open).toBe(true);
+    // A close the browser queues for a later task would land within two frames.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(onClose).not.toHaveBeenCalled();
   });
 
