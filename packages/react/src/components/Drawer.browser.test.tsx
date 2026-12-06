@@ -79,9 +79,11 @@ describe('Drawer', () => {
       .toBe(true);
 
     await userEvent.keyboard('{Escape}');
+    // The second Escape without a user action in between is non-cancelable in Chromium; the parent still wins.
+    await userEvent.keyboard('{Escape}');
 
     await expect.element(page.getByText('Drawer body.')).toBeVisible();
-    expect(document.querySelector('dialog')?.open).toBe(true);
+    await expect.poll(() => document.querySelector('dialog')?.open).toBe(true);
   });
 
   it('never focuses the page behind while Tab and Shift+Tab walk the drawer', async () => {

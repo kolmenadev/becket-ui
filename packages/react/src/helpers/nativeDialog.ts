@@ -121,6 +121,8 @@ export function useNativeDialog(
       if (event.defaultPrevented || !event.currentTarget.open) return;
       // The browser would close the dialog itself; state closes it instead, so a controlled parent can veto.
       event.preventDefault();
+      // Not cancelable: the browser closes the dialog anyway and its `close` event reports it.
+      if (!event.cancelable) return;
       setOpen(false);
       if (!isControlled) return;
       setTimeout(() => {

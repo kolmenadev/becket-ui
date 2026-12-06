@@ -233,7 +233,7 @@ describe('Dialog', () => {
     await waitFor(() => expect(showModal).toHaveBeenCalledTimes(1));
   });
 
-  it('reports a close the consumer onCancel did once', () => {
+  it('reports a close the consumer onCancel did once', async () => {
     const onOpenChange = vi.fn();
     render(
       <Dialog
@@ -244,7 +244,19 @@ describe('Dialog', () => {
       />,
     );
     fireEvent(screen.getByRole('dialog', { name: 'Edit' }), new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('reports a non-cancelable Escape once, from the close event', async () => {
+    const onOpenChange = vi.fn();
+    render(<Dialog defaultOpen onOpenChange={onOpenChange} title="Edit" />);
+    const dialog = screen.getByRole('dialog', { name: 'Edit' });
+    fireEvent(dialog, new Event('cancel', { cancelable: false }));
     expect(onOpenChange).not.toHaveBeenCalled();
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
   });
 
   it('names a close button whose children are null', () => {
