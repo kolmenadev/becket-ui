@@ -191,16 +191,19 @@ describe('Drawer', () => {
 
   it('reports a close the consumer onCancel did once', async () => {
     const onOpenChange = vi.fn();
+    const onClose = vi.fn();
     render(
       <Drawer
         defaultOpen
         onOpenChange={onOpenChange}
+        onClose={onClose}
         title="Filters"
         onCancel={(event) => event.currentTarget.close()}
       />,
     );
     fireEvent(screen.getByRole('dialog', { name: 'Filters' }), new Event('cancel', { cancelable: true }));
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 

@@ -235,16 +235,19 @@ describe('Dialog', () => {
 
   it('reports a close the consumer onCancel did once', async () => {
     const onOpenChange = vi.fn();
+    const onClose = vi.fn();
     render(
       <Dialog
         defaultOpen
         onOpenChange={onOpenChange}
+        onClose={onClose}
         title="Edit"
         onCancel={(event) => event.currentTarget.close()}
       />,
     );
     fireEvent(screen.getByRole('dialog', { name: 'Edit' }), new Event('cancel', { cancelable: true }));
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
