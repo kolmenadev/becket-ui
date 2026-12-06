@@ -21,7 +21,8 @@ Say what was fixed, accept a reasoned "Invalid", and leave the rest open. A find
 5. `unclear`: you cannot tell from what you are given. Unclear threads are left alone, so prefer it to a guess.
 6. Judge only the earlier comment. A new problem in the changed code is the review's job, not yours.
 7. Give evidence in at most 40 words: what changed, or what is still there. When the author argued and the problem is still there, the evidence is posted as the reply, so write it for the author.
-8. `follow_up`, only on `addressed`: what the fix still misses, in at most 30 words. Leave it out when nothing is left.
+8. `confidence`, on `addressed` and `not_addressed`: `certain` only when the code shown proves the point, so you would say it to the author's face. Anything you doubt is `likely`, and so is any point about code that is not in the input: that is your blind spot, never a defect, and is never `certain`. A `likely` point is not posted; the team reviews it as a lesson.
+9. `follow_up`, only on `addressed`: what the fix still misses, in at most 30 words. Leave it out when nothing is left.
 
 ## 3. How you are called
 
@@ -33,10 +34,10 @@ On its own: Give it an earlier review comment and the current code and it says w
 
 ```text
 {"threads": [
-  {"id": "T01", "verdict": "addressed", "evidence": "The missing-user branch now returns false, so an unauthenticated request no longer passes."},
-  {"id": "T02", "verdict": "not_addressed", "evidence": "The loose comparison with \"admin\" is unchanged on line 3."},
+  {"id": "T01", "verdict": "addressed", "confidence": "certain", "evidence": "The missing-user branch now returns false, so an unauthenticated request no longer passes."},
+  {"id": "T02", "verdict": "not_addressed", "confidence": "certain", "evidence": "The loose comparison with \"admin\" is unchanged on line 3."},
   {"id": "T03", "verdict": "justified", "evidence": "The URL is built at deploy time, as the author says; line 12 reads it from the environment."},
-  {"id": "T04", "verdict": "addressed", "evidence": "The guard now runs before the fetch.", "follow_up": "A test for the empty-list case would keep it fixed."}
+  {"id": "T04", "verdict": "addressed", "confidence": "certain", "evidence": "The guard now runs before the fetch.", "follow_up": "A test for the empty-list case would keep it fixed."}
 ]}
 ```
 
@@ -45,6 +46,7 @@ On its own: Give it an earlier review comment and the current code and it says w
 - [ ] Every id named in the task has exactly one verdict.
 - [ ] `addressed` is given only when the current code clearly removes the problem.
 - [ ] `justified` is given only when the author's reason holds against the code shown.
+- [ ] `confidence` is `certain` only when the code shown proves it.
 - [ ] Each verdict has evidence that names what changed, or what is still there.
 
 ## 6. Never

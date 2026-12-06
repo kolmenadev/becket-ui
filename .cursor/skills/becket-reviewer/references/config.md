@@ -193,6 +193,8 @@ Plain markdown at `.cursor/skills/becket-reviewer/learnings.md`, one learning pe
 - A story may render a raw element when it shows what Becket replaces.
 ```
 
+Bere writes the points it held back (it was not certain, or the point concerned code outside its input) to `followup/lessons.json` of each review and to its archive record. `python3 .cursor/skills/becket-reviewer/scripts/bere.py lessons --learnings .cursor/skills/becket-reviewer/learnings.md` lists them from past local reviews as lines you can edit and paste. Nothing reaches the file until you add it. CI workspaces are not kept, so only local runs collect lessons.
+
 Learnings are used twice: every review prompt carries them (step 14.2), and step 16.3 suppresses a finding that contradicts one. A learning never silences a finding of severity critical, and it is not the way to silence the guides checker: fix the code, or keep a name with `// style-check keep: <reason>` where the guide accepts one.
 
 ---
