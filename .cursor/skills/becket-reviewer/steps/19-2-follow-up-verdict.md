@@ -5,7 +5,7 @@
 | Step | 19.2 of the review pipeline, in pass 19: follow up on earlier comments |
 | Runs as | A model task. |
 | Stage | review |
-| Reads | `followup/input.md`: one section per earlier comment, with the author's last reply, the changes since and the current code |
+| Reads | `followup/input.md`: one section per earlier comment, with the author's last reply, the guide sections it cites, the changes since and the current code |
 | Writes | `followup/verdicts-<n>.json` |
 
 ## 1. Mission
@@ -16,7 +16,7 @@ Say what was fixed, accept a reasoned "Invalid", and leave the rest open. A find
 
 1. Take each comment named in the brief on its own. Read what it asked for, then the changes and the current code.
 2. `addressed`: the current code clearly removes the problem the comment describes. A different fix from the one suggested counts, if the problem is gone.
-3. `justified`: the author's reply gives a reason the comment doesn't apply, and the code shown bears it out. A reply that only disagrees, or a reason the code contradicts, is `not_addressed`.
+3. `justified`: the author's reply gives a reason the comment doesn't apply, and the code shown bears it out. When the reply cites a guide, the section is quoted in the input: check the reply against that text, and take `unclear` when the cited rule is not there or the code shown cannot settle the claim. A reply that only disagrees, or a reason the code contradicts, is `not_addressed`.
 4. `not_addressed`: the problem is still there. Code that was only moved, renamed or reformatted is not a fix.
 5. `unclear`: you cannot tell from what you are given. Unclear threads are left alone, so prefer it to a guess.
 6. Judge only the earlier comment. A new problem in the changed code is the review's job, not yours.

@@ -20,7 +20,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -4585,6 +4585,42 @@ def s_19_1(ws):
         ]
         if t.get("reply"):
             sec += ["The author's last reply:", "", "> " + " ".join(t["reply"]["body"].split())[:1000], ""]
+            # An "Invalid" that rests on a guide can't be weighed without it: with no section to check, the verdict
+            # is `unclear` and the thread stays silent and open. Quote only what the reply names, from the text
+            # intake wrote (base commit when it had one), so a thread that cites nothing costs nothing.
+            # Whitespace folded once, as the quote above is, so a name wrapped across a line still matches.
+            reply = " ".join(t["reply"]["body"].split()).lower()
+            by_file = {}
+            for guide_file in sorted((ws.p / "context" / "guides").glob("*.md")):
+                for block in re.split(r"\n(?=### From `)", read_text(guide_file).strip()):
+                    head = re.match(r"### From `([^`]+)`(?: § (.+))?", block)
+                    if head:
+                        by_file.setdefault(head.group(1), {})[block.split("\n", 1)[0]] = (head.group(2), block)
+            cited = {}
+            for guide, blocks in by_file.items():
+                # A section counts when the reply writes `§` before its heading (prose like "versions" is not a
+                # citation), or names the file a path-valued heading points at. Naming only the file quotes it whole.
+                named = {
+                    head: block
+                    for head, (section, block) in blocks.items()
+                    if section
+                    and (
+                        section.rsplit("/", 1)[-1].lower() in reply
+                        if "/" in section
+                        else re.search(
+                            r"§\s*(?:\d+\.\s*)?[\"'`“]?" + re.escape(re.sub(r"^\d+\.\s*", "", section.lower())), reply
+                        )
+                    )
+                }
+                if named or guide.rsplit("/", 1)[-1].lower() in reply:
+                    cited |= named or {head: block for head, (_, block) in blocks.items()}
+            if cited:
+                sec += [
+                    "The guide sections the reply cites, from {}:".format(ws.pr.get("guides_from") or "the checkout"),
+                    "",
+                    *cited.values(),
+                    "",
+                ]
         f = files.get(t["path"])
         if inc and f:
             txt = "\n\n".join(fmt_hunk(h) for h in hunks.get(f["fid"], []))
