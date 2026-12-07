@@ -12,22 +12,19 @@ import { card } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
 
-type CardSize = 'sm' | 'md' | 'lg';
 type CardVariant = 'outline' | 'subtle' | 'elevated';
 
-type CardContextValue = {
-  size: CardSize;
-  variant: CardVariant;
-};
-
-const CardContext = createContext<CardContextValue>({ size: 'md', variant: 'subtle' });
+const CardContext = createContext<{ size: 'sm' | 'md' | 'lg'; variant: CardVariant }>({
+  size: 'md',
+  variant: 'subtle',
+});
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
 }
 
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
-  size?: CardSize;
+  size?: 'sm' | 'md' | 'lg';
   variant?: CardVariant;
   /** @deprecated Use `variant`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
@@ -88,9 +85,8 @@ type CardSlotProps = ComponentPropsWithoutRef<'div'> & {
 
 export const CardHeader = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
-    const styles = useCardStyles();
     return (
-      <Component ref={ref} {...props} className={mergeClassName(styles.header, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().header, className)} />
     );
   },
 );
@@ -98,9 +94,8 @@ CardHeader.displayName = 'CardHeader';
 
 export const CardBody = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
-    const styles = useCardStyles();
     return (
-      <Component ref={ref} {...props} className={mergeClassName(styles.body, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().body, className)} />
     );
   },
 );
@@ -108,9 +103,8 @@ CardBody.displayName = 'CardBody';
 
 export const CardFooter = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
-    const styles = useCardStyles();
     return (
-      <Component ref={ref} {...props} className={mergeClassName(styles.footer, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().footer, className)} />
     );
   },
 );
@@ -118,9 +112,8 @@ CardFooter.displayName = 'CardFooter';
 
 export const CardTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h3'> & { as?: ElementType }>(
   ({ as: Component = 'h3', className, ...props }, ref) => {
-    const styles = useCardStyles();
     return (
-      <Component ref={ref} {...props} className={mergeClassName(styles.title, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().title, className)} />
     );
   },
 );
@@ -128,9 +121,8 @@ CardTitle.displayName = 'CardTitle';
 
 export const CardDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'> & { as?: ElementType }>(
   ({ as: Component = 'p', className, ...props }, ref) => {
-    const styles = useCardStyles();
     return (
-      <Component ref={ref} {...props} className={mergeClassName(styles.description, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().description, className)} />
     );
   },
 );

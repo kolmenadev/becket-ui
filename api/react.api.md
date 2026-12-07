@@ -80,18 +80,15 @@ type AspectRatioValue = '1:1' | '3:2' | '5:3' | '8:5' | '13:8' | '2:3' | '3:5' |
 export const Avatar: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref">, "children"> & {
 name: string;
 src?: string;
-size?: AvatarSize;
+size?: 'sm' | 'md' | 'lg' | 'xl';
 } & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
 export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
     name: string;
     src?: string;
-    size?: AvatarSize;
+    size?: 'sm' | 'md' | 'lg' | 'xl';
 };
-
-// @public (undocumented)
-type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';
 
 // @public (undocumented)
 export const Badge: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
@@ -205,10 +202,14 @@ export const breakpointNames: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
 // @public @deprecated (undocumented)
 export const BREAKPOINTS: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
 
-// Warning: (ae-forgotten-export) The symbol "PolymorphicButton" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "ButtonProps" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export const Button: PolymorphicButton;
+export const Button: (<T extends ElementType = 'button'>(props: ButtonProps<T> & {
+    ref?: ComponentPropsWithRef<T>['ref'];
+}) => ReactElement | null) & {
+    displayName?: string;
+};
 
 // @public (undocumented)
 type ButtonOwnProps = {
@@ -239,7 +240,7 @@ type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 
 // @public (undocumented)
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-size?: CardSize;
+size?: 'sm' | 'md' | 'lg';
 variant?: CardVariant;
 visual?: CardVariant;
 fullWidth?: boolean;
@@ -268,9 +269,6 @@ export const CardHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAt
 as?: ElementType;
 children?: ReactNode;
 } & RefAttributes<HTMLDivElement>>;
-
-// @public (undocumented)
-type CardSize = 'sm' | 'md' | 'lg';
 
 // @public (undocumented)
 export const CardTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
@@ -811,15 +809,6 @@ export type PaginationProps = Omit<ComponentPropsWithoutRef<'nav'>, 'children'> 
     };
 };
 
-// Warning: (ae-forgotten-export) The symbol "ButtonProps" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-type PolymorphicButton = (<T extends ElementType = 'button'>(props: ButtonProps<T> & {
-    ref?: ComponentPropsWithRef<T>['ref'];
-}) => ReactElement | null) & {
-    displayName?: string;
-};
-
 // @public
 export const Prose: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 size?: ProseSize;
@@ -1043,7 +1032,7 @@ value: string;
 
 // @public (undocumented)
 export const Table: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TableHTMLAttributes<HTMLTableElement>, HTMLTableElement>, "ref"> & {
-size?: TableSize;
+size?: 'sm' | 'md';
 } & RefAttributes<HTMLTableElement>>;
 
 // @public (undocumented)
@@ -1066,9 +1055,6 @@ export const TableHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLA
 
 // @public (undocumented)
 export const TableRow: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableRowElement>, HTMLTableRowElement>, "ref"> & RefAttributes<HTMLTableRowElement>>;
-
-// @public (undocumented)
-type TableSize = 'sm' | 'md';
 
 // @public (undocumented)
 export const TabList: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
@@ -1249,7 +1235,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // Warnings were encountered during analysis:
 //
 // src/components/AspectRatio.tsx - (ae-forgotten-export) The symbol "AspectRatioValue" needs to be exported by the entry point index.d.ts
-// src/components/Avatar.tsx - (ae-forgotten-export) The symbol "AvatarSize" needs to be exported by the entry point index.d.ts
 // src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeRadius" needs to be exported by the entry point index.d.ts
 // src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeSize" needs to be exported by the entry point index.d.ts
 // src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxBackground" needs to be exported by the entry point index.d.ts
@@ -1259,7 +1244,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonSize" needs to be exported by the entry point index.d.ts
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonRadius" needs to be exported by the entry point index.d.ts
 // src/components/Card.tsx - (ae-forgotten-export) The symbol "CardVariant" needs to be exported by the entry point index.d.ts
-// src/components/Card.tsx - (ae-forgotten-export) The symbol "CardSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerPadding" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
@@ -1279,7 +1263,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
 // src/components/Spinner.tsx - (ae-forgotten-export) The symbol "SpinnerSize" needs to be exported by the entry point index.d.ts
 // src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
-// src/components/Table.tsx - (ae-forgotten-export) The symbol "TableSize" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagRadius" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagSize" needs to be exported by the entry point index.d.ts
 
