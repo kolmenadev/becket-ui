@@ -101,6 +101,8 @@ jobs:
   safari:
     needs: check
     runs-on: macos-latest
+    # macOS minutes cost a multiple of Linux ones; a stuck safaridriver would otherwise hold the runner for 6 hours.
+    timeout-minutes: 20
     # Non-blocking until it has run clean for a while (MAV-266).
     continue-on-error: true
     permissions:

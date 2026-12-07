@@ -97,6 +97,8 @@ export default defineConfig({
               {
                 // as const: `browser` takes the literal union, and the conditional array would widen it to string.
                 browser: 'safari' as const,
+                // Safari has no headless mode, and the provider rejects the root headless: true.
+                headless: false,
                 exclude: [
                   ...configDefaults.exclude,
                   'src/**/reduced-motion.browser.test.tsx',
