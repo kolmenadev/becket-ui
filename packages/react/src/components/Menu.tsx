@@ -18,11 +18,7 @@ import {
 } from 'react';
 import { menu as menuRecipe } from '@becket-ui/tokens/recipes';
 
-type MenuContextValue = {
-  closeAndRestoreFocus: () => void;
-};
-
-const MenuContext = createContext<MenuContextValue | null>(null);
+const MenuContext = createContext<{ closeAndRestoreFocus: () => void } | null>(null);
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
@@ -70,54 +66,7 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
     const focusItem = (index: number) => {
       const items = menuItems(detailsRef.current);
       if (items.length === 0) return;
-      const next = items[(index + items.length) % items.length];
-      next?.focus();
-    };
-
-    const onMenuKeyDown = (event: KeyboardEvent<HTMLDetailsElement>) => {
-      onKeyDown?.(event);
-      if (event.defaultPrevented) return;
-      const details = detailsRef.current;
-      if (!details) return;
-
-      if (event.key === 'Escape') {
-        // Same two lines as closeAndRestoreFocus: a helper used only twice stays inline.
-        close();
-        details.querySelector('summary')?.focus();
-        return;
-      }
-
-      if (event.key === 'Tab' && details.open) {
-        close();
-        return;
-      }
-
-      if (event.key === 'Home' && details.open) {
-        event.preventDefault();
-        focusItem(0);
-        return;
-      }
-
-      if (event.key === 'End' && details.open) {
-        event.preventDefault();
-        const items = menuItems(details);
-        focusItem(items.length - 1);
-        return;
-      }
-
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      event.preventDefault();
-      const items = menuItems(details);
-      if (items.length === 0) return;
-      if (!details.open) {
-        openFocusIndexRef.current = event.key === 'ArrowUp' ? -1 : 0;
-        details.open = true;
-        return;
-      }
-      const current = document.activeElement;
-      const index = items.findIndex((item) => item === current);
-      const delta = event.key === 'ArrowDown' ? 1 : -1;
-      focusItem(index < 0 ? 0 : index + delta);
+      items[(index + items.length) % items.length]?.focus();
     };
 
     return (
@@ -148,9 +97,8 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
           className={mergeClassName(styles.root, className)}
           {...props}
           onToggle={(event: ToggleEvent<HTMLDetailsElement>) => {
-            const next = event.currentTarget.open;
-            setExpanded(next);
-            if (next) {
+            setExpanded(event.currentTarget.open);
+            if (event.currentTarget.open) {
               // One focus decision per open: the keydown above only records its choice, because a
               // second frame scheduled here would run later and move focus back to the first item.
               requestAnimationFrame(() => {
@@ -160,7 +108,48 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
               });
             }
           }}
-          onKeyDown={onMenuKeyDown}
+          onKeyDown={(event: KeyboardEvent<HTMLDetailsElement>) => {
+            onKeyDown?.(event);
+            if (event.defaultPrevented) return;
+            const details = detailsRef.current;
+            if (!details) return;
+
+            if (event.key === 'Escape') {
+              // Same two lines as closeAndRestoreFocus: a helper used only twice stays inline.
+              close();
+              details.querySelector('summary')?.focus();
+              return;
+            }
+
+            if (event.key === 'Tab' && details.open) {
+              close();
+              return;
+            }
+
+            if (event.key === 'Home' && details.open) {
+              event.preventDefault();
+              focusItem(0);
+              return;
+            }
+
+            if (event.key === 'End' && details.open) {
+              event.preventDefault();
+              focusItem(menuItems(details).length - 1);
+              return;
+            }
+
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+            event.preventDefault();
+            const items = menuItems(details);
+            if (items.length === 0) return;
+            if (!details.open) {
+              openFocusIndexRef.current = event.key === 'ArrowUp' ? -1 : 0;
+              details.open = true;
+              return;
+            }
+            const index = items.findIndex((item) => item === document.activeElement);
+            focusItem(index < 0 ? 0 : index + (event.key === 'ArrowDown' ? 1 : -1));
+          }}
           onPointerDownCapture={(event: ReactPointerEvent<HTMLDetailsElement>) => {
             onPointerDownCapture?.(event);
             pressInsideRef.current = true;
@@ -194,12 +183,10 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
 
 Menu.displayName = 'Menu';
 
-type MenuItemProps = ButtonHTMLAttributes<HTMLButtonElement>;
-
-export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
+export const MenuItem = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
   ({ className, onClick, type = 'button', tabIndex = -1, ...props }, ref) => {
+    // style-check keep: a hook can't run inside the click handler, so the context is read here.
     const menu = useContext(MenuContext);
-    const styles = menuRecipe();
     return (
       <button
         ref={ref}
@@ -207,7 +194,7 @@ export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(
         role="menuitem"
         {...props}
         tabIndex={tabIndex}
-        className={mergeClassName(styles.item, className)}
+        className={mergeClassName(menuRecipe().item, className)}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) menu?.closeAndRestoreFocus();
