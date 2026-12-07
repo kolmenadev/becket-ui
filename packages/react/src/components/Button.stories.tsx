@@ -5,11 +5,13 @@ import { Button, type ButtonProps } from './Button';
 import { Stack } from './Stack';
 import { Text } from './Text';
 
-const brandThemeCss = defineBecketTheme({
+// style-check keep: built once when the file loads; inlined into render, the theme would be rebuilt on every render.
+const brandThemeCSS = defineBecketTheme({
   colors: { primary: 'oklch(0.82 0.14 280)' },
 });
 
-const densityCss = defineBecketTheme({
+// style-check keep: built once when the file loads; inlined into render, the theme would be rebuilt on every render.
+const densityCSS = defineBecketTheme({
   density: { button: { md: { px: '0.4rem', py: '0.15rem' } } },
 });
 
@@ -121,7 +123,7 @@ export const FullWidth: Story = {
 export const BrandTheme: Story = {
   render: (args) => (
     <>
-      <style>{brandThemeCss}</style>
+      <style>{brandThemeCSS}</style>
       <Stack gap="md" align="start">
         <Text fontSize="sm" color="muted" maxW="34">
           Injects <code>--beckui--colors-primary: oklch(0.82 0.14 280)</code> (violet)
@@ -155,7 +157,7 @@ export const InstanceOverride: Story = {
 export const DensityOverride: Story = {
   render: (args) => (
     <>
-      <style>{densityCss}</style>
+      <style>{densityCSS}</style>
       <Stack gap="md" align="start" style={{ padding: '1rem' }}>
         <Button {...args}>Dense md</Button>
         <Button {...args} size="sm">

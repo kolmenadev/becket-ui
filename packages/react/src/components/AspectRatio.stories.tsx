@@ -31,6 +31,7 @@ export const Ratios: Story = {
         ['5:8', 'Portrait'],
       ].map(([ratio, label]) => (
         <VStack key={ratio} gap="xs">
+          {/* as: the pairs are typed string, and every ratio listed is one the prop accepts. */}
           <AspectRatio ratio={ratio as AspectRatioProps['ratio']}>
             <Image src={sampleLandscape} alt={`${label} crop`} radius="md" />
           </AspectRatio>

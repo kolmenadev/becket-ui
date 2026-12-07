@@ -129,6 +129,7 @@ describe('Tabs', () => {
   });
 
   it('does not warn when a tab and the value that selects it arrive together', () => {
+    // style-check keep: the spy has to exist before the renders it watches; inlined at the assertion it would see nothing.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { rerender } = render(
       <Tabs value="a">

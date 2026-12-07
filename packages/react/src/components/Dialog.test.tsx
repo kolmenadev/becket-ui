@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogHeader, DialogTitle } from './Dialog';
 
 function ConfirmDialog({
   open = true,
-  role = 'dialog' as 'dialog' | 'alertdialog',
+  role = 'dialog',
   onOpenChange = () => {},
   ariaLabel,
 }: {
@@ -45,12 +45,10 @@ describe('Dialog', () => {
   it('points labelledby and describedby at rendered title and body', () => {
     render(<ConfirmDialog />);
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });
-    const labelledBy = dialog.getAttribute('aria-labelledby');
-    const describedBy = dialog.getAttribute('aria-describedby');
     // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
-    expect(document.getElementById(labelledBy as string)?.textContent).toBe('Confirm');
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') as string)?.textContent).toBe('Confirm');
     // `as string`: same as above.
-    expect(document.getElementById(describedBy as string)?.textContent).toContain(
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') as string)?.textContent).toContain(
       'Native dialog body',
     );
   });
@@ -70,8 +68,7 @@ describe('Dialog', () => {
 
   it('omits labelledby when there is no title node', () => {
     render(<ConfirmDialog ariaLabel="Unnamed confirm" />);
-    const dialog = screen.getByRole('dialog', { name: 'Unnamed confirm' });
-    expect(dialog.getAttribute('aria-labelledby')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Unnamed confirm' }).getAttribute('aria-labelledby')).toBeNull();
   });
 
   it('moves an alertdialog initial focus to Cancel, not Close', async () => {
@@ -83,12 +80,11 @@ describe('Dialog', () => {
   });
 
   it('tabs from the first footer action to Confirm', async () => {
-    const user = userEvent.setup();
     render(<ConfirmDialog role="alertdialog" />);
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
     });
-    await user.tab();
+    await userEvent.setup().tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm' }));
   });
 

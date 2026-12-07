@@ -6,7 +6,8 @@ import { Flex } from './Flex';
 import { HStack, Stack } from './Stack';
 import { Tag, type TagProps } from './Tag';
 
-const tagDensityCss = defineBecketTheme({
+// style-check keep: built once when the file loads; inlined into render, the theme would be rebuilt on every render.
+const tagDensityCSS = defineBecketTheme({
   density: { tag: { md: { px: '0.35rem', py: '0.05rem' } } },
 });
 
@@ -139,7 +140,7 @@ export const Overflow: Story = {
 export const DensityOverride: Story = {
   render: (args) => (
     <>
-      <style>{tagDensityCss}</style>
+      <style>{tagDensityCSS}</style>
       <Stack gap="md" align="start">
         <HStack gap="sm">
           <Tag {...args}>Dense md</Tag>

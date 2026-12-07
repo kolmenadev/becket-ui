@@ -72,15 +72,13 @@ describe('Tooltip', () => {
 
     const trigger = screen.getByRole('button', { name: 'Hover me' });
     await user.hover(trigger);
-    const tip = await screen.findByRole('tooltip');
-    expect(trigger.getAttribute('aria-describedby')).toBe(tip.id);
+    expect(trigger.getAttribute('aria-describedby')).toBe((await screen.findByRole('tooltip')).id);
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('wraps plain text so it is keyboard reachable', async () => {
-    const user = userEvent.setup();
     render(
       <Tooltip content="Hint" delayMs={0}>
         glossary
@@ -92,7 +90,7 @@ describe('Tooltip', () => {
     expect(trigger.getAttribute('tabindex')).toBe('0');
 
     trigger.focus();
-    await user.hover(trigger);
+    await userEvent.setup().hover(trigger);
     expect(await screen.findByRole('tooltip')).toBeTruthy();
   });
 

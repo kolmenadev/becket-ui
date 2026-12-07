@@ -146,15 +146,13 @@ export const Inline: Story = {
   ),
 };
 
-const gapLabelClass = css({ w: 8, fontSize: 'xs' });
-
 export const Gaps: Story = {
   parameters: { controls: { disable: true } },
   render: () => (
     <Flex direction="column" gap="lg">
       {(['xs', 'sm', 'md', 'lg', 'xl']).map((gap) => (
         <Flex key={gap} gap={gap} className={containerClass} align="center">
-          <span className={gapLabelClass}>{gap}</span>
+          <span className={css({ w: 8, fontSize: 'xs' })}>{gap}</span>
           <div className={boxClass200}>Item 1</div>
           <div className={boxClass200}>Item 2</div>
           <div className={boxClass200}>Item 3</div>

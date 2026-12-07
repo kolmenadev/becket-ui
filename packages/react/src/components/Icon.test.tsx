@@ -16,16 +16,14 @@ describe('Icon', () => {
         <CloseIcon /> Close
       </button>,
     );
-    const icon = container.querySelector('.beckui--icon');
-    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('.beckui--icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
     await assertNoAxeViolations(container);
   });
 
   it('becomes a named image with a label', async () => {
     const { container } = render(<SearchIcon aria-label="Search" />);
-    const icon = screen.getByRole('img', { name: 'Search' });
-    expect(icon.hasAttribute('aria-hidden')).toBe(false);
+    expect(screen.getByRole('img', { name: 'Search' }).hasAttribute('aria-hidden')).toBe(false);
     await assertNoAxeViolations(container);
   });
 
