@@ -65,3 +65,10 @@ export const Sizes: Story = {
     </Stack>
   ),
 };
+
+export const Focus: Story = {
+  ...Default,
+  // as: a data-* key is valid in JSX but not in an args object literal.
+  args: { ...Default.args, 'data-focus-visible': true } as TextareaProps,
+  parameters: { state: 'data-focus-visible' },
+};

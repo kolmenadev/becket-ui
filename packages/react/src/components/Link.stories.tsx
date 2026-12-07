@@ -65,3 +65,15 @@ export const InText: Story = {
     </Stack>
   ),
 };
+
+export const Hover: Story = {
+  // as: a data-* key is valid in JSX but not in an args object literal.
+  args: { 'data-hover': true } as LinkProps,
+  parameters: { state: 'data-hover' },
+};
+
+export const Focus: Story = {
+  // as: a data-* key is valid in JSX but not in an args object literal.
+  args: { 'data-focus-visible': true } as LinkProps,
+  parameters: { state: 'data-focus-visible' },
+};
