@@ -105,4 +105,15 @@ describe('Radio', () => {
     }
     expect(new FormData(form).get('billing')).toBe('yearly');
   });
+
+  it('keeps a consumer aria-describedby next to a radio\'s own description id', () => {
+    render(
+      <RadioGroup legend="Billing">
+        <Radio value="monthly" label="Monthly" description="Pay each month." aria-describedby="mine" />
+      </RadioGroup>,
+    );
+    const ids = screen.getByRole('radio').getAttribute('aria-describedby')?.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids).toContain('mine');
+  });
 });
