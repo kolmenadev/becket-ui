@@ -4,11 +4,14 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type DetailsHTMLAttributes,
+  type FocusEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type ToggleEvent,
 } from 'react';
@@ -34,16 +37,33 @@ export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggl
 
 /** Focus returns to the trigger on activation and on Escape. */
 export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
-  ({ label, className, children, onKeyDown, ...props }, ref) => {
+  ({ label, className, children, onKeyDown, onBlur, onPointerDownCapture, ...props }, ref) => {
     const detailsRef = useRef<HTMLDetailsElement>(null);
     const [expanded, setExpanded] = useState(false);
     // Which item gets focus once the menu has opened: ArrowUp asks for the last, anything else the first.
     const openFocusIndexRef = useRef(0);
+    // style-check keep: set by the menu's capture handler and read by the document listener in the same event; state would render in between.
+    const pressInsideRef = useRef(false);
     const styles = menuRecipe();
 
     const close = () => {
       if (detailsRef.current) detailsRef.current.open = false;
     };
+
+    // Syncs with the document: a press outside the menu closes it, so a second menu opening closes the first.
+    // style-check keep: subscribes to document pointerdown, which is outside React.
+    useEffect(() => {
+      if (!expanded) return;
+      // style-check keep: removeEventListener needs the same function reference that addEventListener got.
+      const closeOnOutsidePress = () => {
+        // The menu marks its own presses (onPointerDownCapture below): from document, the target is retargeted to the
+        // host inside a shadow root, and composedPath leaves out a closed one, so neither can tell inside from outside.
+        if (pressInsideRef.current) pressInsideRef.current = false;
+        else close();
+      };
+      document.addEventListener('pointerdown', closeOnOutsidePress);
+      return () => document.removeEventListener('pointerdown', closeOnOutsidePress);
+    }, [expanded]);
 
     const focusItem = (index: number) => {
       const items = menuItems(detailsRef.current);
@@ -132,12 +152,26 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
               // One focus decision per open: the keydown above only records its choice, because a
               // second frame scheduled here would run later and move focus back to the first item.
               requestAnimationFrame(() => {
-                focusItem(openFocusIndexRef.current);
+                // Still open: a menu closed by an outside press before this frame must not pull focus back from where it went.
+                if (detailsRef.current?.open) focusItem(openFocusIndexRef.current);
                 openFocusIndexRef.current = 0;
               });
             }
           }}
           onKeyDown={onMenuKeyDown}
+          onPointerDownCapture={(event: ReactPointerEvent<HTMLDetailsElement>) => {
+            onPointerDownCapture?.(event);
+            pressInsideRef.current = true;
+            // The press reaches document synchronously; clearing after it keeps a press on a closed menu's trigger from muting the next outside press.
+            setTimeout(() => {
+              pressInsideRef.current = false;
+            });
+          }}
+          onBlur={(event: FocusEvent<HTMLDetailsElement>) => {
+            onBlur?.(event);
+            // A null relatedTarget (window blur, a click on nothing focusable) keeps it open; focus is already elsewhere, so it isn't moved.
+            if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close();
+          }}
         >
           <summary
             className={styles.trigger}
