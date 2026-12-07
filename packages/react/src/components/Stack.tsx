@@ -9,37 +9,13 @@ import {
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
 type StackOptions = NonNullable<Parameters<typeof stack>[0]>;
-type AlignVariant = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-type JustifyVariant = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-type BorderProp = StackOptions['border'] | GradientBorderToken;
-
-const ALIGN_MAP: Record<AlignVariant, string> = {
-  start: 'start',
-  center: 'center',
-  end: 'end',
-  stretch: 'stretch',
-  baseline: 'baseline',
-};
-
-const JUSTIFY_MAP: Record<JustifyVariant, string> = {
-  start: 'start',
-  center: 'center',
-  end: 'end',
-  between: 'space-between',
-  around: 'space-around',
-  evenly: 'space-evenly',
-};
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export type StackProps = ComponentPropsWithoutRef<'div'> & {
   direction?: StackOptions['direction'];
   gap?: GapValue;
-  align?: AlignVariant;
-  justify?: JustifyVariant;
-  border?: BorderProp;
+  align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+  justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
+  border?: StackOptions['border'] | GradientBorderToken;
   /** Flex/grid order — responsive object supported. */
   order?: ResponsiveValue<number>;
   as?: ElementType;
@@ -62,35 +38,41 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
     ref,
   ) => {
     const isGradientBorder = isGradientBorderToken(border);
-    const resolvedGap = normalizeGapValue(gap);
-    const resolvedDirection = normalizeResponsiveValue(direction);
     const resolvedOrder = order != null ? normalizeResponsiveValue(order) : undefined;
-
-    const recipeClassName = css({
-      ...stack.raw({
-        direction: resolvedDirection as StackOptions['direction'],
-        gap: resolvedGap as StackOptions['gap'],
-        ...(align && { align: ALIGN_MAP[align] }),
-        ...(justify && { justify: JUSTIFY_MAP[justify] }),
-        ...(border && !isGradientBorder && { border }),
-      }),
-      ...(resolvedOrder != null && { order: resolvedOrder }),
-    });
-
-    const gradientBorderClassName = isGradientBorder
-      ? getGradientBorderClassName(border)
-      : undefined;
 
     return (
       <Component
         ref={ref}
         {...props}
         style={style}
-        className={mergeClassName(
-          recipeClassName,
-          gradientBorderClassName,
+        className={[
+          css({
+            ...stack.raw({
+              // as: normalizeResponsiveValue returns a loose type; the pattern wants its own union.
+              direction: normalizeResponsiveValue(direction) as StackOptions['direction'],
+              // as: normalizeGapValue returns a loose type; the pattern wants its own union.
+              gap: normalizeGapValue(gap) as StackOptions['gap'],
+              ...(align && { align }),
+              // The prop says between, around and evenly; the CSS value is space-between, space-around and space-evenly.
+              ...(justify && {
+                justify: {
+                  start: 'start',
+                  center: 'center',
+                  end: 'end',
+                  between: 'space-between',
+                  around: 'space-around',
+                  evenly: 'space-evenly',
+                }[justify],
+              }),
+              ...(border && !isGradientBorder && { border }),
+            }),
+            ...(resolvedOrder != null && { order: resolvedOrder }),
+          }),
+          isGradientBorder ? getGradientBorderClassName(border) : undefined,
           className,
-        )}
+        ]
+          .filter(Boolean)
+          .join(' ')}
       />
     );
   },
