@@ -125,20 +125,24 @@ export function reviewUsage({ code, data, file }: { code: string; data: Data; fi
 }
 
 // Symlinks are never followed, so a link inside the working directory can't lead out of it.
-function listFiles(path: string): string[] {
-  if (statSync(path).isFile()) return ['.tsx', '.jsx', '.ts', '.css'].includes(extname(path)) ? [path] : [];
-  return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory()) {
-      return ['node_modules', 'dist', 'build', '.git', '.next', 'coverage'].includes(entry.name) ? [] : listFiles(join(path, entry.name));
+// `found` is a Set so overlapping paths count each file once, and the walk stops at the 501st file instead of finishing first.
+function listFiles(path: string, found: Set<string>): void {
+  if (statSync(path).isFile()) {
+    if (['.tsx', '.jsx', '.ts', '.css'].includes(extname(path))) found.add(path);
+  } else {
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      if (entry.isDirectory() && !['node_modules', 'dist', 'build', '.git', '.next', 'coverage'].includes(entry.name)) listFiles(join(path, entry.name), found);
+      if (entry.isFile()) listFiles(join(path, entry.name), found);
     }
-    return entry.isFile() ? listFiles(join(path, entry.name)) : [];
-  });
+  }
+  if (found.size > 500) throw new Error('Over the limit of 500 files. Pass a narrower folder.');
 }
 
 // Files and folders under the working directory only; anything else throws a message the agent can act on.
 export function reviewPaths({ paths, data, cwd = process.cwd() }: { paths: string[]; data: Data; cwd?: string }): Finding[] {
   const base = realpathSync(cwd);
-  const files = paths.flatMap((path) => {
+  const found = new Set<string>();
+  for (const path of paths) {
     let real: string;
     try {
       real = realpathSync(resolve(base, path));
@@ -149,10 +153,10 @@ export function reviewPaths({ paths, data, cwd = process.cwd() }: { paths: strin
     if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
       throw new Error(`"${path}" is outside the working directory (${base}). review_usage reads files under it only.`);
     }
-    return listFiles(real);
-  });
+    listFiles(real, found);
+  }
+  const files = [...found];
   if (files.length === 0) throw new Error('No .tsx, .jsx, .ts or .css files found in those paths.');
-  if (files.length > 500) throw new Error(`${files.length} files is over the limit of 500. Pass a narrower folder.`);
   return files.flatMap((file) => {
     if (statSync(file).size > 1024 * 1024) throw new Error(`${relative(base, file)} is over 1 MB; review_usage reads files up to that size.`);
     return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) });

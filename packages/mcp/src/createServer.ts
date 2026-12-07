@@ -114,7 +114,7 @@ export function createServer(data: Data = loadData()): McpServer {
     async ({ code, paths }) => {
       if (code === undefined && !paths?.length) return { ...text('Pass `code` or `paths`.'), isError: true };
       try {
-        const findings = [...(code === undefined ? [] : reviewUsage({ code, data })), ...(paths ? reviewPaths({ paths, data }) : [])];
+        const findings = [...(code === undefined ? [] : reviewUsage({ code, data })), ...(paths?.length ? reviewPaths({ paths, data }) : [])];
         return {
           ...text(formatReview(findings)),
           structuredContent: {

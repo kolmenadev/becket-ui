@@ -86,6 +86,12 @@ describe('paths', () => {
     expect([...files].some((file) => file?.includes('escape'))).toBe(false);
   });
 
+  it('reviews a file once when the paths overlap', () => {
+    expect(
+      reviewPaths({ paths: ['src', join('src', 'Page.tsx')], data, cwd: project }).filter(({ file, rule }) => file === join('src', 'Page.tsx') && rule === 'no-raw-controls'),
+    ).toHaveLength(1);
+  });
+
   it('reads css for the rules that apply to it only', () => {
     expect(
       reviewPaths({ paths: [join('src', 'styles.css')], data, cwd: project }).map(

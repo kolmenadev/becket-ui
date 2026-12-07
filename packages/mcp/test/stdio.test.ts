@@ -80,6 +80,9 @@ describe('stdio server', () => {
       advisory: 0,
       findings: [{ line: 1, rule: 'no-raw-heading', severity: 'primary' }],
     });
+    const emptyPaths = await client.callTool({ name: 'review_usage', arguments: { code: '<h1>Hi</h1>', paths: [] } });
+    expect(emptyPaths.isError).toBeFalsy();
+    expect(emptyPaths.structuredContent).toMatchObject({ primary: 1 });
     const refused = await client.callTool({ name: 'review_usage', arguments: { paths: ['/etc'] } });
     expect(refused.isError).toBe(true);
     expect(textOf(refused)).toContain('outside the working directory');
