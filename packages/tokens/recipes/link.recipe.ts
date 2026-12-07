@@ -21,8 +21,9 @@ export const link: ReturnType<typeof defineRecipe> = defineRecipe({
       default: {},
       muted: {
         color: 'muted',
-        textDecoration: 'none',
-        _hover: { color: 'text', textDecoration: 'underline' },
+        // Muted differs from body text by color alone, so in running text it keeps the base underline (WCAG 1.4.1, G183); only navigation and lists drop it.
+        'nav &, ul &, ol &': { textDecoration: 'none', _hover: { textDecoration: 'underline' } },
+        _hover: { color: 'text' },
       },
     },
     visited: {
