@@ -18,7 +18,7 @@ import { useOptionalField } from './Field';
 
 type RadioSize = 'sm' | 'md';
 
-type RadioGroupContextValue = {
+const RadioGroupContext = createContext<{
   name: string;
   value?: string;
   defaultValue?: string;
@@ -26,17 +26,10 @@ type RadioGroupContextValue = {
   invalid: boolean;
   size: RadioSize;
   onValueChange?: (value: string) => void;
-};
-
-const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
+} | null>(null);
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
-}
-
-function fieldRadioSize(size?: 'sm' | 'md' | 'lg'): RadioSize | undefined {
-  if (size == null) return undefined;
-  return size === 'lg' ? 'md' : size;
 }
 
 export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChange'> & {
@@ -69,28 +62,22 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
     },
     ref,
   ) => {
+    // style-check keep: a hook can't run conditionally, so the generated name is made on every render and nameProp wins after.
     const autoName = useId();
     const field = useOptionalField();
     const name = nameProp ?? autoName;
     const invalid = invalidProp ?? field?.invalid ?? false;
-    const size = sizeProp ?? fieldRadioSize(field?.size) ?? 'md';
+    // A Field's lg has no radio step, so it maps to md.
+    const size = sizeProp ?? (field?.size === 'lg' ? 'md' : field?.size) ?? 'md';
     const styles = radioRecipe({ size });
 
-    const ctx = useMemo(
-      () => ({
-        name,
-        value,
-        defaultValue,
-        disabled,
-        invalid,
-        size,
-        onValueChange,
-      }),
-      [defaultValue, disabled, invalid, name, onValueChange, size, value],
-    );
-
     return (
-      <RadioGroupContext.Provider value={ctx}>
+      <RadioGroupContext.Provider
+        value={useMemo(
+          () => ({ name, value, defaultValue, disabled, invalid, size, onValueChange }),
+          [defaultValue, disabled, invalid, name, onValueChange, size, value],
+        )}
+      >
         <fieldset
           ref={ref}
           {...props}
@@ -134,15 +121,13 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
     },
     ref,
   ) => {
-    const autoId = useId();
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render and id wins after.
+    const autoID = useId();
     const group = useContext(RadioGroupContext);
-    const inputId = id ?? autoId;
-    const descriptionId = description != null ? `${inputId}-desc` : undefined;
-    const labelID = label != null ? `${inputId}-label` : undefined;
-    const name = group?.name ?? nameProp;
+    const inputID = id ?? autoID;
+    const descriptionID = description != null ? `${inputID}-desc` : undefined;
+    const labelID = label != null ? `${inputID}-label` : undefined;
     const disabled = Boolean(disabledProp || group?.disabled);
-    const invalid = group?.invalid;
-    const size = sizeProp ?? group?.size ?? 'md';
     const groupControlled = group != null && group.value !== undefined;
     const checked = groupControlled ? group.value === value : checkedProp;
     const defaultChecked = groupControlled
@@ -150,22 +135,22 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
       : group?.defaultValue != null
         ? group.defaultValue === value
         : defaultCheckedProp;
-    const styles = radioRecipe({ size });
+    const styles = radioRecipe({ size: sizeProp ?? group?.size ?? 'md' });
 
     return (
       <label
         className={mergeClassName(styles.root, className)}
-        htmlFor={inputId}
+        htmlFor={inputID}
         data-disabled={disabled ? '' : undefined}
       >
         <input
           ref={ref}
-          id={inputId}
+          id={inputID}
           type="radio"
-          name={name}
+          name={group?.name ?? nameProp}
           value={value}
           disabled={disabled}
-          aria-invalid={invalid || undefined}
+          aria-invalid={group?.invalid || undefined}
           {...props}
           // The name is the label text only; the description is read once, through aria-describedby. A consumer aria-label stays the name.
           aria-labelledby={
@@ -173,7 +158,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
               ? undefined
               : mergeIDs(props['aria-labelledby'], labelID)
           }
-          aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
+          aria-describedby={mergeIDs(props['aria-describedby'], descriptionID)}
           {...(checked !== undefined ? { checked } : {})}
           {...(checked === undefined && defaultChecked !== undefined ? { defaultChecked } : {})}
           className={styles.control}
@@ -193,7 +178,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
               </span>
             ) : null}
             {description != null ? (
-              <span id={descriptionId} className={styles.description}>
+              <span id={descriptionID} className={styles.description}>
                 {description}
               </span>
             ) : null}

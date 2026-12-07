@@ -3,12 +3,10 @@ import { checkbox as checkboxRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeIDs } from '../helpers/mergeIDs';
 
-type CheckboxSize = 'sm' | 'md';
-
 export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   label?: ReactNode;
   description?: ReactNode;
-  size?: CheckboxSize;
+  size?: 'sm' | 'md';
 };
 
 function mergeClassName(...classes: (string | undefined)[]): string {
@@ -17,21 +15,22 @@ function mergeClassName(...classes: (string | undefined)[]): string {
 
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ id, label, description, disabled, className, size = 'md', ...props }, ref) => {
-    const autoId = useId();
-    const inputId = id ?? autoId;
-    const descriptionId = description != null ? `${inputId}-desc` : undefined;
-    const labelID = label != null ? `${inputId}-label` : undefined;
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render and id wins after.
+    const autoID = useId();
+    const inputID = id ?? autoID;
+    const descriptionID = description != null ? `${inputID}-desc` : undefined;
+    const labelID = label != null ? `${inputID}-label` : undefined;
     const styles = checkboxRecipe({ size });
 
     return (
       <label
         className={mergeClassName(styles.root, className)}
-        htmlFor={inputId}
+        htmlFor={inputID}
         data-disabled={disabled ? '' : undefined}
       >
         <input
           ref={ref}
-          id={inputId}
+          id={inputID}
           type="checkbox"
           disabled={disabled}
           {...props}
@@ -41,7 +40,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               ? undefined
               : mergeIDs(props['aria-labelledby'], labelID)
           }
-          aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
+          aria-describedby={mergeIDs(props['aria-describedby'], descriptionID)}
           className={styles.control}
         />
         <span className={styles.indicator} aria-hidden="true" />
@@ -53,7 +52,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               </span>
             ) : null}
             {description != null ? (
-              <span id={descriptionId} className={styles.description}>
+              <span id={descriptionID} className={styles.description}>
                 {description}
               </span>
             ) : null}

@@ -31,47 +31,35 @@ export type FieldContextValue = {
   id: string;
   invalid: boolean;
   size: FieldSize;
+  // style-check keep: public API, part of what useField returns; renaming it would break consumers.
   helperId: string;
+  // style-check keep: public API, part of what useField returns; renaming it would break consumers.
   errorId: string;
   describedBy?: string;
 };
 
-type DescribedBySlot = 'helper' | 'error';
+const FieldContext = createContext<
+  | (FieldContextValue & {
+      registerDescribedBy: (slot: 'helper' | 'error', present: boolean) => void;
+    })
+  | null
+>(null);
 
-type FieldContextInternal = FieldContextValue & {
-  registerDescribedBy: (slot: DescribedBySlot, present: boolean) => void;
-};
-
-const FieldContext = createContext<FieldContextInternal | null>(null);
-
-function toPublicField(ctx: FieldContextInternal): FieldContextValue {
+export function useField(): FieldContextValue {
+  const ctx = useContext(FieldContext);
+  if (!ctx) {
+    throw new Error('useField must be used within Field');
+  }
+  // The registration callback is internal; consumers get the rest.
   const { registerDescribedBy: _register, ...publicCtx } = ctx;
   return publicCtx;
 }
 
-export function useField(): FieldContextValue {
-  const ctx = useOptionalFieldInternal();
-  if (!ctx) {
-    throw new Error('useField must be used within Field');
-  }
-  return toPublicField(ctx);
-}
-
-function useOptionalFieldInternal(): FieldContextInternal | null {
-  return useContext(FieldContext);
-}
-
 export function useOptionalField(): FieldContextValue | null {
-  const ctx = useOptionalFieldInternal();
-  return ctx ? toPublicField(ctx) : null;
-}
-
-function useFieldInternal(): FieldContextInternal {
-  const ctx = useOptionalFieldInternal();
-  if (!ctx) {
-    throw new Error('useField must be used within Field');
-  }
-  return ctx;
+  const ctx = useContext(FieldContext);
+  if (!ctx) return null;
+  const { registerDescribedBy: _register, ...publicCtx } = ctx;
+  return publicCtx;
 }
 
 function mergeClassName(...classes: (string | undefined)[]): string {
@@ -98,16 +86,13 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
     },
     ref,
   ) => {
-    const autoId = useId();
-    const id = idProp ?? autoId;
-    const helperId = `${id}-helper`;
-    const errorId = `${id}-error`;
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render and idProp wins after.
+    const autoID = useId();
+    const id = idProp ?? autoID;
+    const helperID = `${id}-helper`;
+    const errorID = `${id}-error`;
     const [slots, setSlots] = useState({ helper: false, error: false });
-    const registerDescribedBy = useCallback((slot: DescribedBySlot, present: boolean) => {
-      setSlots((prev) => (prev[slot] === present ? prev : { ...prev, [slot]: present }));
-    }, []);
     const hasWarnedRef = useRef(false);
-    const styles = field({ size, fullWidth });
 
     // Reads the committed DOM, not `slots`: FieldHelper and FieldError register in layout effects,
     // and React runs this effect from the first render, with no slots yet, before re-rendering.
@@ -121,13 +106,13 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
       } catch {
         return;
       }
-      if (document.getElementById(errorId) || document.getElementById(helperId)) return;
+      if (document.getElementById(errorID) || document.getElementById(helperID)) return;
       hasWarnedRef.current = true;
       console.warn(
         'Becket UI: invalid field has no error message. Pass `errorText` (or `helperText`), or ' +
           'render a FieldError, so the error is not shown by color alone.',
       );
-    }, [invalid, errorId, helperId]);
+    }, [invalid, errorID, helperID]);
 
     return (
       <FieldContext.Provider
@@ -135,17 +120,22 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
           id,
           invalid,
           size,
-          helperId,
-          errorId,
+          helperId: helperID,
+          errorId: errorID,
           // Error first: a screen reader reads what to fix before the hint.
           describedBy:
-            [invalid && slots.error && errorId, slots.helper && helperId]
+            [invalid && slots.error && errorID, slots.helper && helperID]
               .filter(Boolean)
               .join(' ') || undefined,
-          registerDescribedBy,
+          registerDescribedBy: useCallback(
+            (slot: 'helper' | 'error', present: boolean) => {
+              setSlots((prev) => (prev[slot] === present ? prev : { ...prev, [slot]: present }));
+            },
+            [],
+          ),
         }}
       >
-        <div ref={ref} {...props} className={mergeClassName(styles.root, className)}>
+        <div ref={ref} {...props} className={mergeClassName(field({ size, fullWidth }).root, className)}>
           {children}
         </div>
       </FieldContext.Provider>
@@ -155,26 +145,29 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
 
 Field.displayName = 'Field';
 
-type FieldLabelProps = LabelHTMLAttributes<HTMLLabelElement>;
-
-export const FieldLabel = forwardRef<HTMLLabelElement, FieldLabelProps>(
+export const FieldLabel = forwardRef<HTMLLabelElement, LabelHTMLAttributes<HTMLLabelElement>>(
   ({ className, ...props }, ref) => {
     const { id, size } = useField();
-    const styles = field({ size });
     return (
-      <label ref={ref} htmlFor={id} {...props} className={mergeClassName(styles.label, className)} />
+      <label
+        ref={ref}
+        htmlFor={id}
+        {...props}
+        className={mergeClassName(field({ size }).label, className)}
+      />
     );
   },
 );
 
 FieldLabel.displayName = 'FieldLabel';
 
-type FieldHelperProps = ComponentPropsWithoutRef<'span'>;
-
-export const FieldHelper = forwardRef<HTMLSpanElement, FieldHelperProps>(
+export const FieldHelper = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<'span'>>(
   ({ className, ...props }, ref) => {
-    const { size, helperId, registerDescribedBy } = useFieldInternal();
-    const styles = field({ size });
+    const ctx = useContext(FieldContext);
+    if (!ctx) {
+      throw new Error('useField must be used within Field');
+    }
+    const { size, helperId, registerDescribedBy } = ctx;
     useLayoutEffect(() => {
       registerDescribedBy('helper', true);
       return () => registerDescribedBy('helper', false);
@@ -184,7 +177,7 @@ export const FieldHelper = forwardRef<HTMLSpanElement, FieldHelperProps>(
         ref={ref}
         id={helperId}
         {...props}
-        className={mergeClassName(styles.helper, className)}
+        className={mergeClassName(field({ size }).helper, className)}
       />
     );
   },
@@ -192,10 +185,13 @@ export const FieldHelper = forwardRef<HTMLSpanElement, FieldHelperProps>(
 
 FieldHelper.displayName = 'FieldHelper';
 
-export const FieldError = forwardRef<HTMLSpanElement, FieldHelperProps>(
+export const FieldError = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<'span'>>(
   ({ className, children, dangerouslySetInnerHTML, ...props }, ref) => {
-    const { size, errorId, registerDescribedBy } = useFieldInternal();
-    const styles = field({ size });
+    const ctx = useContext(FieldContext);
+    if (!ctx) {
+      throw new Error('useField must be used within Field');
+    }
+    const { size, errorId, registerDescribedBy } = ctx;
     useLayoutEffect(() => {
       registerDescribedBy('error', true);
       return () => registerDescribedBy('error', false);
@@ -206,7 +202,7 @@ export const FieldError = forwardRef<HTMLSpanElement, FieldHelperProps>(
         id={errorId}
         role="alert"
         {...props}
-        className={mergeClassName(styles.error, className)}
+        className={mergeClassName(field({ size }).error, className)}
       >
         {/* The shape marks the error without color (WCAG 1.4.1). Icon's smallest step is used at
             every size: the field recipe can't resize it, because Icon's size variant sits in a
@@ -258,7 +254,6 @@ export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'
 export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();
-    const controlClass = textFieldRecipe({ size, invalid });
     return (
       <input
         ref={ref}
@@ -266,7 +261,7 @@ export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
         aria-invalid={invalid || undefined}
         {...props}
         aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
-        className={mergeClassName(controlClass, className)}
+        className={mergeClassName(textFieldRecipe({ size, invalid }), className)}
       />
     );
   },
@@ -286,12 +281,9 @@ export const FieldControl = forwardRef<HTMLInputElement, FieldInputProps>((props
 
 FieldControl.displayName = 'FieldControl';
 
-type FieldSelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'size'>;
-
-export const FieldSelect = forwardRef<HTMLSelectElement, FieldSelectProps>(
+export const FieldSelect = forwardRef<HTMLSelectElement, Omit<ComponentPropsWithoutRef<'select'>, 'size'>>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();
-    const controlClass = selectRecipe({ size, invalid });
     return (
       <select
         ref={ref}
@@ -299,7 +291,7 @@ export const FieldSelect = forwardRef<HTMLSelectElement, FieldSelectProps>(
         aria-invalid={invalid || undefined}
         {...props}
         aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
-        className={mergeClassName(controlClass, className)}
+        className={mergeClassName(selectRecipe({ size, invalid }), className)}
       />
     );
   },
@@ -307,12 +299,9 @@ export const FieldSelect = forwardRef<HTMLSelectElement, FieldSelectProps>(
 
 FieldSelect.displayName = 'FieldSelect';
 
-type FieldTextareaProps = Omit<ComponentPropsWithoutRef<'textarea'>, 'size'>;
-
-export const FieldTextarea = forwardRef<HTMLTextAreaElement, FieldTextareaProps>(
+export const FieldTextarea = forwardRef<HTMLTextAreaElement, Omit<ComponentPropsWithoutRef<'textarea'>, 'size'>>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();
-    const controlClass = textareaRecipe({ size, invalid });
     return (
       <textarea
         ref={ref}
@@ -320,7 +309,7 @@ export const FieldTextarea = forwardRef<HTMLTextAreaElement, FieldTextareaProps>
         aria-invalid={invalid || undefined}
         {...props}
         aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
-        className={mergeClassName(controlClass, className)}
+        className={mergeClassName(textareaRecipe({ size, invalid }), className)}
       />
     );
   },

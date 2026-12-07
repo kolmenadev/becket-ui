@@ -296,11 +296,8 @@ export type CenterProps = ComponentPropsWithoutRef<'div'> & {
 export const Checkbox: ForwardRefExoticComponent<Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type"> & {
 label?: ReactNode;
 description?: ReactNode;
-size?: CheckboxSize;
+size?: 'sm' | 'md';
 } & RefAttributes<HTMLInputElement>>;
-
-// @public (undocumented)
-type CheckboxSize = 'sm' | 'md';
 
 // @public (undocumented)
 export const CheckIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -504,32 +501,17 @@ export const FieldInput: ForwardRefExoticComponent<FieldInputProps & RefAttribut
 // @public
 export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
 
-// Warning: (ae-forgotten-export) The symbol "FieldLabelProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
-export const FieldLabel: ForwardRefExoticComponent<FieldLabelProps & RefAttributes<HTMLLabelElement>>;
+export const FieldLabel: ForwardRefExoticComponent<LabelHTMLAttributes<HTMLLabelElement> & RefAttributes<HTMLLabelElement>>;
 
 // @public (undocumented)
-type FieldLabelProps = LabelHTMLAttributes<HTMLLabelElement>;
-
-// Warning: (ae-forgotten-export) The symbol "FieldSelectProps" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export const FieldSelect: ForwardRefExoticComponent<FieldSelectProps & RefAttributes<HTMLSelectElement>>;
-
-// @public (undocumented)
-type FieldSelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'size'>;
+export const FieldSelect: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<SelectHTMLAttributes<HTMLSelectElement>, HTMLSelectElement>, "ref">, "size"> & RefAttributes<HTMLSelectElement>>;
 
 // @public (undocumented)
 export type FieldSize = 'sm' | 'md' | 'lg';
 
-// Warning: (ae-forgotten-export) The symbol "FieldTextareaProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
-export const FieldTextarea: ForwardRefExoticComponent<FieldTextareaProps & RefAttributes<HTMLTextAreaElement>>;
-
-// @public (undocumented)
-type FieldTextareaProps = Omit<ComponentPropsWithoutRef<'textarea'>, 'size'>;
+export const FieldTextarea: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<TextareaHTMLAttributes<HTMLTextAreaElement>, HTMLTextAreaElement>, "ref">, "size"> & RefAttributes<HTMLTextAreaElement>>;
 
 // @public
 export const Figure: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & {
@@ -1046,7 +1028,7 @@ export const Switch: ForwardRefExoticComponent<Omit<ButtonHTMLAttributes<HTMLBut
 checked?: boolean;
 defaultChecked?: boolean;
 onCheckedChange?: (checked: boolean) => void;
-size?: SwitchSize;
+size?: 'sm' | 'md' | 'lg';
 label?: ReactNode;
 } & RefAttributes<HTMLButtonElement>>;
 
@@ -1055,12 +1037,9 @@ export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChang
     checked?: boolean;
     defaultChecked?: boolean;
     onCheckedChange?: (checked: boolean) => void;
-    size?: SwitchSize;
+    size?: 'sm' | 'md' | 'lg';
     label?: ReactNode;
 };
-
-// @public (undocumented)
-type SwitchSize = 'sm' | 'md' | 'lg';
 
 // @public (undocumented)
 export const Tab: ForwardRefExoticComponent<ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -1286,7 +1265,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonRadius" needs to be exported by the entry point index.d.ts
 // src/components/Card.tsx - (ae-forgotten-export) The symbol "CardVariant" needs to be exported by the entry point index.d.ts
 // src/components/Card.tsx - (ae-forgotten-export) The symbol "CardSize" needs to be exported by the entry point index.d.ts
-// src/components/Checkbox.tsx - (ae-forgotten-export) The symbol "CheckboxSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerPadding" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
@@ -1306,7 +1284,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
 // src/components/Spinner.tsx - (ae-forgotten-export) The symbol "SpinnerSize" needs to be exported by the entry point index.d.ts
 // src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
-// src/components/Switch.tsx - (ae-forgotten-export) The symbol "SwitchSize" needs to be exported by the entry point index.d.ts
 // src/components/Table.tsx - (ae-forgotten-export) The symbol "TableSize" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagRadius" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagSize" needs to be exported by the entry point index.d.ts
