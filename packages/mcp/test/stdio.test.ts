@@ -39,7 +39,7 @@ describe('stdio server', () => {
 
   it('sets a theme over the wire', async () => {
     const text = textOf(await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }));
-    expect(text).toContain('All 80 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 82 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(/known gap/i);
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
   });

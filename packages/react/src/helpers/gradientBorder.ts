@@ -2,7 +2,7 @@ import { css } from '@becket-ui/tokens';
 import type { GradientToken } from '@becket-ui/tokens/types';
 
 /** @public */
-export type GradientBorderToken = Exclude<GradientToken, 'primaryHover'>;
+export type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'text'>;
 
 // Double-layer border-box fill so the start and end caps match the radius (no ::before sliver).
 const outline = {

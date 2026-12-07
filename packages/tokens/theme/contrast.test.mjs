@@ -210,7 +210,7 @@ test('MAV-76 pairs: each is reported once in dark and once in light, at its mini
     ['Avatar initials on their fill', 4.5],
     ['muted link against body text', 3],
     ['gradient Heading end stop on background, large text', 3],
-    ['gradient Heading end stop on background, 4.5:1', 4.5],
+    ['gradient Heading end stop on surface, large text', 3],
     ['success text on surface', 4.5],
     ['warning text on surface', 4.5],
   ]) {
@@ -225,6 +225,21 @@ test('MAV-76 pairs: each is reported once in dark and once in light, at its mini
       assert.equal(rows[0].issue, 'MAV-212', use);
       assert.equal(rows[0].until, '0.12.0', use);
     }
+  }
+});
+
+test('MAV-166: every Heading gradient stop reaches its minimum in both themes as a required pair', () => {
+  const rows = report.results.filter(
+    (row) =>
+      row.use.startsWith('gradient Heading end stop') ||
+      row.use === 'link text on background' ||
+      row.use === 'link text on surface' ||
+      row.use === 'label over the tertiary end of a gradient fill',
+  );
+  assert.equal(rows.length, 10);
+  for (const row of rows) {
+    assert.equal(row.level, 'required', `${row.use} ${row.theme}`);
+    assert.ok(row.passes, `${row.use} ${row.theme}: ${row.ratio} needs ${row.minimum}`);
   }
 });
 

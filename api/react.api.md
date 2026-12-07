@@ -94,6 +94,7 @@ variant?: LabelVariant;
 visual?: LabelVariant;
 radius?: BadgeRadius;
 borderRadius?: BadgeRadius;
+gradient?: boolean;
 withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
@@ -106,6 +107,7 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
     visual?: LabelVariant;
     radius?: BadgeRadius;
     borderRadius?: BadgeRadius;
+    gradient?: boolean;
     withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
@@ -201,6 +203,7 @@ type ButtonOwnProps = {
     size?: ButtonSize;
     radius?: ButtonRadius;
     borderRadius?: ButtonRadius;
+    gradient?: boolean;
     withGradient?: boolean;
     fullWidth?: boolean;
 };
@@ -649,7 +652,7 @@ export type GapValue = ResponsiveValue<SpacingScale>;
 export type GlyphProps = Omit<IconProps, 'children'>;
 
 // @public (undocumented)
-type GradientBorderToken = Exclude<GradientToken, 'primaryHover'>;
+type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'text'>;
 
 // @public
 export const Grid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -683,6 +686,7 @@ export type GridProps = ComponentPropsWithoutRef<'div'> & {
 // @public (undocumented)
 export const Heading: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
+gradient?: boolean;
 withGradient?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
@@ -690,6 +694,7 @@ as?: ElementType;
 // @public (undocumented)
 export type HeadingProps = React.ComponentPropsWithoutRef<'h2'> & {
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
+    gradient?: boolean;
     withGradient?: boolean;
     as?: ElementType;
 };
@@ -1178,6 +1183,7 @@ variant?: LabelVariant;
 visual?: LabelVariant;
 radius?: TagRadius;
 borderRadius?: TagRadius;
+gradient?: boolean;
 withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
@@ -1190,6 +1196,7 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
     visual?: LabelVariant;
     radius?: TagRadius;
     borderRadius?: TagRadius;
+    gradient?: boolean;
     withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;

@@ -28,6 +28,9 @@ type ButtonOwnProps = {
   /** @deprecated Use `radius`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
   borderRadius?: ButtonRadius;
+  gradient?: boolean;
+  /** @deprecated Use `gradient`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
   withGradient?: boolean;
   /** Stretch to the parent width. Default is token `sizes.field` (12.5rem). */
   fullWidth?: boolean;
@@ -55,7 +58,8 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
       size = 'md',
       radius,
       borderRadius,
-      withGradient = false,
+      gradient,
+      withGradient,
       fullWidth = false,
       as: ButtonComponent = 'button',
       className,
@@ -63,6 +67,12 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
     },
     ref,
   ) => {
+    if (withGradient !== undefined) {
+      warnDeprecated(
+        'Button.withGradient',
+        '`Button` prop `withGradient` is deprecated; use `gradient`. Removed in 1.0.',
+      );
+    }
     if (visual !== undefined) {
       warnDeprecated(
         'Button.visual',
@@ -106,7 +116,7 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
             variant: variant ?? visual ?? 'outline',
             size,
             radius: radius ?? borderRadius ?? 'md',
-            withGradient,
+            gradient: gradient ?? withGradient ?? false,
             fullWidth,
           }),
           className,

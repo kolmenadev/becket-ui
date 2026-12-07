@@ -25,6 +25,9 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
   /** @deprecated Use `radius`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
   borderRadius?: TagRadius;
+  gradient?: boolean;
+  /** @deprecated Use `gradient`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
   withGradient?: boolean;
   customColors?: LabelCustomColors;
   as?: ElementType;
@@ -39,7 +42,8 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
       visual,
       radius,
       borderRadius,
-      withGradient = false,
+      gradient,
+      withGradient,
       customColors,
       as: Component = 'span',
       className,
@@ -48,6 +52,12 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
     },
     ref,
   ) => {
+    if (withGradient !== undefined) {
+      warnDeprecated(
+        'Tag.withGradient',
+        '`Tag` prop `withGradient` is deprecated; use `gradient`. Removed in 1.0.',
+      );
+    }
     if (visual !== undefined) {
       warnDeprecated(
         'Tag.visual',
@@ -67,7 +77,7 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
         style={{
           ...resolveLabelColorVars({
             variant: variant ?? visual ?? 'neutral',
-            withGradient,
+            gradient: gradient ?? withGradient ?? false,
             customColors,
           }),
           ...style,
@@ -77,7 +87,7 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
             size,
             variant: variant ?? visual ?? 'neutral',
             radius: radius ?? borderRadius ?? 'full',
-            withGradient,
+            gradient: gradient ?? withGradient ?? false,
           }),
           className,
         )}

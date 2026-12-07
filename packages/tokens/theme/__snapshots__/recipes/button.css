@@ -142,7 +142,7 @@
 }
 
 @layer recipes > @layer compound_variants
-.beckui--button--compound__variant_primary__withGradient_true {
+.beckui--button--compound__gradient_true__variant_primary {
   border-width: 0px;
   border-style: solid;
   border-color: var(--beckui--colors-transparent);
@@ -157,12 +157,12 @@
 }
 
 @layer recipes > @layer compound_variants
-.beckui--button--compound__variant_primary__withGradient_true:is(:hover, [data-hover]) {
+.beckui--button--compound__gradient_true__variant_primary:is(:hover, [data-hover]) {
   background-image: var(--beckui--gradients-primary-hover);
 }
 
 @layer recipes > @layer compound_variants
-.beckui--button--compound__variant_secondary__withGradient_true {
+.beckui--button--compound__gradient_true__variant_secondary {
   border-width: 0px;
   border-style: solid;
   border-color: var(--beckui--colors-transparent);
@@ -177,7 +177,7 @@
 }
 
 @layer recipes > @layer compound_variants
-.beckui--button--compound__variant_neutral__withGradient_true {
+.beckui--button--compound__gradient_true__variant_neutral {
   border-width: 0px;
   border-style: solid;
   border-color: var(--beckui--colors-transparent);
@@ -192,7 +192,7 @@
 }
 
 @layer recipes > @layer compound_variants
-.beckui--button--compound__variant_outline__withGradient_true {
+.beckui--button--compound__gradient_true__variant_outline {
   border-width: 2px;
   border-style: solid;
   border-color: var(--beckui--colors-transparent);

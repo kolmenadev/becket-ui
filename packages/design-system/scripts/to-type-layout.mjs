@@ -196,7 +196,7 @@ await write(
   var B = window.Becket, h = React.createElement;
   ReactDOM.createRoot(document.getElementById('root')).render(
     h(B.Stack, { gap: 'sm', padding: 'xl' },
-      h(B.Heading, { as: 'h1', size: '4xl', withGradient: true }, 'Becket UI'),
+      h(B.Heading, { as: 'h1', size: '4xl', gradient: true }, 'Becket UI'),
       h(B.Text, { color: 'muted' }, 'React components ${version} on compiled CSS tokens.')));
 </script>
 </body>

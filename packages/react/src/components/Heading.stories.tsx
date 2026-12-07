@@ -12,21 +12,21 @@ const meta: Meta<typeof Heading> = {
       control: { type: 'select' },
       options: headingRecipe.variantMap.size,
     },
-    withGradient: { control: { type: 'boolean' } },
+    gradient: { control: { type: 'boolean' } },
     as: {
       control: { type: 'select' },
       options: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     },
     children: { control: { type: 'text' } },
   },
-  parameters: knobs(['size', 'withGradient', 'as', 'children']),
+  parameters: knobs(['size', 'gradient', 'as', 'children']),
 };
 export default meta;
 
 type Story = StoryObj<HeadingProps>;
 
 export const Default: Story = {
-  args: { children: "I'm a Heading", size: 'xl', withGradient: false },
+  args: { children: "I'm a Heading", size: 'xl', gradient: false },
 };
 
 export const Sizes: Story = {
@@ -45,15 +45,15 @@ export const Sizes: Story = {
   ),
 };
 
-export const WithGradient: Story = {
+export const Gradient: Story = {
   args: {
     children: 'Heading with gradient',
     size: '2xl',
-    withGradient: true,
+    gradient: true,
   },
 };
 
-export const ForcedColors: Story = { ...WithGradient, parameters: { forcedColors: true } };
+export const ForcedColors: Story = { ...Gradient, parameters: { forcedColors: true } };
 
 export const AsElement: Story = {
   render: () => (

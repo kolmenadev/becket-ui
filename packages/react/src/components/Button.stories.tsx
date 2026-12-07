@@ -23,7 +23,7 @@ const meta: Meta<typeof Button> = {
     variant: 'primary',
     size: 'md',
     radius: 'md',
-    withGradient: false,
+    gradient: false,
     fullWidth: false,
   },
   argTypes: {
@@ -33,7 +33,7 @@ const meta: Meta<typeof Button> = {
       control: { type: 'select' },
       options: buttonRecipe.variantMap.radius,
     },
-    withGradient: { control: { type: 'boolean' } },
+    gradient: { control: { type: 'boolean' } },
     fullWidth: { control: { type: 'boolean' } },
     disabled: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
@@ -50,7 +50,7 @@ const meta: Meta<typeof Button> = {
         'variant',
         'size',
         'radius',
-        'withGradient',
+        'gradient',
         'fullWidth',
         'disabled',
         'children',
@@ -105,11 +105,11 @@ export const Focus: Story = {
   parameters: { state: 'data-focus-visible' },
 };
 
-export const WithGradient: Story = {
+export const Gradient: Story = {
   args: {
     children: 'Gradient',
     variant: 'primary',
-    withGradient: true,
+    gradient: true,
   },
 };
 
@@ -130,7 +130,7 @@ export const BrandTheme: Story = {
           so theming is obvious. Default primary is yellow.
         </Text>
         <Button {...args}>Brand primary</Button>
-        <Button {...args} withGradient>
+        <Button {...args} gradient>
           Brand gradient
         </Button>
       </Stack>
