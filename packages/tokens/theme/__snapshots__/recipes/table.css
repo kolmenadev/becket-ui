@@ -1,0 +1,84 @@
+@layer recipes.slots > @layer base
+.beckui--table__root {
+  border-collapse: collapse;
+  font-family: var(--beckui--fonts-sans);
+  font-size: var(--beckui--font-sizes-sm);
+  color: var(--beckui--colors-text);
+  width: 100%;
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__caption {
+  caption-side: bottom;
+  color: var(--beckui--colors-muted);
+  font-size: var(--beckui--font-sizes-xs);
+  text-align: start;
+  padding-top: var(--beckui--spacing-sm);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__thead {
+  border-color: var(--beckui--colors-neutral-600);
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+}
+
+@layer recipes.slots > @layer base
+[data-theme='light'] .beckui--table__thead {
+  border-color: var(--beckui--colors-border);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__tfoot {
+  border-color: var(--beckui--colors-neutral-600);
+  border-top-width: 1px;
+  border-top-style: solid;
+}
+
+@layer recipes.slots > @layer base
+[data-theme='light'] .beckui--table__tfoot {
+  border-color: var(--beckui--colors-border);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__tr {
+  border-color: var(--beckui--colors-neutral-700);
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+}
+
+@layer recipes.slots > @layer base
+[data-theme='light'] .beckui--table__tr {
+  border-color: var(--beckui--colors-neutral-200);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__th {
+  padding-inline: var(--beckui--spacing-3);
+  padding-block: var(--beckui--spacing-2);
+  text-align: start;
+  font-weight: var(--beckui--font-weights-medium);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__td {
+  padding-inline: var(--beckui--spacing-3);
+  padding-block: var(--beckui--spacing-2);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--table__root--size_sm {
+  font-size: var(--beckui--font-sizes-xs);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--table__th--size_sm, .beckui--table__td--size_sm {
+  padding-inline: var(--beckui--spacing-2);
+  padding-block: var(--beckui--spacing-1);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--table__root--size_md {
+  font-size: var(--beckui--font-sizes-sm);
+}
+

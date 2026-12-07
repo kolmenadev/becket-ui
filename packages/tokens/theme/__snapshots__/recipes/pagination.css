@@ -1,0 +1,101 @@
+@layer recipes.slots > @layer base
+.beckui--pagination__list {
+  margin: var(--beckui--spacing-0);
+  padding: var(--beckui--spacing-0);
+  gap: var(--beckui--spacing-1);
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link {
+  padding-inline: var(--beckui-pagination-py);
+  padding-block: var(--beckui-pagination-py);
+  gap: var(--beckui--spacing-xs);
+  border-radius: var(--beckui--radii-md);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--beckui--colors-text);
+  font-family: var(--beckui--fonts-sans);
+  font-weight: var(--beckui--font-weights-medium);
+  line-height: var(--beckui--line-heights-normal);
+  font-variant-numeric: tabular-nums;
+  min-width: calc(1lh + 2 * var(--beckui-pagination-py));
+  min-height: 24px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link[aria-current="page"] {
+  background-color: var(--beckui--colors-primary);
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link[aria-current="page"]:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-primary-hover);
+}
+
+@layer recipes.slots > @layer base
+[data-theme='light'] .beckui--pagination__link[href]:not([aria-current="page"]):is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-neutral-100);
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link:not([href]) {
+  color: var(--beckui--colors-muted);
+  cursor: default;
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link[href]:not([aria-current="page"]):is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-neutral-800);
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link:is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--beckui--colors-muted);
+  line-height: var(--beckui--line-heights-normal);
+  min-width: calc(1lh + 2 * var(--beckui-pagination-py));
+}
+
+@layer recipes.slots > @layer base > @media (forced-colors: active)
+.beckui--pagination__link[aria-current="page"] {
+  outline: 2px solid Highlight;
+  text-decoration: underline;
+  outline-offset: -2px;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--pagination__root--size_sm {
+  --beckui-pagination-py: var(--becket-pagination-py, var(--beckui-button-py-sm));
+}
+
+@layer recipes.slots > @layer variants
+.beckui--pagination__link--size_sm, .beckui--pagination__ellipsis--size_sm {
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--pagination__root--size_md {
+  --beckui-pagination-py: var(--becket-pagination-py, var(--beckui-button-py-md));
+}
+
+@layer recipes.slots > @layer variants
+.beckui--pagination__link--size_md, .beckui--pagination__ellipsis--size_md {
+  font-size: var(--beckui--font-sizes-md);
+}
+

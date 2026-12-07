@@ -1,0 +1,95 @@
+@layer recipes > @layer base
+.beckui--select {
+  --beckui-select-arrow: calc(var(--beckui--font-sizes-md) * 5 / 8 / 2);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-500);
+  border-radius: var(--beckui--radii-md);
+  outline: var(--beckui--borders-none);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background-position: calc(100% - var(--beckui--spacing-3) - var(--beckui-select-arrow)) center, calc(100% - var(--beckui--spacing-3)) center;
+  padding-inline-end: var(--beckui--spacing-8);
+  font-family: var(--beckui--fonts-sans);
+  color: var(--beckui--colors-text);
+  background-color: var(--beckui--colors-surface);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--beckui--colors-muted) 50%), linear-gradient(135deg, var(--beckui--colors-muted) 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-size: var(--beckui-select-arrow) var(--beckui-select-arrow);
+  width: 100%;
+  min-height: 24px;
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--select {
+  border-color: var(--beckui--colors-neutral-400);
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--select:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--beckui--colors-focus-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer base
+.beckui--select:dir(rtl) {
+  background-position: var(--beckui--spacing-3) center, calc(var(--beckui--spacing-3) + var(--beckui-select-arrow)) center;
+}
+
+@layer recipes > @layer base
+.beckui--select:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@layer recipes > @layer base
+.beckui--select:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--beckui--colors-focus-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer base
+.beckui--select::placeholder, .beckui--select[data-placeholder] {
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes > @layer variants
+.beckui--select--size_sm {
+  padding-inline: var(--beckui-field-px-sm);
+  padding-block: var(--beckui-field-py-sm);
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--select--size_md {
+  padding-inline: var(--beckui-field-px-md);
+  padding-block: var(--beckui-field-py-md);
+  font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes > @layer variants
+.beckui--select--size_lg {
+  padding-inline: var(--beckui-field-px-lg);
+  padding-block: var(--beckui-field-py-lg);
+  font-size: var(--beckui--font-sizes-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--select--invalid_true {
+  border-color: var(--beckui--colors-danger);
+}
+
+@layer recipes > @layer variants
+.beckui--select--invalid_true:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--beckui--colors-danger);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+

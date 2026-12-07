@@ -1,0 +1,19 @@
+@layer tokens
+[data-theme='light'] {
+  --beckui--colors-background: var(--beckui--colors-neutral-50);
+  --beckui--colors-text: var(--beckui--colors-neutral-900);
+  --beckui--colors-muted: oklch(0.53 0.014 62);
+  --beckui--colors-surface: var(--beckui--colors-white);
+  --beckui--colors-danger: oklch(0.48 0.20 25);
+  --beckui--colors-warning: oklch(0.52 0.14 42);
+  --beckui--colors-success: oklch(0.50 0.12 165);
+  --beckui--colors-info: oklch(0.50 0.13 250);
+  --beckui--colors-accent: oklch(0.38 0.14 125);
+  --beckui--colors-link: oklch(0.54 0.12 70);
+  --beckui--colors-link-hover: oklch(0.46 0.11 70);
+  --beckui--colors-link-visited: oklch(0.52 0.09 125);
+  --beckui--colors-focus-ring: oklch(0.54 0.12 70);
+  --beckui--colors-indicator: oklch(0.54 0.12 70);
+  --beckui--colors-text-on-indicator: var(--beckui--colors-white);
+}
+

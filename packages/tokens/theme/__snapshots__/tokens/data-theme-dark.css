@@ -1,0 +1,19 @@
+@layer tokens
+[data-theme='dark'] {
+  --beckui--colors-background: var(--beckui--colors-neutral-900);
+  --beckui--colors-text: var(--beckui--colors-neutral-50);
+  --beckui--colors-muted: var(--beckui--colors-neutral-300);
+  --beckui--colors-surface: var(--beckui--colors-neutral-800);
+  --beckui--colors-danger: oklch(0.76 0.16 25);
+  --beckui--colors-warning: oklch(0.72 0.16 42);
+  --beckui--colors-success: oklch(0.68 0.14 165);
+  --beckui--colors-info: oklch(0.72 0.12 250);
+  --beckui--colors-accent: oklch(0.86 0.12 125);
+  --beckui--colors-link: var(--beckui--colors-primary);
+  --beckui--colors-link-hover: oklch(0.78 0.13 78);
+  --beckui--colors-link-visited: oklch(0.72 0.12 125);
+  --beckui--colors-focus-ring: var(--beckui--colors-primary);
+  --beckui--colors-indicator: var(--beckui--colors-primary);
+  --beckui--colors-text-on-indicator: var(--beckui--colors-neutral-900);
+}
+

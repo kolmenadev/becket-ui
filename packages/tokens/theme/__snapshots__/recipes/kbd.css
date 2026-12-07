@@ -1,0 +1,21 @@
+@layer recipes > @layer base
+.beckui--kbd {
+  background: var(--beckui--colors-surface);
+  padding-inline: var(--beckui--spacing-text-2);
+  padding-block: var(--beckui--spacing-text-1);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-700);
+  border-radius: var(--beckui--radii-sm);
+  font-family: var(--beckui--fonts-mono);
+  font-size: var(--beckui--font-sizes-text-sm);
+  color: var(--beckui--colors-text);
+  white-space: nowrap;
+  border-bottom-width: 2px;
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--kbd {
+  border-color: var(--beckui--colors-border);
+}
+

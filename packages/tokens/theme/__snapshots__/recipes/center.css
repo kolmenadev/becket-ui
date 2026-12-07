@@ -1,0 +1,12 @@
+@layer recipes > @layer base
+.beckui--center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@layer recipes > @layer variants
+.beckui--center--inline_true {
+  display: inline-flex;
+}
+

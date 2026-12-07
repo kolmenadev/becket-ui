@@ -1,0 +1,97 @@
+@layer recipes.slots > @layer base
+.beckui--dialog__root {
+  inset: var(--beckui--spacing-0);
+  margin: auto;
+  padding: var(--beckui--spacing-md);
+  overflow: auto;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-700);
+  border-radius: var(--beckui--radii-lg);
+  position: fixed;
+  background-color: var(--beckui--colors-surface);
+  color: var(--beckui--colors-text);
+  box-shadow: var(--beckui--shadows-elevated);
+  height: fit-content;
+  width: calc(100% - var(--beckui--spacing-8));
+  max-width: var(--beckui--sizes-md);
+  max-height: calc(100% - var(--beckui--spacing-8));
+}
+
+@layer recipes.slots > @layer base
+[data-theme='light'] .beckui--dialog__root {
+  border-color: var(--beckui--colors-border);
+  box-shadow: var(--beckui--shadows-lg);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__root::backdrop {
+  background-color: oklch(0% 0 0 / 0.55);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__header {
+  gap: var(--beckui--spacing-sm);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--beckui--spacing-md);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__body {
+  font-family: var(--beckui--fonts-sans);
+  font-size: var(--beckui--font-sizes-md);
+  line-height: var(--beckui--line-heights-normal);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__footer {
+  gap: var(--beckui--spacing-sm);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: var(--beckui--spacing-md);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__title {
+  margin: var(--beckui--spacing-0);
+  font-family: var(--beckui--fonts-sans);
+  font-weight: var(--beckui--font-weights-bold);
+  font-size: var(--beckui--font-sizes-lg);
+  line-height: var(--beckui--line-heights-tight);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__close {
+  border: var(--beckui--borders-none);
+  background: var(--beckui--colors-transparent);
+  padding: var(--beckui--spacing-1);
+  border-radius: var(--beckui--radii-sm);
+  -webkit-appearance: none;
+  appearance: none;
+  color: var(--beckui--colors-muted);
+  cursor: pointer;
+  font-size: var(--beckui--font-sizes-xl);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__close:is(:hover, [data-hover]) {
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__close:is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+

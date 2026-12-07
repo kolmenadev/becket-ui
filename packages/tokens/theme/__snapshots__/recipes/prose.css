@@ -1,0 +1,297 @@
+@layer recipes > @layer base
+.beckui--prose {
+  color: var(--beckui--colors-text);
+  font-family: var(--beckui--fonts-sans);
+  line-height: var(--beckui--line-heights-loose);
+  max-width: var(--beckui--sizes-prose);
+}
+
+@layer recipes > @layer base
+[data-theme='light'] :is(.beckui--prose :where(hr):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *))) {
+  border-top-color: var(--beckui--colors-border);
+}
+
+@layer recipes > @layer base
+[data-theme='light'] :is(.beckui--prose :where(kbd):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *))), [data-theme='light'] :is(.beckui--prose :where(pre):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *))) {
+  border-color: var(--beckui--colors-border);
+}
+
+@layer recipes > @layer base
+[data-theme='light'] :is(.beckui--prose :where(tbody tr):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *))), [data-theme='light'] :is(.beckui--prose :where(thead th):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *))) {
+  border-bottom-color: var(--beckui--colors-border);
+}
+
+@layer recipes > @layer base
+.beckui--prose.beckui--prose > :where(:first-child) {
+  margin-top: var(--beckui--spacing-0);
+}
+
+@layer recipes > @layer base
+.beckui--prose.beckui--prose > :where(:last-child) {
+  margin-bottom: var(--beckui--spacing-0);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(a):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  text-decoration: underline;
+  color: var(--beckui--colors-link);
+  text-underline-offset: var(--beckui--spacing-text-1);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(a):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)):is(:hover, [data-hover]) {
+  color: var(--beckui--colors-link-hover);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(a):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)):is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid transparent;
+  border-radius: var(--beckui--radii-sm);
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(blockquote):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-8);
+  padding-inline-start: var(--beckui--spacing-text-5);
+  border-inline-start-width: 3px;
+  border-inline-start-style: solid;
+  border-inline-start-color: var(--beckui--colors-primary);
+  color: var(--beckui--colors-muted);
+  font-style: italic;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(dd):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  padding-inline-start: var(--beckui--spacing-text-5);
+  margin-top: var(--beckui--spacing-text-2);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(dt):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  font-weight: var(--beckui--font-weights-bold);
+  margin-top: var(--beckui--spacing-text-5);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(figcaption):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  font-size: var(--beckui--font-sizes-text-sm);
+  color: var(--beckui--colors-muted);
+  margin-top: var(--beckui--spacing-text-3);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(figure > img, figure > video):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-0);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(figure):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-8);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(h1):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: 0 var(--beckui--spacing-text-3);
+  font-size: var(--beckui--font-sizes-text-2xl);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(h1, h2, h3, h4):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  font-weight: var(--beckui--font-weights-bold);
+  line-height: var(--beckui--line-heights-tight);
+  color: var(--beckui--colors-text);
+  scroll-margin-top: var(--beckui--spacing-5);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(h2):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-8) var(--beckui--spacing-text-3);
+  font-size: var(--beckui--font-sizes-text-xl);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(h3):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-8) var(--beckui--spacing-text-2);
+  font-size: var(--beckui--font-sizes-text-lg);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(h4):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-5) var(--beckui--spacing-text-2);
+  font-size: var(--beckui--font-sizes-text-md);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(hr):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  border: var(--beckui--borders-none);
+  margin-block: var(--beckui--spacing-text-13);
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--beckui--colors-neutral-700);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(img, video):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  border-radius: var(--beckui--radii-md);
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(kbd):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  background: var(--beckui--colors-surface);
+  padding-inline: var(--beckui--spacing-text-2);
+  padding-block: var(--beckui--spacing-text-1);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-700);
+  border-radius: var(--beckui--radii-sm);
+  font-family: var(--beckui--fonts-mono);
+  font-size: var(--beckui--font-sizes-text-sm);
+  border-bottom-width: 2px;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(li):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-2);
+  padding-inline-start: var(--beckui--spacing-text-1);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(mark):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  background: var(--beckui--colors-primary);
+  padding-inline: var(--beckui--spacing-text-1);
+  border-radius: var(--beckui--radii-sm);
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(p):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-5);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(pre code):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  background: var(--beckui--colors-transparent);
+  padding: var(--beckui--spacing-0);
+  font-family: inherit;
+  font-size: inherit;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(pre):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  padding: var(--beckui--spacing-md);
+  background: var(--beckui--colors-surface);
+  margin-block: var(--beckui--spacing-text-8);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-700);
+  border-radius: var(--beckui--radii-md);
+  font-family: var(--beckui--fonts-mono);
+  font-size: var(--beckui--font-sizes-text-sm);
+  line-height: var(--beckui--line-heights-normal);
+  overflow-x: auto;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(strong):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  font-weight: var(--beckui--font-weights-bold);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(sup):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  font-size: var(--beckui--font-sizes-text-xs);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(table):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-8);
+  border-collapse: collapse;
+  font-size: var(--beckui--font-sizes-text-sm);
+  line-height: var(--beckui--line-heights-normal);
+  width: 100%;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(tbody tr):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--beckui--colors-neutral-700);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(th, td):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  padding-inline: var(--beckui--spacing-text-3);
+  padding-block: var(--beckui--spacing-text-2);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(thead th):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  text-align: start;
+  font-weight: var(--beckui--font-weights-bold);
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--beckui--colors-neutral-700);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(ul):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  list-style-type: disc;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(ul, ol):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-5);
+  padding-inline-start: var(--beckui--spacing-text-5);
+}
+
+@layer recipes > @layer base
+.beckui--prose.beckui--prose :where(h2 + *, h3 + *, h4 + *):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-top: var(--beckui--spacing-0);
+}
+
+@layer recipes > @layer base
+.beckui--prose.beckui--prose :where(li > ul, li > ol):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  margin-block: var(--beckui--spacing-text-2);
+}
+
+@layer recipes > @layer base
+.beckui--prose.beckui--prose :where(ol):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  padding-inline-start: var(--beckui--spacing-text-8);
+  list-style-type: decimal;
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(:not(pre) > code):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
+  background: var(--beckui--colors-surface);
+  padding-inline: var(--beckui--spacing-text-1);
+  padding-block: var(--beckui--spacing-text-1);
+  border-radius: var(--beckui--radii-sm);
+  font-family: var(--beckui--fonts-mono);
+  font-size: var(--beckui--font-sizes-text-sm);
+}
+
+@layer recipes > @layer base
+.beckui--prose :where(li):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *))::marker {
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes > @layer variants
+.beckui--prose--size_sm {
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--prose--size_md {
+  font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes > @layer variants
+.beckui--prose--size_lg {
+  font-size: var(--beckui--font-sizes-lg);
+}
+
