@@ -143,3 +143,12 @@ export const NativeForm: Story = {
     );
   },
 };
+
+export const Focus: Story = {
+  render: (args) => (
+    <RadioGroup {...args}>
+      <Radio value="free" label="Free" data-focus-visible />
+    </RadioGroup>
+  ),
+  parameters: { state: 'data-focus-visible' },
+};

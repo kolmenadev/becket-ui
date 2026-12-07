@@ -43,21 +43,21 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
       xl: { borderRadius: 'xl' },
       full: { borderRadius: 'full' },
     },
-    withGradient: {
+    gradient: {
       false: {},
       true: {},
     },
   },
   compoundVariants: [
     {
-      withGradient: true,
+      gradient: true,
       css: {
         ...filledGradient('var(--beckui-label-gradient, {gradients.primary})'),
       },
     },
     {
       variant: 'outline',
-      withGradient: true,
+      gradient: true,
       css: {
         ...outlineGradient('var(--beckui-label-gradient, {gradients.primary})'),
         color: 'var(--beckui-label-color, {colors.accent})',
@@ -68,6 +68,6 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
     size: 'md',
     variant: 'neutral',
     radius: 'full',
-    withGradient: false,
+    gradient: false,
   },
 });

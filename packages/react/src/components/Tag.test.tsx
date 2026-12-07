@@ -33,9 +33,9 @@ describe('Tag', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('never uses a brand color for a status, not even with withGradient', () => {
+  it('never uses a brand color for a status, not even with gradient', () => {
     render(
-      <Tag variant="danger" withGradient>
+      <Tag variant="danger" gradient>
         Failed
       </Tag>,
     );
@@ -53,6 +53,20 @@ describe('Tag', () => {
     expect(screen.getByText('Active').style.getPropertyValue('--beckui-label-color')).toBe(
       'var(--beckui--colors-text)',
     );
+  });
+
+  it('renders `withGradient` like `gradient` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Tag variant="primary" withGradient>Old</Tag>
+        <Tag variant="primary" withGradient>Again</Tag>
+        <Tag variant="primary" gradient>New</Tag>
+      </>,
+    );
+    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
   });
 
   it('renders `visual` like `variant` and warns once', () => {

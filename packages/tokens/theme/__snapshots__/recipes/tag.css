@@ -71,7 +71,7 @@
 }
 
 @layer recipes > @layer compound_variants
-.beckui--tag--compound__withGradient_true {
+.beckui--tag--compound__gradient_true {
   border-width: 0px;
   border-style: solid;
   border-color: var(--beckui--colors-transparent);
@@ -85,7 +85,7 @@
 }
 
 @layer recipes > @layer compound_variants
-.beckui--tag--compound__variant_outline__withGradient_true {
+.beckui--tag--compound__gradient_true__variant_outline {
   border-width: 2px;
   border-style: solid;
   border-color: var(--beckui--colors-transparent);

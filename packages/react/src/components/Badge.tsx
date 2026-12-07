@@ -25,6 +25,9 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
   /** @deprecated Use `radius`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
   borderRadius?: BadgeRadius;
+  gradient?: boolean;
+  /** @deprecated Use `gradient`. Removed in 1.0. */
+  // style-check keep: public API alias, removed in MAV-288
   withGradient?: boolean;
   customColors?: LabelCustomColors;
   as?: ElementType;
@@ -39,7 +42,8 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       visual,
       radius,
       borderRadius,
-      withGradient = false,
+      gradient,
+      withGradient,
       customColors,
       as: Component = 'span',
       className,
@@ -48,6 +52,12 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
     },
     ref,
   ) => {
+    if (withGradient !== undefined) {
+      warnDeprecated(
+        'Badge.withGradient',
+        '`Badge` prop `withGradient` is deprecated; use `gradient`. Removed in 1.0.',
+      );
+    }
     if (visual !== undefined) {
       warnDeprecated(
         'Badge.visual',
@@ -67,7 +77,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
         style={{
           ...resolveLabelColorVars({
             variant: variant ?? visual ?? 'neutral',
-            withGradient,
+            gradient: gradient ?? withGradient ?? false,
             customColors,
           }),
           ...style,
@@ -77,7 +87,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
             size,
             variant: variant ?? visual ?? 'neutral',
             radius: radius ?? borderRadius ?? 'full',
-            withGradient,
+            gradient: gradient ?? withGradient ?? false,
           }),
           className,
         )}

@@ -86,3 +86,43 @@ export const RTL: Story = {
     ),
   ],
 };
+
+export const Hover: Story = {
+  render: () => (
+    <Tabs defaultValue="one">
+      <TabList>
+        <Tab value="two" data-hover>
+          Activity
+        </Tab>
+        <Tab value="one">Overview</Tab>
+      </TabList>
+      <TabPanel value="one">
+        <Text>First panel.</Text>
+      </TabPanel>
+      <TabPanel value="two">
+        <Text>Second panel.</Text>
+      </TabPanel>
+    </Tabs>
+  ),
+  parameters: { state: 'data-hover' },
+};
+
+export const Focus: Story = {
+  render: () => (
+    <Tabs defaultValue="one">
+      <TabList>
+        <Tab value="one" data-focus-visible>
+          Overview
+        </Tab>
+        <Tab value="two">Activity</Tab>
+      </TabList>
+      <TabPanel value="one">
+        <Text>First panel.</Text>
+      </TabPanel>
+      <TabPanel value="two">
+        <Text>Second panel.</Text>
+      </TabPanel>
+    </Tabs>
+  ),
+  parameters: { state: 'data-focus-visible' },
+};

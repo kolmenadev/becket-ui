@@ -107,7 +107,7 @@ export interface ButtonProps extends React.ComponentPropsWithoutRef<'button'> {
   visual?: 'primary' | 'secondary' | 'neutral' | 'outline';
   size?: 'sm' | 'md';
   borderRadius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-  withGradient?: boolean;
+  gradient?: boolean;
   fullWidth?: boolean;
   as?: React.ElementType;
 }

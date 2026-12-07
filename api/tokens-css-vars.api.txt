@@ -388,6 +388,7 @@
 --beckui--gradients-primary
 --beckui--gradients-primary-hover
 --beckui--gradients-secondary
+--beckui--gradients-text
 --beckui--letter-spacings-normal
 --beckui--letter-spacings-tight
 --beckui--letter-spacings-tighter

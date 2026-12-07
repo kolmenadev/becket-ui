@@ -667,6 +667,7 @@
     --beckui--gradients-primary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-tertiary));
     --beckui--gradients-secondary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-secondary));
     --beckui--gradients-neutral: linear-gradient(to right, var(--beckui--colors-neutral-100), var(--beckui--colors-neutral-200));
+    --beckui--gradients-text: linear-gradient(to right, var(--beckui--colors-link), var(--beckui--colors-tertiary));
     --beckui--aspect-ratios-square: 1 / 1;
     --beckui--aspect-ratios-video: 16 / 9;
     --beckui--aspect-ratios-landscape: 4 / 3;
@@ -1832,7 +1833,7 @@
     }
   }
   @layer compound_variants {
-    .beckui--badge--compound__withGradient_true {
+    .beckui--badge--compound__gradient_true {
       border-width: 0px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1845,7 +1846,7 @@
       background-size: 100% 100%;
       color: var(--beckui-label-color, var(--beckui--colors-neutral-900));
     }
-    .beckui--badge--compound__variant_outline__withGradient_true {
+    .beckui--badge--compound__gradient_true__variant_outline {
       border-width: 2px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1856,7 +1857,7 @@
       color: var(--beckui-label-color, var(--beckui--colors-accent));
       text-transform: uppercase;
     }
-    .beckui--button--compound__variant_primary__withGradient_true {
+    .beckui--button--compound__gradient_true__variant_primary {
       border-width: 0px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1869,10 +1870,10 @@
       background-size: 100% 100%;
       color: var(--beckui--colors-neutral-900);
     }
-    .beckui--button--compound__variant_primary__withGradient_true:is(:hover, [data-hover]) {
+    .beckui--button--compound__gradient_true__variant_primary:is(:hover, [data-hover]) {
       background-image: var(--beckui--gradients-primary-hover);
     }
-    .beckui--button--compound__variant_secondary__withGradient_true {
+    .beckui--button--compound__gradient_true__variant_secondary {
       border-width: 0px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1885,7 +1886,7 @@
       background-size: 100% 100%;
       color: var(--beckui--colors-neutral-900);
     }
-    .beckui--button--compound__variant_neutral__withGradient_true {
+    .beckui--button--compound__gradient_true__variant_neutral {
       border-width: 0px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1898,7 +1899,7 @@
       background-size: 100% 100%;
       color: var(--beckui--colors-neutral-900);
     }
-    .beckui--button--compound__variant_outline__withGradient_true {
+    .beckui--button--compound__gradient_true__variant_outline {
       border-width: 2px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1908,10 +1909,10 @@
       background-clip: padding-box, border-box;
       color: var(--beckui--colors-accent);
     }
-    .beckui--heading--compound__withGradient_true {
+    .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
       display: inline;
       color: var(--beckui--colors-transparent);
-      background-image: var(--beckui--gradients-primary);
+      background-image: var(--beckui--gradients-text);
       -webkit-background-clip: text;
       background-clip: text;
     }
@@ -1960,7 +1961,7 @@
     .beckui--hide--compound__asContents_false__from_2xl {
       display: block;
     }
-    .beckui--tag--compound__withGradient_true {
+    .beckui--tag--compound__gradient_true {
       border-width: 0px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -1972,7 +1973,7 @@
       background-repeat: no-repeat;
       background-size: 100% 100%;
     }
-    .beckui--tag--compound__variant_outline__withGradient_true {
+    .beckui--tag--compound__gradient_true__variant_outline {
       border-width: 2px;
       border-style: solid;
       border-color: var(--beckui--colors-transparent);
@@ -2038,7 +2039,7 @@
       }
     }
     @media (forced-colors: active) {
-      .beckui--heading--compound__withGradient_true {
+      .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
         background: none;
         -webkit-background-clip: border-box;
         color: CanvasText;
