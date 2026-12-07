@@ -20,7 +20,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const autoId = useId();
     const inputId = id ?? autoId;
     const descriptionId = description != null ? `${inputId}-desc` : undefined;
-    const labelId = label != null ? `${inputId}-label` : undefined;
+    const labelID = label != null ? `${inputId}-label` : undefined;
     const styles = checkboxRecipe({ size });
 
     return (
@@ -39,7 +39,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           aria-labelledby={
             props['aria-label'] && !props['aria-labelledby']
               ? undefined
-              : mergeIDs(props['aria-labelledby'], labelId)
+              : mergeIDs(props['aria-labelledby'], labelID)
           }
           aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
           className={styles.control}
@@ -48,7 +48,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         {label != null || description != null ? (
           <span className={styles.text}>
             {label != null ? (
-              <span id={labelId} className={styles.label}>
+              <span id={labelID} className={styles.label}>
                 {label}
               </span>
             ) : null}

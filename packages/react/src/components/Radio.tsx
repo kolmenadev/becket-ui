@@ -138,7 +138,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
     const group = useContext(RadioGroupContext);
     const inputId = id ?? autoId;
     const descriptionId = description != null ? `${inputId}-desc` : undefined;
-    const labelId = label != null ? `${inputId}-label` : undefined;
+    const labelID = label != null ? `${inputId}-label` : undefined;
     const name = group?.name ?? nameProp;
     const disabled = Boolean(disabledProp || group?.disabled);
     const invalid = group?.invalid;
@@ -171,7 +171,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
           aria-labelledby={
             props['aria-label'] && !props['aria-labelledby']
               ? undefined
-              : mergeIDs(props['aria-labelledby'], labelId)
+              : mergeIDs(props['aria-labelledby'], labelID)
           }
           aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
           {...(checked !== undefined ? { checked } : {})}
@@ -188,7 +188,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
         {label != null || description != null ? (
           <span className={styles.text}>
             {label != null ? (
-              <span id={labelId} className={styles.label}>
+              <span id={labelID} className={styles.label}>
                 {label}
               </span>
             ) : null}
