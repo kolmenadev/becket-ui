@@ -77,6 +77,32 @@ export const ReducedMotion: Story = {
   },
 };
 
+export const Hover: Story = {
+  render: (args) => (
+    <Stack gap="md" align="start">
+      {buttonRecipe.variantMap.variant.map((variant) => (
+        <Button key={variant} {...args} variant={variant} data-hover>
+          {variant}
+        </Button>
+      ))}
+    </Stack>
+  ),
+  parameters: { state: 'data-hover' },
+};
+
+export const Focus: Story = {
+  render: (args) => (
+    <Stack gap="md" align="start">
+      {buttonRecipe.variantMap.variant.map((variant) => (
+        <Button key={variant} {...args} variant={variant} data-focus>
+          {variant}
+        </Button>
+      ))}
+    </Stack>
+  ),
+  parameters: { state: 'data-focus' },
+};
+
 export const WithGradient: Story = {
   args: {
     children: 'Gradient',
