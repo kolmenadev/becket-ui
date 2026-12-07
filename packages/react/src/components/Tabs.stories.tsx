@@ -96,6 +96,12 @@ export const Hover: Story = {
         </Tab>
         <Tab value="one">Overview</Tab>
       </TabList>
+      <TabPanel value="one">
+        <Text>First panel.</Text>
+      </TabPanel>
+      <TabPanel value="two">
+        <Text>Second panel.</Text>
+      </TabPanel>
     </Tabs>
   ),
   parameters: { state: 'data-hover' },
@@ -110,6 +116,12 @@ export const Focus: Story = {
         </Tab>
         <Tab value="two">Activity</Tab>
       </TabList>
+      <TabPanel value="one">
+        <Text>First panel.</Text>
+      </TabPanel>
+      <TabPanel value="two">
+        <Text>Second panel.</Text>
+      </TabPanel>
     </Tabs>
   ),
   parameters: { state: 'data-focus-visible' },
