@@ -7,16 +7,32 @@ import { presets } from './presets.mjs';
 import { rules } from './rules/index.mjs';
 
 // Not path.matchesGlob: it is experimental on Node 22.12, the floor (MAV-17), and its warning lands in the report.
-function matchesGlob(file, glob) {
-  return new RegExp(
-    `^${glob
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*\*\//g, '\u0000')
-      .replace(/\*\*/g, '\u0001')
-      .replace(/\*/g, '[^/]*')
-      .replace(/\u0000/g, '(?:.*/)?')
-      .replace(/\u0001/g, '.*')}$`,
-  ).test(file);
+// Supports `**`, `*`, `?`, `{a,b}` and `[...]`, which is what path.matchesGlob took.
+export function matchesGlob(file, glob) {
+  let source = '';
+  let isInBraces = false;
+  for (let i = 0; i < glob.length; i++) {
+    const char = glob[i];
+    if (char === '*' && glob[i + 1] === '*') {
+      const isDirectory = glob[i + 2] === '/';
+      source += isDirectory ? '(?:.*/)?' : '.*';
+      i += isDirectory ? 2 : 1;
+    } else if (char === '*') source += '[^/]*';
+    else if (char === '?') source += '[^/]';
+    else if (char === '[' && glob.includes(']', i)) {
+      const end = glob.indexOf(']', i);
+      source += glob.slice(i, end + 1).replace(/^\[!/, '[^');
+      i = end;
+    } else if (char === '{' && glob.includes('}', i)) {
+      source += '(?:';
+      isInBraces = true;
+    } else if (char === '}' && isInBraces) {
+      source += ')';
+      isInBraces = false;
+    } else if (char === ',' && isInBraces) source += '|';
+    else source += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${source}$`).test(file);
 }
 
 export function check({ repo, mode, base, paths = [], config }) {

@@ -96,6 +96,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           # No pnpm cache: nothing restored from a cache runs in the job that holds the identity.
+          # setup-node v5 caches by itself when it sees `packageManager`, so it is switched off here.
+          package-manager-cache: false
       # Trusted publishing needs npm >= 11.5.1. Node 22 does not ship that.
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
