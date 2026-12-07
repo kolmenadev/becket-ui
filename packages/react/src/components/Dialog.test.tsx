@@ -106,6 +106,20 @@ describe('Dialog', () => {
     });
   });
 
+  it('skips controls inside a disabled fieldset', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <fieldset disabled>
+          <input aria-label="Locked" />
+        </fieldset>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
   it('starts a dialog on its autofocus attribute', async () => {
     render(
       <Dialog open title="Rename" footer={<Button>Save</Button>}>

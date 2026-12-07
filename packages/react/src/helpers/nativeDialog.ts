@@ -91,18 +91,18 @@ export function useNativeDialog(
       (
         el.querySelector<HTMLElement>('[data-becket-initial-focus]') ??
         (el.getAttribute('role') === 'alertdialog'
-          ? el.querySelector<HTMLElement>('[data-becket-dialog-footer] button:not([disabled])')
+          ? el.querySelector<HTMLElement>('[data-becket-dialog-footer] button:not(:disabled)')
           : (el.querySelector<HTMLElement>('[autofocus]') ??
             [
               ...el.querySelectorAll<HTMLElement>(
-                'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])',
+                'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])',
               ),
             ].find(
-              // checkVisibility skips display:none and a closed <details>; jsdom lacks it, so there a candidate counts as visible.
+              // checkVisibility skips display:none, visibility:hidden and a closed <details>; jsdom lacks it, so there a candidate counts as visible.
               (candidate) =>
                 !candidate.closest(
                   '[data-becket-dialog-footer], [data-becket-dialog-close], [hidden], [inert]',
-                ) && candidate.checkVisibility?.() !== false,
+                ) && candidate.checkVisibility?.({ visibilityProperty: true }) !== false,
             ))) ??
         el
       ).focus();
