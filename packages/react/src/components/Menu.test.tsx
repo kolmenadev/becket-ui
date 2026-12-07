@@ -104,6 +104,41 @@ describe('Menu', () => {
     host.remove();
   });
 
+  it('does not close on a press inside a menu rendered in a closed shadow root', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const mount = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+    const { unmount } = render(
+      <Menu label="Actions">
+        <MenuItem>Edit</MenuItem>
+      </Menu>,
+      { container: mount },
+    );
+    const trigger = within(mount).getByText('Actions');
+    await userEvent.click(trigger);
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
+
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: within(mount).getByRole('menu') });
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    unmount();
+    host.remove();
+  });
+
+  it('closes on the first outside press after the menu was opened by a press on its trigger', async () => {
+    render(
+      <>
+        <p>Outside</p>
+        <Menu label="Actions">
+          <MenuItem>Edit</MenuItem>
+        </Menu>
+      </>,
+    );
+    await userEvent.click(screen.getByText('Actions'));
+    await userEvent.click(screen.getByText('Outside'));
+
+    await waitFor(() => expect(screen.getByText('Actions').getAttribute('aria-expanded')).toBe('false'));
+  });
+
   it('closes when focus moves to another control, and keeps focus there', async () => {
     render(
       <>
