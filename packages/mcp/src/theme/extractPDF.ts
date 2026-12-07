@@ -10,7 +10,7 @@ const maxPages = 60;
 
 export async function extractPDF(source: Source): Promise<Findings> {
   const { OPS } = await getResolvedPDFJS();
-  const pdf = await getDocumentProxy(new Uint8Array(source.bytes));
+  const pdf = await getDocumentProxy(new Uint8Array(source.bytes), { verbosity: 0 });
   const totalPages = pdf.numPages;
   const pageCount = Math.min(totalPages, maxPages);
   const pages: string[] = [];
@@ -113,7 +113,8 @@ export async function extractPDF(source: Source): Promise<Findings> {
             .slice(-3)
             .filter((word) => /^[A-Za-z][A-Za-z'’-]*:?$/.test(word))
             .join(' ')
-            .replace(/:$/, '');
+            .replace(/:$/, '')
+            .slice(0, 48);
           const label = name.length >= 3 ? name : undefined;
           stated.colors.push({
             hex,

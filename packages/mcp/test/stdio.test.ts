@@ -87,4 +87,21 @@ describe('stdio server', () => {
     expect(refused.isError).toBe(true);
     expect(textOf(refused)).toContain('outside the working directory');
   });
+
+  it('refuses an oversize input and keeps serving', async () => {
+    // A validation failure comes back as an error result or as a rejection, depending on the SDK version; both refuse.
+    expect(
+      await client
+        .callTool({ name: 'review_usage', arguments: { code: 'a'.repeat(500_001) } })
+        .then((result) => result.isError === true, () => true),
+    ).toBe(true);
+    expect(
+      (await client.callTool({ name: 'review_usage', arguments: { code: '<p>ok</p>' } })).isError,
+    ).not.toBe(true);
+    expect(
+      await client
+        .callTool({ name: 'get_component_props', arguments: { name: 'a'.repeat(129) } })
+        .then((result) => result.isError === true, () => true),
+    ).toBe(true);
+  });
 });

@@ -39,7 +39,7 @@ export function createServer(data: Data = loadData()): McpServer {
     {
       title: 'Get component props',
       description: 'Exact props of a Becket component (TypeScript declarations) and its recipe variant values. Accepts a component or part name, e.g. Button, CardHeader, SearchIcon.',
-      inputSchema: { name: z.string().describe('Component or part name, e.g. "Card" or "CardHeader"') },
+      inputSchema: { name: z.string().max(128).describe('Component or part name, e.g. "Card" or "CardHeader"') },
       annotations: readOnly,
     },
     async ({ name }) => text(componentProps(data, name)),
@@ -51,8 +51,8 @@ export function createServer(data: Data = loadData()): McpServer {
       title: 'Get component examples',
       description: 'Usage examples for a Becket component (its Storybook stories). Optionally pick one story by name.',
       inputSchema: {
-        name: z.string().describe('Component name, e.g. "Dialog"'),
-        story: z.string().optional().describe('Story name, e.g. "Open"'),
+        name: z.string().max(128).describe('Component name, e.g. "Dialog"'),
+        story: z.string().max(128).optional().describe('Story name, e.g. "Open"'),
       },
       annotations: readOnly,
     },
@@ -78,7 +78,7 @@ export function createServer(data: Data = loadData()): McpServer {
       title: 'Get the Becket app-code guide',
       description: 'Rules for writing app code with Becket: which component replaces each raw element, props-then-tokens styling, abstraction, state, accessibility. Read before writing UI.',
       inputSchema: {
-        topic: z.string().optional().describe('Section filter, e.g. "component", "tokens", "accessibility", "example", "checklist"'),
+        topic: z.string().max(128).optional().describe('Section filter, e.g. "component", "tokens", "accessibility", "example", "checklist"'),
       },
       annotations: readOnly,
     },
@@ -92,7 +92,7 @@ export function createServer(data: Data = loadData()): McpServer {
       description:
         'Check React code against the Becket app-code guide: raw layout/text/controls, literal colors, pixel spacing, recipe classes, Chakra imports, unknown exports. Pass pasted `code`, or `paths` (files or folders under the working directory with .tsx, .jsx, .ts or .css) to report each file and line. Findings are primary (the check fails) or advisory (worth a look, never a failure). Run before finishing.',
       inputSchema: {
-        code: z.string().optional().describe('The TSX/JSX source to review'),
+        code: z.string().max(500_000).optional().describe('The TSX/JSX source to review'),
         paths: z.array(z.string().max(512)).max(50).optional().describe('Files or folders under the working directory, e.g. ["src/app"]'),
       },
       outputSchema: {
@@ -168,10 +168,10 @@ export function createServer(data: Data = loadData()): McpServer {
       description:
         "Read a logo (PNG, JPEG, SVG) or a brand manual (PDF) and suggest Becket brand tokens: colors, plus fonts, corner radius and text size when a manual states them. Returns what it found and a step-by-step script: ask the user one decision at a time, then call set_theme with what they confirm. Pass exactly one of path, url (public https) or base64. For an image only pasted in chat, pass the colors you see in `colors` instead.",
       inputSchema: {
-        path: z.string().optional().describe('Local file path, absolute or relative to the working directory'),
-        url: z.string().optional().describe('Public https URL of the image or PDF'),
-        base64: z.string().optional().describe('File contents as base64 or a data: URL'),
-        colors: z.array(z.string()).min(1).max(8).optional().describe('Colors you read from an image you can see but cannot pass as a file, most prominent first'),
+        path: z.string().max(2_048).optional().describe('Local file path, absolute or relative to the working directory'),
+        url: z.string().max(2_048).optional().describe('Public https URL of the image or PDF'),
+        base64: z.string().max(34_000_000).optional().describe('File contents as base64 or a data: URL'),
+        colors: z.array(z.string().max(64)).min(1).max(8).optional().describe('Colors you read from an image you can see but cannot pass as a file, most prominent first'),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
