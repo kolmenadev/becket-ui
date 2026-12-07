@@ -46,7 +46,7 @@ Colors are written back out in OKLCH, the same color within rounding (at most on
 
 Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` on `<html>`; any element can carry its own (see [Theme scope](#theme-scope)). Dark is the default. `background` / `text` / `muted` / `danger` are semantic: one name, two values via `data-theme`. Filled brand controls use `neutral.900` ink so yellow/sage fills stay AA. The violet in the Button **Brand Theme** story is a `defineBecketTheme({ colors: { primary } })` demo (hue 280), not the default primary.
 
-Public names: `primary` / `secondary` / `tertiary` / `primaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
+Public names: `primary` / `secondary` / `tertiary` / `primaryHover` / `secondaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
 Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass; until 1.0-rc.1 the recipe still reads the old name when you set it:
 

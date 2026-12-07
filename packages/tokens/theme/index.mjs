@@ -17,6 +17,7 @@ const colorFlat = [
   'secondary',
   'tertiary',
   'primaryHover',
+  'secondaryHover',
   'lightBackground',
   'lightText',
 ];

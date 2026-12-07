@@ -456,6 +456,7 @@
     --beckui--colors-secondary: var(--beckui--colors-brand-hive-sage);
     --beckui--colors-tertiary: var(--beckui--colors-brand-comb-amber);
     --beckui--colors-primary-hover: color-mix(in oklch, var(--beckui--colors-primary) 88%, white);
+    --beckui--colors-secondary-hover: color-mix(in oklch, var(--beckui--colors-secondary) 88%, white);
     --beckui--colors-border: var(--beckui--colors-neutral-200);
     --beckui--colors-light-background: var(--beckui--colors-neutral-50);
     --beckui--colors-light-text: var(--beckui--colors-neutral-900);
@@ -816,7 +817,8 @@
     .beckui--button {
       padding-inline: var(--beckui-button-px-md);
       padding-block: var(--beckui-button-py-md);
-      transition: all 0.2s;
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+      gap: var(--beckui--spacing-sm);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1491,7 +1493,7 @@
       color: var(--beckui--colors-neutral-900);
     }
     .beckui--button--variant_secondary:is(:hover, [data-hover]) {
-      background-color: var(--beckui--colors-secondary);
+      background-color: var(--beckui--colors-secondary-hover);
     }
     .beckui--button--variant_neutral {
       background-color: var(--beckui--colors-neutral-800);

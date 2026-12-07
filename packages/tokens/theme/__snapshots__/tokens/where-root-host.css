@@ -297,6 +297,7 @@
   --beckui--colors-secondary: var(--beckui--colors-brand-hive-sage);
   --beckui--colors-tertiary: var(--beckui--colors-brand-comb-amber);
   --beckui--colors-primary-hover: color-mix(in oklch, var(--beckui--colors-primary) 88%, white);
+  --beckui--colors-secondary-hover: color-mix(in oklch, var(--beckui--colors-secondary) 88%, white);
   --beckui--colors-border: var(--beckui--colors-neutral-200);
   --beckui--colors-light-background: var(--beckui--colors-neutral-50);
   --beckui--colors-light-text: var(--beckui--colors-neutral-900);

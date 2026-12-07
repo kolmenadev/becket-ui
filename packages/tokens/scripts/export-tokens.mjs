@@ -231,6 +231,7 @@ const colorUsage = {
   'colors.secondary': 'Secondary brand color.',
   'colors.tertiary': 'Tertiary brand color.',
   'colors.primaryHover': 'Hover fill for primary.',
+  'colors.secondaryHover': 'Hover fill for secondary.',
   'colors.black': 'Near-black.',
   'colors.white': 'Near-white.',
   'colors.border': 'Default border.',

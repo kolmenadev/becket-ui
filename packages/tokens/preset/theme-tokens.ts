@@ -10,6 +10,9 @@ export const colors = {
   primaryHover: {
     value: 'color-mix(in oklch, {colors.primary} 88%, white)',
   },
+  secondaryHover: {
+    value: 'color-mix(in oklch, {colors.secondary} 88%, white)',
+  },
   neutral: {
     50: { value: 'oklch(0.96 0.012 78)' },
     100: { value: 'oklch(0.94 0.012 78)' },

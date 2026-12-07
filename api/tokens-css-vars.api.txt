@@ -242,6 +242,7 @@
 --beckui--colors-rose-900
 --beckui--colors-rose-950
 --beckui--colors-secondary
+--beckui--colors-secondary-hover
 --beckui--colors-sky-100
 --beckui--colors-sky-200
 --beckui--colors-sky-300
