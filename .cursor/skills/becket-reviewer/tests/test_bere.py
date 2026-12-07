@@ -100,6 +100,10 @@ class BecketChecks(unittest.TestCase):
         self.assertEqual(ch["changeset"]["verdict"], "fail")
         self.assertEqual(ch["changeset"]["mode"], "error")
 
+    def test_compiled_css_snapshots_need_no_changeset(self):
+        c = Case([file_diff("packages/tokens/theme/__snapshots__/recipes/button.css", [".beckui--button {", "}"])])
+        self.assertEqual(c.checks()["changeset"]["verdict"], "pass")
+
     def test_changeset_for_tests_only_fails(self):
         c = Case(
             [
@@ -819,13 +823,24 @@ class Verification(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def review(self, author, state, latest=None, earlier=None, reviews=(), cfg=None, more_pages=False, reactions=None):
+    def review(
+        self,
+        author,
+        state,
+        latest=None,
+        earlier=None,
+        reviews=(),
+        cfg=None,
+        more_pages=False,
+        reactions=None,
+        path="docs/a.md",
+    ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
             tmp,
-            {"docs/a.md": "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
-            {"docs/a.md": "b\n"},
+            {path: "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
+            {path: "b\n"},
         )
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
@@ -1100,6 +1115,14 @@ class Markers(unittest.TestCase):
         out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews)
         self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [], "the workflow is off")
         self.assertIn("no new commits", out)
+
+    def test_a_standing_block_keeps_a_run_with_nothing_to_review_from_posting_success(self):
+        reviews = [{"id": 1, "user": {"login": "mkolmena"}, "state": "CHANGES_REQUESTED"}]
+        on = {"request_changes_workflow": True}
+        out = self.review("mkolmena", {}, reviews=reviews, cfg=on, path="pnpm-lock.yaml")[0]
+        self.assertIn("FOLLOW-UP ONLY", out, "the block is re-checked, not skipped past")
+        out = self.review("mkolmena", {}, cfg=on, path="pnpm-lock.yaml")[0]
+        self.assertNotIn("FOLLOW-UP ONLY", out, "no block stands: nothing to review")
 
     def test_a_failed_reviews_read_is_not_an_empty_list(self):
         ws = self.review("mkolmena", {}, reviews="fails", cfg={"request_changes_workflow": True})[1]
@@ -2442,6 +2465,42 @@ def open_thread(severity):
         "comment_id": 11,
         "body": f"_Potential issue_ | _{severity}_\n\n**Loose check**",
     }
+
+
+class SkippedRunStatus(unittest.TestCase):
+    def skipped(self, reason, **cfg):
+        ws = followup_ws(cfg=dict({"commit_status": True, "status_context": "bere", "post": False}, **cfg))
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, skip_reason=reason)))
+        run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+        return ws
+
+    def test_nothing_to_review_still_puts_the_required_status_on_the_head_commit(self):
+        ws = self.skipped("no reviewable files after the filters")
+        request = json.loads((ws / "out/status-final.json").read_text())
+        self.assertEqual(
+            (request["method"], request["path"]), ("POST", "repos/kolmenadev/becket-ui/statuses/" + "b" * 40)
+        )
+        self.assertEqual(
+            request["payload"],
+            {
+                "state": "success",
+                "context": "bere",
+                "description": "Review skipped: no reviewable files after the filters",
+            },
+        )
+
+    def test_a_draft_an_ignore_and_no_new_commits_post_no_status(self):
+        for reason in (
+            "draft pull request (set auto_review.drafts to review drafts)",
+            "`@bere ignore` is in the description",
+            "no new commits since the last review (use a full review to start over)",
+        ):
+            self.assertFalse((self.skipped(reason) / "out/status-final.json").exists(), reason)
+
+    def test_no_status_when_commit_status_is_off(self):
+        ws = self.skipped("no reviewable files after the filters", commit_status=False)
+        self.assertFalse((ws / "out/status-final.json").exists())
 
 
 class RequestChanges(unittest.TestCase):
