@@ -2,7 +2,8 @@
 .beckui--button {
   padding-inline: var(--beckui-button-px-md);
   padding-block: var(--beckui-button-py-md);
-  transition: all 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+  gap: var(--beckui--spacing-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -47,7 +48,7 @@
 
 @layer recipes > @layer variants
 .beckui--button--variant_secondary:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-secondary);
+  background-color: var(--beckui--colors-secondary-hover);
 }
 
 @layer recipes > @layer variants

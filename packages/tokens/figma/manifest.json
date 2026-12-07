@@ -70,6 +70,16 @@
     "source": "color-mix(in oklch, {colors.primary} 88%, white)"
   },
   {
+    "panda": "colors.secondaryHover",
+    "css": "--beckui--colors-secondary-hover",
+    "figma": "colors/secondaryHover",
+    "artifact": "secondaryHover",
+    "type": "color",
+    "dark": "oklch(0.736 0.1144 125)",
+    "light": "oklch(0.736 0.1144 125)",
+    "source": "color-mix(in oklch, {colors.secondary} 88%, white)"
+  },
+  {
     "panda": "colors.neutral.50",
     "css": "--beckui--colors-neutral-50",
     "figma": "colors/neutral/50",

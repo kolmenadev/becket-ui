@@ -12,6 +12,8 @@ export const defaultColors = {
     tertiary: 'oklch(0.63 0.16 48)',
     // index.css: color-mix(in oklch, primary 88%, white)
     primaryHover: { mixWithWhite: 'primary', amount: 0.88 },
+    // index.css: color-mix(in oklch, secondary 88%, white)
+    secondaryHover: { mixWithWhite: 'secondary', amount: 0.88 },
     'neutral.50': 'oklch(0.96 0.012 78)',
     'neutral.100': 'oklch(0.94 0.012 78)',
     'neutral.200': 'oklch(0.89 0.012 75)',
@@ -101,7 +103,7 @@ export const contrastPairs = [
     level: 'required',
     use: `label on a filled ${status} Badge or Tag`,
   })),
-  ...['primary', 'primaryHover', 'secondary'].map((background) => ({
+  ...['primary', 'primaryHover', 'secondary', 'secondaryHover'].map((background) => ({
     foreground: 'neutral.900',
     background,
     minimum: text,

@@ -5,6 +5,7 @@ export type BecketThemeColors = {
   secondary?: string;
   tertiary?: string;
   primaryHover?: string;
+  secondaryHover?: string;
   background?: BecketColorValue;
   text?: BecketColorValue;
   muted?: BecketColorValue;
@@ -93,6 +94,7 @@ export type BecketColorToken =
   | 'secondary'
   | 'tertiary'
   | 'primaryHover'
+  | 'secondaryHover'
   | 'background'
   | 'text'
   | 'muted'

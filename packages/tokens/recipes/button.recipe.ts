@@ -13,7 +13,9 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     fontWeight: 'bold',
     paddingInline: 'var(--beckui-button-px-md)',
     paddingBlock: 'var(--beckui-button-py-md)',
-    transition: 'all 0.2s',
+    // Only what a state changes: `all` would also animate width and every color during a theme switch.
+    transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s',
+    gap: 'sm',
     width: 'auto',
     maxWidth: '100%',
     boxSizing: 'border-box',
@@ -33,9 +35,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       secondary: {
         backgroundColor: 'secondary',
         color: 'neutral.900',
-        _hover: {
-          backgroundColor: 'secondary',
-        },
+        _hover: { backgroundColor: 'secondaryHover' },
       },
       neutral: {
         backgroundColor: 'neutral.800',
