@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export const LABEL_COLOR_VARS = {
+const labelColorVars = {
   background: '--beckui-label-bg',
   border: '--beckui-label-border',
   color: '--beckui-label-color',
@@ -89,23 +89,28 @@ const gradientDefaults: Record<LabelVariant, string> = {
   info: 'linear-gradient(var(--beckui--colors-info), var(--beckui--colors-info))',
 };
 
-export function resolveLabelColorVars(
-  variant: LabelVariant,
-  withGradient: boolean,
-  customColors?: LabelCustomColors,
-): CSSProperties {
+export function resolveLabelColorVars({
+  variant,
+  withGradient,
+  customColors,
+}: {
+  variant: LabelVariant;
+  withGradient: boolean;
+  customColors?: LabelCustomColors;
+}): CSSProperties {
   const merged: LabelCustomColors = { ...variantDefaults[variant], ...customColors };
 
   const vars: Record<string, string | undefined> = {
-    [LABEL_COLOR_VARS.background]: merged.background,
-    [LABEL_COLOR_VARS.border]: merged.border,
-    [LABEL_COLOR_VARS.color]: merged.color,
+    [labelColorVars.background]: merged.background,
+    [labelColorVars.border]: merged.border,
+    [labelColorVars.color]: merged.color,
   };
 
   if (withGradient) {
-    vars[LABEL_COLOR_VARS.gradient] = customColors?.gradient ?? gradientDefaults[variant];
+    vars[labelColorVars.gradient] = customColors?.gradient ?? gradientDefaults[variant];
   }
 
+  // as: CSSProperties has no keys for custom properties (--beckui-label-*); the entries are all strings.
   return Object.fromEntries(
     Object.entries(vars).filter((entry): entry is [string, string] => Boolean(entry[1])),
   ) as CSSProperties;
