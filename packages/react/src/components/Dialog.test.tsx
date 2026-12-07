@@ -91,6 +91,21 @@ describe('Dialog', () => {
     });
   });
 
+  it('skips a hidden or inert control when choosing the first field', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <input aria-label="Hidden" hidden />
+        <div inert>
+          <input aria-label="Inert" />
+        </div>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
   it('starts a dialog on its autofocus attribute', async () => {
     render(
       <Dialog open title="Rename" footer={<Button>Save</Button>}>

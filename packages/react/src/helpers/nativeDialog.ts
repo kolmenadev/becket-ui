@@ -95,11 +95,14 @@ export function useNativeDialog(
           : (el.querySelector<HTMLElement>('[autofocus]') ??
             [
               ...el.querySelectorAll<HTMLElement>(
-                'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+                'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])',
               ),
             ].find(
+              // checkVisibility skips display:none and a closed <details>; jsdom lacks it, so there a candidate counts as visible.
               (candidate) =>
-                !candidate.closest('[data-becket-dialog-footer], [data-becket-dialog-close]'),
+                !candidate.closest(
+                  '[data-becket-dialog-footer], [data-becket-dialog-close], [hidden], [inert]',
+                ) && candidate.checkVisibility?.() !== false,
             ))) ??
         el
       ).focus();

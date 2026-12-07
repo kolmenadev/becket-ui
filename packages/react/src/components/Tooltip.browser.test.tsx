@@ -161,9 +161,8 @@ describe('Tooltip', () => {
     render(<Host />);
     const dialog = page.getByRole('dialog');
     await expect.element(dialog).toBeVisible();
-    // The dialog takes focus itself once it opens; moving focus before then loses it.
-    await expect.element(dialog).toHaveFocus();
-    page.getByRole('button', { name: 'Hint' }).element().focus();
+    // The dialog moves focus to its first control once it opens; the tooltip opens on that focus.
+    await expect.element(page.getByRole('button', { name: 'Hint' })).toHaveFocus();
     await expect.element(page.getByRole('tooltip')).toBeVisible();
 
     await userEvent.keyboard('{Escape}');
