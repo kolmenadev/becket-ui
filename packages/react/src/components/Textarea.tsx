@@ -35,11 +35,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     },
     ref,
   ) => {
-    const rowCount = rows ?? (size === 'sm' ? 2 : size === 'lg' ? 6 : 4);
     return (
       <Field id={id} size={size} invalid={invalid} fullWidth={fullWidth}>
         {label != null ? <FieldLabel>{label}</FieldLabel> : null}
-        <FieldTextarea ref={ref} rows={rowCount} {...props} />
+        <FieldTextarea ref={ref} rows={rows ?? (size === 'sm' ? 2 : size === 'lg' ? 6 : 4)} {...props} />
         <FieldMessages helperText={helperText} errorText={errorText} />
       </Field>
     );

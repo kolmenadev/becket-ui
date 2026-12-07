@@ -3,11 +3,9 @@ import { aspectRatio as aspectRatioRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type AspectRatioValue = '1:1' | '3:2' | '5:3' | '8:5' | '13:8' | '2:3' | '3:5' | '5:8' | '8:13' | '16:9' | '9:16';
-
 export type AspectRatioProps = ComponentPropsWithoutRef<'div'> & {
   /** Width to height. Default `'1:1'`. */
-  ratio?: AspectRatioValue;
+  ratio?: '1:1' | '3:2' | '5:3' | '8:5' | '13:8' | '2:3' | '3:5' | '5:8' | '8:13' | '16:9' | '9:16';
 };
 
 /**

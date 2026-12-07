@@ -3,14 +3,11 @@ import { list as listRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type ListSpacing = 'xs' | 'sm' | 'md';
-type ListMarker = 'disc' | 'decimal' | 'none';
-
 export type ListProps = ComponentPropsWithoutRef<'ul'> & {
   /** `ol` for ordered steps; defaults the marker to decimal. */
   as?: 'ul' | 'ol';
-  spacing?: ListSpacing;
-  marker?: ListMarker;
+  spacing?: 'xs' | 'sm' | 'md';
+  marker?: 'disc' | 'decimal' | 'none';
 };
 
 export const List = forwardRef<HTMLUListElement & HTMLOListElement, ListProps>(

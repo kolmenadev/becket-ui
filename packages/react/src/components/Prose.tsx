@@ -3,11 +3,9 @@ import { prose as proseRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type ProseSize = 'sm' | 'md' | 'lg';
-
 export type ProseProps = ComponentPropsWithoutRef<'div'> & {
   /** Base text size; headings, spacing and code scale with it. */
-  size?: ProseSize;
+  size?: 'sm' | 'md' | 'lg';
   /** Usually `article` for a blog post. */
   as?: ElementType;
 };

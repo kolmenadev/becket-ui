@@ -1,6 +1,5 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { hide } from '@becket-ui/tokens/recipes';
-import type { HideVariantProps } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
 import {
@@ -9,15 +8,6 @@ import {
   type SemanticBreakpoint,
 } from '../helpers/responsive';
 import { mergeClassName } from '../helpers/mergeClassName';
-
-type HideBreakpoint = NonNullable<HideVariantProps['below']>;
-
-function asHideBreakpoint(token: string): HideBreakpoint | undefined {
-  if (token === 'sm' || token === 'md' || token === 'lg' || token === 'xl' || token === '2xl') {
-    return token;
-  }
-  return undefined;
-}
 
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
   /** Hide when viewport is **below** this breakpoint (show from breakpoint up). */
@@ -66,21 +56,31 @@ export const Hide = forwardRef<HTMLDivElement, HideProps>(
       );
     }
 
-    const belowBp = below ? asHideBreakpoint(resolveBreakpointAlias(below)) : undefined;
-    const fromBp = from ? asHideBreakpoint(resolveBreakpointAlias(from)) : undefined;
-
-    const recipeClassName = hide({
-      ...(belowBp && { below: belowBp }),
-      ...(fromBp && { from: fromBp }),
-      asContents: contents ?? asContents ?? true,
-    });
+    // Only a token breakpoint reaches the recipe: an unknown key resolves to nothing, as before.
+    const belowBp = below ? resolveBreakpointAlias(below) : undefined;
+    const fromBp = from ? resolveBreakpointAlias(from) : undefined;
 
     return (
       <Component
         ref={ref}
         {...props}
         style={style}
-        className={mergeClassName(recipeClassName, className)}
+        className={mergeClassName(
+          hide({
+            ...((belowBp === 'sm' ||
+              belowBp === 'md' ||
+              belowBp === 'lg' ||
+              belowBp === 'xl' ||
+              belowBp === '2xl') && { below: belowBp }),
+            ...((fromBp === 'sm' ||
+              fromBp === 'md' ||
+              fromBp === 'lg' ||
+              fromBp === 'xl' ||
+              fromBp === '2xl') && { from: fromBp }),
+            asContents: contents ?? asContents ?? true,
+          }),
+          className,
+        )}
       >
         {children}
       </Component>

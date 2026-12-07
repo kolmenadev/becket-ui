@@ -65,16 +65,13 @@ export type AlertStatus = 'info' | 'success' | 'warning' | 'danger';
 
 // @public
 export const AspectRatio: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-ratio?: AspectRatioValue;
+ratio?: '1:1' | '3:2' | '5:3' | '8:5' | '13:8' | '2:3' | '3:5' | '5:8' | '8:13' | '16:9' | '9:16';
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
 export type AspectRatioProps = ComponentPropsWithoutRef<'div'> & {
-    ratio?: AspectRatioValue;
+    ratio?: '1:1' | '3:2' | '5:3' | '8:5' | '13:8' | '2:3' | '3:5' | '5:8' | '8:13' | '16:9' | '9:16';
 };
-
-// @public (undocumented)
-type AspectRatioValue = '1:1' | '3:2' | '5:3' | '8:5' | '13:8' | '2:3' | '3:5' | '5:8' | '8:13' | '16:9' | '9:16';
 
 // @public
 export const Avatar: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref">, "children"> & {
@@ -92,7 +89,7 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
 
 // @public (undocumented)
 export const Badge: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
-size?: BadgeSize;
+size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
 visual?: LabelVariant;
 radius?: BadgeRadius;
@@ -104,7 +101,7 @@ as?: ElementType;
 
 // @public (undocumented)
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
-    size?: BadgeSize;
+    size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
     visual?: LabelVariant;
     radius?: BadgeRadius;
@@ -116,9 +113,6 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
 
 // @public (undocumented)
 type BadgeRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-// @public (undocumented)
-type BadgeSize = 'sm' | 'md' | 'lg';
 
 // @public
 export const Blockquote: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & {
@@ -140,28 +134,19 @@ export type BlockquoteProps = ComponentPropsWithoutRef<'figure'> & {
 
 // @public (undocumented)
 export const Box: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-padding?: BoxSpacing;
-background?: BoxBackground;
-radius?: BoxRadius;
+padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+background?: 'none' | 'background' | 'surface' | 'subtle';
+radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type BoxBackground = 'none' | 'background' | 'surface' | 'subtle';
-
-// @public (undocumented)
 export type BoxProps = ComponentPropsWithoutRef<'div'> & {
-    padding?: BoxSpacing;
-    background?: BoxBackground;
-    radius?: BoxRadius;
+    padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+    background?: 'none' | 'background' | 'surface' | 'subtle';
+    radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
     as?: ElementType;
 };
-
-// @public (undocumented)
-type BoxRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-// @public (undocumented)
-type BoxSpacing = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 // @public
 export const Breadcrumb: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & {
@@ -380,23 +365,17 @@ export type ComboboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'va
 
 // @public (undocumented)
 export const Container: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-size?: ContainerSize;
-padding?: ContainerPadding;
+size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type ContainerPadding = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-
-// @public (undocumented)
 export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
-    size?: ContainerSize;
-    padding?: ContainerPadding;
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+    padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
     as?: ElementType;
 };
-
-// @public (undocumented)
-type ContainerSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public (undocumented)
 export const CopyIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -627,13 +606,10 @@ export type GridProps = ComponentPropsWithoutRef<'div'> & {
 
 // @public (undocumented)
 export const Heading: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
-size?: HeadingSize;
+size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
 withGradient?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
-
-// @public (undocumented)
-type HeadingSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
 
 // @public
 export const Hide: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -660,41 +636,32 @@ export const HStack: ForwardRefExoticComponent<Omit<StackProps, "direction"> & R
 
 // @public (undocumented)
 export const Icon: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref">, "children"> & {
-size?: IconSize;
+size?: 'sm' | 'md' | 'lg' | 'xl';
 label?: string;
 children: ReactNode;
 } & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
 export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
-    size?: IconSize;
+    size?: 'sm' | 'md' | 'lg' | 'xl';
     label?: string;
     children: ReactNode;
 };
 
-// @public (undocumented)
-type IconSize = 'sm' | 'md' | 'lg' | 'xl';
-
 // @public
 const Image_2: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<ImgHTMLAttributes<HTMLImageElement>, HTMLImageElement>, "ref">, "alt"> & {
 alt: string;
-fit?: ImageFit;
-radius?: ImageRadius;
+fit?: 'cover' | 'contain';
+radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 } & RefAttributes<HTMLImageElement>>;
 export { Image_2 as Image }
 
 // @public (undocumented)
-type ImageFit = 'cover' | 'contain';
-
-// @public (undocumented)
 export type ImageProps = Omit<ComponentPropsWithoutRef<'img'>, 'alt'> & {
     alt: string;
-    fit?: ImageFit;
-    radius?: ImageRadius;
+    fit?: 'cover' | 'contain';
+    radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 };
-
-// @public (undocumented)
-type ImageRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public (undocumented)
 export const InfoIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -733,8 +700,8 @@ type LinkVariant = 'default' | 'muted';
 // @public (undocumented)
 export const List: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLUListElement>, HTMLUListElement>, "ref"> & {
 as?: 'ul' | 'ol';
-spacing?: ListSpacing;
-marker?: ListMarker;
+spacing?: 'xs' | 'sm' | 'md';
+marker?: 'disc' | 'decimal' | 'none';
 } & RefAttributes<HTMLUListElement & HTMLOListElement>>;
 
 // @public (undocumented)
@@ -744,17 +711,11 @@ export const ListItem: ForwardRefExoticComponent<Omit<DetailedHTMLProps<LiHTMLAt
 export type ListItemProps = ComponentPropsWithoutRef<'li'>;
 
 // @public (undocumented)
-type ListMarker = 'disc' | 'decimal' | 'none';
-
-// @public (undocumented)
 export type ListProps = ComponentPropsWithoutRef<'ul'> & {
     as?: 'ul' | 'ol';
-    spacing?: ListSpacing;
-    marker?: ListMarker;
+    spacing?: 'xs' | 'sm' | 'md';
+    marker?: 'disc' | 'decimal' | 'none';
 };
-
-// @public (undocumented)
-type ListSpacing = 'xs' | 'sm' | 'md';
 
 // @public
 export const Mark: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & RefAttributes<HTMLElement>>;
@@ -811,18 +772,15 @@ export type PaginationProps = Omit<ComponentPropsWithoutRef<'nav'>, 'children'> 
 
 // @public
 export const Prose: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-size?: ProseSize;
+size?: 'sm' | 'md' | 'lg';
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
 export type ProseProps = ComponentPropsWithoutRef<'div'> & {
-    size?: ProseSize;
+    size?: 'sm' | 'md' | 'lg';
     as?: ElementType;
 };
-
-// @public (undocumented)
-type ProseSize = 'sm' | 'md' | 'lg';
 
 // @public (undocumented)
 export const Radio: ForwardRefExoticComponent<Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type"> & {
@@ -904,12 +862,9 @@ export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop
 
 // @public (undocumented)
 export const Separator: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHRElement>, HTMLHRElement>, "ref"> & {
-orientation?: SeparatorOrientation;
+orientation?: 'horizontal' | 'vertical';
 decorative?: boolean;
 } & RefAttributes<HTMLHRElement>>;
-
-// @public (undocumented)
-type SeparatorOrientation = 'horizontal' | 'vertical';
 
 // @public
 export const SimpleGrid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -944,12 +899,9 @@ type Span = Columns | 'full';
 
 // @public (undocumented)
 export const Spinner: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref">, "children"> & {
-size?: SpinnerSize;
+size?: 'sm' | 'md' | 'lg';
 label?: ReactNode;
 } & RefAttributes<HTMLSpanElement>>;
-
-// @public (undocumented)
-type SpinnerSize = 'sm' | 'md' | 'lg';
 
 // @public (undocumented)
 export const Stack: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -1083,7 +1035,7 @@ type TabsProps = ComponentPropsWithoutRef<'div'> & {
 
 // @public (undocumented)
 export const Tag: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
-size?: TagSize;
+size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
 visual?: LabelVariant;
 radius?: TagRadius;
@@ -1095,7 +1047,7 @@ as?: ElementType;
 
 // @public (undocumented)
 export type TagProps = ComponentPropsWithoutRef<'span'> & {
-    size?: TagSize;
+    size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
     visual?: LabelVariant;
     radius?: TagRadius;
@@ -1107,9 +1059,6 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
 
 // @public (undocumented)
 type TagRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-// @public (undocumented)
-type TagSize = 'sm' | 'md' | 'lg';
 
 // @public (undocumented)
 export const Tbody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
@@ -1234,37 +1183,20 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 
 // Warnings were encountered during analysis:
 //
-// src/components/AspectRatio.tsx - (ae-forgotten-export) The symbol "AspectRatioValue" needs to be exported by the entry point index.d.ts
 // src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeRadius" needs to be exported by the entry point index.d.ts
-// src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeSize" needs to be exported by the entry point index.d.ts
-// src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxBackground" needs to be exported by the entry point index.d.ts
-// src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxRadius" needs to be exported by the entry point index.d.ts
-// src/components/Box.tsx - (ae-forgotten-export) The symbol "BoxSpacing" needs to be exported by the entry point index.d.ts
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonVariant" needs to be exported by the entry point index.d.ts
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonSize" needs to be exported by the entry point index.d.ts
 // src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonRadius" needs to be exported by the entry point index.d.ts
 // src/components/Card.tsx - (ae-forgotten-export) The symbol "CardVariant" needs to be exported by the entry point index.d.ts
-// src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerSize" needs to be exported by the entry point index.d.ts
-// src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerPadding" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
-// src/components/Heading.tsx - (ae-forgotten-export) The symbol "HeadingSize" needs to be exported by the entry point index.d.ts
-// src/components/Icon.tsx - (ae-forgotten-export) The symbol "IconSize" needs to be exported by the entry point index.d.ts
-// src/components/Image.tsx - (ae-forgotten-export) The symbol "ImageFit" needs to be exported by the entry point index.d.ts
-// src/components/Image.tsx - (ae-forgotten-export) The symbol "ImageRadius" needs to be exported by the entry point index.d.ts
 // src/components/Link.tsx - (ae-forgotten-export) The symbol "LinkVariant" needs to be exported by the entry point index.d.ts
-// src/components/List.tsx - (ae-forgotten-export) The symbol "ListSpacing" needs to be exported by the entry point index.d.ts
-// src/components/List.tsx - (ae-forgotten-export) The symbol "ListMarker" needs to be exported by the entry point index.d.ts
-// src/components/Prose.tsx - (ae-forgotten-export) The symbol "ProseSize" needs to be exported by the entry point index.d.ts
 // src/components/Radio.tsx - (ae-forgotten-export) The symbol "RadioSize" needs to be exported by the entry point index.d.ts
-// src/components/Separator.tsx - (ae-forgotten-export) The symbol "SeparatorOrientation" needs to be exported by the entry point index.d.ts
 // src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
-// src/components/Spinner.tsx - (ae-forgotten-export) The symbol "SpinnerSize" needs to be exported by the entry point index.d.ts
 // src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagRadius" needs to be exported by the entry point index.d.ts
-// src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagSize" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
