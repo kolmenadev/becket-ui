@@ -823,13 +823,24 @@ class Verification(unittest.TestCase):
 
 
 class Markers(unittest.TestCase):
-    def review(self, author, state, latest=None, earlier=None, reviews=(), cfg=None, more_pages=False, reactions=None):
+    def review(
+        self,
+        author,
+        state,
+        latest=None,
+        earlier=None,
+        reviews=(),
+        cfg=None,
+        more_pages=False,
+        reactions=None,
+        path="docs/a.md",
+    ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
             tmp,
-            {"docs/a.md": "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
-            {"docs/a.md": "b\n"},
+            {path: "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
+            {path: "b\n"},
         )
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
@@ -1104,6 +1115,14 @@ class Markers(unittest.TestCase):
         out, ws = self.review("mkolmena", {"head_sha": "this PR's head"}, reviews=reviews)
         self.assertEqual(json.loads((ws / "context/bere-blocks.json").read_text()), [], "the workflow is off")
         self.assertIn("no new commits", out)
+
+    def test_a_standing_block_keeps_a_run_with_nothing_to_review_from_posting_success(self):
+        reviews = [{"id": 1, "user": {"login": "mkolmena"}, "state": "CHANGES_REQUESTED"}]
+        on = {"request_changes_workflow": True}
+        out = self.review("mkolmena", {}, reviews=reviews, cfg=on, path="pnpm-lock.yaml")[0]
+        self.assertIn("FOLLOW-UP ONLY", out, "the block is re-checked, not skipped past")
+        out = self.review("mkolmena", {}, cfg=on, path="pnpm-lock.yaml")[0]
+        self.assertNotIn("FOLLOW-UP ONLY", out, "no block stands: nothing to review")
 
     def test_a_failed_reviews_read_is_not_an_empty_list(self):
         ws = self.review("mkolmena", {}, reviews="fails", cfg={"request_changes_workflow": True})[1]

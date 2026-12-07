@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.18.1"
+VERSION = "0.18.2"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -1554,7 +1554,8 @@ def cmd_intake(args):
         t for t in review_threads if not t["resolved"] and (t["outdated"] or t["path"] in pr["changed_since"])
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
-        (incremental and pr.get("skip_reason") == NOTHING_TO_REVIEW and waiting)
+        # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
+        (pr.get("skip_reason") == NOTHING_TO_REVIEW and ((incremental and waiting) or standing))
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
         or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
     ):
