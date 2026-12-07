@@ -1,0 +1,44 @@
+@layer recipes > @layer base
+.beckui--list {
+  margin: var(--beckui--spacing-0);
+  padding-inline-start: var(--beckui--spacing-text-5);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer base
+.beckui--list > li::marker {
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes > @layer variants
+.beckui--list--spacing_xs > li + li {
+  margin-top: var(--beckui--spacing-xs);
+}
+
+@layer recipes > @layer variants
+.beckui--list--spacing_sm > li + li {
+  margin-top: var(--beckui--spacing-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--list--spacing_md > li + li {
+  margin-top: var(--beckui--spacing-md);
+}
+
+@layer recipes > @layer variants
+.beckui--list--marker_disc {
+  list-style-type: disc;
+}
+
+@layer recipes > @layer variants
+.beckui--list--marker_decimal {
+  padding-inline-start: var(--beckui--spacing-text-8);
+  list-style-type: decimal;
+}
+
+@layer recipes > @layer variants
+.beckui--list--marker_none {
+  padding-inline-start: var(--beckui--spacing-0);
+  list-style-type: none;
+}
+

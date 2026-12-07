@@ -1,0 +1,68 @@
+@layer recipes.slots > @layer base
+.beckui--field__root {
+  gap: var(--beckui--spacing-1);
+  display: flex;
+  flex-direction: column;
+  width: var(--beckui--sizes-field);
+  max-width: 100%;
+  min-width: var(--beckui--sizes-0);
+}
+
+@layer recipes.slots > @layer base
+.beckui--field__label {
+  font-size: var(--beckui--font-sizes-sm);
+  font-weight: var(--beckui--font-weights-medium);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes.slots > @layer base
+.beckui--field__helper {
+  font-size: var(--beckui--font-sizes-xs);
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes.slots > @layer base
+.beckui--field__error {
+  gap: var(--beckui--spacing-xs);
+  display: flex;
+  align-items: start;
+  font-size: var(--beckui--font-sizes-xs);
+  color: var(--beckui--colors-danger);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__label--size_sm, .beckui--field__helper--size_sm, .beckui--field__error--size_sm {
+  font-size: var(--beckui--font-sizes-xs);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__label--size_md {
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__helper--size_md, .beckui--field__error--size_md {
+  font-size: var(--beckui--font-sizes-xs);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__label--size_lg {
+  font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__helper--size_lg, .beckui--field__error--size_lg {
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__root--fullWidth_true {
+  width: 100%;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__root--fullWidth_false {
+  width: var(--beckui--sizes-field);
+  max-width: 100%;
+}
+

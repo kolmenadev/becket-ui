@@ -1,0 +1,90 @@
+@layer recipes > @layer base
+.beckui--textarea {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-500);
+  border-radius: var(--beckui--radii-md);
+  outline: var(--beckui--borders-none);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-family: var(--beckui--fonts-sans);
+  color: var(--beckui--colors-text);
+  background-color: var(--beckui--colors-surface);
+  box-sizing: border-box;
+  resize: vertical;
+  line-height: var(--beckui--line-heights-normal);
+  width: 100%;
+  min-height: 24px;
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--textarea {
+  border-color: var(--beckui--colors-neutral-400);
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--textarea:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--beckui--colors-focus-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer base
+.beckui--textarea:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@layer recipes > @layer base
+.beckui--textarea:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--beckui--colors-focus-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer base
+.beckui--textarea::placeholder, .beckui--textarea[data-placeholder] {
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes > @layer variants
+.beckui--textarea--size_sm {
+  padding-inline: var(--beckui-field-px-sm);
+  padding-block: var(--beckui-field-py-sm);
+  font-size: var(--beckui--font-sizes-sm);
+  height: var(--beckui--sizes-21);
+  min-height: 24px;
+}
+
+@layer recipes > @layer variants
+.beckui--textarea--size_md {
+  padding-inline: var(--beckui-field-px-md);
+  padding-block: var(--beckui-field-py-md);
+  font-size: var(--beckui--font-sizes-md);
+  height: var(--beckui--sizes-34);
+  min-height: var(--beckui--sizes-34);
+}
+
+@layer recipes > @layer variants
+.beckui--textarea--size_lg {
+  padding-inline: var(--beckui-field-px-lg);
+  padding-block: var(--beckui-field-py-lg);
+  font-size: var(--beckui--font-sizes-lg);
+  height: var(--beckui--sizes-55);
+  min-height: var(--beckui--sizes-55);
+}
+
+@layer recipes > @layer variants
+.beckui--textarea--invalid_true {
+  border-color: var(--beckui--colors-danger);
+}
+
+@layer recipes > @layer variants
+.beckui--textarea--invalid_true:is(:focus-visible, [data-focus-visible]) {
+  border-color: var(--beckui--colors-danger);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+

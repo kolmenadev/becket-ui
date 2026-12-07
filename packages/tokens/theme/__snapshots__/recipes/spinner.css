@@ -1,0 +1,46 @@
+@layer recipes > @layer base
+.beckui--spinner {
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--beckui--colors-neutral-600);
+  border-radius: var(--beckui--radii-full);
+  display: inline-block;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  vertical-align: middle;
+  animation-name: spin;
+  animation-duration: 0.7s;
+  animation-timing-function: var(--beckui--easings-linear);
+  animation-iteration-count: infinite;
+  border-top-color: var(--beckui--colors-indicator);
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--spinner {
+  border-color: var(--beckui--colors-neutral-300);
+  border-top-color: var(--beckui--colors-indicator);
+}
+
+@layer recipes > @layer base > @media (prefers-reduced-motion: reduce)
+.beckui--spinner {
+  animation-name: none;
+}
+
+@layer recipes > @layer variants
+.beckui--spinner--size_sm {
+  width: var(--beckui--font-sizes-md);
+  height: var(--beckui--font-sizes-md);
+}
+
+@layer recipes > @layer variants
+.beckui--spinner--size_md {
+  width: var(--beckui--font-sizes-xl);
+  height: var(--beckui--font-sizes-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--spinner--size_lg {
+  width: var(--beckui--font-sizes-2xl);
+  height: var(--beckui--font-sizes-2xl);
+}
+

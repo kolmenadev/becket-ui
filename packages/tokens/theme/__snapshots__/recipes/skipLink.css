@@ -1,0 +1,36 @@
+@layer recipes > @layer base
+.beckui--skipLink {
+  padding: var(--beckui--spacing-0);
+  margin: -1px;
+  overflow: hidden;
+  border-width: 0;
+  position: absolute;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+}
+
+@layer recipes > @layer base
+.beckui--skipLink:is(:focus-visible, [data-focus-visible]) {
+  margin: var(--beckui--spacing-0);
+  background: var(--beckui--colors-primary);
+  padding-inline: var(--beckui--spacing-md);
+  padding-block: var(--beckui--spacing-sm);
+  border-radius: var(--beckui--radii-md);
+  text-decoration: none;
+  outline: 2px solid transparent;
+  inset-inline-start: var(--beckui--spacing-md);
+  position: fixed;
+  z-index: 1000;
+  clip: auto;
+  white-space: normal;
+  color: var(--beckui--colors-neutral-900);
+  font-weight: var(--beckui--font-weights-bold);
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+  top: var(--beckui--spacing-md);
+  width: auto;
+  height: auto;
+}
+
