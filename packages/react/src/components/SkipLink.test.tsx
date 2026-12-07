@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { SkipLink } from './SkipLink';
 
 describe('SkipLink', () => {
-  it('warns once when focus does not move into the target, and not when it does', async () => {
+  it('warns once per link when focus does not move into the target, and not when it does', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
       <>
@@ -25,6 +25,9 @@ describe('SkipLink', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
     await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    await userEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('tabIndex={-1}'));
     warn.mockRestore();
   });

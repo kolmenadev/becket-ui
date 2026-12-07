@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ElementType, ReactElement } from 'react';
 import { button } from '@becket-ui/tokens/recipes';
 
@@ -82,14 +82,16 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
       ButtonComponent !== 'button' &&
       !(ButtonComponent === 'a' && (props as { href?: string }).href !== undefined);
     // style-check keep: a dev-only console warning is a side effect outside React; in render it would repeat on every re-render.
+    const hasWarnedRef = useRef(false);
     useEffect(() => {
-      if (!isInoperable) return;
+      if (!isInoperable || hasWarnedRef.current) return;
       // Read inside try rather than behind typeof process: unbundled ESM in a browser has no process.
       try {
         if (process.env.NODE_ENV === 'production') return;
       } catch {
         return;
       }
+      hasWarnedRef.current = true;
       console.warn(
         `Becket UI: Button rendered as <${String(ButtonComponent)}> is not keyboard-operable. Use \`button\`, or \`a\` with an \`href\`.`,
       );
