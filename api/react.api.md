@@ -63,12 +63,6 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
 // @public (undocumented)
 export type AlertStatus = 'info' | 'success' | 'warning' | 'danger';
 
-// @public (undocumented)
-type AlignVariant = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-
-// @public (undocumented)
-type AlignVariant_2 = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-
 // @public
 export const AspectRatio: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 ratio?: AspectRatioValue;
@@ -146,17 +140,6 @@ export type BlockquoteProps = ComponentPropsWithoutRef<'figure'> & {
     cite?: string;
     children?: ReactNode;
 };
-
-// Warning: (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-type BorderProp = FlexOptions['border'] | GradientBorderToken;
-
-// Warning: (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-type BorderProp_2 = StackOptions['border'] | GradientBorderToken;
 
 // @public (undocumented)
 export const Box: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -618,14 +601,14 @@ export type FileUploadProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | '
 export const Flex: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 direction?: FlexOptions['direction'];
 gap?: GapValue;
-align?: AlignVariant;
-justify?: JustifyVariant;
+align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
 wrap?: FlexOptions['wrap'];
 basis?: FlexOptions['basis'];
 grow?: FlexOptions['grow'];
 shrink?: FlexOptions['shrink'];
 inline?: boolean;
-border?: BorderProp;
+border?: FlexOptions['border'] | GradientBorderToken;
 order?: ResponsiveValue<number>;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -744,12 +727,6 @@ type ImageRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public (undocumented)
 export const InfoIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
-
-// @public (undocumented)
-type JustifyVariant = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-
-// @public (undocumented)
-type JustifyVariant_2 = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
 
 // @public
 export const Kbd: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & RefAttributes<HTMLElement>>;
@@ -1021,9 +998,9 @@ type SpinnerSize = 'sm' | 'md' | 'lg';
 export const Stack: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 direction?: StackOptions['direction'];
 gap?: GapValue;
-align?: AlignVariant_2;
-justify?: JustifyVariant_2;
-border?: BorderProp_2;
+align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
+border?: StackOptions['border'] | GradientBorderToken;
 order?: ResponsiveValue<number>;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -1035,9 +1012,9 @@ type StackOptions = NonNullable<Parameters<typeof stack>[0]>;
 type StackProps = ComponentPropsWithoutRef<'div'> & {
     direction?: StackOptions['direction'];
     gap?: GapValue;
-    align?: AlignVariant_2;
-    justify?: JustifyVariant_2;
-    border?: BorderProp_2;
+    align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+    justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
+    border?: StackOptions['border'] | GradientBorderToken;
     order?: ResponsiveValue<number>;
     as?: ElementType;
 };
@@ -1324,9 +1301,8 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Dialog.tsx - (ae-forgotten-export) The symbol "DialogRole" needs to be exported by the entry point index.d.ts
 // src/components/Drawer.tsx - (ae-forgotten-export) The symbol "DrawerPlacement" needs to be exported by the entry point index.d.ts
 // src/components/Drawer.tsx - (ae-forgotten-export) The symbol "DrawerRole" needs to be exported by the entry point index.d.ts
-// src/components/Flex.tsx - (ae-forgotten-export) The symbol "AlignVariant" needs to be exported by the entry point index.d.ts
-// src/components/Flex.tsx - (ae-forgotten-export) The symbol "JustifyVariant" needs to be exported by the entry point index.d.ts
-// src/components/Flex.tsx - (ae-forgotten-export) The symbol "BorderProp" needs to be exported by the entry point index.d.ts
+// src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
+// src/components/Flex.tsx - (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
 // src/components/Heading.tsx - (ae-forgotten-export) The symbol "HeadingSize" needs to be exported by the entry point index.d.ts
@@ -1341,9 +1317,7 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Separator.tsx - (ae-forgotten-export) The symbol "SeparatorOrientation" needs to be exported by the entry point index.d.ts
 // src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
 // src/components/Spinner.tsx - (ae-forgotten-export) The symbol "SpinnerSize" needs to be exported by the entry point index.d.ts
-// src/components/Stack.tsx - (ae-forgotten-export) The symbol "AlignVariant_2" needs to be exported by the entry point index.d.ts
-// src/components/Stack.tsx - (ae-forgotten-export) The symbol "JustifyVariant_2" needs to be exported by the entry point index.d.ts
-// src/components/Stack.tsx - (ae-forgotten-export) The symbol "BorderProp_2" needs to be exported by the entry point index.d.ts
+// src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
 // src/components/Switch.tsx - (ae-forgotten-export) The symbol "SwitchSize" needs to be exported by the entry point index.d.ts
 // src/components/Table.tsx - (ae-forgotten-export) The symbol "TableSize" needs to be exported by the entry point index.d.ts
 // src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagRadius" needs to be exported by the entry point index.d.ts
