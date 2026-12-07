@@ -261,7 +261,7 @@ function NavBar({ shouldShowLogin, shouldShowSignUp, isMobile }: NavBarProps) {
   );
 }
 
-// Prefer: the page passes what goes on the right
+// Prefer: the page passes what goes at the end
 function NavBar({ actions }: { actions: ReactNode }) {
   return (
     <HStack as="nav" justify="between">
