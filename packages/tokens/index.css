@@ -1652,11 +1652,15 @@
       border-radius: var(--beckui--radii-full);
     }
     .beckui--link--variant_muted {
-      text-decoration: none;
       color: var(--beckui--colors-muted);
     }
-    .beckui--link--variant_muted:is(:hover, [data-hover]) {
+    nav .beckui--link--variant_muted, ul .beckui--link--variant_muted, ol .beckui--link--variant_muted {
+      text-decoration: none;
+    }
+    nav .beckui--link--variant_muted:is(:hover, [data-hover]), ul .beckui--link--variant_muted:is(:hover, [data-hover]), ol .beckui--link--variant_muted:is(:hover, [data-hover]) {
       text-decoration: underline;
+    }
+    .beckui--link--variant_muted:is(:hover, [data-hover]) {
       color: var(--beckui--colors-text);
     }
     .beckui--link--visited_true:visited {

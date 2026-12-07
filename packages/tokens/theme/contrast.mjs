@@ -215,7 +215,7 @@ export const contrastPairs = [
     level: 'known-gap',
     issue: 'MAV-212',
     until: '0.12.0',
-    note: 'A muted Link barely differs from body text in dark, and has no underline (WCAG 1.4.1).',
+    note: 'A muted Link barely differs from body text in dark; in running text it keeps its underline as the second cue (WCAG 1.4.1).',
     use: 'muted link against body text',
   },
   {
