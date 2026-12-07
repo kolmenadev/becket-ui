@@ -100,7 +100,8 @@ jobs:
 
   safari:
     needs: check
-    runs-on: macos-latest
+    # The arm64 pool (macos-latest) left this job unacquired twice for lack of capacity; the Intel pool is separate.
+    runs-on: macos-15-intel
     # macOS minutes cost a multiple of Linux ones; a stuck safaridriver would otherwise hold the runner for 6 hours.
     timeout-minutes: 20
     # Non-blocking until it has run clean for a while (MAV-266).
