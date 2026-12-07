@@ -24,6 +24,8 @@ The same check runs in two more places:
 - **On every commit.** `pnpm install` points git at `.githooks/`, whose `pre-commit` checks the lines you staged. It blocks the first time it sees a set of findings. Fix them, or keep one for a reason the guide accepts by writing `// style-check keep: <reason>` on the line above it. A kept finding doesn't block, and the same findings also pass the second time you commit. Turn it off with `git config --unset core.hooksPath`.
 - **On pull requests.** CI checks the lines the PR adds against its base branch and puts each finding on the PR as an annotation. It warns for now and doesn't fail the build.
 
+To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.md): it lists every step from the recipe to the Claude Design re-sync, in order.
+
 ## Reviews
 
 - **Bere** ([becket-reviewer](./.cursor/skills/becket-reviewer/SKILL.md)) reviews every pull request from a branch of this repo: the guides above, accessibility (WCAG 2.2 AA, keyboard and ARIA behaviour), the public API, changesets, and the PR size.
@@ -77,6 +79,8 @@ pnpm --filter @becket-ui/tokens test
 pnpm pack:check
 pnpm size:check
 ```
+
+A token or recipe change also changes the snapshots in `packages/tokens/theme/__snapshots__` (one file per theme block and per recipe, read from the built `index.css`). `pnpm test:token-snapshots` fails with a diff naming the file; if the change is intended, build the tokens (`pnpm --filter @becket-ui/tokens build`), run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff.
 
 `pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react, tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job summary) and fails when a measure is over its budget. Each budget is the measurement on the day times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the commit message; there is no override flag.
 

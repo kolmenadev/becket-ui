@@ -477,6 +477,9 @@ Anything written *with* Becket rather than *in* it, like `*.examples.tsx`, compo
 5) Keep names and imports consistent; avoid mutations; use tokens over literals.
 6) Size variants follow the scale table: Fibonacci steps for boxes (`5/8/13/21`), the type scale for inline glyphs, Fibonacci ratios for proportions. Don't copy sizes from another library (24/32/40/48 avatars, 4:3 ratios).
 7) Declare the runtime tier: one `runtime:<tier>` tag in the story meta `tags` (see "Runtime tiers").
+8) Export the component and its `Props` type from `packages/react/src/index.ts`; the MCP catalog is built from it. An overlay or disclosure also gets an `Open` story.
+9) Reach Claude Design: overlays get `cardMode: "single"` and `primaryStory: "Open"` in `.design-sync/config.json`, and `.design-sync/conventions.md` gets any rule agents need.
+10) Add a changeset (`minor` for a new component). The full checklist, with what checks each step, is `docs/ADDING-COMPONENTS.md`.
 
 ---
 

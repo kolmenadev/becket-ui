@@ -63,4 +63,11 @@ describe('Checkbox', () => {
     }
     expect(new FormData(form).get('terms')).toBe('yes');
   });
+
+  it('keeps a consumer aria-describedby next to its own description id', () => {
+    render(<Checkbox label="Terms" description="Read them." aria-describedby="mine" />);
+    const ids = screen.getByRole('checkbox').getAttribute('aria-describedby')?.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids).toContain('mine');
+  });
 });

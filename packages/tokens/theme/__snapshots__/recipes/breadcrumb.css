@@ -1,0 +1,76 @@
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__list {
+  margin: var(--beckui--spacing-0);
+  padding: var(--beckui--spacing-0);
+  gap: var(--beckui--spacing-xs);
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-family: var(--beckui--fonts-sans);
+  line-height: var(--beckui--line-heights-normal);
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__item {
+  gap: var(--beckui--spacing-xs);
+  display: inline-flex;
+  align-items: center;
+}
+
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__link {
+  text-decoration: none;
+  border-radius: var(--beckui--radii-sm);
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__link[aria-current="page"] {
+  color: var(--beckui--colors-text);
+  font-weight: var(--beckui--font-weights-medium);
+}
+
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__link:is(:hover, [data-hover]) {
+  text-decoration: underline;
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__link:is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--breadcrumb__list--size_sm {
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--breadcrumb__list--size_md {
+  font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--breadcrumb__list--separator_chevron > li + li::before {
+  content: "" / "";
+  background-color: currentColor;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  width: var(--beckui--font-sizes-text-md);
+  height: var(--beckui--font-sizes-text-md);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--breadcrumb__list--separator_slash > li + li::before {
+  content: "/" / "";
+}
+

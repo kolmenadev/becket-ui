@@ -1,6 +1,8 @@
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { checkbox as checkboxRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeIDs } from '../helpers/mergeIDs';
+
 type CheckboxSize = 'sm' | 'md';
 
 export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
@@ -31,8 +33,8 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           id={inputId}
           type="checkbox"
           disabled={disabled}
-          aria-describedby={descriptionId}
           {...props}
+          aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
           className={styles.control}
         />
         <span className={styles.indicator} aria-hidden="true" />

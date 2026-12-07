@@ -1,0 +1,204 @@
+@layer recipes > @layer base
+.beckui--button {
+  padding-inline: var(--beckui-button-px-md);
+  padding-block: var(--beckui-button-py-md);
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-weight: var(--beckui--font-weights-bold);
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+@layer recipes > @layer base
+.beckui--button:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@layer recipes > @layer base
+.beckui--button:is(:focus, [data-focus]) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_primary {
+  background-color: var(--beckui--colors-primary);
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_primary:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-primary-hover);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_secondary {
+  background-color: var(--beckui--colors-secondary);
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_secondary:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-secondary);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_neutral {
+  background-color: var(--beckui--colors-neutral-800);
+  color: var(--beckui--colors-neutral-50);
+}
+
+@layer recipes > @layer variants
+[data-theme='light'] .beckui--button--variant_neutral {
+  background-color: var(--beckui--colors-neutral-200);
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer variants
+[data-theme='light'] .beckui--button--variant_neutral:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-neutral-300);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_neutral:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-neutral-700);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_outline {
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--beckui--colors-accent);
+  color: var(--beckui--colors-accent);
+  background-color: var(--beckui--colors-transparent);
+}
+
+@layer recipes > @layer variants
+[data-theme='light'] .beckui--button--variant_outline:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-neutral-100);
+}
+
+@layer recipes > @layer variants
+.beckui--button--variant_outline:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-neutral-800);
+}
+
+@layer recipes > @layer variants
+.beckui--button--size_sm {
+  padding-inline: var(--beckui-button-px-sm);
+  padding-block: var(--beckui-button-py-sm);
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--button--size_md {
+  padding-inline: var(--beckui-button-px-md);
+  padding-block: var(--beckui-button-py-md);
+  font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes > @layer variants
+.beckui--button--radius_none {
+  border-radius: var(--beckui--radii-none);
+}
+
+@layer recipes > @layer variants
+.beckui--button--radius_sm {
+  border-radius: var(--beckui--radii-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--button--radius_md {
+  border-radius: var(--beckui--radii-md);
+}
+
+@layer recipes > @layer variants
+.beckui--button--radius_lg {
+  border-radius: var(--beckui--radii-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--button--radius_xl {
+  border-radius: var(--beckui--radii-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--button--radius_full {
+  border-radius: var(--beckui--radii-full);
+}
+
+@layer recipes > @layer variants
+.beckui--button--fullWidth_true {
+  width: 100%;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--button--compound__variant_primary__withGradient_true {
+  border-width: 0px;
+  border-style: solid;
+  border-color: var(--beckui--colors-transparent);
+  background-color: var(--beckui--colors-transparent);
+  background-image: var(--beckui--gradients-primary);
+  background-origin: border-box;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer compound_variants
+.beckui--button--compound__variant_primary__withGradient_true:is(:hover, [data-hover]) {
+  background-image: var(--beckui--gradients-primary-hover);
+}
+
+@layer recipes > @layer compound_variants
+.beckui--button--compound__variant_secondary__withGradient_true {
+  border-width: 0px;
+  border-style: solid;
+  border-color: var(--beckui--colors-transparent);
+  background-color: var(--beckui--colors-transparent);
+  background-image: var(--beckui--gradients-secondary);
+  background-origin: border-box;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer compound_variants
+.beckui--button--compound__variant_neutral__withGradient_true {
+  border-width: 0px;
+  border-style: solid;
+  border-color: var(--beckui--colors-transparent);
+  background-color: var(--beckui--colors-transparent);
+  background-image: var(--beckui--gradients-neutral);
+  background-origin: border-box;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: var(--beckui--colors-neutral-900);
+}
+
+@layer recipes > @layer compound_variants
+.beckui--button--compound__variant_outline__withGradient_true {
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--beckui--colors-transparent);
+  background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui--gradients-primary);
+  background-origin: border-box;
+  -webkit-background-clip: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  color: var(--beckui--colors-accent);
+}
+

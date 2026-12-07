@@ -1,0 +1,70 @@
+@layer recipes > @layer base
+.beckui--heading {
+  font-family: var(--beckui--fonts-sans);
+  font-weight: var(--beckui--font-weights-bold);
+  color: var(--beckui--colors-text);
+  line-height: var(--beckui--line-heights-tight);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_sm {
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_md {
+  font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_lg {
+  font-size: var(--beckui--font-sizes-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_xl {
+  font-size: var(--beckui--font-sizes-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_2xl {
+  font-size: var(--beckui--font-sizes-2xl);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_3xl {
+  font-size: var(--beckui--font-sizes-3xl);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_4xl {
+  font-size: var(--beckui--font-sizes-4xl);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_5xl {
+  font-size: var(--beckui--font-sizes-5xl);
+}
+
+@layer recipes > @layer variants
+.beckui--heading--size_6xl {
+  font-size: var(--beckui--font-sizes-6xl);
+}
+
+@layer recipes > @layer compound_variants
+.beckui--heading--compound__withGradient_true {
+  display: inline;
+  color: var(--beckui--colors-transparent);
+  background-image: var(--beckui--gradients-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@layer recipes > @layer compound_variants > @media (forced-colors: active)
+.beckui--heading--compound__withGradient_true {
+  background: none;
+  -webkit-background-clip: border-box;
+  color: CanvasText;
+  -webkit-text-fill-color: currentColor;
+}
+

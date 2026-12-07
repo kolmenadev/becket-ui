@@ -1,0 +1,75 @@
+@layer recipes > @layer base
+.beckui--aspectRatio {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+@layer recipes > @layer base
+.beckui--aspectRatio > img, .beckui--aspectRatio > video {
+  object-fit: cover;
+}
+
+@layer recipes > @layer base
+.beckui--aspectRatio.beckui--aspectRatio > * {
+  inset: var(--beckui--spacing-0);
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_1\:1 {
+  aspect-ratio: 1 / 1;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_3\:2 {
+  aspect-ratio: 3 / 2;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_5\:3 {
+  aspect-ratio: 5 / 3;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_8\:5 {
+  aspect-ratio: 8 / 5;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_13\:8 {
+  aspect-ratio: 13 / 8;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_2\:3 {
+  aspect-ratio: 2 / 3;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_3\:5 {
+  aspect-ratio: 3 / 5;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_5\:8 {
+  aspect-ratio: 5 / 8;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_8\:13 {
+  aspect-ratio: 8 / 13;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_16\:9 {
+  aspect-ratio: 16 / 9;
+}
+
+@layer recipes > @layer variants
+.beckui--aspectRatio--ratio_9\:16 {
+  aspect-ratio: 9 / 16;
+}
+

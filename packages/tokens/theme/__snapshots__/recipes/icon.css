@@ -1,0 +1,42 @@
+@layer recipes > @layer base
+.beckui--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+  color: currentColor;
+}
+
+@layer recipes > @layer base
+.beckui--icon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@layer recipes > @layer variants
+.beckui--icon--size_sm {
+  width: var(--beckui--font-sizes-md);
+  height: var(--beckui--font-sizes-md);
+}
+
+@layer recipes > @layer variants
+.beckui--icon--size_md {
+  width: var(--beckui--font-sizes-lg);
+  height: var(--beckui--font-sizes-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--icon--size_lg {
+  width: var(--beckui--font-sizes-xl);
+  height: var(--beckui--font-sizes-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--icon--size_xl {
+  width: var(--beckui--font-sizes-2xl);
+  height: var(--beckui--font-sizes-2xl);
+}
+

@@ -1,0 +1,42 @@
+@layer recipes > @layer base
+.beckui--image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+@layer recipes > @layer variants
+.beckui--image--fit_cover {
+  object-fit: cover;
+}
+
+@layer recipes > @layer variants
+.beckui--image--fit_contain {
+  object-fit: contain;
+}
+
+@layer recipes > @layer variants
+.beckui--image--radius_sm {
+  border-radius: var(--beckui--radii-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--image--radius_md {
+  border-radius: var(--beckui--radii-md);
+}
+
+@layer recipes > @layer variants
+.beckui--image--radius_lg {
+  border-radius: var(--beckui--radii-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--image--radius_xl {
+  border-radius: var(--beckui--radii-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--image--radius_full {
+  border-radius: var(--beckui--radii-full);
+}
+

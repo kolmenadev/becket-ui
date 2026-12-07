@@ -1,0 +1,78 @@
+@layer recipes > @layer base
+.beckui--box {
+  box-sizing: border-box;
+}
+
+@layer recipes > @layer variants
+.beckui--box--padding_xs {
+  padding: var(--beckui--spacing-xs);
+}
+
+@layer recipes > @layer variants
+.beckui--box--padding_sm {
+  padding: var(--beckui--spacing-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--box--padding_md {
+  padding: var(--beckui--spacing-md);
+}
+
+@layer recipes > @layer variants
+.beckui--box--padding_lg {
+  padding: var(--beckui--spacing-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--box--padding_xl {
+  padding: var(--beckui--spacing-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--box--background_background {
+  background: var(--beckui--colors-background);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer variants
+.beckui--box--background_surface {
+  background: var(--beckui--colors-surface);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer variants
+.beckui--box--background_subtle {
+  background: var(--beckui--colors-neutral-800);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer variants
+[data-theme='light'] .beckui--box--background_subtle {
+  background: var(--beckui--colors-neutral-50);
+}
+
+@layer recipes > @layer variants
+.beckui--box--radius_sm {
+  border-radius: var(--beckui--radii-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--box--radius_md {
+  border-radius: var(--beckui--radii-md);
+}
+
+@layer recipes > @layer variants
+.beckui--box--radius_lg {
+  border-radius: var(--beckui--radii-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--box--radius_xl {
+  border-radius: var(--beckui--radii-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--box--radius_full {
+  border-radius: var(--beckui--radii-full);
+}
+

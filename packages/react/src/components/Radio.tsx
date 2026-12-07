@@ -12,6 +12,8 @@ import {
   type ReactNode,
 } from 'react';
 import { radio as radioRecipe } from '@becket-ui/tokens/recipes';
+
+import { mergeIDs } from '../helpers/mergeIDs';
 import { useOptionalField } from './Field';
 
 type RadioSize = 'sm' | 'md';
@@ -72,7 +74,6 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
     const name = nameProp ?? autoName;
     const invalid = invalidProp ?? field?.invalid ?? false;
     const size = sizeProp ?? fieldRadioSize(field?.size) ?? 'md';
-    const describedBy = describedByProp ?? field?.describedBy;
     const styles = radioRecipe({ size });
 
     const ctx = useMemo(
@@ -95,7 +96,7 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
           {...props}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
+          aria-describedby={mergeIDs(describedByProp, field?.describedBy)}
           className={mergeClassName(styles.group, className)}
         >
           {legend != null ? <legend className={styles.legend}>{legend}</legend> : null}
@@ -164,8 +165,8 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
           value={value}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={descriptionId}
           {...props}
+          aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
           {...(checked !== undefined ? { checked } : {})}
           {...(checked === undefined && defaultChecked !== undefined ? { defaultChecked } : {})}
           className={styles.control}

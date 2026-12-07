@@ -1,0 +1,8 @@
+@layer recipes > @layer base
+.beckui--mark {
+  background: var(--beckui--colors-primary);
+  padding-inline: var(--beckui--spacing-text-1);
+  border-radius: var(--beckui--radii-sm);
+  color: var(--beckui--colors-neutral-900);
+}
+
