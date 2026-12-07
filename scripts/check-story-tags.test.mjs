@@ -54,6 +54,17 @@ test('ignores a commented-out tags line', () => {
   assert.match(check({ tags: "/* tags: ['status:beta', 'runtime:none'], */" })[0], /needs exactly one status: tag/);
 });
 
-test('does not read a hook name in rendered text as client code', () => {
-  assert.deepEqual(check({ tags: "tags: ['status:beta', 'runtime:none'],", component: 'export const Thing = () => <code>useState</code>;\n' }), []);
+test('does not read a hook call written as text as client code', () => {
+  assert.deepEqual(check({ tags: "tags: ['status:beta', 'runtime:none'],", component: 'export const Thing = () => <code>useState(0)</code>;\n' }), []);
+});
+
+test('reads the meta own tags, not args.tags or story tags', () => {
+  assert.match(check({ tags: "args: { tags: ['status:beta', 'runtime:none'] }," })[0], /needs exactly one status: tag/);
+});
+
+test('recognizes a double-quoted use client directive', () => {
+  assert.match(
+    check({ tags: "tags: ['status:beta', 'runtime:none'],", component: '"use client";\nexport const Thing = () => null;\n' })[0],
+    /runtime:none, but Thing\.tsx/,
+  );
 });
