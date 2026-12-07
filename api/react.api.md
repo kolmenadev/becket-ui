@@ -413,7 +413,7 @@ defaultOpen?: boolean;
 onOpenChange?: (open: boolean) => void;
 title?: ReactNode;
 footer?: ReactNode;
-role?: DialogRole;
+role?: 'dialog' | 'alertdialog';
 closeLabel?: string;
 children?: ReactNode;
 } & RefAttributes<HTMLDialogElement>>;
@@ -431,9 +431,6 @@ export const DialogFooter: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTML
 export const DialogHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type DialogRole = 'dialog' | 'alertdialog';
-
-// @public (undocumented)
 export const DialogTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
 as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
@@ -443,10 +440,10 @@ export const Drawer: ForwardRefExoticComponent<Omit<DialogHTMLAttributes<HTMLDia
 open?: boolean;
 defaultOpen?: boolean;
 onOpenChange?: (open: boolean) => void;
-placement?: DrawerPlacement;
+placement?: 'start' | 'end';
 title?: ReactNode;
 footer?: ReactNode;
-role?: DrawerRole;
+role?: 'dialog' | 'alertdialog';
 closeLabel?: string;
 children?: ReactNode;
 } & RefAttributes<HTMLDialogElement>>;
@@ -462,12 +459,6 @@ export const DrawerFooter: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTML
 
 // @public (undocumented)
 export const DrawerHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
-
-// @public (undocumented)
-type DrawerPlacement = 'start' | 'end';
-
-// @public (undocumented)
-type DrawerRole = 'dialog' | 'alertdialog';
 
 // @public (undocumented)
 export const DrawerTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
@@ -1298,9 +1289,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Checkbox.tsx - (ae-forgotten-export) The symbol "CheckboxSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerSize" needs to be exported by the entry point index.d.ts
 // src/components/Container.tsx - (ae-forgotten-export) The symbol "ContainerPadding" needs to be exported by the entry point index.d.ts
-// src/components/Dialog.tsx - (ae-forgotten-export) The symbol "DialogRole" needs to be exported by the entry point index.d.ts
-// src/components/Drawer.tsx - (ae-forgotten-export) The symbol "DrawerPlacement" needs to be exported by the entry point index.d.ts
-// src/components/Drawer.tsx - (ae-forgotten-export) The symbol "DrawerRole" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
