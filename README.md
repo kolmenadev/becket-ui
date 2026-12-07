@@ -106,6 +106,8 @@ Becket UI is tested left-to-right only: RTL layouts are not supported yet and ar
   for screens built with Becket (also used by Claude Design and coding agents)
 - [Coding style](./CONTRIBUTING.md#code-style) — how we write code in this repo, and how to check a
   change against it
+- [Adding a component](./docs/ADDING-COMPONENTS.md) — the steps from recipe to npm, the MCP catalog and
+  Claude Design
 - [MCP server](./packages/mcp/README.md) — connect Claude Code, Cursor or VS Code to Becket
   (components, props, tokens, rules, code review)
 - [Brand](./docs/BRAND.md) — the name, the hive logo, colors and type, and how you may use them
