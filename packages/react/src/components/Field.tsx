@@ -26,8 +26,10 @@ import { mergeClassName } from '../helpers/mergeClassName';
 // (seen on MAV-190).
 declare const process: { env: { NODE_ENV?: string } };
 
+/** @public */
 export type FieldSize = 'sm' | 'md' | 'lg';
 
+/** @public */
 export type FieldContextValue = {
   id: string;
   invalid: boolean;
@@ -46,6 +48,7 @@ const FieldContext = createContext<
   | null
 >(null);
 
+/** @public */
 export function useField(): FieldContextValue {
   const ctx = useContext(FieldContext);
   if (!ctx) {
@@ -63,6 +66,7 @@ export function useOptionalField(): FieldContextValue | null {
   return publicCtx;
 }
 
+/** @public */
 export type FieldProps = ComponentPropsWithoutRef<'div'> & {
   size?: FieldSize;
   invalid?: boolean;
@@ -70,6 +74,7 @@ export type FieldProps = ComponentPropsWithoutRef<'div'> & {
   children?: ReactNode;
 };
 
+/** @public */
 export const Field = forwardRef<HTMLDivElement, FieldProps>(
   (
     {
@@ -142,6 +147,7 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
 
 Field.displayName = 'Field';
 
+/** @public */
 export const FieldLabel = forwardRef<HTMLLabelElement, LabelHTMLAttributes<HTMLLabelElement>>(
   ({ className, ...props }, ref) => {
     const { id, size } = useField();
@@ -158,6 +164,7 @@ export const FieldLabel = forwardRef<HTMLLabelElement, LabelHTMLAttributes<HTMLL
 
 FieldLabel.displayName = 'FieldLabel';
 
+/** @public */
 export const FieldHelper = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<'span'>>(
   ({ className, ...props }, ref) => {
     const ctx = useContext(FieldContext);
@@ -182,6 +189,7 @@ export const FieldHelper = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<
 
 FieldHelper.displayName = 'FieldHelper';
 
+/** @public */
 export const FieldError = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<'span'>>(
   ({ className, children, dangerouslySetInnerHTML, ...props }, ref) => {
     const ctx = useContext(FieldContext);
@@ -243,11 +251,17 @@ export function FieldMessages({
   );
 }
 
-/** Native input props without `size`, which `FieldInput` takes from its parent `Field`. */
+/**
+ * Native input props without `size`, which `FieldInput` takes from its parent `Field`.
+ * @public
+ */
 // style-check keep: public API, exported from the package index
 export type FieldInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>;
 
-/** Native text input wired to the parent Field (id, aria, size, invalid). */
+/**
+ * Native text input wired to the parent Field (id, aria, size, invalid).
+ * @public
+ */
 export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();
@@ -266,7 +280,10 @@ export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
 
 FieldInput.displayName = 'FieldInput';
 
-/** @deprecated Use `FieldInput`. Removed in 1.0. */
+/**
+ * @deprecated Use `FieldInput`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API alias, removed in MAV-288
 export const FieldControl = forwardRef<HTMLInputElement, FieldInputProps>((props, ref) => {
   warnDeprecated(
@@ -278,6 +295,7 @@ export const FieldControl = forwardRef<HTMLInputElement, FieldInputProps>((props
 
 FieldControl.displayName = 'FieldControl';
 
+/** @public */
 export const FieldSelect = forwardRef<HTMLSelectElement, Omit<ComponentPropsWithoutRef<'select'>, 'size'>>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();
@@ -296,6 +314,7 @@ export const FieldSelect = forwardRef<HTMLSelectElement, Omit<ComponentPropsWith
 
 FieldSelect.displayName = 'FieldSelect';
 
+/** @public */
 export const FieldTextarea = forwardRef<HTMLTextAreaElement, Omit<ComponentPropsWithoutRef<'textarea'>, 'size'>>(
   ({ className, ...props }, ref) => {
     const { id, invalid, size, describedBy } = useField();

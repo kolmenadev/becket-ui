@@ -3,12 +3,14 @@ import { separator as separatorRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
   orientation?: 'horizontal' | 'vertical';
   /** When true, hide from the accessibility tree (decorative). */
   decorative?: boolean;
 };
 
+/** @public */
 export const Separator = forwardRef<HTMLHRElement, SeparatorProps>(
   ({ orientation = 'horizontal', decorative = false, className, ...props }, ref) => {
     return (

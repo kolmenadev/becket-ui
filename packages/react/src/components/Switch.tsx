@@ -11,6 +11,7 @@ import { switchRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> & {
   checked?: boolean;
   defaultChecked?: boolean;
@@ -20,6 +21,7 @@ export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChang
   label?: ReactNode;
 };
 
+/** @public */
 export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
   (
     {

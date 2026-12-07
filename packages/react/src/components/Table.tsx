@@ -9,10 +9,12 @@ const TableContext = createContext<'sm' | 'md'>('md');
 
 const TableHeaderContext = createContext(false);
 
+/** @public */
 export type TableProps = ComponentPropsWithoutRef<'table'> & {
   size?: 'sm' | 'md';
 };
 
+/** @public */
 export const Table = forwardRef<HTMLTableElement, TableProps>(
   ({ size = 'md', className, ...props }, ref) => {
     return (
@@ -29,6 +31,7 @@ function useTableSize() {
   return useContext(TableContext);
 }
 
+/** @public */
 export const TableCaption = forwardRef<HTMLTableCaptionElement, ComponentPropsWithoutRef<'caption'>>(
   ({ className, ...props }, ref) => {
     return <caption ref={ref} {...props} className={mergeClassName(tableRecipe({ size: useTableSize() }).caption, className)} />;
@@ -36,6 +39,7 @@ export const TableCaption = forwardRef<HTMLTableCaptionElement, ComponentPropsWi
 );
 TableCaption.displayName = 'TableCaption';
 
+/** @public */
 export const TableHeader = forwardRef<HTMLTableSectionElement, ComponentPropsWithoutRef<'thead'>>(
   ({ className, ...props }, ref) => {
     return (
@@ -47,6 +51,7 @@ export const TableHeader = forwardRef<HTMLTableSectionElement, ComponentPropsWit
 );
 TableHeader.displayName = 'TableHeader';
 
+/** @public */
 export const TableBody = forwardRef<HTMLTableSectionElement, ComponentPropsWithoutRef<'tbody'>>(
   ({ className, ...props }, ref) => {
     return (
@@ -58,6 +63,7 @@ export const TableBody = forwardRef<HTMLTableSectionElement, ComponentPropsWitho
 );
 TableBody.displayName = 'TableBody';
 
+/** @public */
 export const TableFooter = forwardRef<HTMLTableSectionElement, ComponentPropsWithoutRef<'tfoot'>>(
   ({ className, ...props }, ref) => {
     return <tfoot ref={ref} {...props} className={mergeClassName(tableRecipe({ size: useTableSize() }).tfoot, className)} />;
@@ -65,6 +71,7 @@ export const TableFooter = forwardRef<HTMLTableSectionElement, ComponentPropsWit
 );
 TableFooter.displayName = 'TableFooter';
 
+/** @public */
 export const TableRow = forwardRef<HTMLTableRowElement, ComponentPropsWithoutRef<'tr'>>(
   ({ className, ...props }, ref) => {
     return <tr ref={ref} {...props} className={mergeClassName(tableRecipe({ size: useTableSize() }).tr, className)} />;
@@ -72,6 +79,7 @@ export const TableRow = forwardRef<HTMLTableRowElement, ComponentPropsWithoutRef
 );
 TableRow.displayName = 'TableRow';
 
+/** @public */
 export const TableColumnHeader = forwardRef<HTMLTableCellElement, ComponentPropsWithoutRef<'th'>>(
   ({ className, ...props }, ref) => {
     // Inside thead a th labels its column; elsewhere (a row header) the consumer says scope="row".
@@ -80,6 +88,7 @@ export const TableColumnHeader = forwardRef<HTMLTableCellElement, ComponentProps
 );
 TableColumnHeader.displayName = 'TableColumnHeader';
 
+/** @public */
 export const TableCell = forwardRef<HTMLTableCellElement, ComponentPropsWithoutRef<'td'>>(
   ({ className, ...props }, ref) => {
     return <td ref={ref} {...props} className={mergeClassName(tableRecipe({ size: useTableSize() }).td, className)} />;
@@ -87,9 +96,15 @@ export const TableCell = forwardRef<HTMLTableCellElement, ComponentPropsWithoutR
 );
 TableCell.displayName = 'TableCell';
 
+/** @public */
 export const Thead = TableHeader;
+/** @public */
 export const Tbody = TableBody;
+/** @public */
 export const Tfoot = TableFooter;
+/** @public */
 export const Tr = TableRow;
+/** @public */
 export const Th = TableColumnHeader;
+/** @public */
 export const Td = TableCell;

@@ -35,11 +35,13 @@ const TabsContext = createContext<{
   };
 } | null>(null);
 
+/** @public */
 export type TabsProps = ComponentPropsWithoutRef<'div'> & {
   onValueChange?: (value: string) => void;
   children?: ReactNode;
 } & ({ value: string; defaultValue?: string } | { value?: undefined; defaultValue: string });
 
+/** @public */
 export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
   ({ value, defaultValue, onValueChange, className, children, ...props }, ref) => {
     const isControlled = value !== undefined;
@@ -128,6 +130,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 
 Tabs.displayName = 'Tabs';
 
+/** @public */
 export const TabList = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, onKeyDown, ...props }, ref) => {
     return (
@@ -182,6 +185,7 @@ export const TabList = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'
 
 TabList.displayName = 'TabList';
 
+/** @public */
 export const Tab = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { value: string }>(
   ({ value, className, type = 'button', ...props }, ref) => {
     const ctx = useContext(TabsContext);
@@ -230,6 +234,7 @@ export const Tab = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButton
 
 Tab.displayName = 'Tab';
 
+/** @public */
 export const TabPanel = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'> & { value: string }>(
   ({ value, className, children, ...props }, ref) => {
     const ctx = useContext(TabsContext);

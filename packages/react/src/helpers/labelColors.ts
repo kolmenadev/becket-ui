@@ -7,7 +7,10 @@ const labelColorVars = {
   gradient: '--beckui-label-gradient',
 };
 
-/** Downstream apps pass CSS values (tokens, vars, or literals) for label surfaces. */
+/**
+ * Downstream apps pass CSS values (tokens, vars, or literals) for label surfaces.
+ * @public
+ */
 export type LabelCustomColors = {
   background?: string;
   border?: string;
@@ -15,7 +18,10 @@ export type LabelCustomColors = {
   gradient?: string;
 };
 
-/** `success`, `warning`, `danger` and `info` are status: they never use a brand color. */
+/**
+ * `success`, `warning`, `danger` and `info` are status: they never use a brand color.
+ * @public
+ */
 export type LabelVariant =
   | 'primary'
   | 'secondary'
@@ -26,7 +32,10 @@ export type LabelVariant =
   | 'danger'
   | 'info';
 
-/** @deprecated Use `LabelVariant`. Removed in 1.0. */
+/**
+ * @deprecated Use `LabelVariant`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API alias, removed in MAV-288
 export type LabelVisual = LabelVariant;
 

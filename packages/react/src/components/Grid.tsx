@@ -3,9 +3,12 @@ import { css } from '@becket-ui/tokens/css';
 
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
+/** @public */
 type Columns = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+/** @public */
 type Span = Columns | 'full';
 
+/** @public */
 export type GridProps = ComponentPropsWithoutRef<'div'> & {
   /** Column count, 1–12, or per breakpoint: { base: 1, md: 12 }. */
   columns?: ResponsiveValue<Columns>;
@@ -13,6 +16,7 @@ export type GridProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
+/** @public */
 export type GridItemProps = ComponentPropsWithoutRef<'div'> & {
   /** Columns to span, 1–12 or "full", or per breakpoint: { base: 'full', md: 6 }. */
   colSpan?: ResponsiveValue<Span>;
@@ -22,7 +26,10 @@ export type GridItemProps = ComponentPropsWithoutRef<'div'> & {
 const toTemplate = (count: Columns) => `repeat(${count}, minmax(0, 1fr))`;
 const toSpan = (span: Span) => (span === 'full' ? '1 / -1' : `span ${span} / span ${span}`);
 
-/** 12-column layout grid. For equal tiles, SimpleGrid is simpler. */
+/**
+ * 12-column layout grid. For equal tiles, SimpleGrid is simpler.
+ * @public
+ */
 export const Grid = forwardRef<HTMLDivElement, GridProps>(
   ({ columns = 12, gap = 'md', as: Component = 'div', className, ...props }, ref) => (
     <Component
@@ -62,6 +69,7 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
 
 Grid.displayName = 'Grid';
 
+/** @public */
 export const GridItem = forwardRef<HTMLDivElement, GridItemProps>(
   ({ colSpan, as: Component = 'div', className, ...props }, ref) => (
     <Component

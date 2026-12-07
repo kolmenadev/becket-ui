@@ -4,12 +4,14 @@ import { spinner as spinnerRecipe } from '@becket-ui/tokens/recipes';
 import { VisuallyHidden } from './VisuallyHidden';
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   size?: 'sm' | 'md' | 'lg';
   /** Text a screen reader reads from the status region; defaults to "Loading". */
   label?: ReactNode;
 };
 
+/** @public */
 export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(
   ({ size = 'md', label = 'Loading', className, ...props }, ref) => {
     return (

@@ -22,8 +22,10 @@ import { tooltip as tooltipRecipe } from '@becket-ui/tokens/recipes';
 
 import { assignRef } from '../helpers/nativeDialog';
 
+/** @public */
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 
+/** @public */
 export type TooltipProps = {
   /** Short glossary / hint text (or node). */
   content: ReactNode;
@@ -47,7 +49,10 @@ let hasWarnedHiddenTrigger = false;
 // style-check keep: types the process global, since the component tsconfig does not load @types/node.
 declare const process: { env: { NODE_ENV?: string } };
 
-/** Makes a trigger that isn't a tab stop into one; wrap a disabled button yourself. */
+/**
+ * Makes a trigger that isn't a tab stop into one; wrap a disabled button yourself.
+ * @public
+ */
 export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
   ({ content, children, placement = 'top', delayMs = 200, disabled = false }, ref) => {
     const tipID = useId();

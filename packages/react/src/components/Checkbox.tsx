@@ -4,12 +4,14 @@ import { checkbox as checkboxRecipe } from '@becket-ui/tokens/recipes';
 import { mergeIDs } from '../helpers/mergeIDs';
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   label?: ReactNode;
   description?: ReactNode;
   size?: 'sm' | 'md';
 };
 
+/** @public */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ id, label, description, disabled, className, size = 'md', ...props }, ref) => {
     // style-check keep: a hook can't run conditionally, so the generated id is made on every render and id wins after.

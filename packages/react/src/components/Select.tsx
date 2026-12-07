@@ -9,6 +9,7 @@ import {
   type FieldSize,
 } from './Field';
 
+/** @public */
 export type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & {
   label?: ReactNode;
   /** Hint under the control. When `invalid` and no `errorText`, it is shown as the error. */
@@ -20,6 +21,7 @@ export type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> 
   fullWidth?: boolean;
 };
 
+/** @public */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   (
     {

@@ -3,6 +3,7 @@ import { box as boxRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type BoxProps = ComponentPropsWithoutRef<'div'> & {
   padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /** Token surfaces only; text color follows the theme. */
@@ -11,6 +12,7 @@ export type BoxProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Box = forwardRef<HTMLDivElement, BoxProps>(
   (
     { padding = 'none', background = 'none', radius = 'none', as: Component = 'div', className, ...props },

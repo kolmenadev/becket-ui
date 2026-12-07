@@ -9,6 +9,7 @@ import {
 } from '../helpers/responsive';
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
   /** Hide when viewport is **below** this breakpoint (show from breakpoint up). */
   below?: Breakpoint | SemanticBreakpoint;
@@ -29,6 +30,7 @@ export type HideProps = ComponentPropsWithoutRef<'div'> & {
  * @example
  * <Hide below="lg">{sidebar}</Hide>
  * <Hide from="lg">{mobileOnlyNav}</Hide>
+ * @public
  */
 export const Hide = forwardRef<HTMLDivElement, HideProps>(
   (

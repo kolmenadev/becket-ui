@@ -34,6 +34,7 @@ function useDrawer() {
   return ctx;
 }
 
+/** @public */
 export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'title'> & {
   open?: boolean;
   defaultOpen?: boolean;
@@ -50,6 +51,7 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   children?: ReactNode;
 };
 
+/** @public */
 export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
   (
     {
@@ -151,6 +153,7 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
 
 Drawer.displayName = 'Drawer';
 
+/** @public */
 export const DrawerHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
     return <div ref={ref} {...props} className={mergeClassName(drawerRecipe().header, className)} />;
@@ -158,7 +161,11 @@ export const DrawerHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<
 );
 DrawerHeader.displayName = 'DrawerHeader';
 
-export const DrawerTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h2'> & { as?: ElementType }>(
+/** @public */
+export type DrawerTitleProps = ComponentPropsWithoutRef<'h2'> & { as?: ElementType };
+
+/** @public */
+export const DrawerTitle = forwardRef<HTMLHeadingElement, DrawerTitleProps>(
   ({ className, as: Comp = 'h2', ...props }, ref) => {
     const { titleID, registerTitle } = useDrawer();
     useLayoutEffect(() => {
@@ -172,6 +179,7 @@ export const DrawerTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutR
 );
 DrawerTitle.displayName = 'DrawerTitle';
 
+/** @public */
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, children, ...props }, ref) => {
     const { descriptionID, registerDescription } = useDrawer();
@@ -194,6 +202,7 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
 );
 DrawerBody.displayName = 'DrawerBody';
 
+/** @public */
 export const DrawerFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
     return (
@@ -208,6 +217,7 @@ export const DrawerFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<
 );
 DrawerFooter.displayName = 'DrawerFooter';
 
+/** @public */
 export const DrawerClose = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   ({ className, children, type = 'button', onClick, ...props }, ref) => {
     const { setOpen } = useDrawer();

@@ -4,6 +4,7 @@ import { steps as stepsRecipe } from '@becket-ui/tokens/recipes';
 import { CheckIcon } from './Glyphs';
 import { VisuallyHidden } from './VisuallyHidden';
 
+/** @public */
 export type StepsProps = ComponentPropsWithoutRef<'ol'> & {
   /** Default `horizontal`. For narrow screens, pass `vertical`. */
   orientation?: 'horizontal' | 'vertical';
@@ -13,6 +14,7 @@ export type StepsProps = ComponentPropsWithoutRef<'ol'> & {
 /**
  * A display-only list of the steps in a process, and where the user is in it. Each `Step` sets its
  * own `status`; nothing here is clickable or keeps state. Renders without client JS.
+ * @public
  */
 export const Steps = forwardRef<HTMLOListElement, StepsProps>(
   ({ orientation = 'horizontal', size = 'md', className, ...props }, ref) => (
@@ -28,6 +30,7 @@ export const Steps = forwardRef<HTMLOListElement, StepsProps>(
 
 Steps.displayName = 'Steps';
 
+/** @public */
 export type StepProps = Omit<ComponentPropsWithoutRef<'li'>, 'title'> & {
   status: 'complete' | 'current' | 'upcoming';
   title: ReactNode;
@@ -39,6 +42,7 @@ export type StepProps = Omit<ComponentPropsWithoutRef<'li'>, 'title'> & {
   statusLabel?: string;
 };
 
+/** @public */
 export const Step = forwardRef<HTMLLIElement, StepProps>(
   ({ status, title, description, statusLabel, className, ...props }, ref) => {
     const styles = stepsRecipe();

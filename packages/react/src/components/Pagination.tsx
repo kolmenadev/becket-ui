@@ -3,6 +3,7 @@ import { pagination as paginationRecipe } from '@becket-ui/tokens/recipes';
 
 import { ChevronLeftIcon, ChevronRightIcon } from './Glyphs';
 
+/** @public */
 export type PaginationProps = Omit<ComponentPropsWithoutRef<'nav'>, 'children'> & {
   /** The current page, counting from 1. Past `pageCount`, Previous goes to the last page. */
   page: number;
@@ -30,6 +31,7 @@ export type PaginationProps = Omit<ComponentPropsWithoutRef<'nav'>, 'children'> 
 /**
  * Links to the pages of a paged list: previous, first, the pages around the current one, last, and
  * next. Gaps show as an ellipsis. Renders without client JS.
+ * @public
  */
 export const Pagination = forwardRef<HTMLElement, PaginationProps>(
   (

@@ -8,8 +8,10 @@ import {
 } from '../helpers/gradientBorder';
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
+/** @public */
 type StackOptions = NonNullable<Parameters<typeof stack>[0]>;
 
+/** @public */
 export type StackProps = ComponentPropsWithoutRef<'div'> & {
   direction?: StackOptions['direction'];
   gap?: GapValue;
@@ -21,6 +23,7 @@ export type StackProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Stack = forwardRef<HTMLDivElement, StackProps>(
   (
     {
@@ -80,11 +83,13 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
 
 Stack.displayName = 'Stack';
 
+/** @public */
 export const HStack = forwardRef<HTMLDivElement, Omit<StackProps, 'direction'>>((props, ref) => (
   <Stack ref={ref} direction="row" {...props} />
 ));
 HStack.displayName = 'HStack';
 
+/** @public */
 export const VStack = forwardRef<HTMLDivElement, Omit<StackProps, 'direction'>>((props, ref) => (
   <Stack ref={ref} direction="column" {...props} />
 ));

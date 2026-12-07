@@ -1,13 +1,17 @@
 import { forwardRef, type ElementType, type Ref } from 'react';
 import { css, splitCssProps, type JsxStyleProps } from '@becket-ui/tokens';
 
-/** Style props still need Panda or precompiled values. */
+/**
+ * Style props still need Panda or precompiled values.
+ * @public
+ */
 export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 'em' | 'label'> =
   React.ComponentPropsWithoutRef<T> &
   JsxStyleProps & {
     as?: T;
   };
 
+/** @public */
 export const Text = forwardRef<HTMLElement, TextProps>(
   ({ as, children, css: cssProp, className, ...rest }, ref) => {
     // A union of elements rejects one prop spread: each element's event handlers are invariant.

@@ -26,11 +26,15 @@ function menuItems(root: HTMLDetailsElement | null) {
   return [...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
 }
 
+/** @public */
 export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggle'> & {
   label: ReactNode;
 };
 
-/** Focus returns to the trigger on activation and on Escape. */
+/**
+ * Focus returns to the trigger on activation and on Escape.
+ * @public
+ */
 export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
   ({ label, className, children, onKeyDown, onBlur, onPointerDownCapture, ...props }, ref) => {
     const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -181,6 +185,7 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
 
 Menu.displayName = 'Menu';
 
+/** @public */
 export const MenuItem = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
   ({ className, onClick, type = 'button', tabIndex = -1, ...props }, ref) => {
     // style-check keep: a hook can't run inside the click handler, so the context is read here.

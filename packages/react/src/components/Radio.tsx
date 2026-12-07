@@ -17,6 +17,7 @@ import { mergeIDs } from '../helpers/mergeIDs';
 import { useOptionalField } from './Field';
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 type RadioSize = 'sm' | 'md';
 
 const RadioGroupContext = createContext<{
@@ -29,6 +30,7 @@ const RadioGroupContext = createContext<{
   onValueChange?: (value: string) => void;
 } | null>(null);
 
+/** @public */
 export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChange'> & {
   name?: string;
   value?: string;
@@ -41,6 +43,7 @@ export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChan
   children?: ReactNode;
 };
 
+/** @public */
 export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
   (
     {
@@ -93,6 +96,7 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
 
 RadioGroup.displayName = 'RadioGroup';
 
+/** @public */
 export type RadioProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   value: string;
   label?: ReactNode;
@@ -100,6 +104,7 @@ export type RadioProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 's
   size?: RadioSize;
 };
 
+/** @public */
 export const Radio = forwardRef<HTMLInputElement, RadioProps>(
   (
     {

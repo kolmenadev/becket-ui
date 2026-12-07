@@ -11,35 +11,55 @@ import { warnDeprecated } from './deprecate';
  * @see https://chakra-ui.com/docs/styling/responsive-design
  */
 
-/** Token breakpoints (Panda / Chakra keys). */
+/**
+ * Token breakpoints (Panda / Chakra keys).
+ * @public
+ */
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
-/** @deprecated Use `base`, `md`, `lg` or `xl`. Removed in 1.0. */
+/**
+ * @deprecated Use `base`, `md`, `lg` or `xl`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API alias, removed in MAV-288
 export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop';
 
-/** @deprecated Use `Breakpoint` (`base`, `md`, `lg` or `xl` for device words). Removed in 1.0. */
+/**
+ * @deprecated Use `Breakpoint` (`base`, `md`, `lg` or `xl` for device words). Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API alias, removed in MAV-288
 export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 
-/** Breakpoint-only keys for responsive object props; the device words stay accepted until 1.0. */
+/**
+ * Breakpoint-only keys for responsive object props; the device words stay accepted until 1.0.
+ * @public
+ */
 export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
 
 /**
  * Chakra-style responsive value: single value, per-breakpoint object, or array
  * (index 0 = base, 1 = sm, 2 = md, …).
+ * @public
  */
 export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
 
 // as const: public API; consumers get the breakpoint names as literal types, not string[].
+/** @public */
 export const breakpointNames = ['base', 'sm', 'md', 'lg', 'xl', '2xl'] as const satisfies readonly Breakpoint[];
 
-/** @deprecated Use `breakpointNames`. Removed in 1.0. */
+/**
+ * @deprecated Use `breakpointNames`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
 export const BREAKPOINTS = breakpointNames;
 
 // as const: public API, same reason as breakpointNames.
-/** @deprecated Use the token breakpoints `base`, `md`, `lg`, `xl`. Removed in 1.0. */
+/**
+ * @deprecated Use the token breakpoints `base`, `md`, `lg`, `xl`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API, deprecated until 1.0 with no replacement (MAV-191, MAV-288)
 export const SEMANTIC_BREAKPOINTS = [
   'mobile',
@@ -49,7 +69,10 @@ export const SEMANTIC_BREAKPOINTS = [
 ] as const satisfies readonly SemanticBreakpoint[];
 
 // as const keeps each value a literal Breakpoint.
-/** @deprecated Use the token breakpoints `base`, `md`, `lg`, `xl`. Removed in 1.0. */
+/**
+ * @deprecated Use the token breakpoints `base`, `md`, `lg`, `xl`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API, deprecated until 1.0 with no replacement (MAV-191, MAV-288)
 export const SEMANTIC_TO_BREAKPOINT = {
   mobile: 'base',
@@ -58,22 +81,33 @@ export const SEMANTIC_TO_BREAKPOINT = {
   largeDesktop: 'xl',
 } as const satisfies Record<SemanticBreakpoint, Breakpoint>;
 
-/** Becket-authored spacing steps (Fibonacci + zero). as const: SpacingStep below is derived from them. */
+/**
+ * Becket-authored spacing steps (Fibonacci + zero). as const: SpacingStep below is derived from them.
+ * @public
+ */
 export const spacingSteps = [0, 1, 2, 3, 5, 8, 13, 21, 34] as const;
 
-/** @deprecated Use `spacingSteps`. Removed in 1.0. */
+/**
+ * @deprecated Use `spacingSteps`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
 export const SPACING_SCALE = spacingSteps;
 
+/** @public */
 export type SpacingStep = (typeof spacingSteps)[number];
 
-/** Semantic aliases preferred in apps. */
+/**
+ * Semantic aliases preferred in apps.
+ * @public
+ */
 export type SpacingSemantic = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 /**
  * Values that show up in IDE autocomplete for `gap` / spacing props.
  * Numeric literals + string keys + semantic tokens.
  * `(string & {})` / `(number & {})` keep IntelliSense while allowing escapes.
+ * @public
  */
 export type SpacingScale =
   | SpacingSemantic
@@ -82,7 +116,10 @@ export type SpacingScale =
   | (string & {})
   | (number & {});
 
-/** Gap prop: single value or responsive ConditionalValue. */
+/**
+ * Gap prop: single value or responsive ConditionalValue.
+ * @public
+ */
 export type GapValue = ResponsiveValue<SpacingScale>;
 
 export function isSemanticBreakpoint(key: string): key is SemanticBreakpoint {
@@ -95,7 +132,11 @@ export function isTokenBreakpoint(key: string): key is Breakpoint {
   return (breakpointNames as readonly string[]).includes(key);
 }
 
-/** Resolve `desktop` → `lg`, leave `md` unchanged. */
+/**
+ * Resolve `desktop` → `lg`, leave `md` unchanged.
+ * @deprecated Use the responsive props of `Stack`, `Flex` or `Grid`. Removed in rc.1 (MAV-288).
+ * @internal
+ */
 export function resolveBreakpointAlias(key: string): string {
   if (!isSemanticBreakpoint(key)) return key;
   warnDeprecated(
@@ -109,6 +150,8 @@ export function resolveBreakpointAlias(key: string): string {
  * Expand semantic keys in a responsive object to token breakpoints.
  * Token keys already present win (not overwritten by semantic aliases).
  * Non-objects / arrays pass through.
+ * @deprecated Use the responsive props of `Stack`, `Flex` or `Grid`. Removed in rc.1 (MAV-288).
+ * @internal
  */
 export function normalizeResponsiveValue<T>(value: T): T {
   if (value == null || typeof value !== 'object' || Array.isArray(value)) {
@@ -147,6 +190,8 @@ export function normalizeResponsiveValue<T>(value: T): T {
  * Coerce gap values so `gap={3}` and `gap="3"` both resolve to token key `"3"`.
  * Walks responsive objects/arrays. Leaves semantic tokens unchanged.
  * Expands semantic breakpoint keys (`mobile` → `base`, etc.).
+ * @deprecated Use the responsive props of `Stack`, `Flex` or `Grid`. Removed in rc.1 (MAV-288).
+ * @internal
  */
 export function normalizeGapValue<T>(gap: T): T {
   if (typeof gap === 'number' && Number.isFinite(gap)) {

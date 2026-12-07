@@ -3,12 +3,14 @@ import { heading as headingRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type HeadingProps = React.ComponentPropsWithoutRef<'h2'> & {
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
   withGradient?: boolean;
   as?: ElementType;
 };
 
+/** @public */
 export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(
   (
     {

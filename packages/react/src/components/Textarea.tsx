@@ -9,6 +9,7 @@ import {
   type FieldSize,
 } from './Field';
 
+/** @public */
 export type TextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> & {
   label?: ReactNode;
   /** Hint under the control. When `invalid` and no `errorText`, it is shown as the error. */
@@ -20,6 +21,7 @@ export type TextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 's
   fullWidth?: boolean;
 };
 
+/** @public */
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   (
     {

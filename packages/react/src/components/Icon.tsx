@@ -4,6 +4,7 @@ import { icon as iconRecipe } from '@becket-ui/tokens/recipes';
 import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** sm 1rem, md 1.25rem, lg 1.5rem, xl 2rem. */
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -14,6 +15,7 @@ export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   children: ReactNode;
 };
 
+/** @public */
 export const Icon = forwardRef<HTMLSpanElement, IconProps>(
   ({ size = 'md', label, 'aria-label': ariaLabel, className, children, ...props }, ref) => {
     if (label !== undefined) {

@@ -16,13 +16,16 @@ import { Field, FieldLabel, FieldMessages } from './Field';
 import { CloseIcon, UploadIcon } from './Glyphs';
 import type { TextFieldProps } from './TextField';
 
+/** @public */
 export type FileUploadErrorCode = 'file-too-large' | 'file-invalid-type' | 'too-many-files';
 
+/** @public */
 export type FileRejection = {
   file: File;
   errors: FileUploadErrorCode[];
 };
 
+/** @public */
 export type FileUploadProps = Omit<
   ComponentPropsWithoutRef<'input'>,
   'type' | 'value' | 'defaultValue' | 'onChange' | 'size' | 'children' | 'accept' | 'multiple'
@@ -65,6 +68,7 @@ function fileKey(file: File) {
 /**
  * A drop zone with a native file picker. Checks type, size and count, lists the chosen files with
  * a remove button each, and explains every rejected file next to the control.
+ * @public
  */
 export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
   (

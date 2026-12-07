@@ -1,5 +1,7 @@
+/** @public */
 export type BecketColorValue = string | { dark?: string; light?: string };
 
+/** @public */
 export type BecketThemeColors = {
   primary?: string;
   secondary?: string;
@@ -30,11 +32,15 @@ export type BecketThemeColors = {
   >;
 };
 
+/** @public */
 export type BecketThemeRadii = Partial<
   Record<'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full', string>
 >;
 
-/** `base` resizes all text: every step is a ratio of it. */
+/**
+ * `base` resizes all text: every step is a ratio of it.
+ * @public
+ */
 export type BecketThemeFontSizes = Partial<
   Record<'base' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl', string>
 >;
@@ -42,17 +48,21 @@ export type BecketThemeFontSizes = Partial<
 /**
  * `unit` (default 0.25rem) resizes every Fibonacci spacing and size step; `textUnit` (default
  * 0.25em) resizes spacing inside running text.
+ * @public
  */
 export type BecketThemeSpacing = Partial<Record<'unit' | 'textUnit' | 'xs' | 'sm' | 'md' | 'lg' | 'xl', string>>;
 
+/** @public */
 export type BecketDensityBox = { px?: string; py?: string };
 
+/** @public */
 export type BecketThemeDensity = {
   button?: Partial<Record<'sm' | 'md', BecketDensityBox>>;
   field?: Partial<Record<'sm' | 'md' | 'lg', BecketDensityBox>>;
   tag?: Partial<Record<'sm' | 'md' | 'lg', BecketDensityBox>>;
 };
 
+/** @public */
 export type BecketTheme = {
   colors?: BecketThemeColors;
   radii?: BecketThemeRadii;
@@ -63,32 +73,62 @@ export type BecketTheme = {
   density?: BecketThemeDensity;
 };
 
-/** Unlayered `:root` / light-theme CSS. Import or inject after `@becket-ui/tokens/index.css`. */
+/**
+ * Unlayered `:root` / light-theme CSS. Import or inject after `@becket-ui/tokens/index.css`.
+ * @public
+ */
 export function defineBecketTheme(config?: BecketTheme): string;
 
+/** @public */
 export const becketPublicColorKeys: readonly string[];
+/** @public */
 export const becketPublicNeutralSteps: readonly string[];
 
-/** @deprecated Use `becketPublicColorKeys`. Removed in 1.0. */
+/**
+ * @deprecated Use `becketPublicColorKeys`. Removed in 1.0.
+ * @public
+ */
 export const BECKET_PUBLIC_COLOR_KEYS: readonly string[];
-/** @deprecated Use `becketPublicNeutralSteps`. Removed in 1.0. */
+/**
+ * @deprecated Use `becketPublicNeutralSteps`. Removed in 1.0.
+ * @public
+ */
 export const BECKET_PUBLIC_NEUTRAL_STEPS: readonly string[];
 
-/** A color in OKLCH: lightness 0–1, chroma 0–~0.4, hue in degrees. */
+/**
+ * A color in OKLCH: lightness 0–1, chroma 0–~0.4, hue in degrees.
+ * @public
+ */
 export type Oklch = { L: number; C: number; h: number };
 
-/** Parse hex, rgb(), hsl(), oklch() or a basic color name. Alpha is ignored. Null when unsupported. */
+/**
+ * Parse hex, rgb(), hsl(), oklch() or a basic color name. Alpha is ignored. Null when unsupported.
+ * @public
+ */
 export function parseColor(input: string): Oklch | null;
-/** WCAG 2 contrast ratio, 1–21. Throws on a color it can't read. */
+/**
+ * WCAG 2 contrast ratio, 1–21. Throws on a color it can't read.
+ * @public
+ */
 export function contrastRatio(foreground: string | Oklch, background: string | Oklch): number;
-/** Lower chroma only until the color fits in sRGB; lightness and hue stay. */
+/**
+ * Lower chroma only until the color fits in sRGB; lightness and hue stay.
+ * @public
+ */
 export function toGamut(color: Oklch): Oklch;
+/** @public */
 export function formatOklch(color: Oklch): string;
+/** @public */
 export function formatHex(color: Oklch): string;
+/** @public */
 export function rgbToOklch(rgb: [number, number, number]): Oklch;
-/** ΔE OK (Euclidean in OKLab). About 0.02 is a just-noticeable difference. */
+/**
+ * ΔE OK (Euclidean in OKLab). About 0.02 is a just-noticeable difference.
+ * @public
+ */
 export function colorDistance(first: Oklch, second: Oklch): number;
 
+/** @public */
 export type BecketColorToken =
   | 'primary'
   | 'secondary'
@@ -111,6 +151,7 @@ export type BecketColorToken =
   | 'white'
   | `neutral.${'50' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900'}`;
 
+/** @public */
 export type BecketContrastPair = {
   /** The dark token when `foregroundByTheme` is set. */
   foreground: BecketColorToken;
@@ -135,6 +176,7 @@ export type BecketContrastPair = {
     }
 );
 
+/** @public */
 export type BecketContrastResult = BecketContrastPair & {
   theme: 'dark' | 'light';
   ratio: number;
@@ -143,6 +185,7 @@ export type BecketContrastResult = BecketContrastPair & {
   backgroundColor: string;
 };
 
+/** @public */
 export type BecketContrastReport = {
   /** True when every pair passes in both themes, except known gaps that haven't reached `until`. */
   passes: boolean;
@@ -154,15 +197,23 @@ export type BecketContrastReport = {
   results: BecketContrastResult[];
 };
 
+/** @public */
 export const contrastPairs: readonly BecketContrastPair[];
-/** Final colors in dark and light for a theme, the way the browser resolves defineBecketTheme's CSS. */
+/**
+ * Final colors in dark and light for a theme, the way the browser resolves defineBecketTheme's CSS.
+ * @public
+ */
 export function resolveBecketColors(theme?: BecketTheme): Record<'dark' | 'light', Record<BecketColorToken, Oklch>>;
-/** WCAG 2.2 AA check of every pair Becket draws, in both themes. Pass `version` to expire known gaps. */
+/**
+ * WCAG 2.2 AA check of every pair Becket draws, in both themes. Pass `version` to expire known gaps.
+ * @public
+ */
 export function checkBecketThemeContrast(
   theme?: BecketTheme,
   options?: { version?: string },
 ): BecketContrastReport;
 
+/** @public */
 export type DeriveBecketThemeInput = {
   /** One to three brand colors, most important first: hex, rgb(), hsl() or oklch(). */
   brand: string[];
@@ -170,6 +221,7 @@ export type DeriveBecketThemeInput = {
   pinned?: BecketThemeColors;
 };
 
+/** @public */
 export type DerivedBecketTheme = {
   /** Pass straight to defineBecketTheme(). */
   theme: BecketTheme;
@@ -182,5 +234,6 @@ export type DerivedBecketTheme = {
  * A full color theme from brand colors, checked against the contrast pairs Becket draws. Not a conformance claim.
  * Only lightness moves (and chroma when a shade leaves sRGB); the brand hue never changes.
  * Deterministic: the same input gives the same theme.
+ * @public
  */
 export function deriveBecketTheme(input: DeriveBecketThemeInput): DerivedBecketTheme;

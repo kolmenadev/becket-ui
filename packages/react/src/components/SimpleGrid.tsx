@@ -4,12 +4,14 @@ import { grid } from '@becket-ui/tokens/patterns';
 
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
+/** @public */
 type GridOptions = NonNullable<Parameters<typeof grid>[0]>;
 
 function columnCountToTemplate(count: number): string {
   return `repeat(${count}, minmax(0, 1fr))`;
 }
 
+/** @public */
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
   columns?: ResponsiveValue<number> | GridOptions['columns'];
   minChildWidth?: GridOptions['minChildWidth'];
@@ -22,6 +24,7 @@ export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
 /**
  * Responsive CSS grid layout. Pass `columns` (number or breakpoint object)
  * or `minChildWidth` for auto-fit tracks. App-specific presets belong in consumers.
+ * @public
  */
 export const SimpleGrid = forwardRef<HTMLDivElement, SimpleGridProps>(
   (

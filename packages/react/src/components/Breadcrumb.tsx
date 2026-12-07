@@ -1,6 +1,7 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { breadcrumb as breadcrumbRecipe } from '@becket-ui/tokens/recipes';
 
+/** @public */
 export type BreadcrumbProps = ComponentPropsWithoutRef<'nav'> & {
   size?: 'sm' | 'md';
   /** Drawn between items in CSS; screen readers don't read it. Default `chevron`. */
@@ -10,6 +11,7 @@ export type BreadcrumbProps = ComponentPropsWithoutRef<'nav'> & {
 /**
  * The trail of pages leading to the current one: a `nav` landmark around an ordered list of
  * `BreadcrumbItem`s. Renders without client JS.
+ * @public
  */
 export const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
   (
@@ -39,6 +41,7 @@ export const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
 
 Breadcrumb.displayName = 'Breadcrumb';
 
+/** @public */
 export type BreadcrumbItemProps = ComponentPropsWithoutRef<'a'> & {
   /** The page the user is on: `aria-current="page"`. Without `href`, it renders as plain text. */
   current?: boolean;
@@ -46,7 +49,10 @@ export type BreadcrumbItemProps = ComponentPropsWithoutRef<'a'> & {
   as?: ElementType;
 };
 
-/** One page in a `Breadcrumb`. The ref goes to the link (or the text of a current page). */
+/**
+ * One page in a `Breadcrumb`. The ref goes to the link (or the text of a current page).
+ * @public
+ */
 export const BreadcrumbItem = forwardRef<HTMLElement, BreadcrumbItemProps>(
   ({ current = false, as: LinkComponent = 'a', href, className, ...props }, ref) => {
     const styles = breadcrumbRecipe();

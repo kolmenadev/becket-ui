@@ -61,8 +61,8 @@
   },
   "peerDependencies": {
     "@becket-ui/tokens": "^0.10.0",
-    "react": ">=19",
-    "react-dom": ">=19"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@becket-ui/a11y": "workspace:*",
