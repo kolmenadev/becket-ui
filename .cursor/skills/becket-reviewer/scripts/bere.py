@@ -5267,13 +5267,18 @@ def s_19_3(ws):
         v = verdicts.get(c["id"]) or {}
         vd = v.get("verdict") if v.get("verdict") in n else "unclear"  # no verdict, no action
         n[vd] += 1
-        c["verdict"], c["evidence"] = vd, " ".join(str(v.get("evidence") or "").split())[:300]
-        more = " ".join(str(v.get("follow_up") or "").split())[:240] if vd == "addressed" else ""
+        # The blind-spot check below reads the whole text: a qualification in its last words must not be cut first.
+        evidence_full = " ".join(str(v.get("evidence") or "").split())
+        more_full = " ".join(str(v.get("follow_up") or "").split()) if vd == "addressed" else ""
+        c["verdict"], c["evidence"] = vd, evidence_full[:300]
+        more = more_full[:240]
         # Only a point the code shown proves is said on the thread. A doubt, or a note that something is not in the
         # input (Bere's own blind spot, not a defect), is kept for the team to review as a lesson.
         blind_spot = re.search(
-            r"not (?:in|shown in|part of) (?:this|my|the) (?:input|diff|hunk)|unverified|unseen",
-            more + " " + c["evidence"],
+            r"not (?:in|shown in|part of) (?:this|my|the) (?:input|diff|hunk)"
+            r"|\b(?:I|Bere) (?:can ?not|can't|could not|couldn't) (?:see|verify)"
+            r"|\bunverified (?:here|from this input)",
+            more_full + " " + evidence_full,
             re.I,
         )
         sure = v.get("confidence") == "certain" and not blind_spot
@@ -7527,15 +7532,25 @@ def cmd_lessons(args):
     root = HOME_DIR / "archive"
     learned = read_text(Path(args.learnings).expanduser()) if args.learnings else ""
     seen, out = set(), []
-    for path in sorted(root.glob("**/*.json")) if root.exists() else []:
-        rec = read_json(path, {}) or {}
+    recs = [read_json(path, {}) or {} for path in sorted(root.glob("**/*.json")) if root.exists()]
+    if args.ws:
+        # A CI run keeps its workspace as the `bere-workspace` artifact for three days; unzip it and name it here.
+        ws = Workspace(args.ws)
+        recs.append(
+            {
+                "repo": ws.pr.get("repo"),
+                "pr": ws.pr.get("number"),
+                "lessons": read_json(ws.f("followup", "lessons.json"), []) or [],
+            }
+        )
+    for rec in recs:
         for x in rec.get("lessons", []) if isinstance(rec, dict) else []:
             key = (rec.get("repo"), x.get("path"), x.get("held_back"))
             if key in seen or str(x.get("held_back")) in learned:
                 continue
-            seen.add(key)
             if args.thumbs_up and not (x.get("comment_id") and thumbed(rec, x)):
                 continue
+            seen.add(key)
             out.append((rec, x))
     if not out:
         print("No potential lessons.")
@@ -7543,7 +7558,7 @@ def cmd_lessons(args):
     print(f"{len(out):d} potential lessons. Add the ones you agree with to learnings.md, edited as you like:\n")
     for rec, x in out:
         print(f"# {rec.get('repo')}#{rec.get('pr')}, held back as {x.get('verdict')} on `{x.get('path')}`")
-        print(f"- On `{x.get('path')}` (\"{x.get('title')}\"): do not raise this again: {x.get('held_back')}\n")
+        print(f'- On `{x.get("path")}` ("{x.get("title")}"): do not raise this again: {x.get("held_back")}\n')
 
 
 def main():
@@ -7628,6 +7643,9 @@ def main():
         "lessons", help="list the points Bere held back as not certain, from past reviews, as lines for learnings.md"
     )
     p.add_argument("--learnings", help="learnings.md: lessons whose text is already in it are left out")
+    p.add_argument(
+        "--ws", help="also read the lessons of this workspace, such as an unzipped CI `bere-workspace` artifact"
+    )
     p.add_argument(
         "--thumbs-up", action="store_true", help="only the lessons whose thread comment has a 👍, read from GitHub"
     )

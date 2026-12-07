@@ -3152,9 +3152,9 @@ class FollowUp(unittest.TestCase):
             {"id": f"T{k:02d}", "verdict": ("justified", "addressed")[k % 2], "confidence": "certain", "evidence": "ok"}
             for k in range(30)
         ]
-        ws = followup_ws(candidates=candidates, verdicts=verdicts, cfg={"follow_up": {"enabled": True, "resolve": True}})
-        for c in candidates:
-            c["thread_id"] = "P" + c["id"]
+        ws = followup_ws(
+            candidates=candidates, verdicts=verdicts, cfg={"follow_up": {"enabled": True, "resolve": True}}
+        )
         run("run", "19.3", "--ws", str(ws))
         acts = json.loads((ws / "out/followup.json").read_text())["actions"]
         said = {a["thread_id"]: a["body"].split("\n")[0] for a in acts if a.get("body")}
@@ -3186,6 +3186,37 @@ class FollowUp(unittest.TestCase):
         ).stdout
         self.assertIn("Yes one.", out)
         self.assertNotIn("No one.", out)
+
+    def test_a_proven_point_that_uses_the_word_unverified_is_still_said_and_a_blind_spot_is_not(self):
+        def candidate(i):
+            return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": 31}
+
+        long_tail = "The retry still drops the error on line 9. " + "It matters for every caller. " * 8
+        ws = followup_ws(
+            candidates=[candidate("T01"), candidate("T02")],
+            verdicts=[
+                {
+                    "id": "T01",
+                    "verdict": "not_addressed",
+                    "confidence": "certain",
+                    "evidence": "Unverified findings are still posted on line 3.",
+                },
+                {
+                    "id": "T02",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": long_tail + "Drawer is not in this input.",
+                },
+            ],
+            cfg={"follow_up": {"enabled": True, "thanks": False}},
+        )
+        run("run", "19.3", "--ws", str(ws))
+        acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
+        self.assertIn("Unverified findings", acts["PT01"]["body"])
+        self.assertNotIn(
+            "body", acts["PT02"], "a blind spot at the end of a long follow-up is not cut before the check"
+        )
 
     def test_the_lessons_command_lists_held_back_points_once_and_skips_learned_ones(self):
         home = Path(tempfile.mkdtemp(prefix="bere-home-", dir=ROOT.name))
