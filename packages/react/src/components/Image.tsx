@@ -1,6 +1,8 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { image as imageRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 type ImageFit = 'cover' | 'contain';
 type ImageRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -10,10 +12,6 @@ export type ImageProps = Omit<ComponentPropsWithoutRef<'img'>, 'alt'> & {
   fit?: ImageFit;
   radius?: ImageRadius;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 /** Native <img>: lazy-loaded and async-decoded by default, no JS. */
 export const Image = forwardRef<HTMLImageElement, ImageProps>(

@@ -11,6 +11,7 @@ import {
 import { card } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 type CardVariant = 'outline' | 'subtle' | 'elevated';
 
@@ -18,10 +19,6 @@ const CardContext = createContext<{ size: 'sm' | 'md' | 'lg'; variant: CardVaria
   size: 'md',
   variant: 'subtle',
 });
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
   size?: 'sm' | 'md' | 'lg';

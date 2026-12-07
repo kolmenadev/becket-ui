@@ -2,6 +2,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react
 import { icon as iconRecipe } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 type IconSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -14,10 +15,6 @@ export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** One inline `<svg>`, drawn with `currentColor`. */
   children: ReactNode;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Icon = forwardRef<HTMLSpanElement, IconProps>(
   ({ size = 'md', label, 'aria-label': ariaLabel, className, children, ...props }, ref) => {

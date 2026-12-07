@@ -3,13 +3,11 @@
 import { createContext, forwardRef, useContext, type ComponentPropsWithoutRef } from 'react';
 import { table as tableRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 const TableContext = createContext<'sm' | 'md'>('md');
 
 const TableHeaderContext = createContext(false);
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export type TableProps = ComponentPropsWithoutRef<'table'> & {
   size?: 'sm' | 'md';

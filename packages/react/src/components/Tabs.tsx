@@ -17,6 +17,8 @@ import {
 } from 'react';
 import { tabs as tabsRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 // Types the process global, since the component tsconfig does not load @types/node.
 declare const process: { env: { NODE_ENV?: string } };
 
@@ -32,10 +34,6 @@ const TabsContext = createContext<{
     unregister: (value: string) => void;
   };
 } | null>(null);
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export type TabsProps = ComponentPropsWithoutRef<'div'> & {
   onValueChange?: (value: string) => void;

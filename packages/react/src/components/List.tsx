@@ -1,6 +1,8 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { list as listRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 type ListSpacing = 'xs' | 'sm' | 'md';
 type ListMarker = 'disc' | 'decimal' | 'none';
 
@@ -10,10 +12,6 @@ export type ListProps = ComponentPropsWithoutRef<'ul'> & {
   spacing?: ListSpacing;
   marker?: ListMarker;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const List = forwardRef<HTMLUListElement & HTMLOListElement, ListProps>(
   ({ as: Component = 'ul', spacing = 'sm', marker, className, ...props }, ref) => (

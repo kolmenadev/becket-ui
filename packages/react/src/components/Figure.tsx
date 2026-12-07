@@ -1,14 +1,12 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { figure as figureRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 export type FigureProps = ComponentPropsWithoutRef<'figure'> & {
   /** Rendered as <figcaption> after the content. */
   caption?: ReactNode;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 /** Image, chart or code with a caption. */
 export const Figure = forwardRef<HTMLElement, FigureProps>(({ caption, className, children, ...props }, ref) => {

@@ -1,11 +1,9 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { mark as markRecipe } from '@becket-ui/tokens/recipes';
 
-export type MarkProps = ComponentPropsWithoutRef<'mark'>;
+import { mergeClassName } from '../helpers/mergeClassName';
 
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+export type MarkProps = ComponentPropsWithoutRef<'mark'>;
 
 /** Highlighted text. */
 export const Mark = forwardRef<HTMLElement, MarkProps>(({ className, ...props }, ref) => (

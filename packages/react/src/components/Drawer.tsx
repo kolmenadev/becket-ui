@@ -16,6 +16,7 @@ import { drawer as drawerRecipe } from '@becket-ui/tokens/recipes';
 import { mergeIDs } from '../helpers/mergeIDs';
 import { assignRef, useNativeDialog } from '../helpers/nativeDialog';
 import { CloseIcon } from './Glyphs';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
@@ -31,10 +32,6 @@ function useDrawer() {
     throw new Error('Drawer parts must be used within Drawer');
   }
   return ctx;
-}
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
 }
 
 export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'title'> & {

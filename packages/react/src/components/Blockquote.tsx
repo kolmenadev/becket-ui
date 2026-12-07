@@ -1,6 +1,8 @@
 import { Children, forwardRef, isValidElement, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { blockquote as blockquoteRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 export type BlockquoteProps = ComponentPropsWithoutRef<'figure'> & {
   /** URL of the source, set on the <blockquote cite> attribute. */
   cite?: string;
@@ -8,10 +10,6 @@ export type BlockquoteProps = ComponentPropsWithoutRef<'figure'> & {
 };
 
 export type BlockquoteCaptionProps = ComponentPropsWithoutRef<'figcaption'>;
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const BlockquoteCaption = forwardRef<HTMLElement, BlockquoteCaptionProps>(({ className, ...props }, ref) => (
   <figcaption ref={ref} {...props} className={mergeClassName(blockquoteRecipe().caption, className)} />

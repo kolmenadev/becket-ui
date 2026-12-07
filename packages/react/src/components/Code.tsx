@@ -1,11 +1,9 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { code as codeRecipe } from '@becket-ui/tokens/recipes';
 
-export type CodeProps = ComponentPropsWithoutRef<'code'>;
+import { mergeClassName } from '../helpers/mergeClassName';
 
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+export type CodeProps = ComponentPropsWithoutRef<'code'>;
 
 /** Inline code. Use CodeBlock (MAV-114) for multi-line code. */
 export const Code = forwardRef<HTMLElement, CodeProps>(({ className, ...props }, ref) => (

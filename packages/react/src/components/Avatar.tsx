@@ -3,6 +3,8 @@
 import { forwardRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { avatar as avatarRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** The person's name: the accessible name and the source of the initials. */
   name: string;
@@ -11,10 +13,6 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** Fibonacci steps: 20, 32, 52 or 84px. Default `md`. `sm` shows no initials; use `md` or larger where identity matters. */
   size?: 'sm' | 'md' | 'lg' | 'xl';
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 /**
  * Photo or initials in a circle. Renders without JS; client JS only swaps to
