@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -137,6 +137,17 @@ describe('Menu', () => {
     await userEvent.click(screen.getByText('Outside'));
 
     await waitFor(() => expect(screen.getByText('Actions').getAttribute('aria-expanded')).toBe('false'));
+  });
+
+  it('calls a consumer onPointerDownCapture', async () => {
+    const onPointerDownCapture = vi.fn();
+    render(
+      <Menu label="Actions" onPointerDownCapture={onPointerDownCapture}>
+        <MenuItem>Edit</MenuItem>
+      </Menu>,
+    );
+    await userEvent.click(screen.getByText('Actions'));
+    expect(onPointerDownCapture).toHaveBeenCalled();
   });
 
   it('closes when focus moves to another control, and keeps focus there', async () => {

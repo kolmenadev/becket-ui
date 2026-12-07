@@ -11,6 +11,7 @@ import {
   type DetailsHTMLAttributes,
   type FocusEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type ToggleEvent,
 } from 'react';
@@ -36,7 +37,7 @@ export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggl
 
 /** Focus returns to the trigger on activation and on Escape. */
 export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
-  ({ label, className, children, onKeyDown, onBlur, ...props }, ref) => {
+  ({ label, className, children, onKeyDown, onBlur, onPointerDownCapture, ...props }, ref) => {
     const detailsRef = useRef<HTMLDetailsElement>(null);
     const [expanded, setExpanded] = useState(false);
     // Which item gets focus once the menu has opened: ArrowUp asks for the last, anything else the first.
@@ -54,7 +55,7 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
     useEffect(() => {
       if (!expanded) return;
       // style-check keep: removeEventListener needs the same function reference that addEventListener got.
-      const closeOnOutsidePress = (event: PointerEvent) => {
+      const closeOnOutsidePress = () => {
         // The menu marks its own presses (onPointerDownCapture below): from document, the target is retargeted to the
         // host inside a shadow root, and composedPath leaves out a closed one, so neither can tell inside from outside.
         if (pressInsideRef.current) pressInsideRef.current = false;
@@ -157,7 +158,8 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
             }
           }}
           onKeyDown={onMenuKeyDown}
-          onPointerDownCapture={() => {
+          onPointerDownCapture={(event: ReactPointerEvent<HTMLDetailsElement>) => {
+            onPointerDownCapture?.(event);
             pressInsideRef.current = true;
             // The press reaches document synchronously; clearing after it keeps a press on a closed menu's trigger from muting the next outside press.
             setTimeout(() => {
