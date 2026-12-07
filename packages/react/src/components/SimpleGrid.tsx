@@ -1,68 +1,13 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { css } from '@becket-ui/tokens/css';
 import { grid } from '@becket-ui/tokens/patterns';
-import type { SystemStyleObject } from '@becket-ui/tokens/types';
 
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
 type GridOptions = NonNullable<Parameters<typeof grid>[0]>;
-type ColumnCount = NonNullable<GridOptions['columns']>;
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 function columnCountToTemplate(count: number): string {
   return `repeat(${count}, minmax(0, 1fr))`;
-}
-
-function resolveGridTemplateColumns(columns: ColumnCount): SystemStyleObject['gridTemplateColumns'] {
-  const resolved = normalizeResponsiveValue(columns) as ColumnCount;
-  if (typeof resolved === 'number') {
-    return columnCountToTemplate(resolved);
-  }
-  if (Array.isArray(resolved)) {
-    return resolved.map((value) => (value == null ? undefined : columnCountToTemplate(value)));
-  }
-  if (typeof resolved === 'object' && resolved !== null) {
-    const out: Record<string, string> = {};
-    for (const [breakpoint, value] of Object.entries(resolved)) {
-      if (typeof value === 'number') out[breakpoint] = columnCountToTemplate(value);
-    }
-    return out;
-  }
-  return undefined;
-}
-
-function buildGridStyles({
-  columns,
-  minChildWidth,
-  gap = 'md',
-  rowGap,
-  columnGap,
-}: {
-  columns?: GridOptions['columns'];
-  minChildWidth?: GridOptions['minChildWidth'];
-  gap?: GridOptions['gap'];
-  rowGap?: GridOptions['rowGap'];
-  columnGap?: GridOptions['columnGap'];
-}): SystemStyleObject {
-  if (columns != null) {
-    return {
-      display: 'grid',
-      gridTemplateColumns: resolveGridTemplateColumns(columns),
-      gap,
-      ...(rowGap != null && { rowGap }),
-      ...(columnGap != null && { columnGap }),
-    };
-  }
-
-  return grid.raw({
-    ...(minChildWidth != null && { minChildWidth }),
-    gap,
-    ...(rowGap != null && { rowGap }),
-    ...(columnGap != null && { columnGap }),
-  });
 }
 
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
@@ -93,32 +38,62 @@ export const SimpleGrid = forwardRef<HTMLDivElement, SimpleGridProps>(
     },
     ref,
   ) => {
-    const recipeClassName = css(
-      buildGridStyles({
-        columns,
-        minChildWidth,
-        gap: normalizeGapValue(gap) as GridOptions['gap'],
-        rowGap: normalizeGapValue(rowGap) as GridOptions['rowGap'],
-        columnGap: normalizeGapValue(columnGap) as GridOptions['columnGap'],
-      }),
-      {
-        width: '100%',
-        justifyItems: 'stretch',
-        alignItems: 'stretch',
-        '& > *': {
-          minWidth: '0',
-          width: '100%',
-          maxWidth: '100%',
-        },
-      },
-    );
+    // as: normalizeGapValue returns a loose type; the grid pattern wants its own union.
+    const resolvedGap = normalizeGapValue(gap) as GridOptions['gap'];
+    // as: the same loose return type, for the row gap.
+    const resolvedRowGap = normalizeGapValue(rowGap) as GridOptions['rowGap'];
+    // as: the same loose return type, for the column gap.
+    const resolvedColumnGap = normalizeGapValue(columnGap) as GridOptions['columnGap'];
 
     return (
       <Component
         ref={ref}
         {...props}
         style={style}
-        className={mergeClassName(recipeClassName, className)}
+        className={[
+          css(
+            columns != null
+              ? {
+                  display: 'grid',
+                  // as: normalizeResponsiveValue returns a loose type; the branches below narrow it to a count, an array or a breakpoint object.
+                  gridTemplateColumns: ((resolved: GridOptions['columns']) => {
+                    if (typeof resolved === 'number') return columnCountToTemplate(resolved);
+                    if (Array.isArray(resolved))
+                      return resolved.map((value) => (value == null ? undefined : columnCountToTemplate(value)));
+                    if (typeof resolved === 'object' && resolved !== null) {
+                      return Object.fromEntries(
+                        Object.entries(resolved).flatMap(([breakpoint, value]) =>
+                          typeof value === 'number' ? [[breakpoint, columnCountToTemplate(value)]] : [],
+                        ),
+                      );
+                    }
+                    return undefined;
+                  })(normalizeResponsiveValue(columns) as GridOptions['columns']),
+                  gap: resolvedGap,
+                  ...(resolvedRowGap != null && { rowGap: resolvedRowGap }),
+                  ...(resolvedColumnGap != null && { columnGap: resolvedColumnGap }),
+                }
+              : grid.raw({
+                  ...(minChildWidth != null && { minChildWidth }),
+                  gap: resolvedGap,
+                  ...(resolvedRowGap != null && { rowGap: resolvedRowGap }),
+                  ...(resolvedColumnGap != null && { columnGap: resolvedColumnGap }),
+                }),
+            {
+              width: '100%',
+              justifyItems: 'stretch',
+              alignItems: 'stretch',
+              '& > *': {
+                minWidth: '0',
+                width: '100%',
+                maxWidth: '100%',
+              },
+            },
+          ),
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       />
     );
   },
