@@ -7,8 +7,11 @@ export default {
     name: '@storybook/react-vite',
     options: {},
   },
-  stories: [`${repoRoot}/packages/react/src/**/*.stories.@(ts|tsx)`],
-  addons: ['@storybook/addon-a11y'],
+  stories: [
+    `${repoRoot}/apps/docs/docs/**/*.mdx`,
+    `${repoRoot}/packages/react/src/**/*.stories.@(ts|tsx)`,
+  ],
+  addons: ['@storybook/addon-a11y', '@storybook/addon-docs'],
   previewAnnotations: (entries = []) => [...entries, path.join(repoRoot, 'apps/docs/.storybook/fonts.ts')],
   staticDirs: [path.join(repoRoot, 'apps/docs/public')],
   managerHead: (head) => `${head}
