@@ -61,8 +61,7 @@ export default defineConfig({
             },
           }),
         },
-        // MAV-188 asks for the key sequence in Firefox too. Safari needs a macOS runner, so it stays
-        // a manual pass.
+        // MAV-188 asks for the key sequence in Firefox too.
         {
           browser: 'firefox',
           exclude: [...configDefaults.exclude, 'src/**/reduced-motion.browser.test.tsx'],
@@ -89,6 +88,26 @@ export default defineConfig({
             },
           }),
         },
+        // Safari exists only on macOS, through the system safaridriver (`sudo safaridriver --enable`
+        // once). No Linux or Windows runner has it, so the instance is not registered there and the
+        // chrome and firefox runs are unchanged. Reduced motion has no WebDriver switch in Safari, and
+        // axe runs in Chrome, so those two files stay out.
+        ...(process.platform === 'darwin'
+          ? [
+              {
+                // as const: `browser` takes the literal union, and the conditional array would widen it to string.
+                browser: 'safari' as const,
+                // Safari has no headless mode, and the provider rejects the root headless: true.
+                headless: false,
+                exclude: [
+                  ...configDefaults.exclude,
+                  'src/**/reduced-motion.browser.test.tsx',
+                  'src/stories.a11y.browser.test.tsx',
+                ],
+                provider: webdriverio({ capabilities: { browserName: 'safari' } }),
+              },
+            ]
+          : []),
         {
           browser: 'firefox',
           name: 'firefox-reduced-motion',

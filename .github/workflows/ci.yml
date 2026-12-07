@@ -98,6 +98,29 @@ jobs:
         env:
           BECKET_PROBE_REACT: ${{ matrix.react }}
 
+  safari:
+    needs: check
+    # The arm64 pool (macos-latest) left this job unacquired twice for lack of capacity; the Intel pool is separate.
+    runs-on: macos-15-intel
+    # macOS minutes cost a multiple of Linux ones; a stuck safaridriver would otherwise hold the runner for 6 hours.
+    timeout-minutes: 20
+    # Non-blocking until it has run clean for a while (MAV-266).
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo safaridriver --enable
+      - run: pnpm --filter @becket-ui/react test:browser --project safari
+
   a11y-browser:
     needs: check
     runs-on: ubuntu-latest
