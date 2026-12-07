@@ -16,11 +16,12 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import zlib
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.15.0"
+VERSION = "0.17.0"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -188,7 +189,7 @@ DEFAULTS = {
         "margin_tokens": 1000,
         "rules_inline_tokens": 1500,
     },
-    "follow_up": {"enabled": True, "resolve": False, "batch": 8},
+    "follow_up": {"enabled": True, "resolve": False, "batch": 8, "thanks": True},
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
     "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling"],
     # `tooling` asks when the PR changes one of these: CodeRabbit's linters and security tools are stronger than
@@ -4672,8 +4673,8 @@ def t_19_2(ws):
                         str(ws.f("followup", f"verdicts-{k:02d}.json")),
                         (
                             '{"threads": [{"id": "T01", "verdict": "addressed|justified|not_addressed|unclear", '
-                            '"evidence": "at most 40 words", "follow_up": "optional: what an addressed fix still '
-                            'misses, at most 30 words"}]}'
+                            '"evidence": "at most 40 words", "confidence": "certain|likely", '
+                            '"follow_up": "optional: what an addressed fix still misses, at most 30 words"}]}'
                         ),
                     )
                 ],
@@ -4684,6 +4685,10 @@ def t_19_2(ws):
                         "the problem the comment describes."
                     ),
                     "Each verdict has evidence that names what changed, or what is still there.",
+                    (
+                        "`confidence` is `certain` only when the code shown proves the point; a doubt, or a point "
+                        "about code that is not in the input, is `likely`."
+                    ),
                     (
                         "`justified` is given only when the author's reply gives a reason the comment doesn't apply, "
                         "and the code shown bears it out."
@@ -4705,6 +4710,11 @@ def v_19_2(ws, t):
         f"{i}: the verdict must be addressed, justified, not_addressed or unclear"
         for i, x in got.items()
         if x.get("verdict") not in ("addressed", "justified", "not_addressed", "unclear")
+    ]
+    fails += [
+        f"{i}: confidence must be certain or likely"
+        for i, x in got.items()
+        if x.get("verdict") in ("addressed", "not_addressed") and x.get("confidence") not in ("certain", "likely")
     ]
     return fails[:6]
 
@@ -5252,22 +5262,72 @@ def s_19_3(ws):
         for x in (read_json(p) or {}).get("threads", []):
             if isinstance(x, dict):
                 verdicts[x.get("id")] = x
-    acts, n = [], {"addressed": 0, "justified": 0, "not_addressed": 0, "unclear": 0}
+    acts, lessons, n = [], [], {"addressed": 0, "justified": 0, "not_addressed": 0, "unclear": 0}
     for c in res.get("candidates", []):
         v = verdicts.get(c["id"]) or {}
         vd = v.get("verdict") if v.get("verdict") in n else "unclear"  # no verdict, no action
         n[vd] += 1
-        c["verdict"], c["evidence"] = vd, " ".join(str(v.get("evidence") or "").split())[:300]
-        more = " ".join(str(v.get("follow_up") or "").split())[:240] if vd == "addressed" else ""
+        # The blind-spot check below reads the whole text: a qualification in its last words must not be cut first.
+        evidence_full = " ".join(str(v.get("evidence") or "").split())
+        more_full = " ".join(str(v.get("follow_up") or "").split()) if vd == "addressed" else ""
+        c["verdict"], c["evidence"] = vd, evidence_full[:300]
+        more = more_full[:240]
+        # Only a point the code shown proves is said on the thread. A doubt, or a note that something is not in the
+        # input (Bere's own blind spot, not a defect), is kept for the team to review as a lesson.
+        blind_spot = re.search(
+            r"not (?:in|shown in|part of) (?:this|my|the) (?:input|diff|hunk)"
+            r"|\b(?:I|Bere) (?:can ?not|can't|could not|couldn't) (?:see|verify)"
+            r"|\bunverified (?:here|from this input)"
+            r"|\b(?:is|are|stays|remains?|left|was|were) (?:unverified|unseen)\b",
+            more_full + " " + evidence_full,
+            re.I,
+        )
+        sure = v.get("confidence") == "certain" and not blind_spot
+        held = {"addressed": more, "not_addressed": c["evidence"] if c.get("reply_id") else ""}.get(vd, "")
+        held = "" if sure else held
+        if held:
+            lessons.append(
+                {
+                    "thread": c["thread_id"],
+                    "comment_id": c["comment_id"],
+                    "path": c["path"],
+                    "title": c["title"],
+                    "held_back": held,
+                    "verdict": vd,
+                }
+            )
+            more = ""
         # The author already said what they changed, so agreeing is a reaction, not a reply that retells it. A reply
         # only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. Silence on an
         # open thread nobody answered, as GitHub shows it open.
         body, reaction = {
             "addressed": (f"🐝 One more thing: {more}", "+1") if more else (None, "rocket"),
             "justified": (None, "+1"),
-            "not_addressed": (f"🐝 This still applies: {c['evidence']}", None) if c.get("reply_id") else (None, None),
+            "not_addressed": (f"🐝 This still applies: {c['evidence']}", None)
+            if c.get("reply_id") and sure
+            else (None, None),
         }.get(vd, (None, None))
-        if (body or reaction) and c.get("comment_id"):
+        # Sometimes (a third of the threads, picked by the thread id so a rerun picks the same) a confirmed thread
+        # the author answered gets a short friendly reply too. GitHub reactions have no 🫰 💛 🧡, so the emoji go in the
+        # text.
+        # `resolve` below reads `body` before this, so a thanks never keeps a thread open.
+        resolves = bool(fu.get("resolve", False)) and vd in ("addressed", "justified") and bool(c.get("reply_id"))
+        nice = ""
+        pick = zlib.crc32(str(c["thread_id"]).encode())
+        # Never on not_addressed: the thanks carries the final marker, which would end the thread's follow-up
+        # and drop the finding from the merge gate while the code still has it.
+        if fu.get("thanks", True) and not body and c.get("reply_id") and vd != "not_addressed" and pick % 3 == 0:
+            says = (
+                ("🫰 Thanks, noted.", "👀 Noted, I'll keep an eye on it.")
+                if held
+                else ("💛 Fair point, thanks for explaining.", "👍 Makes sense, thanks.")
+                if vd == "justified"
+                else ("🚀 Nice, that fixes it.", "🧡 Thanks, that does it.", "🎉 Looks good now.")
+                if vd == "addressed"
+                else ()
+            )
+            nice = says[pick // 3 % len(says)] if says else ""
+        if (body or reaction or nice) and c.get("comment_id"):
             acts.append(
                 {
                     "thread_id": c["thread_id"],
@@ -5276,14 +5336,12 @@ def s_19_3(ws):
                     "title": c["title"],
                     # Resolved only when Bere confirms with nothing left to say and the author replied: a fix pushed
                     # with no word, or a thread still carrying a reply of Bere's, stays open.
-                    "resolve": bool(fu.get("resolve", False))
-                    and vd in ("addressed", "justified")
-                    and bool(c.get("reply_id"))
-                    and not body,
+                    "resolve": resolves and not body,
                 }
                 # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
                 # is weighed.
                 | ({"body": f"{body}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"} if body else {})
+                | ({"body": f"{nice}\n\n<!-- bere:followup -->"} if nice else {})
                 # With no reply from the author, the reaction goes on Bere's own comment.
                 | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
             )
@@ -5299,6 +5357,7 @@ def s_19_3(ws):
             "threads": res.get("candidates", []),
         },
     )
+    write_json(ws.f("followup", "lessons.json"), lessons)
     write_json(ws.f("out", "followup.json"), {"actions": acts})
     live = ws.posting() and not ws.state.get("aborted")
     if acts:
@@ -6342,6 +6401,7 @@ def write_archive(ws):
         "posted": bool(ws.state.get("sent")) or ws.posting(),
         "findings": fs,
         "followup": {k: fu.get(k) for k in ("open_before", "addressed", "not_addressed", "unclear", "unchanged")},
+        "lessons": read_json(ws.f("followup", "lessons.json"), []) or [],
         "followup_threads": [
             {"title": t.get("title"), "path": t.get("path"), "verdict": t.get("verdict"), "evidence": t.get("evidence")}
             for t in fu.get("threads", [])
@@ -7463,6 +7523,55 @@ def cmd_usage(args):
     print(json.dumps({"usage": str(ws.f("usage.json")), "report": str(ws.f("usage-actual.md"))}, indent=1))
 
 
+def cmd_lessons(args):
+    unread = []
+
+    def thumbed(rec, x):
+        r = gh_api(
+            "GET",
+            "repos/{}/pulls/comments/{}/reactions?content=%2B1&per_page=100".format(
+                rec.get("repo"), x.get("comment_id")
+            ),
+            ok_fail=True,
+        )
+        if r is None:
+            unread.append(f"{rec.get('repo')}#{rec.get('pr')} comment {x.get('comment_id')}")
+        return bool(r)
+
+    root = HOME_DIR / "archive"
+    learned = read_text(Path(args.learnings).expanduser()) if args.learnings else ""
+    seen, out = set(), []
+    recs = [read_json(path, {}) or {} for path in sorted(root.glob("**/*.json")) if root.exists()]
+    if args.ws:
+        # A CI run keeps its workspace as the `bere-workspace` artifact for three days; unzip it and name it here.
+        ws = Workspace(args.ws)
+        recs.append(
+            {
+                "repo": ws.pr.get("repo"),
+                "pr": ws.pr.get("number"),
+                "lessons": read_json(ws.f("followup", "lessons.json"), []) or [],
+            }
+        )
+    for rec in recs:
+        for x in rec.get("lessons", []) if isinstance(rec, dict) else []:
+            key = (rec.get("repo"), x.get("path"), x.get("held_back"))
+            if key in seen or str(x.get("held_back")) in learned:
+                continue
+            if args.thumbs_up and not (x.get("comment_id") and thumbed(rec, x)):
+                continue
+            seen.add(key)
+            out.append((rec, x))
+    if unread:
+        sys.exit("Could not read the reactions of: " + ", ".join(unread) + ". Is gh installed and signed in?")
+    if not out:
+        print("No potential lessons.")
+        return
+    print(f"{len(out):d} potential lessons. Add the ones you agree with to learnings.md, edited as you like:\n")
+    for rec, x in out:
+        print(f"# {rec.get('repo')}#{rec.get('pr')}, held back as {x.get('verdict')} on `{x.get('path')}`")
+        print(f'- On `{x.get("path")}` ("{x.get("title")}"): do not raise this again: {x.get("held_back")}\n')
+
+
 def main():
     # No abbreviated options: `--p` would otherwise mean `--post`, and CI's hook judges the words it sees.
     ap = argparse.ArgumentParser(
@@ -7541,6 +7650,17 @@ def main():
     )
     p.add_argument("--ws", required=True)
     p.set_defaults(fn=cmd_usage)
+    p = sub.add_parser(
+        "lessons", help="list the points Bere held back as not certain, from past reviews, as lines for learnings.md"
+    )
+    p.add_argument("--learnings", help="learnings.md: lessons whose text is already in it are left out")
+    p.add_argument(
+        "--ws", help="also read the lessons of this workspace, such as an unzipped CI `bere-workspace` artifact"
+    )
+    p.add_argument(
+        "--thumbs-up", action="store_true", help="only the lessons whose thread comment has a 👍, read from GitHub"
+    )
+    p.set_defaults(fn=cmd_lessons)
     args = ap.parse_args()
     args.fn(args)
 

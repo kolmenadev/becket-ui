@@ -3088,9 +3088,15 @@ class FollowUp(unittest.TestCase):
             + [candidate("T05", 35)],
             verdicts=[
                 {"id": "T01", "verdict": "justified", "evidence": "The link is generated."},
-                {"id": "T02", "verdict": "addressed", "evidence": "Fixed.", "follow_up": "Add a test."},
+                {
+                    "id": "T02",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": "Add a test.",
+                },
                 {"id": "T03", "verdict": "addressed", "evidence": "Gone."},
-                {"id": "T04", "verdict": "not_addressed", "evidence": "Still there."},
+                {"id": "T04", "verdict": "not_addressed", "confidence": "certain", "evidence": "Still there."},
                 {"id": "T05", "verdict": "unclear", "evidence": "Cannot tell."},
             ],
             cfg={"follow_up": {"enabled": True, "resolve": True, "batch": 8}},
@@ -3101,6 +3107,167 @@ class FollowUp(unittest.TestCase):
             acts, {"PT01": True, "PT02": False, "PT03": False, "PT04": False}, "unclear gets no action at all"
         )
 
+    def test_a_point_bere_is_not_certain_of_is_held_back_as_a_lesson_not_posted(self):
+        def candidate(i):
+            return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": 31}
+
+        ws = followup_ws(
+            candidates=[candidate("T01"), candidate("T02"), candidate("T03"), candidate("T04")],
+            verdicts=[
+                {
+                    "id": "T01",
+                    "verdict": "addressed",
+                    "confidence": "likely",
+                    "evidence": "Fixed.",
+                    "follow_up": "Maybe a test.",
+                },
+                {
+                    "id": "T02",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": "Drawer is not in this input.",
+                },
+                {"id": "T03", "verdict": "not_addressed", "confidence": "likely", "evidence": "Looks unchanged."},
+                {"id": "T04", "verdict": "not_addressed", "confidence": "certain", "evidence": "Line 3 still 404s."},
+            ],
+            cfg={"follow_up": {"enabled": True, "thanks": False}},
+        )
+        run("run", "19.3", "--ws", str(ws))
+        acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
+        self.assertEqual([t for t in sorted(acts) if acts[t].get("body")], ["PT04"], "only the certain point is said")
+        lessons = json.loads((ws / "followup/lessons.json").read_text())
+        self.assertEqual(
+            [(x["thread"], x["held_back"]) for x in lessons],
+            [("PT01", "Maybe a test."), ("PT02", "Drawer is not in this input."), ("PT03", "Looks unchanged.")],
+        )
+
+    def test_a_confirmed_thread_gets_a_context_emoji_reply_on_some_threads_and_still_resolves(self):
+        ids = [f"P{k:02d}" for k in range(30)]
+        candidates = [
+            {"id": f"T{k:02d}", "thread_id": ids[k], "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": 31}
+            for k in range(30)
+        ]
+        verdicts = [
+            {"id": f"T{k:02d}", "verdict": ("justified", "addressed")[k % 2], "confidence": "certain", "evidence": "ok"}
+            for k in range(30)
+        ]
+        ws = followup_ws(
+            candidates=candidates, verdicts=verdicts, cfg={"follow_up": {"enabled": True, "resolve": True}}
+        )
+        run("run", "19.3", "--ws", str(ws))
+        acts = json.loads((ws / "out/followup.json").read_text())["actions"]
+        said = {a["thread_id"]: a["body"].split("\n")[0] for a in acts if a.get("body")}
+        emoji = {"🚀", "🧡", "🎉", "💛", "👍"}
+        self.assertTrue(0 < len(said) < len(acts), "sometimes, not always")
+        self.assertTrue(all(x.split(" ")[0] in emoji and len(x) > 3 for x in said.values()), said)
+        self.assertTrue(all(a["resolve"] for a in acts), "a thanks never keeps a thread open")
+        self.assertTrue(all("<!-- bere:followup -->" in a["body"] for a in acts if a.get("body")))
+        run("run", "19.3", "--ws", str(ws))
+        again = json.loads((ws / "out/followup.json").read_text())["actions"]
+        self.assertEqual({a["thread_id"] for a in again if a.get("body")}, set(said), "a rerun picks the same ones")
+
+    def test_the_lessons_command_keeps_only_thumbed_up_ones_with_thumbs_up(self):
+        home = Path(tempfile.mkdtemp(prefix="bere-home-", dir=ROOT.name))
+        lessons = [
+            {"path": "a.ts", "title": "t", "held_back": "Yes one.", "verdict": "addressed", "comment_id": 11},
+            {"path": "b.ts", "title": "t", "held_back": "No one.", "verdict": "addressed", "comment_id": 12},
+        ]
+        (home / "archive/o-r/pr-7").mkdir(parents=True)
+        (home / "archive/o-r/pr-7/a.json").write_text(json.dumps({"repo": "o/r", "pr": 7, "lessons": lessons}))
+        gh = Path(tempfile.mkdtemp(prefix="bere-gh-", dir=ROOT.name)) / "gh"
+        gh.parent.mkdir(exist_ok=True)
+        thumb = '[{"content":"+1"}]'
+        gh.write_text(f"#!/bin/sh\ncase \"$*\" in *comments/11/reactions*) echo '{thumb}';; *) echo '[]';; esac\n")
+        gh.chmod(0o755)
+        env = dict(os.environ, BERE_HOME=str(home), PATH=str(gh.parent) + os.pathsep + os.environ["PATH"])
+        out = subprocess.run(
+            [sys.executable, str(BERE), "lessons", "--thumbs-up"], env=env, capture_output=True, text=True
+        ).stdout
+        self.assertIn("Yes one.", out)
+        self.assertNotIn("No one.", out)
+        gh.write_text("#!/bin/sh\nexit 1\n")
+        failed = subprocess.run(
+            [sys.executable, str(BERE), "lessons", "--thumbs-up"], env=env, capture_output=True, text=True
+        )
+        self.assertNotEqual(failed.returncode, 0, "a failed lookup is not an empty list")
+        self.assertIn("Could not read the reactions", failed.stderr)
+
+    def test_a_thank_you_is_never_sent_on_a_not_addressed_thread(self):
+        candidates = [
+            {
+                "id": f"T{k:02d}",
+                "thread_id": f"P{k:02d}",
+                "comment_id": 10,
+                "path": "x.ts",
+                "title": "t",
+                "reply_id": 31,
+            }
+            for k in range(30)
+        ]
+        verdicts = [
+            {"id": c["id"], "verdict": "not_addressed", "confidence": "likely", "evidence": "Looks unchanged."}
+            for c in candidates
+        ]
+        ws = followup_ws(candidates=candidates, verdicts=verdicts)
+        run("run", "19.3", "--ws", str(ws))
+        acts = json.loads((ws / "out/followup.json").read_text())["actions"]
+        self.assertEqual([a for a in acts if a.get("body")], [], "no reply, so the thread keeps blocking")
+
+    def test_a_proven_point_that_uses_the_word_unverified_is_still_said_and_a_blind_spot_is_not(self):
+        def candidate(i):
+            return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": 31}
+
+        long_tail = "The retry still drops the error on line 9. " + "It matters for every caller. " * 8
+        ws = followup_ws(
+            candidates=[candidate("T01"), candidate("T02"), candidate("T03")],
+            verdicts=[
+                {
+                    "id": "T03",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": long_tail + "These paths are unverified.",
+                },
+                {
+                    "id": "T01",
+                    "verdict": "not_addressed",
+                    "confidence": "certain",
+                    "evidence": "Unverified findings are still posted on line 3.",
+                },
+                {
+                    "id": "T02",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": long_tail + "Drawer is not in this input.",
+                },
+            ],
+            cfg={"follow_up": {"enabled": True, "thanks": False}},
+        )
+        run("run", "19.3", "--ws", str(ws))
+        acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
+        self.assertIn("Unverified findings", acts["PT01"]["body"])
+        for blind in ("PT02", "PT03"):
+            self.assertNotIn("body", acts[blind], "a blind spot at the end of a long follow-up is not cut first")
+
+    def test_the_lessons_command_lists_held_back_points_once_and_skips_learned_ones(self):
+        home = Path(tempfile.mkdtemp(prefix="bere-home-", dir=ROOT.name))
+        lesson = {"path": "x.ts", "title": "t", "held_back": "Maybe a test.", "verdict": "addressed"}
+        rec = {"repo": "o/r", "pr": 7, "lessons": [lesson]}
+        for n in ("a", "b"):
+            (home / "archive/o-r/pr-7").mkdir(parents=True, exist_ok=True)
+            (home / f"archive/o-r/pr-7/{n}.json").write_text(json.dumps(rec))
+        env = dict(os.environ, BERE_HOME=str(home))
+        out = subprocess.run([sys.executable, str(BERE), "lessons"], env=env, capture_output=True, text=True).stdout
+        self.assertEqual(out.count("Maybe a test."), 1)
+        learned = home / "learnings.md"
+        learned.write_text("- Maybe a test.\n")
+        out = subprocess.run(
+            [sys.executable, str(BERE), "lessons", "--learnings", str(learned)], env=env, capture_output=True, text=True
+        ).stdout
+        self.assertIn("No potential lessons", out)
+
     def test_each_verdict_gets_its_reaction_and_a_reply_only_when_it_adds_something(self):
         def candidate(i, reply_id):
             return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": reply_id}
@@ -3110,12 +3277,24 @@ class FollowUp(unittest.TestCase):
             + [candidate("T05", None), candidate("T06", None)],
             verdicts=[
                 {"id": "T01", "verdict": "addressed", "evidence": "The link now resolves."},
-                {"id": "T02", "verdict": "addressed", "evidence": "Fixed.", "follow_up": "Add a test for it."},
+                {
+                    "id": "T02",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": "Add a test for it.",
+                },
                 {"id": "T03", "verdict": "justified", "evidence": "The link is generated."},
-                {"id": "T04", "verdict": "not_addressed", "evidence": "The link on line 3 still 404s."},
+                {
+                    "id": "T04",
+                    "verdict": "not_addressed",
+                    "confidence": "certain",
+                    "evidence": "The link on line 3 still 404s.",
+                },
                 {"id": "T05", "verdict": "not_addressed", "evidence": "Still there."},
                 {"id": "T06", "verdict": "addressed", "evidence": "Gone."},
             ],
+            cfg={"follow_up": {"enabled": True, "thanks": False}},
         )
         run("run", "19.3", "--ws", str(ws))
         acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
