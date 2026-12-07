@@ -31,6 +31,19 @@ describe('catalog', () => {
     ).toEqual([]);
   });
 
+  it('lists no export that @becket-ui/react no longer ships', () => {
+    // The reverse of the check above: a removed export must not stay described in the catalog.
+    // style-check keep: the filter callback below looks every catalog export up in this list; inlined, the barrel would be re-read per name.
+    const shipped = [
+      ...readFileSync(join(__dirname, '..', '..', 'react', 'src', 'index.ts'), 'utf8').matchAll(
+        /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'\.\/components\//g,
+      ),
+    ].flatMap(([, names]) => names.split(',').map((name) => name.trim().replace(/^type\s+/, '')));
+    expect(
+      data.catalog.components.flatMap((component) => component.exports).filter((name) => !shipped.includes(name)),
+    ).toEqual([]);
+  });
+
   it('finds components by part and family names', () => {
     expect(findComponent(data, 'CardHeader')?.name).toBe('Card');
     expect(findComponent(data, 'Thead')?.name).toBe('Table');
