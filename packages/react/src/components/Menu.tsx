@@ -152,7 +152,8 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
               // One focus decision per open: the keydown above only records its choice, because a
               // second frame scheduled here would run later and move focus back to the first item.
               requestAnimationFrame(() => {
-                focusItem(openFocusIndexRef.current);
+                // Still open: a menu closed by an outside press before this frame must not pull focus back from where it went.
+                if (detailsRef.current?.open) focusItem(openFocusIndexRef.current);
                 openFocusIndexRef.current = 0;
               });
             }

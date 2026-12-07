@@ -150,6 +150,25 @@ describe('Menu', () => {
     expect(onPointerDownCapture).toHaveBeenCalled();
   });
 
+  it('keeps a second menu open when the first one closed before its open-focus frame', async () => {
+    render(
+      <>
+        <Menu label="First">
+          <MenuItem>One</MenuItem>
+        </Menu>
+        <Menu label="Second">
+          <MenuItem>Two</MenuItem>
+        </Menu>
+      </>,
+    );
+    await userEvent.click(screen.getByText('First'));
+    await userEvent.click(screen.getByText('Second'));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    await waitFor(() => expect(screen.getByText('Second').getAttribute('aria-expanded')).toBe('true'));
+    expect(screen.getByText('First').getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('closes when focus moves to another control, and keeps focus there', async () => {
     render(
       <>
