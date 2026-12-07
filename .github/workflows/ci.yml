@@ -42,6 +42,7 @@ jobs:
       - run: node scripts/sync-package-readmes.mjs --check
       - run: pnpm publish:check
       - run: node scripts/check-example-themes.mjs
+      - run: node scripts/check-story-tags.mjs
       - run: pnpm build
       - run: git diff --exit-code -- packages/tokens/index.css
       - run: pnpm api:check

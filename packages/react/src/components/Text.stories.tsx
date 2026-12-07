@@ -3,6 +3,7 @@ import { knobs } from '../helpers/storybookControls';
 import { Text, type TextProps } from './Text';
 
 const meta: Meta<typeof Text> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Typography/Text',
   component: Text,
   argTypes: {

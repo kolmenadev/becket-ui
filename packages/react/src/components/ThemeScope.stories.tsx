@@ -9,6 +9,7 @@ import { Text } from './Text';
 import { TextField } from './TextField';
 
 const meta: Meta<{ page: 'light' | 'dark'; region: 'light' | 'dark' }> = {
+  tags: ['status:beta', 'runtime:none'],
   // style-check keep: MAV-198 sets this title; the theme scope isn't one component, so it has no group of its own.
   title: 'Foundations/Theme scope',
   parameters: { controls: { disable: true } },

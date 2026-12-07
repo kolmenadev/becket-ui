@@ -4,6 +4,7 @@ import { Text } from './Text';
 
 // style-check keep: Storybook's default export convention, as in every stories file.
 const meta: Meta<typeof SkipLink> = {
+  tags: ['status:beta', 'runtime:optional'],
   // style-check keep: the title keeps the story IDs and visual references stable; MAV-218 doesn't move it.
   title: 'Accessibility/SkipLink',
   component: SkipLink,

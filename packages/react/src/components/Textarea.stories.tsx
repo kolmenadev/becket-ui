@@ -4,6 +4,7 @@ import { Stack } from './Stack';
 import { Textarea, type TextareaProps } from './Textarea';
 
 const meta: Meta<typeof Textarea> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Forms/Textarea',
   component: Textarea,
   args: {

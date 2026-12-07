@@ -4,6 +4,7 @@ import { SimpleGrid, type SimpleGridProps } from './SimpleGrid';
 import { gapOptions, knobs } from '../helpers/storybookControls';
 
 const meta: Meta<typeof SimpleGrid> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/SimpleGrid',
   component: SimpleGrid,
   args: { columns: 3, gap: 'md' },

@@ -4,7 +4,7 @@ import { CloseIcon } from './Glyphs';
 import { VisuallyHidden, type VisuallyHiddenProps } from './VisuallyHidden';
 
 // style-check keep: the title keeps the story IDs and visual references stable; MAV-218 doesn't move it.
-const meta: Meta<typeof VisuallyHidden> = { title: 'Accessibility/VisuallyHidden', component: VisuallyHidden };
+const meta: Meta<typeof VisuallyHidden> = { title: 'Accessibility/VisuallyHidden', component: VisuallyHidden, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<VisuallyHiddenProps>;

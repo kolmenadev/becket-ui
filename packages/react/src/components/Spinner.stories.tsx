@@ -8,6 +8,7 @@ import { Text } from './Text';
 import { Spinner, type SpinnerProps } from './Spinner';
 
 const meta: Meta<typeof Spinner> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Feedback/Spinner',
   component: Spinner,
   args: { size: 'md' },

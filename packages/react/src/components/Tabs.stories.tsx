@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { Tab, TabList, TabPanel, Tabs, type TabsProps } from './Tabs';
 
 const meta: Meta<typeof Tabs> = {
+  tags: ['status:beta', 'runtime:enhanced'],
   title: 'Disclosure/Tabs',
   component: Tabs,
   parameters: {

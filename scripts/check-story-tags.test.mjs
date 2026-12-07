@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { checkStoryTags } from './check-story-tags.mjs';
+
+function check({ tags, component = "export const Thing = () => null;\n" }) {
+  const folder = mkdtempSync(join(tmpdir(), 'becket-tags-fixture-'));
+  try {
+    writeFileSync(join(folder, 'Thing.stories.tsx'), `const meta = {\n  title: 'Thing',\n  ${tags}\n};\nexport default meta;\nexport const Default = { tags: ['no-screenshot'] };\n`);
+    writeFileSync(join(folder, 'Thing.tsx'), component);
+    return checkStoryTags(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('passes for the repo as it is', () => {
+  assert.equal(spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'check-story-tags.mjs')], { encoding: 'utf8' }).status, 0);
+});
+
+test('accepts a status and a runtime tag that match the component', () => {
+  assert.deepEqual(check({ tags: "tags: ['status:beta', 'runtime:none'],", component: 'export const Thing = () => null;\n' }), []);
+});
+
+test('names the file when the status tag is missing, even if a story carries other tags', () => {
+  assert.match(check({ tags: "tags: ['runtime:none'],", component: '' })[0], /Thing\.stories\.tsx: needs exactly one status: tag/);
+});
+
+test('rejects an unknown tag value', () => {
+  assert.match(check({ tags: "tags: ['status:beta', 'runtime:a']," })[0], /unknown tag runtime:a/);
+  assert.match(check({ tags: "tags: ['status:ready', 'runtime:none']," })[0], /unknown tag status:ready/);
+});
+
+test('rejects runtime:none when the component has use client or imports a client hook', () => {
+  const tags = "tags: ['status:beta', 'runtime:none'],";
+  assert.match(check({ tags, component: "'use client';\nexport const Thing = () => null;\n" })[0], /runtime:none, but Thing\.tsx/);
+  assert.match(check({ tags, component: "import { useState } from 'react';\nexport const Thing = () => null;\n" })[0], /runtime:none, but Thing\.tsx/);
+});
+
+test('rejects a client tier on a component with no client code', () => {
+  assert.match(check({ tags: "tags: ['status:beta', 'runtime:optional']," })[0], /ships no client code; use runtime:none/);
+});

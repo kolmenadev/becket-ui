@@ -3,7 +3,7 @@ import { Box } from './Box';
 import { Grid, GridItem, type GridProps } from './Grid';
 import { Text } from './Text';
 
-const meta: Meta<typeof Grid> = { title: 'Layout/Grid', component: Grid };
+const meta: Meta<typeof Grid> = { title: 'Layout/Grid', component: Grid, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<GridProps>;

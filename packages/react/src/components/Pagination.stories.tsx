@@ -6,6 +6,7 @@ import { Pagination, type PaginationProps } from './Pagination';
 import { Stack } from './Stack';
 
 export default {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Navigation/Pagination',
   component: Pagination,
   args: { page: 1, pageCount: 12, siblings: 1, size: 'md', href: (page) => `#page-${page}` },

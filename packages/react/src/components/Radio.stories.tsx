@@ -8,6 +8,7 @@ import { Text } from './Text';
 import { Radio, RadioGroup, type RadioGroupProps } from './Radio';
 
 const meta: Meta<typeof RadioGroup> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Forms/Radio',
   component: RadioGroup,
   subcomponents: { Radio },

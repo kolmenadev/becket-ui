@@ -4,7 +4,7 @@ import { Center, type CenterProps } from './Center';
 import { SearchIcon } from './Glyphs';
 import { Text } from './Text';
 
-const meta: Meta<typeof Center> = { title: 'Layout/Center', component: Center };
+const meta: Meta<typeof Center> = { title: 'Layout/Center', component: Center, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<CenterProps>;

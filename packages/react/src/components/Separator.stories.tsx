@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { Separator, type SeparatorProps } from './Separator';
 
 const meta: Meta<typeof Separator> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/Separator',
   component: Separator,
   args: {

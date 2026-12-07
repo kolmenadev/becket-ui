@@ -7,6 +7,7 @@ import { Stack } from './Stack';
 import { Text } from './Text';
 
 const meta: Meta<typeof Container> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/Container',
   component: Container,
   args: { size: 'lg', padding: 'md' },

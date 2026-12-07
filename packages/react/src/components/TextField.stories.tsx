@@ -6,6 +6,7 @@ import { Stack } from './Stack';
 import { TextField, type TextFieldProps } from './TextField';
 
 const meta: Meta<typeof TextField> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Forms/TextField',
   component: TextField,
   args: {

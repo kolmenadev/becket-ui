@@ -63,6 +63,7 @@ function ToastButtons() {
 }
 
 export default {
+  tags: ['status:beta', 'runtime:required'],
   title: 'Feedback/Toast',
   component: ToastProvider,
   args: { duration: 5000, label: 'Notifications' },

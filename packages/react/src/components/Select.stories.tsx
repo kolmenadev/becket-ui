@@ -13,6 +13,7 @@ const fruitOptions = (
 );
 
 const meta: Meta<typeof Select> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Forms/Select',
   component: Select,
   args: {

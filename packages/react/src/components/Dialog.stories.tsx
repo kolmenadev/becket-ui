@@ -14,6 +14,7 @@ import {
 } from './Dialog';
 
 const meta: Meta<typeof Dialog> = {
+  tags: ['status:beta', 'runtime:required'],
   title: 'Overlays/Dialog',
   component: Dialog,
   parameters: {

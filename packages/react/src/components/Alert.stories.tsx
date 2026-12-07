@@ -8,6 +8,7 @@ import { Button } from './Button';
 import { VStack } from './Stack';
 
 export default {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Feedback/Alert',
   component: Alert,
   args: {

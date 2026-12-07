@@ -16,6 +16,7 @@ const densityCSS = defineBecketTheme({
 });
 
 const meta: Meta<typeof Button> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Buttons/Button',
   component: Button,
   args: {

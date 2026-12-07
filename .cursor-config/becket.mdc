@@ -458,7 +458,7 @@ Use JS only when the behavior is impossible without it. Build native first (HTML
 
 Declare it: each component's Storybook meta `tags` carries exactly one `runtime:<tier>` tag. For `runtime:required`, offer and document a non-JS alternative.
 
-This is documentation plus a story tag. No CI check enforces the tiers before 1.0.
+Each meta also carries one `status:beta|stable|deprecated` tag. The tag records what the component is today, not its target: `runtime:none` means no `'use client'` and no client hook in the component file, and any other tier means it ships client code. `scripts/check-story-tags.mjs` enforces this in CI; the tier moves when the component does.
 
 ---
 

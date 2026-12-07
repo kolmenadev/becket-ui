@@ -24,6 +24,7 @@ import { HStack, VStack } from './Stack';
 import { Text } from './Text';
 
 const meta: Meta<typeof Icon> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Data Display/Icon',
   component: Icon,
   args: { size: 'md' },

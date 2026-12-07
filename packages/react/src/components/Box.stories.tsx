@@ -5,6 +5,7 @@ import { HStack } from './Stack';
 import { Text } from './Text';
 
 const meta: Meta<typeof Box> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/Box',
   component: Box,
   args: { padding: 'md', background: 'subtle', radius: 'md' },
