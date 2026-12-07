@@ -1,78 +1,102 @@
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+
 import type { Data } from './data';
 
-export type Finding = { line: number; rule: string; message: string; fix: string };
+export type Finding = {
+  file?: string;
+  line: number;
+  rule: string;
+  // primary: the guide fails it. advisory: worth a look, never a failure (a pattern that can be right).
+  severity: 'primary' | 'advisory';
+  message: string;
+  fix: string;
+};
 
 // Heuristic on purpose: it flags the patterns agents most often write instead of Becket components.
+// css: the rule also reads .css files; the others match JSX.
 // style-check keep: the reviewUsage callback runs once per line; inlined, the array and its regexes would be rebuilt on every line.
-const lineRules: { rule: string; pattern: RegExp; message: string; fix: string }[] = [
+const lineRules: { rule: string; severity: Finding['severity']; css?: true; pattern: RegExp; message: string; fix: string }[] = [
   {
     rule: 'no-chakra',
+    severity: 'primary',
     pattern: /from\s+['"]@chakra-ui\//,
     message: 'Imports Chakra UI.',
     fix: "Import the equivalent from '@becket-ui/react'; Becket has no provider.",
   },
   {
     rule: 'no-recipe-classes',
+    severity: 'primary',
+    css: true,
     pattern: /beckui--[\w-]+/,
     message: 'Uses a generated .beckui--* class name.',
     fix: 'Use the component and its props; recipe classes are not API.',
   },
   {
     rule: 'no-raw-flex-or-grid',
+    severity: 'advisory',
     pattern: /display\s*:\s*['"]?(?:inline-)?(?:flex|grid)/,
     message: 'Lays out with an inline display: flex/grid style.',
     fix: 'Use VStack / HStack / Flex (flex) or SimpleGrid (grid) with gap="xs|sm|md|lg|xl".',
   },
   {
     rule: 'no-raw-heading',
+    severity: 'primary',
     pattern: /<h[1-6][\s>]/,
     message: 'Uses a raw h1–h6 element.',
     fix: 'Use <Heading as="h1" size="2xl"> (as sets the level, size sets the look).',
   },
   {
     rule: 'no-raw-text',
+    severity: 'advisory',
     pattern: /<(?:p|span)\s[^>]*style=\{\{[^}]*(?:fontSize|fontWeight|color)\s*:/,
     message: 'Styles text with an inline style on p/span.',
     fix: 'Use <Text fontSize="sm" color="muted">, or <Text as="strong"> for bold.',
   },
   {
     rule: 'no-raw-divider',
+    severity: 'advisory',
     pattern: /<hr[\s/>]|height\s*:\s*1(?:px)?\s*[,}]/,
     message: 'Draws a divider with hr or a 1px element.',
     fix: 'Use <Separator /> (orientation="vertical" inside a row).',
   },
   {
     rule: 'no-raw-controls',
+    severity: 'primary',
     pattern: /<(?:button|input|select|textarea)[\s>/]/,
     message: 'Uses a raw form control.',
     fix: 'Use Button, TextField / Field + FieldInput, Select, Textarea, Checkbox, RadioGroup + Radio or Switch.',
   },
   {
     rule: 'no-color-literals',
+    severity: 'primary',
+    css: true,
     pattern: /['"`]#[0-9a-fA-F]{3,8}['"`]|\b(?:rgb|rgba|hsl|hsla)\(/,
     message: 'Uses a literal color.',
     fix: 'Use tokens: color="muted" on Text, or var(--beckui--colors-<token>) in your own CSS (see get_theme).',
   },
   {
     rule: 'no-pixel-spacing',
+    severity: 'advisory',
     pattern: /\b(?:gap|padding|margin|rowGap|columnGap)(?:Top|Bottom|Left|Right|Inline|Block)?\s*:\s*(?:['"]?\d+(?:px)?['"]?)\s*[,}]/,
     message: 'Sets spacing in pixels.',
     fix: 'Use gap="xs|sm|md|lg|xl" on layout components, or var(--beckui--spacing-<token>) in your own CSS.',
   },
   {
     rule: 'theme-at-root',
+    severity: 'primary',
     pattern: /data-theme=/,
     message: 'Sets data-theme on an element in JSX.',
     fix: 'Set the theme once on <html data-theme="dark|light"> at the app root.',
   },
 ];
 
-export function reviewUsage(code: string, data: Data): Finding[] {
+export function reviewUsage({ code, data, file }: { code: string; data: Data; file?: string }): Finding[] {
   const findings: Finding[] = [];
   code.split('\n').forEach((text, index) => {
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
-    for (const rule of lineRules) {
-      if (rule.pattern.test(text)) findings.push({ line: index + 1, rule: rule.rule, message: rule.message, fix: rule.fix });
+    for (const { pattern, css, ...rule } of lineRules) {
+      if (pattern.test(text) && (css || !file?.endsWith('.css'))) findings.push({ ...rule, file, line: index + 1 });
     }
   });
   // style-check keep: the loop below checks every imported name against this set; inlined, it would be rebuilt per name.
@@ -87,8 +111,10 @@ export function reviewUsage(code: string, data: Data): Finding[] {
       const name = raw.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0].trim();
       if (name && !known.has(name)) {
         findings.push({
+          file,
           line,
           rule: 'unknown-export',
+          severity: 'primary',
           message: `"${name}" is not exported by @becket-ui/react.`,
           fix: 'Check list_components; compose existing components instead of inventing one.',
         });
@@ -98,9 +124,50 @@ export function reviewUsage(code: string, data: Data): Finding[] {
   return findings.toSorted((a, b) => a.line - b.line);
 }
 
+// Symlinks are never followed, so a link inside the working directory can't lead out of it.
+function listFiles(path: string): string[] {
+  if (statSync(path).isFile()) return ['.tsx', '.jsx', '.ts', '.css'].includes(extname(path)) ? [path] : [];
+  return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      return ['node_modules', 'dist', 'build', '.git', '.next', 'coverage'].includes(entry.name) ? [] : listFiles(join(path, entry.name));
+    }
+    return entry.isFile() ? listFiles(join(path, entry.name)) : [];
+  });
+}
+
+// Files and folders under the working directory only; anything else throws a message the agent can act on.
+export function reviewPaths({ paths, data, cwd = process.cwd() }: { paths: string[]; data: Data; cwd?: string }): Finding[] {
+  const base = realpathSync(cwd);
+  const files = paths.flatMap((path) => {
+    let real: string;
+    try {
+      real = realpathSync(resolve(base, path));
+    } catch {
+      throw new Error(`"${path}" does not exist under ${base}.`);
+    }
+    const inside = relative(base, real);
+    if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+      throw new Error(`"${path}" is outside the working directory (${base}). review_usage reads files under it only.`);
+    }
+    return listFiles(real);
+  });
+  if (files.length === 0) throw new Error('No .tsx, .jsx, .ts or .css files found in those paths.');
+  if (files.length > 500) throw new Error(`${files.length} files is over the limit of 500. Pass a narrower folder.`);
+  return files.flatMap((file) => {
+    if (statSync(file).size > 1024 * 1024) throw new Error(`${relative(base, file)} is over 1 MB; review_usage reads files up to that size.`);
+    return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) });
+  });
+}
+
 export function formatReview(findings: Finding[]): string {
-  if (findings.length === 0) {
-    return 'No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, theme, imports).';
+  const primary = findings.filter((finding) => finding.severity === 'primary');
+  const advisory = findings.filter((finding) => finding.severity === 'advisory');
+  const [primaryLines, advisoryLines] = [primary, advisory].map((items) =>
+    items.map((finding) => `- ${finding.file ? `${finding.file}:` : 'line '}${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`).join('\n'),
+  );
+  const advisories = advisory.length === 0 ? '' : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
+  if (primary.length === 0) {
+    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, theme, imports).${advisories}`;
   }
-  return `${findings.length} issue(s):\n${findings.map((finding) => `- line ${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`).join('\n')}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
+  return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
 }

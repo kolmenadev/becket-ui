@@ -81,8 +81,8 @@ describe('review_usage', () => {
   it('flags each raw pattern with its Becket fix', () => {
     // Trimmed from a real Claude Design → Claude Code handoff (2026-10-13).
     expect(
-      reviewUsage(
-        `import { Badge, Switch, Spacer } from '@becket-ui/react';
+      reviewUsage({
+        code: `import { Badge, Switch, Spacer } from '@becket-ui/react';
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           <h1 style={{ margin: 0, fontSize: 'var(--beckui--font-sizes-2xl)' }}>Workspace settings</h1>
           <span style={{ color: '#8a8a8a', fontWeight: 600 }}>Muted</span>
@@ -90,7 +90,7 @@ describe('review_usage', () => {
           <button onClick={save}>Save</button>
         </div>`,
         data,
-      ).map((finding) => finding.rule),
+      }).map((finding) => finding.rule),
     ).toEqual(
       expect.arrayContaining([
         'unknown-export',
@@ -107,8 +107,8 @@ describe('review_usage', () => {
 
   it('passes Becket code and honors TODO-acknowledged gaps', () => {
     expect(
-      reviewUsage(
-        `import { Container, Heading, Separator, Text, VStack } from '@becket-ui/react';
+      reviewUsage({
+        code: `import { Container, Heading, Separator, Text, VStack } from '@becket-ui/react';
 <Container as="main" size="md">
   <VStack gap="xl">
     <Heading as="h1" size="2xl">Workspace settings</Heading>
@@ -118,7 +118,7 @@ describe('review_usage', () => {
   </VStack>
 </Container>`,
         data,
-      ),
+      }),
     ).toEqual([]);
     expect(formatReview([])).toContain('No issues found');
   });

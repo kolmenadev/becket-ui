@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import { loadData, type Data } from './data';
-import { formatReview, reviewUsage } from './review';
+import { formatReview, reviewPaths, reviewUsage } from './review';
 import { setTheme } from './theme/setTheme';
 import { suggestTheme } from './theme/suggestTheme';
 import { componentExample, componentProps, guidelines, installation, listComponents, theme } from './tools';
@@ -89,11 +89,44 @@ export function createServer(data: Data = loadData()): McpServer {
     'review_usage',
     {
       title: 'Review Becket usage',
-      description: 'Check React code against the Becket app-code guide: raw layout/text/controls, literal colors, pixel spacing, recipe classes, Chakra imports, unknown exports. Run before finishing.',
-      inputSchema: { code: z.string().describe('The TSX/JSX source to review') },
+      description:
+        'Check React code against the Becket app-code guide: raw layout/text/controls, literal colors, pixel spacing, recipe classes, Chakra imports, unknown exports. Pass pasted `code`, or `paths` (files or folders under the working directory with .tsx, .jsx, .ts or .css) to report each file and line. Findings are primary (the check fails) or advisory (worth a look, never a failure). Run before finishing.',
+      inputSchema: {
+        code: z.string().optional().describe('The TSX/JSX source to review'),
+        paths: z.array(z.string().max(512)).max(50).optional().describe('Files or folders under the working directory, e.g. ["src/app"]'),
+      },
+      outputSchema: {
+        primary: z.number().describe('Findings that fail the check'),
+        advisory: z.number().describe('Findings worth a look that never fail it'),
+        findings: z.array(
+          z.object({
+            file: z.string().optional(),
+            line: z.number(),
+            rule: z.string(),
+            severity: z.enum(['primary', 'advisory']),
+            message: z.string(),
+            fix: z.string(),
+          }),
+        ),
+      },
       annotations: readOnly,
     },
-    async ({ code }) => text(formatReview(reviewUsage(code, data))),
+    async ({ code, paths }) => {
+      if (code === undefined && !paths?.length) return { ...text('Pass `code` or `paths`.'), isError: true };
+      try {
+        const findings = [...(code === undefined ? [] : reviewUsage({ code, data })), ...(paths ? reviewPaths({ paths, data }) : [])];
+        return {
+          ...text(formatReview(findings)),
+          structuredContent: {
+            primary: findings.filter((finding) => finding.severity === 'primary').length,
+            advisory: findings.filter((finding) => finding.severity === 'advisory').length,
+            findings,
+          },
+        };
+      } catch (error) {
+        return { ...text(error instanceof Error ? error.message : String(error)), isError: true };
+      }
+    },
   );
 
   // Caps with room above real tokens (the longest key, lightBackground, is 15 characters), so the
