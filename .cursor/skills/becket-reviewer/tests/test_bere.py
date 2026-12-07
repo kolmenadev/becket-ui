@@ -3186,6 +3186,33 @@ class FollowUp(unittest.TestCase):
         ).stdout
         self.assertIn("Yes one.", out)
         self.assertNotIn("No one.", out)
+        gh.write_text("#!/bin/sh\nexit 1\n")
+        failed = subprocess.run(
+            [sys.executable, str(BERE), "lessons", "--thumbs-up"], env=env, capture_output=True, text=True
+        )
+        self.assertNotEqual(failed.returncode, 0, "a failed lookup is not an empty list")
+        self.assertIn("Could not read the reactions", failed.stderr)
+
+    def test_a_thank_you_is_never_sent_on_a_not_addressed_thread(self):
+        candidates = [
+            {
+                "id": f"T{k:02d}",
+                "thread_id": f"P{k:02d}",
+                "comment_id": 10,
+                "path": "x.ts",
+                "title": "t",
+                "reply_id": 31,
+            }
+            for k in range(30)
+        ]
+        verdicts = [
+            {"id": c["id"], "verdict": "not_addressed", "confidence": "likely", "evidence": "Looks unchanged."}
+            for c in candidates
+        ]
+        ws = followup_ws(candidates=candidates, verdicts=verdicts)
+        run("run", "19.3", "--ws", str(ws))
+        acts = json.loads((ws / "out/followup.json").read_text())["actions"]
+        self.assertEqual([a for a in acts if a.get("body")], [], "no reply, so the thread keeps blocking")
 
     def test_a_proven_point_that_uses_the_word_unverified_is_still_said_and_a_blind_spot_is_not(self):
         def candidate(i):

@@ -5314,7 +5314,9 @@ def s_19_3(ws):
         resolves = bool(fu.get("resolve", False)) and vd in ("addressed", "justified") and bool(c.get("reply_id"))
         nice = ""
         pick = zlib.crc32(str(c["thread_id"]).encode())
-        if fu.get("thanks", True) and not body and c.get("reply_id") and pick % 3 == 0:
+        # Never on not_addressed: the thanks carries the final marker, which would end the thread's follow-up
+        # and drop the finding from the merge gate while the code still has it.
+        if fu.get("thanks", True) and not body and c.get("reply_id") and vd != "not_addressed" and pick % 3 == 0:
             says = (
                 ("🫰 Thanks, noted.", "👀 Noted, I'll keep an eye on it.")
                 if held
@@ -7522,13 +7524,19 @@ def cmd_usage(args):
 
 
 def cmd_lessons(args):
+    unread = []
+
     def thumbed(rec, x):
         r = gh_api(
             "GET",
-            "repos/{}/pulls/comments/{}/reactions".format(rec.get("repo"), x.get("comment_id")),
+            "repos/{}/pulls/comments/{}/reactions?content=%2B1&per_page=100".format(
+                rec.get("repo"), x.get("comment_id")
+            ),
             ok_fail=True,
         )
-        return any(isinstance(e, dict) and e.get("content") == "+1" for e in r or [])
+        if r is None:
+            unread.append(f"{rec.get('repo')}#{rec.get('pr')} comment {x.get('comment_id')}")
+        return bool(r)
 
     root = HOME_DIR / "archive"
     learned = read_text(Path(args.learnings).expanduser()) if args.learnings else ""
@@ -7553,6 +7561,8 @@ def cmd_lessons(args):
                 continue
             seen.add(key)
             out.append((rec, x))
+    if unread:
+        sys.exit("Could not read the reactions of: " + ", ".join(unread) + ". Is gh installed and signed in?")
     if not out:
         print("No potential lessons.")
         return
