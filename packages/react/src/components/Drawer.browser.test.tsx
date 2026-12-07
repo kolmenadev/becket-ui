@@ -51,7 +51,6 @@ function FiltersDrawer({
 }
 
 describe('Drawer', () => {
-  // MAV-209 asks for footer-first focus on alertdialog only; a plain dialog's first stop is undecided.
   it('focuses the first footer action when it opens as alertdialog', async () => {
     render(<FiltersDrawer role="alertdialog" />);
 

@@ -40,10 +40,45 @@ describe('Drawer', () => {
     expect(document.getElementById(describedBy as string)?.textContent).toContain('Same a11y as Dialog');
   });
 
-  it('moves initial focus to the footer action, not Close', async () => {
-    render(<FiltersDrawer />);
+  it('moves an alertdialog initial focus to the footer action, not Close', async () => {
+    render(<FiltersDrawer role="alertdialog" />);
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Done' }));
+    });
+  });
+
+  it('starts a drawer on the first field, not the footer', async () => {
+    render(
+      <Drawer open title="Filters" footer={<Button>Done</Button>}>
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
+  it('starts a drawer on its autofocus attribute', async () => {
+    render(
+      <Drawer open title="Filters" footer={<Button>Done</Button>}>
+        <input aria-label="Name" />
+        {/* React's autoFocus sets no attribute, so the native one is set by hand. */}
+        <input aria-label="Other" ref={(node) => node?.setAttribute('autofocus', '')} />
+      </Drawer>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Other' }));
+    });
+  });
+
+  it('starts on the marked element in either role', async () => {
+    render(
+      <Drawer open role="alertdialog" title="Sure?" footer={<Button>Done</Button>}>
+        <button data-becket-initial-focus="">Details</button>
+      </Drawer>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Details' }));
     });
   });
 
@@ -146,9 +181,7 @@ describe('Drawer', () => {
     const { rerender } = render(
       <Drawer open onOpenChange={onOpenChange} onClose={onClose} title="Filters" />,
     );
-    rerender(
-      <Drawer open={false} onOpenChange={onOpenChange} onClose={onClose} title="Filters" />,
-    );
+    rerender(<Drawer open={false} onOpenChange={onOpenChange} onClose={onClose} title="Filters" />);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onOpenChange).not.toHaveBeenCalled();
   });
@@ -170,7 +203,9 @@ describe('Drawer', () => {
       `ext ${document.querySelector('h2')?.id}`,
     );
     rerender(<Drawer open aria-labelledby="ext" />);
-    expect(screen.getByRole('dialog', { hidden: true }).getAttribute('aria-labelledby')).toBe('ext');
+    expect(screen.getByRole('dialog', { hidden: true }).getAttribute('aria-labelledby')).toBe(
+      'ext',
+    );
   });
 
   it('names the composed close button from closeLabel', () => {
@@ -212,7 +247,10 @@ describe('Drawer', () => {
         onCancel={(event) => event.currentTarget.close()}
       />,
     );
-    fireEvent(screen.getByRole('dialog', { name: 'Filters' }), new Event('cancel', { cancelable: true }));
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Filters' }),
+      new Event('cancel', { cancelable: true }),
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);

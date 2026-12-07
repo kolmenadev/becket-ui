@@ -85,10 +85,28 @@ export function useNativeDialog(
 
     const focusInitial = () => {
       if (!el.open && !el.hasAttribute('open')) return;
-      const marked = el.querySelector<HTMLElement>('[data-becket-initial-focus]');
-      const footerBtn = el.querySelector<HTMLElement>('[data-becket-dialog-footer] button:not([disabled])');
-      const target = marked ?? footerBtn ?? el;
-      target.focus();
+      // An alertdialog starts on its least destructive action. A dialog starts where the form does (APG Dialog, Modal): the
+      // autofocus element, else the first tabbable element outside the footer and the close button, else the dialog itself.
+      // React's `autoFocus` prop sets no attribute and runs while the dialog is closed, so only `autofocus` and the marker are found.
+      (
+        el.querySelector<HTMLElement>('[data-becket-initial-focus]') ??
+        (el.getAttribute('role') === 'alertdialog'
+          ? el.querySelector<HTMLElement>('[data-becket-dialog-footer] button:not(:disabled)')
+          : (el.querySelector<HTMLElement>('[autofocus]') ??
+            [
+              ...el.querySelectorAll<HTMLElement>(
+                'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not(:disabled)',
+              ),
+            ].find(
+              // checkVisibility skips display:none, visibility:hidden and a closed <details>; jsdom lacks it, so there a candidate counts as visible.
+              (candidate) =>
+                !candidate.matches('[tabindex^="-"]') &&
+                !candidate.closest(
+                  '[data-becket-dialog-footer], [data-becket-dialog-close], [hidden], [inert]',
+                ) && candidate.checkVisibility?.({ visibilityProperty: true }) !== false,
+            ))) ??
+        el
+      ).focus();
     };
 
     const frame = requestAnimationFrame(() => {
@@ -113,7 +131,8 @@ export function useNativeDialog(
       // Chromium makes a second Escape without user activity non-cancelable, so the browser closed the dialog
       // anyway; a parent that kept `open` true gets it back, or the DOM and the prop disagree.
       setTimeout(() => {
-        if (isOpenRef.current && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+        if (isOpenRef.current && dialogRef.current && !dialogRef.current.open)
+          dialogRef.current.showModal();
       });
     },
     handleCancel: (event: SyntheticEvent<HTMLDialogElement>) => {
