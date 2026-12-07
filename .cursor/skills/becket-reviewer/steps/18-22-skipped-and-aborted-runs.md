@@ -16,6 +16,7 @@ Never leave the author guessing. A review that does not run says why.
 
 1. At the start: when intake found a reason to skip, stop the review and, with `review_status` on, post the reason. Reasons: a draft, an ignored title keyword, an ignored author, a missing enabling label, a base branch that is not reviewed, `@bere ignore` in the description, too many files, no reviewable files, or no new commits since the last review.
 2. `bere` is a required check, so a skip that is not an opt-out must still put it on the head commit. When the only reason is "no reviewable files after the filters" (for example after a merge of the base branch), and `commit_status` is on, set `bere` to `success` with "Review skipped: <reason>". A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
+   When a `CHANGES_REQUESTED` review of Bere's still stands (`request_changes_workflow` on), the skip does not post `success` at once: the run stays on the follow-up path, so the block is re-checked first.
 3. Before posting: with `abort_on_close` on, check that the pull request is still open. If it was closed or merged, post nothing more.
 
 ## 3. How to run it
