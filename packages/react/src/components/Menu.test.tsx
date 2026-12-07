@@ -63,6 +63,65 @@ describe('Menu', () => {
     expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Duplicate' }));
   });
 
+  it('closes on a press outside and stays open on a press inside', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <p>Outside</p>
+        <Menu label="Actions">
+          <MenuItem>Edit</MenuItem>
+        </Menu>
+      </>,
+    );
+    const trigger = screen.getByText('Actions');
+    await user.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('menu') });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    await user.click(screen.getByText('Outside'));
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'));
+  });
+
+  it('closes when focus moves to another control, and keeps focus there', async () => {
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Menu label="Actions">
+          <MenuItem>Edit</MenuItem>
+        </Menu>
+      </>,
+    );
+    const trigger = screen.getByText('Actions');
+    await userEvent.click(trigger);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem')));
+
+    screen.getByRole('button', { name: 'Elsewhere' }).focus();
+
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }));
+  });
+
+  it('closes the first menu when a second one opens', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Menu label="First">
+          <MenuItem>One</MenuItem>
+        </Menu>
+        <Menu label="Second">
+          <MenuItem>Two</MenuItem>
+        </Menu>
+      </>,
+    );
+    await user.click(screen.getByText('First'));
+    await user.click(screen.getByText('Second'));
+
+    await waitFor(() => expect(screen.getByText('First').getAttribute('aria-expanded')).toBe('false'));
+    expect(screen.getByText('Second').getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('has no axe violations', async () => {
     const { container } = render(
       <Menu label="Actions">

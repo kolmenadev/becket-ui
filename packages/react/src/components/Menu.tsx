@@ -4,10 +4,12 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type DetailsHTMLAttributes,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   type ToggleEvent,
@@ -34,7 +36,7 @@ export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggl
 
 /** Focus returns to the trigger on activation and on Escape. */
 export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
-  ({ label, className, children, onKeyDown, ...props }, ref) => {
+  ({ label, className, children, onKeyDown, onBlur, ...props }, ref) => {
     const detailsRef = useRef<HTMLDetailsElement>(null);
     const [expanded, setExpanded] = useState(false);
     // Which item gets focus once the menu has opened: ArrowUp asks for the last, anything else the first.
@@ -44,6 +46,18 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
     const close = () => {
       if (detailsRef.current) detailsRef.current.open = false;
     };
+
+    // Syncs with the document: a press outside the menu closes it, so a second menu opening closes the first.
+    // style-check keep: subscribes to document pointerdown, which is outside React.
+    useEffect(() => {
+      if (!expanded) return;
+      // style-check keep: removeEventListener needs the same function reference that addEventListener got.
+      const closeOnOutsidePress = (event: PointerEvent) => {
+        if (event.target instanceof Node && !detailsRef.current?.contains(event.target)) close();
+      };
+      document.addEventListener('pointerdown', closeOnOutsidePress);
+      return () => document.removeEventListener('pointerdown', closeOnOutsidePress);
+    }, [expanded]);
 
     const focusItem = (index: number) => {
       const items = menuItems(detailsRef.current);
@@ -138,6 +152,11 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
             }
           }}
           onKeyDown={onMenuKeyDown}
+          onBlur={(event: FocusEvent<HTMLDetailsElement>) => {
+            onBlur?.(event);
+            // A null relatedTarget (window blur, a click on nothing focusable) keeps it open; focus is already elsewhere, so it isn't moved.
+            if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close();
+          }}
         >
           <summary
             className={styles.trigger}
