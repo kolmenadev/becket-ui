@@ -36,10 +36,6 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
   as?: T;
 } & Omit<ComponentPropsWithoutRef<T>, keyof ButtonOwnProps | 'as'>;
 
-type PolymorphicButton = (<T extends ElementType = 'button'>(
-  props: ButtonProps<T> & { ref?: ComponentPropsWithRef<T>['ref'] },
-) => ReactElement | null) & { displayName?: string };
-
 // The component tsconfig does not load @types/node, and tsc fails on a bare process name.
 declare const process: { env: { NODE_ENV?: string } };
 
@@ -96,23 +92,27 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
         `Becket UI: Button rendered as <${String(ButtonComponent)}> is not keyboard-operable. Use \`button\`, or \`a\` with an \`href\`.`,
       );
     }, [isInoperable, ButtonComponent]);
-    const recipeClassName = (button)({
-      variant: variant ?? visual ?? 'outline',
-      size,
-      radius: radius ?? borderRadius ?? 'md',
-      withGradient,
-      fullWidth,
-    });
 
     return (
       <ButtonComponent
         ref={ref}
         {...(ButtonComponent === 'button' ? { type: 'button' } : {})}
         {...props}
-        className={mergeClassName(recipeClassName, className)}
+        className={mergeClassName(
+          button({
+            variant: variant ?? visual ?? 'outline',
+            size,
+            radius: radius ?? borderRadius ?? 'md',
+            withGradient,
+            fullWidth,
+          }),
+          className,
+        )}
       />
     );
   },
-) as PolymorphicButton;
+) as (<T extends ElementType = 'button'>(
+  props: ButtonProps<T> & { ref?: ComponentPropsWithRef<T>['ref'] },
+) => ReactElement | null) & { displayName?: string };
 
 Button.displayName = 'Button';
