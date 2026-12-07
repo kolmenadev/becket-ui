@@ -35,6 +35,21 @@ export const Muted: Story = {
   args: { variant: 'muted', children: 'Muted link' },
 };
 
+export const MutedInline: Story = {
+  render: () => (
+    <Stack gap="sm">
+      <Text>
+        Read the <Link href="#" variant="muted">guide</Link> before you start.
+      </Text>
+      <nav aria-label="Example">
+        <Link href="#" variant="muted">
+          Navigation link
+        </Link>
+      </nav>
+    </Stack>
+  ),
+};
+
 export const InText: Story = {
   render: () => (
     <Stack gap="sm">
