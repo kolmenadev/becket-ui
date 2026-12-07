@@ -74,8 +74,8 @@ describe('Dialog', () => {
     expect(dialog.getAttribute('aria-labelledby')).toBeNull();
   });
 
-  it('moves initial focus to Cancel, not Close', async () => {
-    render(<ConfirmDialog />);
+  it('moves an alertdialog initial focus to Cancel, not Close', async () => {
+    render(<ConfirmDialog role="alertdialog" />);
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
     });
@@ -84,12 +84,93 @@ describe('Dialog', () => {
 
   it('tabs from the first footer action to Confirm', async () => {
     const user = userEvent.setup();
-    render(<ConfirmDialog />);
+    render(<ConfirmDialog role="alertdialog" />);
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
     });
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm' }));
+  });
+
+  it('starts a dialog on the first field, not the footer', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <input aria-label="Name" />
+        <input aria-label="Other" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
+  it('skips a hidden or inert control when choosing the first field', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <input aria-label="Hidden" hidden />
+        <div inert>
+          <input aria-label="Inert" />
+        </div>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
+  it('skips controls inside a disabled fieldset', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <fieldset disabled>
+          <input aria-label="Locked" />
+        </fieldset>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
+  it('skips a disabled control with a tabindex and any negative tabindex', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <button disabled tabIndex={0}>
+          Off
+        </button>
+        <div tabIndex={-2}>Not tabbable</div>
+        <button tabIndex={-1}>Skipped on purpose</button>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
+  it('starts a dialog on its autofocus attribute', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <input aria-label="Name" />
+        {/* React's autoFocus sets no attribute, so the native one is set by hand. */}
+        <input aria-label="Other" ref={(node) => node?.setAttribute('autofocus', '')} />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Other' }));
+    });
+  });
+
+  it('starts on the marked element in either role', async () => {
+    render(
+      <Dialog open role="alertdialog" title="Sure?" footer={<Button>Cancel</Button>}>
+        <button data-becket-initial-focus="">Details</button>
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Details' }));
+    });
   });
 
   it('does not light-dismiss an alertdialog', () => {
@@ -198,9 +279,7 @@ describe('Dialog', () => {
     const { rerender } = render(
       <Dialog open onOpenChange={onOpenChange} onClose={onClose} title="Edit" />,
     );
-    rerender(
-      <Dialog open={false} onOpenChange={onOpenChange} onClose={onClose} title="Edit" />,
-    );
+    rerender(<Dialog open={false} onOpenChange={onOpenChange} onClose={onClose} title="Edit" />);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onOpenChange).not.toHaveBeenCalled();
   });
@@ -211,7 +290,9 @@ describe('Dialog', () => {
       `ext ${document.querySelector('h2')?.id}`,
     );
     rerender(<Dialog open aria-labelledby="ext" />);
-    expect(screen.getByRole('dialog', { hidden: true }).getAttribute('aria-labelledby')).toBe('ext');
+    expect(screen.getByRole('dialog', { hidden: true }).getAttribute('aria-labelledby')).toBe(
+      'ext',
+    );
   });
 
   it('names the composed close button from closeLabel', () => {
@@ -258,7 +339,10 @@ describe('Dialog', () => {
         onCancel={(event) => event.currentTarget.close()}
       />,
     );
-    fireEvent(screen.getByRole('dialog', { name: 'Edit' }), new Event('cancel', { cancelable: true }));
+    fireEvent(
+      screen.getByRole('dialog', { name: 'Edit' }),
+      new Event('cancel', { cancelable: true }),
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);
