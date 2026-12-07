@@ -23,6 +23,23 @@ describe('Menu', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('names each menu from its own trigger label', async () => {
+    render(
+      <>
+        <Menu label="Actions">
+          <MenuItem>Edit</MenuItem>
+        </Menu>
+        <Menu label="More">
+          <MenuItem>Share</MenuItem>
+        </Menu>
+      </>,
+    );
+    await userEvent.click(screen.getByText('Actions'));
+    expect(screen.getByRole('menu', { name: 'Actions' })).toBeTruthy();
+    // hidden: the first menu closes when the second opens, and jsdom doesn't hide a closed details.
+    expect(screen.getByRole('menu', { name: 'More', hidden: true })).toBeTruthy();
+  });
+
   it('keeps open items out of Tab order', async () => {
     const user = userEvent.setup();
     render(

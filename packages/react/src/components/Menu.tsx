@@ -5,6 +5,7 @@ import {
   forwardRef,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -41,6 +42,7 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
     const detailsRef = useRef<HTMLDetailsElement>(null);
     const [expanded, setExpanded] = useState(false);
     // Which item gets focus once the menu has opened: ArrowUp asks for the last, anything else the first.
+    const triggerID = useId();
     const openFocusIndexRef = useRef(0);
     // style-check keep: set by the menu's capture handler and read by the document listener in the same event; state would render in between.
     const pressInsideRef = useRef(false);
@@ -174,13 +176,14 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
           }}
         >
           <summary
+            id={triggerID}
             className={styles.trigger}
             aria-haspopup="menu"
             aria-expanded={expanded}
           >
             {label}
           </summary>
-          <div className={styles.content} role="menu">
+          <div className={styles.content} role="menu" aria-labelledby={triggerID}>
             {children}
           </div>
         </details>
