@@ -270,6 +270,16 @@
     "source": "linear-gradient(to right, {colors.neutral.100}, {colors.neutral.200})"
   },
   {
+    "panda": "gradients.text",
+    "css": "--beckui--gradients-text",
+    "figma": "gradients/text",
+    "artifact": null,
+    "type": "gradient",
+    "dark": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.63 0.16 48))",
+    "light": "linear-gradient(to right, oklch(0.54 0.12 70), oklch(0.63 0.16 48))",
+    "source": "linear-gradient(to right, {colors.link}, {colors.tertiary})"
+  },
+  {
     "panda": "spacing.0",
     "css": "--beckui--spacing-0",
     "figma": "spacing/0",

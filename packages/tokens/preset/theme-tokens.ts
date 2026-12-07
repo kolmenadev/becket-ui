@@ -298,6 +298,11 @@ export const gradients = {
   neutral: {
     value: 'linear-gradient(to right, {colors.neutral.100}, {colors.neutral.200})',
   },
+  // Gradient text, not a fill: `link` is the amber that reads on the canvas in each theme (it is
+  // `primary` in dark), so both stops reach 3:1 on background and surface for large text.
+  text: {
+    value: 'linear-gradient(to right, {colors.link}, {colors.tertiary})',
+  },
 };
 
 export const keyframes = {

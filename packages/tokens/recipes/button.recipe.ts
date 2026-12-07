@@ -72,7 +72,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       xl: { borderRadius: 'xl' },
       full: { borderRadius: 'full' },
     },
-    withGradient: {
+    gradient: {
       false: {},
       true: {},
     },
@@ -84,7 +84,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
   compoundVariants: [
     {
       variant: 'primary',
-      withGradient: true,
+      gradient: true,
       css: {
         ...filledGradient('{gradients.primary}'),
         color: 'neutral.900',
@@ -95,7 +95,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     },
     {
       variant: 'secondary',
-      withGradient: true,
+      gradient: true,
       css: {
         ...filledGradient('{gradients.secondary}'),
         color: 'neutral.900',
@@ -103,7 +103,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     },
     {
       variant: 'neutral',
-      withGradient: true,
+      gradient: true,
       css: {
         ...filledGradient('{gradients.neutral}'),
         color: 'neutral.900',
@@ -111,7 +111,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     },
     {
       variant: 'outline',
-      withGradient: true,
+      gradient: true,
       css: {
         ...outlineGradient('{gradients.primary}'),
         color: 'accent',
@@ -122,7 +122,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     variant: 'outline',
     size: 'md',
     radius: 'md',
-    withGradient: false,
+    gradient: false,
     fullWidth: false,
   },
 });

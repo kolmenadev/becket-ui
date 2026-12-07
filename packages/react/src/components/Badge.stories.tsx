@@ -14,7 +14,7 @@ const meta: Meta<typeof Badge> = {
     variant: 'primary',
     size: 'md',
     radius: 'full',
-    withGradient: false,
+    gradient: false,
   },
   argTypes: {
     variant: { control: { type: 'select' }, options: badgeRecipe.variantMap.variant },
@@ -23,12 +23,12 @@ const meta: Meta<typeof Badge> = {
       control: { type: 'select' },
       options: badgeRecipe.variantMap.radius,
     },
-    withGradient: { control: { type: 'boolean' } },
+    gradient: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
   },
   parameters: {
     controls: {
-      include: ['variant', 'size', 'radius', 'withGradient', 'children'],
+      include: ['variant', 'size', 'radius', 'gradient', 'children'],
     },
   },
 };
@@ -88,11 +88,11 @@ export const StatusBothThemes: Story = {
   ),
 };
 
-export const WithGradient: Story = {
+export const Gradient: Story = {
   args: {
     children: 'New',
     variant: 'primary',
-    withGradient: true,
+    gradient: true,
   },
 };
 

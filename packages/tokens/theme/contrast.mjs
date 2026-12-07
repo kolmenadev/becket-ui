@@ -220,23 +220,15 @@ export const contrastPairs = [
     note: 'A muted Link barely differs from body text in dark; in running text it keeps its underline as the second cue (WCAG 1.4.1).',
     use: 'muted link against body text',
   },
-  {
+  // The Heading gradient runs from `link` (required at 4.5:1 on both canvases above) to `tertiary`,
+  // and only at large bold sizes, so the end stop needs 3:1 (WCAG 1.4.3).
+  ...canvases.map((background) => ({
     foreground: 'tertiary',
-    background: 'background',
+    background,
     minimum: 3,
     level: 'required',
-    use: 'gradient Heading end stop on background, large text',
-  },
-  {
-    foreground: 'tertiary',
-    background: 'background',
-    minimum: text,
-    level: 'known-gap',
-    issue: 'MAV-212',
-    until: '0.12.0',
-    note: 'The gradient Heading end stop misses 4.5:1 in light; it passes as large text (3:1).',
-    use: 'gradient Heading end stop on background, 4.5:1',
-  },
+    use: `gradient Heading end stop on ${background}, large text`,
+  })),
   ...['success', 'warning'].map((status) => ({
     foreground: status,
     background: 'surface',

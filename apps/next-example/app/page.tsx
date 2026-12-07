@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       <Button type="button" variant="primary">
         Server button
       </Button>
-      <Button type="button" variant="primary" withGradient>
+      <Button type="button" variant="primary" gradient>
         Server gradient
       </Button>
       <TextField

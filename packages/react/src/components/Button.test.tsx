@@ -145,4 +145,20 @@ describe('Button', () => {
     );
     expect(console.warn).not.toHaveBeenCalled();
   });
+
+  it('renders `withGradient` like `gradient` and warns once', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Button variant="primary" withGradient>Old</Button>
+        <Button variant="primary" withGradient>Again</Button>
+        <Button variant="primary" gradient>New</Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Old' }).className).toBe(
+      screen.getByRole('button', { name: 'New' }).className,
+    );
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
+  });
 });

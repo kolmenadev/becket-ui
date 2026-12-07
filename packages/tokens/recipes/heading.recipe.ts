@@ -23,18 +23,20 @@ export const heading: ReturnType<typeof defineRecipe> = defineRecipe({
       '5xl': { fontSize: '5xl' },
       '6xl': { fontSize: '6xl' },
     },
-    withGradient: {
+    gradient: {
       false: {},
       true: {},
     },
   },
   compoundVariants: [
     {
-      withGradient: true,
+      gradient: true,
+      // Large bold text only: the end stop reaches 3:1, not 4.5:1. Smaller headings stay solid.
+      size: ['xl', '2xl', '3xl', '4xl', '5xl', '6xl'],
       css: {
         display: 'inline',
         color: 'transparent',
-        backgroundImage: '{gradients.primary}',
+        backgroundImage: '{gradients.text}',
         backgroundClip: 'text',
         WebkitBackgroundClip: 'text',
         // Forced colors drop the gradient and keep `color: transparent`, so the heading vanishes.
@@ -50,6 +52,6 @@ export const heading: ReturnType<typeof defineRecipe> = defineRecipe({
   ],
   defaultVariants: {
     size: 'xl',
-    withGradient: false,
+    gradient: false,
   },
 });

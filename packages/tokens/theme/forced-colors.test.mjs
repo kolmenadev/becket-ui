@@ -48,5 +48,5 @@ test('checked, selected and current controls keep a non-color cue in forced colo
     rules,
     /\[data-status="current"\] > \.beckui--steps__marker[^{]*\{\s*border-color: Highlight/,
   );
-  assert.match(rules, /\.beckui--heading--compound__withGradient_true[\s\S]*?color: CanvasText/);
+  assert.match(rules, /\.beckui--heading--compound__gradient_true[\s\S]*?color: CanvasText/);
 });

@@ -100,11 +100,11 @@ const gradientDefaults: Record<LabelVariant, string> = {
 
 export function resolveLabelColorVars({
   variant,
-  withGradient,
+  gradient,
   customColors,
 }: {
   variant: LabelVariant;
-  withGradient: boolean;
+  gradient: boolean;
   customColors?: LabelCustomColors;
 }): CSSProperties {
   const merged: LabelCustomColors = { ...variantDefaults[variant], ...customColors };
@@ -115,7 +115,7 @@ export function resolveLabelColorVars({
     [labelColorVars.color]: merged.color,
   };
 
-  if (withGradient) {
+  if (gradient) {
     vars[labelColorVars.gradient] = customColors?.gradient ?? gradientDefaults[variant];
   }
 

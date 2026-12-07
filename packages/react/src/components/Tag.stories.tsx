@@ -19,7 +19,7 @@ const meta: Meta<typeof Tag> = {
     variant: 'neutral',
     size: 'md',
     radius: 'full',
-    withGradient: false,
+    gradient: false,
   },
   argTypes: {
     variant: { control: { type: 'select' }, options: tagRecipe.variantMap.variant },
@@ -28,12 +28,12 @@ const meta: Meta<typeof Tag> = {
       control: { type: 'select' },
       options: tagRecipe.variantMap.radius,
     },
-    withGradient: { control: { type: 'boolean' } },
+    gradient: { control: { type: 'boolean' } },
     children: { control: { type: 'text' } },
   },
   parameters: {
     controls: {
-      include: ['variant', 'size', 'radius', 'withGradient', 'children'],
+      include: ['variant', 'size', 'radius', 'gradient', 'children'],
     },
   },
 };
@@ -93,13 +93,13 @@ export const StatusBothThemes: Story = {
   ),
 };
 
-export const WithGradient: Story = {
+export const Gradient: Story = {
   render: () => (
     <Flex gap="sm" align="center" wrap="wrap">
-      <Tag variant="primary" withGradient>
+      <Tag variant="primary" gradient>
         Primary
       </Tag>
-      <Tag variant="outline" withGradient>
+      <Tag variant="outline" gradient>
         Outline
       </Tag>
     </Flex>

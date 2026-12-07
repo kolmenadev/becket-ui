@@ -41,11 +41,15 @@
   },
   "badge": {
     "defaultVariants": {
+      "gradient": false,
       "radius": "full",
       "size": "md",
-      "variant": "neutral",
-      "withGradient": false
+      "variant": "neutral"
     },
+    "gradient": [
+      "false",
+      "true"
+    ],
     "radius": [
       "full",
       "lg",
@@ -68,10 +72,6 @@
       "secondary",
       "success",
       "warning"
-    ],
-    "withGradient": [
-      "false",
-      "true"
     ]
   },
   "blockquote": {
@@ -123,12 +123,16 @@
   "button": {
     "defaultVariants": {
       "fullWidth": false,
+      "gradient": false,
       "radius": "md",
       "size": "md",
-      "variant": "outline",
-      "withGradient": false
+      "variant": "outline"
     },
     "fullWidth": [
+      "false",
+      "true"
+    ],
+    "gradient": [
       "false",
       "true"
     ],
@@ -149,10 +153,6 @@
       "outline",
       "primary",
       "secondary"
-    ],
-    "withGradient": [
-      "false",
-      "true"
     ]
   },
   "card": {
@@ -256,9 +256,13 @@
   },
   "heading": {
     "defaultVariants": {
-      "size": "xl",
-      "withGradient": false
+      "gradient": false,
+      "size": "xl"
     },
+    "gradient": [
+      "false",
+      "true"
+    ],
     "size": [
       "2xl",
       "3xl",
@@ -269,10 +273,6 @@
       "md",
       "sm",
       "xl"
-    ],
-    "withGradient": [
-      "false",
-      "true"
     ]
   },
   "hide": {
@@ -474,11 +474,15 @@
   },
   "tag": {
     "defaultVariants": {
+      "gradient": false,
       "radius": "full",
       "size": "md",
-      "variant": "neutral",
-      "withGradient": false
+      "variant": "neutral"
     },
+    "gradient": [
+      "false",
+      "true"
+    ],
     "radius": [
       "full",
       "lg",
@@ -501,10 +505,6 @@
       "secondary",
       "success",
       "warning"
-    ],
-    "withGradient": [
-      "false",
-      "true"
     ]
   },
   "textFieldRecipe": {
