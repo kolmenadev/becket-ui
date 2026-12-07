@@ -140,6 +140,7 @@ describe('Dialog', () => {
           Off
         </button>
         <div tabIndex={-2}>Not tabbable</div>
+        <button tabIndex={-1}>Skipped on purpose</button>
         <input aria-label="Name" />
       </Dialog>,
     );
