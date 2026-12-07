@@ -13,6 +13,7 @@ import { card } from '@becket-ui/tokens/recipes';
 import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 type CardVariant = 'outline' | 'subtle' | 'elevated';
 
 const CardContext = createContext<{ size: 'sm' | 'md' | 'lg'; variant: CardVariant }>({
@@ -20,6 +21,7 @@ const CardContext = createContext<{ size: 'sm' | 'md' | 'lg'; variant: CardVaria
   variant: 'subtle',
 });
 
+/** @public */
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
   size?: 'sm' | 'md' | 'lg';
   variant?: CardVariant;
@@ -31,6 +33,7 @@ export type CardProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   (
     {
@@ -80,6 +83,7 @@ type CardSlotProps = ComponentPropsWithoutRef<'div'> & {
   children?: ReactNode;
 };
 
+/** @public */
 export const CardHeader = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
     return (
@@ -89,6 +93,7 @@ export const CardHeader = forwardRef<HTMLDivElement, CardSlotProps>(
 );
 CardHeader.displayName = 'CardHeader';
 
+/** @public */
 export const CardBody = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
     return (
@@ -98,6 +103,7 @@ export const CardBody = forwardRef<HTMLDivElement, CardSlotProps>(
 );
 CardBody.displayName = 'CardBody';
 
+/** @public */
 export const CardFooter = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
     return (
@@ -107,6 +113,7 @@ export const CardFooter = forwardRef<HTMLDivElement, CardSlotProps>(
 );
 CardFooter.displayName = 'CardFooter';
 
+/** @public */
 export const CardTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h3'> & { as?: ElementType }>(
   ({ as: Component = 'h3', className, ...props }, ref) => {
     return (
@@ -116,6 +123,7 @@ export const CardTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef
 );
 CardTitle.displayName = 'CardTitle';
 
+/** @public */
 export const CardDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'> & { as?: ElementType }>(
   ({ as: Component = 'p', className, ...props }, ref) => {
     return (

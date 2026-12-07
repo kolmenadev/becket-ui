@@ -9,6 +9,7 @@ import {
   type FieldSize,
 } from './Field';
 
+/** @public */
 export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   label?: ReactNode;
   /** Hint under the control. When `invalid` and no `errorText`, it is shown as the error. */
@@ -21,6 +22,7 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
   fullWidth?: boolean;
 };
 
+/** @public */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
   (
     {

@@ -11,8 +11,10 @@ import {
 import { mergeClassName } from '../helpers/mergeClassName';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
+/** @public */
 type BadgeRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
+/** @public */
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
   size?: 'sm' | 'md' | 'lg';
   variant?: LabelVariant;
@@ -28,6 +30,7 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
   (
     {

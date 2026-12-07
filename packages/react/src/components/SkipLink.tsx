@@ -5,6 +5,7 @@ import { skipLink as skipLinkRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type SkipLinkProps = ComponentPropsWithoutRef<'a'>;
 
 // The component tsconfig does not load @types/node, and tsc fails on a bare process name.
@@ -13,6 +14,7 @@ declare const process: { env: { NODE_ENV?: string } };
 /**
  * First focusable element on the page: lets keyboard users jump past the
  * navigation. Hidden until focused. Point `href` at the main landmark's id; the target needs `tabIndex={-1}` so focus can move into it.
+ * @public
  */
 export const SkipLink = forwardRef<HTMLAnchorElement, SkipLinkProps>(
   ({ href = '#main', children = 'Skip to content', className, onClick, ...props }, ref) => {

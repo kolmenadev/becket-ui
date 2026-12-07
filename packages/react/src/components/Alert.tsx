@@ -3,8 +3,10 @@ import { alert as alertRecipe } from '@becket-ui/tokens/recipes';
 
 import { CheckIcon, CloseIcon, ErrorIcon, InfoIcon, WarningIcon } from './Glyphs';
 
+/** @public */
 export type AlertStatus = 'info' | 'success' | 'warning' | 'danger';
 
+/** @public */
 export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'> & {
   /** Default `info`. Shown by an icon of its own shape and a border, never by color alone. */
   status?: AlertStatus;
@@ -26,7 +28,10 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
   as?: ElementType;
 };
 
-/** An inline notice: a status icon, an optional title, the message, actions and a dismiss button. */
+/**
+ * An inline notice: a status icon, an optional title, the message, actions and a dismiss button.
+ * @public
+ */
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(
   (
     {

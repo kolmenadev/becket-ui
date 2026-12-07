@@ -34,6 +34,7 @@ function useDialog() {
   return ctx;
 }
 
+/** @public */
 export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'title'> & {
   open?: boolean;
   defaultOpen?: boolean;
@@ -52,6 +53,7 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   children?: ReactNode;
 };
 
+/** @public */
 export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
   (
     {
@@ -152,6 +154,7 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
 
 Dialog.displayName = 'Dialog';
 
+/** @public */
 export const DialogHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
     return <div ref={ref} {...props} className={mergeClassName(dialogRecipe().header, className)} />;
@@ -159,7 +162,11 @@ export const DialogHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<
 );
 DialogHeader.displayName = 'DialogHeader';
 
-export const DialogTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h2'> & { as?: ElementType }>(
+/** @public */
+export type DialogTitleProps = ComponentPropsWithoutRef<'h2'> & { as?: ElementType };
+
+/** @public */
+export const DialogTitle = forwardRef<HTMLHeadingElement, DialogTitleProps>(
   ({ className, as: Comp = 'h2', ...props }, ref) => {
     const { titleID, registerTitle } = useDialog();
     useLayoutEffect(() => {
@@ -173,6 +180,7 @@ export const DialogTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutR
 );
 DialogTitle.displayName = 'DialogTitle';
 
+/** @public */
 export const DialogBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, children, ...props }, ref) => {
     const { descriptionID, registerDescription } = useDialog();
@@ -195,6 +203,7 @@ export const DialogBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
 );
 DialogBody.displayName = 'DialogBody';
 
+/** @public */
 export const DialogFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
     return (
@@ -209,6 +218,7 @@ export const DialogFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<
 );
 DialogFooter.displayName = 'DialogFooter';
 
+/** @public */
 export const DialogClose = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   ({ className, children, type = 'button', onClick, ...props }, ref) => {
     const { setOpen } = useDialog();

@@ -3,6 +3,7 @@ import { container as containerRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
   /** Max width from the size scale: sm 48rem, md 64rem, lg 72rem, xl 80rem, full none. */
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -12,6 +13,7 @@ export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Container = forwardRef<HTMLDivElement, ContainerProps>(
   ({ size = 'lg', padding = 'md', as: Component = 'div', className, ...props }, ref) => (
     <Component

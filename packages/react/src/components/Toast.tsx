@@ -14,6 +14,7 @@ import { toast as toastRecipe } from '@becket-ui/tokens/recipes';
 
 import { Alert, type AlertStatus } from './Alert';
 
+/** @public */
 export type ToastOptions = {
   /** Default `info`. `danger` toasts are announced assertively and stay until dismissed. */
   status?: AlertStatus;
@@ -32,12 +33,14 @@ export type ToastOptions = {
   id?: string;
 };
 
+/** @public */
 export type ToastAPI = {
   /** Shows a toast and returns its id. Never moves focus. */
   show: (toast: ToastOptions) => string;
   dismiss: (id: string) => void;
 };
 
+/** @public */
 export type ToastProviderProps = {
   children?: ReactNode;
   /** Name of the notifications region landmark. Default "Notifications". */
@@ -50,7 +53,10 @@ export type ToastProviderProps = {
 
 const ToastContext = createContext<ToastAPI | null>(null);
 
-/** Shows toasts from `useToast()`. Render it once, around the app. */
+/**
+ * Shows toasts from `useToast()`. Render it once, around the app.
+ * @public
+ */
 export function ToastProvider({
   children,
   label = 'Notifications',
@@ -183,7 +189,10 @@ function ToastTimer({
   return null;
 }
 
-/** `show` and `dismiss` toasts from anywhere inside `ToastProvider`. */
+/**
+ * `show` and `dismiss` toasts from anywhere inside `ToastProvider`.
+ * @public
+ */
 export function useToast(): ToastAPI {
   const api = useContext(ToastContext);
   if (!api) throw new Error('useToast must be used within ToastProvider');

@@ -1,8 +1,13 @@
 export { Button } from './components/Button';
+export type { ButtonProps } from './components/Button';
 export { Heading } from './components/Heading';
+export type { HeadingProps } from './components/Heading';
 export { Text } from './components/Text';
+export type { TextProps } from './components/Text';
 export { Flex } from './components/Flex';
+export type { FlexProps } from './components/Flex';
 export { Stack, HStack, VStack } from './components/Stack';
+export type { StackProps } from './components/Stack';
 export { Tag } from './components/Tag';
 export type { TagProps } from './components/Tag';
 export { Badge } from './components/Badge';
@@ -20,18 +25,21 @@ export {
   FieldTextarea,
   useField,
 } from './components/Field';
-export type { FieldSize, FieldContextValue, FieldInputProps } from './components/Field';
+export type { FieldSize, FieldContextValue, FieldInputProps, FieldProps } from './components/Field';
 export { TextField } from './components/TextField';
 export type { TextFieldProps } from './components/TextField';
 export { Checkbox } from './components/Checkbox';
+export type { CheckboxProps } from './components/Checkbox';
 export { Radio, RadioGroup } from './components/Radio';
 export type { RadioProps, RadioGroupProps } from './components/Radio';
 export { Select } from './components/Select';
+export type { SelectProps } from './components/Select';
 export { FileUpload } from './components/FileUpload';
 export type { FileRejection, FileUploadErrorCode, FileUploadProps } from './components/FileUpload';
 export { Combobox } from './components/Combobox';
 export type { ComboboxOption, ComboboxProps } from './components/Combobox';
 export { Textarea } from './components/Textarea';
+export type { TextareaProps } from './components/Textarea';
 export {
   Card,
   CardHeader,
@@ -40,7 +48,9 @@ export {
   CardTitle,
   CardDescription,
 } from './components/Card';
+export type { CardProps } from './components/Card';
 export { SimpleGrid } from './components/SimpleGrid';
+export type { SimpleGridProps } from './components/SimpleGrid';
 export { Container } from './components/Container';
 export type { ContainerProps } from './components/Container';
 export { Box } from './components/Box';
@@ -57,6 +67,7 @@ export {
   DialogTitle,
   DialogClose,
 } from './components/Dialog';
+export type { DialogProps, DialogTitleProps } from './components/Dialog';
 export {
   Drawer,
   DrawerHeader,
@@ -65,8 +76,11 @@ export {
   DrawerTitle,
   DrawerClose,
 } from './components/Drawer';
+export type { DrawerProps, DrawerTitleProps } from './components/Drawer';
 export { Menu, MenuItem } from './components/Menu';
+export type { MenuProps } from './components/Menu';
 export { Tabs, TabList, Tab, TabPanel } from './components/Tabs';
+export type { TabsProps } from './components/Tabs';
 export {
   Table,
   TableCaption,
@@ -83,7 +97,9 @@ export {
   Th,
   Td,
 } from './components/Table';
+export type { TableProps } from './components/Table';
 export { Spinner } from './components/Spinner';
+export type { SpinnerProps } from './components/Spinner';
 export { Alert } from './components/Alert';
 export type { AlertProps, AlertStatus } from './components/Alert';
 export { ToastProvider, useToast } from './components/Toast';
@@ -110,12 +126,16 @@ export {
 } from './components/Glyphs';
 export type { GlyphProps } from './components/Glyphs';
 export { Link } from './components/Link';
+export type { LinkProps } from './components/Link';
 export { Prose } from './components/Prose';
 export { List, ListItem } from './components/List';
 export type { ListProps, ListItemProps } from './components/List';
 export { Code } from './components/Code';
+export type { CodeProps } from './components/Code';
 export { Kbd } from './components/Kbd';
+export type { KbdProps } from './components/Kbd';
 export { Mark } from './components/Mark';
+export type { MarkProps } from './components/Mark';
 export { Blockquote, BlockquoteCaption } from './components/Blockquote';
 export type { BlockquoteProps, BlockquoteCaptionProps } from './components/Blockquote';
 export { Image } from './components/Image';
@@ -131,7 +151,9 @@ export type { BreadcrumbProps, BreadcrumbItemProps } from './components/Breadcru
 export { Steps, Step } from './components/Steps';
 export type { StepsProps, StepProps } from './components/Steps';
 export { SkipLink } from './components/SkipLink';
+export type { SkipLinkProps } from './components/SkipLink';
 export { VisuallyHidden } from './components/VisuallyHidden';
+export type { VisuallyHiddenProps } from './components/VisuallyHidden';
 export { Center } from './components/Center';
 export type { CenterProps } from './components/Center';
 export { Grid, GridItem } from './components/Grid';
@@ -140,6 +162,7 @@ export { AspectRatio } from './components/AspectRatio';
 export type { AspectRatioProps } from './components/AspectRatio';
 export type { ProseProps } from './components/Prose';
 export { Separator } from './components/Separator';
+export type { SeparatorProps } from './components/Separator';
 export type { LabelCustomColors, LabelVariant, LabelVisual } from './helpers/labelColors';
 export type {
   Breakpoint,

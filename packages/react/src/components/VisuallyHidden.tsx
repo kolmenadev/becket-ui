@@ -3,11 +3,15 @@ import { visuallyHidden as visuallyHiddenRecipe } from '@becket-ui/tokens/recipe
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type VisuallyHiddenProps = ComponentPropsWithoutRef<'span'> & {
   as?: ElementType;
 };
 
-/** Text for screen readers only, e.g. a label for an icon-only control. */
+/**
+ * Text for screen readers only, e.g. a label for an icon-only control.
+ * @public
+ */
 export const VisuallyHidden = forwardRef<HTMLElement, VisuallyHiddenProps>(
   ({ as: Component = 'span', className, ...props }, ref) => (
     <Component ref={ref} {...props} className={mergeClassName(visuallyHiddenRecipe(), className)} />

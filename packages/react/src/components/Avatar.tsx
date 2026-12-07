@@ -5,6 +5,7 @@ import { avatar as avatarRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** The person's name: the accessible name and the source of the initials. */
   name: string;
@@ -17,6 +18,7 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
 /**
  * Photo or initials in a circle. Renders without JS; client JS only swaps to
  * the initials when the photo fails to load.
+ * @public
  */
 export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(
   ({ name, src, size = 'md', className, ...props }, ref) => {

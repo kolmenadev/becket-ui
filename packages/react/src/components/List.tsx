@@ -3,6 +3,7 @@ import { list as listRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
+/** @public */
 export type ListProps = ComponentPropsWithoutRef<'ul'> & {
   /** `ol` for ordered steps; defaults the marker to decimal. */
   as?: 'ul' | 'ol';
@@ -10,6 +11,7 @@ export type ListProps = ComponentPropsWithoutRef<'ul'> & {
   marker?: 'disc' | 'decimal' | 'none';
 };
 
+/** @public */
 export const List = forwardRef<HTMLUListElement & HTMLOListElement, ListProps>(
   ({ as: Component = 'ul', spacing = 'sm', marker, className, ...props }, ref) => (
     <Component
@@ -27,8 +29,10 @@ export const List = forwardRef<HTMLUListElement & HTMLOListElement, ListProps>(
 
 List.displayName = 'List';
 
+/** @public */
 export type ListItemProps = ComponentPropsWithoutRef<'li'>;
 
+/** @public */
 export const ListItem = forwardRef<HTMLLIElement, ListItemProps>((props, ref) => <li ref={ref} {...props} />);
 
 ListItem.displayName = 'ListItem';

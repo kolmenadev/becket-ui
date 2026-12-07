@@ -62,15 +62,22 @@ import {
   spacing,
 } from './theme-tokens';
 
-/** Class / CSS-variable prefix. Set `prefix` on the consumer `defineConfig` to match. */
+/**
+ * Class / CSS-variable prefix. Set `prefix` on the consumer `defineConfig` to match.
+ * @public
+ */
 export const becketPrefix = 'beckui-';
 
-/** @deprecated Use `becketPrefix`. Removed in 1.0. */
+/**
+ * @deprecated Use `becketPrefix`. Removed in 1.0.
+ * @public
+ */
 // style-check keep: public API, deprecated alias removed in MAV-288 (D19 B)
 export const BECKET_PREFIX = becketPrefix;
 
 // Typed as Preset: Panda 2's definePreset infers the whole literal config, which references Panda's
 // internal RecipeConfig type, so the published declaration can't name it (MAV-156).
+/** @public */
 export const becketPreset: Preset = definePreset({
   name: '@becket-ui/tokens',
   conditions: {

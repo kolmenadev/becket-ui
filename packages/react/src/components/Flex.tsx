@@ -8,8 +8,10 @@ import {
 } from '../helpers/gradientBorder';
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
+/** @public */
 type FlexOptions = NonNullable<Parameters<typeof flex>[0]>;
 
+/** @public */
 export type FlexProps = ComponentPropsWithoutRef<'div'> & {
   direction?: FlexOptions['direction'];
   gap?: GapValue;
@@ -25,6 +27,7 @@ export type FlexProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Flex = forwardRef<HTMLDivElement, FlexProps>(
   (
     {

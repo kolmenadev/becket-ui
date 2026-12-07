@@ -16,6 +16,7 @@ import { CheckIcon, ChevronDownIcon } from './Glyphs';
 import type { TextFieldProps } from './TextField';
 import { VisuallyHidden } from './VisuallyHidden';
 
+/** @public */
 export type ComboboxOption = {
   /** Submitted with the form and used to tell options apart. */
   value: string;
@@ -26,6 +27,7 @@ export type ComboboxOption = {
   disabled?: boolean;
 };
 
+/** @public */
 export type ComboboxProps = Omit<
   ComponentPropsWithoutRef<'input'>,
   'size' | 'value' | 'defaultValue' | 'onChange' | 'type' | 'role' | 'children'
@@ -75,6 +77,7 @@ export type ComboboxProps = Omit<
  * A text input with a list of options to pick from (ARIA 1.2 combobox, list autocomplete with
  * manual selection). Typing filters the list or searches a server; a hidden input submits the
  * chosen option's `value` under `name`.
+ * @public
  */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
   (

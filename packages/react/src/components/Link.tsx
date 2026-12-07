@@ -5,8 +5,10 @@ import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
+/** @public */
 type LinkVariant = 'default' | 'muted';
 
+/** @public */
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {
   variant?: LinkVariant;
   /** @deprecated Use `variant`. Removed in 1.0. */
@@ -16,6 +18,7 @@ export type LinkProps = ComponentPropsWithoutRef<'a'> & {
   as?: ElementType;
 };
 
+/** @public */
 export const Link = forwardRef<HTMLAnchorElement, LinkProps>(
   ({ variant, visual, visited = false, as: Comp = 'a', className, ...props }, ref) => {
     if (visual !== undefined) {

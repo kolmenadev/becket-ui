@@ -8,12 +8,16 @@ import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
+/** @public */
 type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 // style-check keep: public API, the prop type is named in the published .d.ts
+/** @public */
 type ButtonSize = 'sm' | 'md';
 // style-check keep: public API, the prop type is named in the published .d.ts
+/** @public */
 type ButtonRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
+/** @public */
 type ButtonOwnProps = {
   variant?: ButtonVariant;
   /** @deprecated Use `variant`. Removed in 1.0. */
@@ -32,6 +36,7 @@ type ButtonOwnProps = {
 /**
  * Props follow the rendered element: `<Button as="a" href="/docs">` accepts anchor props,
  * and plain `<Button>` accepts button props only.
+ * @public
  */
 export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
   as?: T;
@@ -41,6 +46,7 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 declare const process: { env: { NODE_ENV?: string } };
 
 // forwardRef can't express a generic component; the cast restores the per-element prop types.
+/** @public */
 export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementType; className?: string }>(
   (
     {
