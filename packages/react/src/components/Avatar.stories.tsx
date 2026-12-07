@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { avatar as avatarRecipe } from '@becket-ui/tokens/recipes';
-import { SAMPLE_PORTRAIT } from '../helpers/storybookImages';
+import { samplePortrait } from '../helpers/storybookImages';
 import { Avatar, type AvatarProps } from './Avatar';
 import { HStack } from './Stack';
 
@@ -18,7 +18,7 @@ export default meta;
 
 type Story = StoryObj<AvatarProps>;
 
-export const Default: Story = { render: (args) => <Avatar {...args} src={SAMPLE_PORTRAIT} /> };
+export const Default: Story = { render: (args) => <Avatar {...args} src={samplePortrait} /> };
 
 export const Initials: Story = { render: (args) => <Avatar {...args} /> };
 
@@ -28,7 +28,7 @@ export const Sizes: Story = {
       {avatarRecipe.variantMap.size.map((size) => (
         <Avatar key={size} name="Grace Hopper" size={size} />
       ))}
-      <Avatar name="Alan Turing" size="lg" src={SAMPLE_PORTRAIT} />
+      <Avatar name="Alan Turing" size="lg" src={samplePortrait} />
     </HStack>
   ),
 };

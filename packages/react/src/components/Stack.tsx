@@ -2,7 +2,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'rea
 import { css } from '@becket-ui/tokens/css';
 import { stack } from '@becket-ui/tokens/patterns';
 import {
-  getGradientBorderClassName,
+  selectGradientBorderClassName,
   isGradientBorderToken,
   type GradientBorderToken,
 } from '../helpers/gradientBorder';
@@ -68,7 +68,7 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
             }),
             ...(resolvedOrder != null && { order: resolvedOrder }),
           }),
-          isGradientBorder ? getGradientBorderClassName(border) : undefined,
+          isGradientBorder ? selectGradientBorderClassName(border) : undefined,
           className,
         ]
           .filter(Boolean)

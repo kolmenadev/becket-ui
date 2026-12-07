@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SAMPLE_LANDSCAPE } from '../helpers/storybookImages';
+import { sampleLandscape } from '../helpers/storybookImages';
 import { AspectRatio, type AspectRatioProps } from './AspectRatio';
 import { Image } from './Image';
 import { SimpleGrid } from './SimpleGrid';
@@ -14,7 +14,7 @@ type Story = StoryObj<AspectRatioProps>;
 export const Default: Story = {
   render: () => (
     <AspectRatio ratio="16:9" style={{ maxWidth: 'var(--beckui--sizes-md)' }}>
-      <Image src={SAMPLE_LANDSCAPE} alt="Mountains at sunset" radius="md" />
+      <Image src={sampleLandscape} alt="Mountains at sunset" radius="md" />
     </AspectRatio>
   ),
 };
@@ -32,7 +32,7 @@ export const Ratios: Story = {
       ].map(([ratio, label]) => (
         <VStack key={ratio} gap="xs">
           <AspectRatio ratio={ratio as AspectRatioProps['ratio']}>
-            <Image src={SAMPLE_LANDSCAPE} alt={`${label} crop`} radius="md" />
+            <Image src={sampleLandscape} alt={`${label} crop`} radius="md" />
           </AspectRatio>
           <Text fontSize="xs" color="muted">
             {ratio} {label.toLowerCase()}

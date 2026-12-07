@@ -86,6 +86,7 @@ export type SpacingScale =
 export type GapValue = ResponsiveValue<SpacingScale>;
 
 export function isSemanticBreakpoint(key: string): key is SemanticBreakpoint {
+  // as: includes() on a literal tuple only accepts its own literals, and key is any string.
   return (SEMANTIC_BREAKPOINTS as readonly string[]).includes(key);
 }
 
@@ -113,6 +114,7 @@ export function normalizeResponsiveValue<T>(value: T): T {
   if (value == null || typeof value !== 'object' || Array.isArray(value)) {
     return value;
   }
+  // as: value is narrowed to a non-array object above; its keys are the breakpoint names and Panda condition keys.
   const input = value as Record<string, unknown>;
   const out: Record<string, unknown> = {};
 
@@ -137,6 +139,7 @@ export function normalizeResponsiveValue<T>(value: T): T {
       out[token] = normalizeResponsiveValue(entry);
     }
   }
+  // as: out holds the same keys as value with each entry normalized, which is the shape T had.
   return out as T;
 }
 
@@ -147,17 +150,20 @@ export function normalizeResponsiveValue<T>(value: T): T {
  */
 export function normalizeGapValue<T>(gap: T): T {
   if (typeof gap === 'number' && Number.isFinite(gap)) {
+    // as: a number becomes its string token key; T is the loose gap type, which accepts both.
     return String(gap) as T;
   }
   if (Array.isArray(gap)) {
+    // as: an array of gap values maps to an array of gap values, the same T.
     return gap.map((item) => normalizeGapValue(item)) as T;
   }
   if (gap && typeof gap === 'object') {
-    const withBreakpoints = normalizeResponsiveValue(gap) as Record<string, unknown>;
     const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(withBreakpoints)) {
+    // as: gap is a non-array object here, so normalizing returns an object keyed by breakpoint.
+    for (const [key, value] of Object.entries(normalizeResponsiveValue(gap) as Record<string, unknown>)) {
       out[key] = normalizeGapValue(value);
     }
+    // as: the same keys with each gap value normalized, which is the shape T had.
     return out as T;
   }
   return gap;

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { image as imageRecipe } from '@becket-ui/tokens/recipes';
-import { SAMPLE_LANDSCAPE } from '../helpers/storybookImages';
+import { sampleLandscape } from '../helpers/storybookImages';
 import { Image, type ImageProps } from './Image';
 import { SimpleGrid } from './SimpleGrid';
 
@@ -19,7 +19,7 @@ export default meta;
 type Story = StoryObj<ImageProps>;
 
 export const Default: Story = {
-  render: (args) => <Image {...args} src={SAMPLE_LANDSCAPE} alt="Mountains at sunset" width={320} />,
+  render: (args) => <Image {...args} src={sampleLandscape} alt="Mountains at sunset" width={320} />,
 };
 
 export const Radii: Story = {
@@ -27,7 +27,7 @@ export const Radii: Story = {
     <SimpleGrid columns={3} gap="md">
       {/* as const: `radius` takes these literals, not any string. */}
       {(['none', 'md', 'xl'] as const).map((radius) => (
-        <Image key={radius} src={SAMPLE_LANDSCAPE} alt={`Radius ${radius}`} radius={radius} />
+        <Image key={radius} src={sampleLandscape} alt={`Radius ${radius}`} radius={radius} />
       ))}
     </SimpleGrid>
   ),

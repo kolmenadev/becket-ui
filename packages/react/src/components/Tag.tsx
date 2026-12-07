@@ -63,7 +63,11 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
         ref={ref}
         {...props}
         style={{
-          ...resolveLabelColorVars(variant ?? visual ?? 'neutral', withGradient, customColors),
+          ...resolveLabelColorVars({
+            variant: variant ?? visual ?? 'neutral',
+            withGradient,
+            customColors,
+          }),
           ...style,
         }}
         className={mergeClassName(

@@ -30,6 +30,6 @@ export function isGradientBorderToken(value: unknown): value is GradientBorderTo
   return typeof value === 'string' && value in gradientBorderClassMap;
 }
 
-export function getGradientBorderClassName(token: GradientBorderToken): string {
+export function selectGradientBorderClassName(token: GradientBorderToken): string {
   return gradientBorderClassMap[token];
 }
