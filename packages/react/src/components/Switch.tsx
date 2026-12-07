@@ -2,7 +2,6 @@
 
 import {
   forwardRef,
-  useCallback,
   useId,
   useState,
   type ButtonHTMLAttributes,
@@ -10,13 +9,11 @@ import {
 } from 'react';
 import { switchRecipe } from '@becket-ui/tokens/recipes';
 
-type SwitchSize = 'sm' | 'md' | 'lg';
-
 export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> & {
   checked?: boolean;
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
-  size?: SwitchSize;
+  size?: 'sm' | 'md' | 'lg';
   /** Visible name. Prefer this over a control-only `aria-label`. */
   label?: ReactNode;
 };
@@ -41,24 +38,12 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
     },
     ref,
   ) => {
-    const generatedId = useId();
-    const id = idProp ?? generatedId;
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render and idProp wins after.
+    const generatedID = useId();
+    const id = idProp ?? generatedID;
     const isControlled = checkedProp !== undefined;
     const [uncontrolled, setUncontrolled] = useState(defaultChecked);
     const checked = isControlled ? Boolean(checkedProp) : uncontrolled;
-
-    const setChecked = useCallback(
-      (next: boolean) => {
-        if (!isControlled) setUncontrolled(next);
-        onCheckedChange?.(next);
-      },
-      [isControlled, onCheckedChange],
-    );
-
-    const toggle = () => {
-      if (disabled) return;
-      setChecked(!checked);
-    };
 
     const styles = switchRecipe({ size, checked });
 
@@ -74,7 +59,9 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
         {...props}
         onClick={(event) => {
           onClick?.(event);
-          if (!event.defaultPrevented) toggle();
+          if (event.defaultPrevented || disabled) return;
+          if (!isControlled) setUncontrolled(!checked);
+          onCheckedChange?.(!checked);
         }}
       >
         <span className={styles.track} aria-hidden="true">
