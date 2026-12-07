@@ -106,6 +106,19 @@ describe('Radio', () => {
     expect(new FormData(form).get('billing')).toBe('yearly');
   });
 
+  it('names a radio from its label only and describes it with the description', () => {
+    render(
+      <RadioGroup legend="Plan" defaultValue="monthly">
+        <Radio value="monthly" label="Monthly" description="Pay each month." />
+      </RadioGroup>,
+    );
+    const radio = screen.getByRole('radio', { name: 'Monthly' });
+    // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
+    expect(document.getElementById(radio.getAttribute('aria-describedby') as string)?.textContent).toBe(
+      'Pay each month.',
+    );
+  });
+
   it('keeps a consumer aria-describedby next to a radio\'s own description id', () => {
     render(
       <RadioGroup legend="Billing">

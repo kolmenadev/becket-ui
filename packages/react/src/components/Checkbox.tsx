@@ -20,6 +20,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const autoId = useId();
     const inputId = id ?? autoId;
     const descriptionId = description != null ? `${inputId}-desc` : undefined;
+    const labelId = label != null ? `${inputId}-label` : undefined;
     const styles = checkboxRecipe({ size });
 
     return (
@@ -34,13 +35,23 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           type="checkbox"
           disabled={disabled}
           {...props}
+          // The name is the label text only; the description is read once, through aria-describedby. A consumer aria-label stays the name.
+          aria-labelledby={
+            props['aria-label'] && !props['aria-labelledby']
+              ? undefined
+              : mergeIDs(props['aria-labelledby'], labelId)
+          }
           aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
           className={styles.control}
         />
         <span className={styles.indicator} aria-hidden="true" />
         {label != null || description != null ? (
           <span className={styles.text}>
-            {label != null ? <span className={styles.label}>{label}</span> : null}
+            {label != null ? (
+              <span id={labelId} className={styles.label}>
+                {label}
+              </span>
+            ) : null}
             {description != null ? (
               <span id={descriptionId} className={styles.description}>
                 {description}

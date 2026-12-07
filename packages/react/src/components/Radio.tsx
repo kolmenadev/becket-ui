@@ -138,6 +138,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
     const group = useContext(RadioGroupContext);
     const inputId = id ?? autoId;
     const descriptionId = description != null ? `${inputId}-desc` : undefined;
+    const labelId = label != null ? `${inputId}-label` : undefined;
     const name = group?.name ?? nameProp;
     const disabled = Boolean(disabledProp || group?.disabled);
     const invalid = group?.invalid;
@@ -166,6 +167,12 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
           disabled={disabled}
           aria-invalid={invalid || undefined}
           {...props}
+          // The name is the label text only; the description is read once, through aria-describedby. A consumer aria-label stays the name.
+          aria-labelledby={
+            props['aria-label'] && !props['aria-labelledby']
+              ? undefined
+              : mergeIDs(props['aria-labelledby'], labelId)
+          }
           aria-describedby={mergeIDs(props['aria-describedby'], descriptionId)}
           {...(checked !== undefined ? { checked } : {})}
           {...(checked === undefined && defaultChecked !== undefined ? { defaultChecked } : {})}
@@ -180,7 +187,11 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
         <span className={styles.indicator} aria-hidden="true" />
         {label != null || description != null ? (
           <span className={styles.text}>
-            {label != null ? <span className={styles.label}>{label}</span> : null}
+            {label != null ? (
+              <span id={labelId} className={styles.label}>
+                {label}
+              </span>
+            ) : null}
             {description != null ? (
               <span id={descriptionId} className={styles.description}>
                 {description}

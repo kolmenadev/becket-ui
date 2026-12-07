@@ -14,6 +14,25 @@ describe('Checkbox', () => {
     );
   });
 
+  it('names the checkbox from the label only and describes it with the description', async () => {
+    render(<Checkbox label="Accept terms" description="You can unsubscribe anytime." />);
+    const checkbox = screen.getByRole('checkbox', { name: 'Accept terms' });
+    // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
+    expect(document.getElementById(checkbox.getAttribute('aria-describedby') as string)?.textContent).toBe(
+      'You can unsubscribe anytime.',
+    );
+    await userEvent.click(screen.getByText('You can unsubscribe anytime.'));
+    expect(checkbox).toHaveProperty('checked', true);
+  });
+
+  it('keeps a consumer aria-label as the name, and merges a consumer aria-labelledby', () => {
+    const { rerender } = render(<Checkbox label="Visible" aria-label="Spoken" />);
+    expect(screen.getByRole('checkbox', { name: 'Spoken' }).hasAttribute('aria-labelledby')).toBe(false);
+
+    rerender(<Checkbox label="Visible" aria-labelledby="mine" />);
+    expect(screen.getByRole('checkbox').getAttribute('aria-labelledby')?.split(' ')).toHaveLength(2);
+  });
+
   it('is skipped by tab and a click does not check it when disabled', async () => {
     const user = userEvent.setup();
     render(
