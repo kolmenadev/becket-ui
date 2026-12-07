@@ -101,8 +101,8 @@ function assertConsumer() {
         { cwd: consumer, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
       );
     } catch (error) {
-      // Node prints the whole one-line script before the Error line, so the first lines would show source, not the cause.
-      console.error(`The packed components don't render on the server:\n${String(error.stderr || error.message).split('\n').filter((line) => /^\w*Error\b/.test(line)).slice(0, 2).join('\n')}`);
+      // Node prints the whole one-line script before the Error line, so the first lines would show source, not the cause; a crash or signal has no such line, hence the fallback.
+      console.error(`The packed components don't render on the server:\n${String(error.stderr || error.message).split('\n').filter((line) => /^\w*Error\b/.test(line)).slice(0, 2).join('\n') || `no Error line; exit status ${error.status}, signal ${error.signal}`}`);
       process.exit(1);
     }
     mkdirSync(join(modules, '@types'));
