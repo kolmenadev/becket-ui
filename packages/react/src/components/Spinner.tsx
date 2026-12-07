@@ -4,10 +4,8 @@ import { spinner as spinnerRecipe } from '@becket-ui/tokens/recipes';
 import { VisuallyHidden } from './VisuallyHidden';
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type SpinnerSize = 'sm' | 'md' | 'lg';
-
 export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
-  size?: SpinnerSize;
+  size?: 'sm' | 'md' | 'lg';
   /** Text a screen reader reads from the status region; defaults to "Loading". */
   label?: ReactNode;
 };

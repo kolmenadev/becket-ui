@@ -3,14 +3,11 @@ import { image as imageRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type ImageFit = 'cover' | 'contain';
-type ImageRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
 export type ImageProps = Omit<ComponentPropsWithoutRef<'img'>, 'alt'> & {
   /** Required. Describe the image, or pass "" when it's purely decorative. */
   alt: string;
-  fit?: ImageFit;
-  radius?: ImageRadius;
+  fit?: 'cover' | 'contain';
+  radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 };
 
 /** Native <img>: lazy-loaded and async-decoded by default, no JS. */

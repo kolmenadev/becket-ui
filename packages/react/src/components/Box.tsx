@@ -3,15 +3,11 @@ import { box as boxRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type BoxSpacing = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-type BoxBackground = 'none' | 'background' | 'surface' | 'subtle';
-type BoxRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
 export type BoxProps = ComponentPropsWithoutRef<'div'> & {
-  padding?: BoxSpacing;
+  padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /** Token surfaces only; text color follows the theme. */
-  background?: BoxBackground;
-  radius?: BoxRadius;
+  background?: 'none' | 'background' | 'surface' | 'subtle';
+  radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
   as?: ElementType;
 };
 

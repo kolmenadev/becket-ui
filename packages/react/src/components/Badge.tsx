@@ -10,12 +10,11 @@ import {
 } from '../helpers/labelColors';
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type BadgeSize = 'sm' | 'md' | 'lg';
 // style-check keep: public API, the prop type is named in the published .d.ts
 type BadgeRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
-  size?: BadgeSize;
+  size?: 'sm' | 'md' | 'lg';
   variant?: LabelVariant;
   /** @deprecated Use `variant`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288

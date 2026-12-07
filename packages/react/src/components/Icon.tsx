@@ -4,11 +4,9 @@ import { icon as iconRecipe } from '@becket-ui/tokens/recipes';
 import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type IconSize = 'sm' | 'md' | 'lg' | 'xl';
-
 export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** sm 1rem, md 1.25rem, lg 1.5rem, xl 2rem. */
-  size?: IconSize;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   /** @deprecated Use `aria-label`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
   label?: string;

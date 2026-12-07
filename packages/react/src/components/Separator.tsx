@@ -3,10 +3,8 @@ import { separator as separatorRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
 
-type SeparatorOrientation = 'horizontal' | 'vertical';
-
 export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
-  orientation?: SeparatorOrientation;
+  orientation?: 'horizontal' | 'vertical';
   /** When true, hide from the accessibility tree (decorative). */
   decorative?: boolean;
 };

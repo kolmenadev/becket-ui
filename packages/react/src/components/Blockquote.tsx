@@ -24,14 +24,12 @@ BlockquoteCaption.displayName = 'BlockquoteCaption';
 export const Blockquote = forwardRef<HTMLElement, BlockquoteProps>(({ cite, className, children, ...props }, ref) => {
   const styles = blockquoteRecipe();
   const items = Children.toArray(children);
-  const captions = items.filter((child) => isValidElement(child) && child.type === BlockquoteCaption);
-  const quote = items.filter((child) => !(isValidElement(child) && child.type === BlockquoteCaption));
   return (
     <figure ref={ref} {...props} className={mergeClassName(styles.root, className)}>
       <blockquote cite={cite} className={styles.quote}>
-        {quote}
+        {items.filter((child) => !(isValidElement(child) && child.type === BlockquoteCaption))}
       </blockquote>
-      {captions}
+      {items.filter((child) => isValidElement(child) && child.type === BlockquoteCaption)}
     </figure>
   );
 });
