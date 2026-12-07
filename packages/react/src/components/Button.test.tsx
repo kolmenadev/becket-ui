@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ComponentPropsWithoutRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -124,6 +125,16 @@ describe('Button', () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('not keyboard-operable'));
   });
 
+  it('warns for an anchor whose href is undefined', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Button as="a" href={undefined}>
+        Docs
+      </Button>,
+    );
+    expect(console.warn).toHaveBeenCalledTimes(1);
+  });
+
   it('does not warn for an anchor with an href or a component', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
@@ -131,7 +142,7 @@ describe('Button', () => {
         <Button as="a" href="/x">
           Docs
         </Button>
-        <Button as={(props: object) => <span {...props} />}>Custom</Button>
+        <Button as={(props: ComponentPropsWithoutRef<'span'>) => <span {...props} />}>Custom</Button>
       </>,
     );
     expect(console.warn).not.toHaveBeenCalled();

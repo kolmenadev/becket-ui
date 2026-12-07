@@ -1,4 +1,6 @@
-import { forwardRef } from 'react';
+'use client';
+
+import { forwardRef, useEffect } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ElementType, ReactElement } from 'react';
 import { button } from '@becket-ui/tokens/recipes';
 
@@ -38,6 +40,9 @@ type PolymorphicButton = (<T extends ElementType = 'button'>(
   props: ButtonProps<T> & { ref?: ComponentPropsWithRef<T>['ref'] },
 ) => ReactElement | null) & { displayName?: string };
 
+// The component tsconfig does not load @types/node, and tsc fails on a bare process name.
+declare const process: { env: { NODE_ENV?: string } };
+
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
 }
@@ -71,12 +76,24 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
         '`Button` prop `borderRadius` is deprecated; use `radius`. Removed in 1.0.',
       );
     }
-    if (typeof ButtonComponent === 'string' && ButtonComponent !== 'button' && !(ButtonComponent === 'a' && 'href' in props)) {
-      warnDeprecated(
-        'Button.as',
-        `\`Button\` rendered as <${ButtonComponent}> is not keyboard-operable. Use \`button\`, or \`a\` with an \`href\`.`,
+    // as: `href` isn't in the polymorphic props here, and an `href={undefined}` renders an anchor that isn't focusable.
+    const isInoperable =
+      typeof ButtonComponent === 'string' &&
+      ButtonComponent !== 'button' &&
+      !(ButtonComponent === 'a' && (props as { href?: string }).href !== undefined);
+    // style-check keep: a dev-only console warning is a side effect outside React; in render it would repeat on every re-render.
+    useEffect(() => {
+      if (!isInoperable) return;
+      // Read inside try rather than behind typeof process: unbundled ESM in a browser has no process.
+      try {
+        if (process.env.NODE_ENV === 'production') return;
+      } catch {
+        return;
+      }
+      console.warn(
+        `Becket UI: Button rendered as <${String(ButtonComponent)}> is not keyboard-operable. Use \`button\`, or \`a\` with an \`href\`.`,
       );
-    }
+    }, [isInoperable, ButtonComponent]);
     const recipeClassName = (button)({
       variant: variant ?? visual ?? 'outline',
       size,

@@ -1,9 +1,12 @@
+'use client';
+
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { skipLink as skipLinkRecipe } from '@becket-ui/tokens/recipes';
 
-import { warnDeprecated } from '../helpers/deprecate';
-
 export type SkipLinkProps = ComponentPropsWithoutRef<'a'>;
+
+// The component tsconfig does not load @types/node, and tsc fails on a bare process name.
+declare const process: { env: { NODE_ENV?: string } };
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
@@ -25,11 +28,16 @@ export const SkipLink = forwardRef<HTMLAnchorElement, SkipLinkProps>(
         // The browser moves focus after this handler returns, so look once it has.
         setTimeout(() => {
           const target = document.getElementById(href.slice(1));
-          if (target && !target.contains(document.activeElement))
-            warnDeprecated(
-              'skiplink-target-focus',
-              `SkipLink: focus did not move into ${href}. Give the target tabIndex={-1} so it can take focus.`,
-            );
+          if (!target || target.contains(document.activeElement)) return;
+          // Read inside try rather than behind typeof process: unbundled ESM in a browser has no process.
+          try {
+            if (process.env.NODE_ENV === 'production') return;
+          } catch {
+            return;
+          }
+          console.warn(
+            `Becket UI: SkipLink focus did not move into ${href}. Give the target tabIndex={-1} so it can take focus.`,
+          );
         });
       }}
       className={mergeClassName(skipLinkRecipe(), className)}
