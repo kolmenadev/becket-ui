@@ -54,8 +54,19 @@ function assertConsumer() {
       renameSync(join(unpacked, 'package'), join(modules, name));
       rmSync(unpacked, { recursive: true, force: true });
     }
+    // BECKET_PROBE_REACT=<version> installs that React into a scratch dir and probes it instead of the workspace's (MAV-17).
+    const probe = process.env.BECKET_PROBE_REACT;
+    const reactRoot = probe && probe !== 'installed' ? mkdtempSync(join(tmpdir(), 'becket-react-')) : undefined;
+    if (reactRoot) {
+      const minor = probe.split('.').slice(0, 2).join('.');
+      execSync(
+        `npm install --prefix ${JSON.stringify(reactRoot)} --ignore-scripts react@${probe} react-dom@${probe} @types/react@~${minor} @types/react-dom@~${minor}`,
+        { stdio: 'inherit' },
+      );
+    }
+    const reactModules = reactRoot ? join(reactRoot, 'node_modules') : join(root, 'packages', 'react', 'node_modules');
     for (const peer of ['react', 'react-dom']) {
-      symlinkSync(realpathSync(join(root, 'packages', 'react', 'node_modules', peer)), join(modules, peer));
+      symlinkSync(realpathSync(join(reactModules, peer)), join(modules, peer));
     }
     // The server's runtime dependencies, read from its manifest so a new one can't be missed.
     for (const dependency of Object.keys(
@@ -74,7 +85,7 @@ function assertConsumer() {
     }
     mkdirSync(join(modules, '@types'));
     for (const types of ['react', 'react-dom']) {
-      symlinkSync(realpathSync(join(root, 'packages', 'react', 'node_modules', '@types', types)), join(modules, '@types', types));
+      symlinkSync(realpathSync(join(reactModules, '@types', types)), join(modules, '@types', types));
     }
     writeFileSync(
       join(consumer, 'index.tsx'),

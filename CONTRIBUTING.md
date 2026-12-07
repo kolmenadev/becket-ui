@@ -6,7 +6,7 @@ This GitHub repo is the **only** code remote: [kolmenadev/becket-ui](https://git
 
 ## Prerequisites
 
-- Node.js 22.12+
+- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS)
 - pnpm 12+ (repo `packageManager`: `pnpm@12.4.1`)
 
 ```bash
