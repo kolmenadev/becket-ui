@@ -1,10 +1,23 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, matchesGlob } from 'node:path';
+import { join } from 'node:path';
 
 import { presets } from './presets.mjs';
 import { rules } from './rules/index.mjs';
+
+// Not path.matchesGlob: it is experimental on Node 22.12, the floor (MAV-17), and its warning lands in the report.
+function matchesGlob(file, glob) {
+  return new RegExp(
+    `^${glob
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*\*\//g, '\u0000')
+      .replace(/\*\*/g, '\u0001')
+      .replace(/\*/g, '[^/]*')
+      .replace(/\u0000/g, '(?:.*/)?')
+      .replace(/\u0001/g, '.*')}$`,
+  ).test(file);
+}
 
 export function check({ repo, mode, base, paths = [], config }) {
   const git = (...gitArgs) =>
@@ -25,7 +38,7 @@ export function check({ repo, mode, base, paths = [], config }) {
       '--exclude-standard',
       '--',
       ...paths,
-    ).split('\0'))
+    ).split('\u0000'))
       if (file && existsSync(join(repo, file))) scope.set(file, null);
   } else {
     let lines;
