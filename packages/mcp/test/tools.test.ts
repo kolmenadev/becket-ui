@@ -31,6 +31,19 @@ describe('catalog', () => {
     ).toEqual([]);
   });
 
+  it('lists no export that @becket-ui/react no longer ships', () => {
+    // The reverse of the check above: a removed export must not stay described in the catalog.
+    // style-check keep: the filter callback below looks every catalog export up in this list; inlined, the barrel would be re-read per name.
+    const shipped = [
+      ...readFileSync(join(__dirname, '..', '..', 'react', 'src', 'index.ts'), 'utf8').matchAll(
+        /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'\.\/components\//g,
+      ),
+    ].flatMap(([, names]) => names.split(',').map((name) => name.trim().replace(/^type\s+/, '')));
+    expect(
+      data.catalog.components.flatMap((component) => component.exports).filter((name) => !shipped.includes(name)),
+    ).toEqual([]);
+  });
+
   it('finds components by part and family names', () => {
     expect(findComponent(data, 'CardHeader')?.name).toBe('Card');
     expect(findComponent(data, 'Thead')?.name).toBe('Table');
@@ -81,8 +94,8 @@ describe('review_usage', () => {
   it('flags each raw pattern with its Becket fix', () => {
     // Trimmed from a real Claude Design → Claude Code handoff (2026-10-13).
     expect(
-      reviewUsage(
-        `import { Badge, Switch, Spacer } from '@becket-ui/react';
+      reviewUsage({
+        code: `import { Badge, Switch, Spacer } from '@becket-ui/react';
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           <h1 style={{ margin: 0, fontSize: 'var(--beckui--font-sizes-2xl)' }}>Workspace settings</h1>
           <span style={{ color: '#8a8a8a', fontWeight: 600 }}>Muted</span>
@@ -90,7 +103,7 @@ describe('review_usage', () => {
           <button onClick={save}>Save</button>
         </div>`,
         data,
-      ).map((finding) => finding.rule),
+      }).map((finding) => finding.rule),
     ).toEqual(
       expect.arrayContaining([
         'unknown-export',
@@ -107,8 +120,8 @@ describe('review_usage', () => {
 
   it('passes Becket code and honors TODO-acknowledged gaps', () => {
     expect(
-      reviewUsage(
-        `import { Container, Heading, Separator, Text, VStack } from '@becket-ui/react';
+      reviewUsage({
+        code: `import { Container, Heading, Separator, Text, VStack } from '@becket-ui/react';
 <Container as="main" size="md">
   <VStack gap="xl">
     <Heading as="h1" size="2xl">Workspace settings</Heading>
@@ -118,7 +131,7 @@ describe('review_usage', () => {
   </VStack>
 </Container>`,
         data,
-      ),
+      }),
     ).toEqual([]);
     expect(formatReview([])).toContain('No issues found');
   });
