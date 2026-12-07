@@ -1,0 +1,12 @@
+@layer tokens
+@keyframes toastIn {
+  from {
+  opacity: 0;
+  transform: translateY(var(--beckui--spacing-3));
+  }
+  to {
+  opacity: 1;
+  transform: none;
+  }
+}
+

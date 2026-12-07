@@ -1,0 +1,95 @@
+@layer recipes.slots > @layer base
+.beckui--switch__root {
+  border: var(--beckui--borders-none);
+  padding: var(--beckui--spacing-0);
+  background: var(--beckui--colors-transparent);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  height: var(--beckui-switch-height);
+  min-height: 24px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__root:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__root:is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__track {
+  background: var(--beckui--colors-neutral-600);
+  border-radius: var(--beckui--radii-full);
+  transition: background 0.15s ease;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: calc(var(--beckui-switch-height) * 8 / 5);
+  height: var(--beckui-switch-height);
+}
+
+@layer recipes.slots > @layer base
+[data-theme='light'] .beckui--switch__track {
+  background: var(--beckui--colors-neutral-300);
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__thumb {
+  background: var(--beckui--colors-text-on-indicator);
+  border-radius: var(--beckui--radii-full);
+  transition: transform 0.15s ease;
+  inset-inline-start: calc(var(--beckui-switch-height) * 3 / 16);
+  position: absolute;
+  box-shadow: var(--beckui--shadows-sm);
+  width: calc(var(--beckui-switch-height) * 5 / 8);
+  height: calc(var(--beckui-switch-height) * 5 / 8);
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__wrap {
+  gap: var(--beckui--spacing-sm);
+  display: inline-flex;
+  align-items: center;
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__label {
+  font-family: var(--beckui--fonts-sans);
+  font-size: var(--beckui--font-sizes-md);
+  color: var(--beckui--colors-text);
+  cursor: pointer;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--switch__root--size_sm {
+  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-lg));
+}
+
+@layer recipes.slots > @layer variants
+.beckui--switch__root--size_md {
+  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-xl));
+}
+
+@layer recipes.slots > @layer variants
+.beckui--switch__root--size_lg {
+  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-2xl));
+}
+
+@layer recipes.slots > @layer variants
+.beckui--switch__track--checked_true {
+  background: var(--beckui--colors-indicator);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--switch__thumb--checked_true {
+  transform: translateX(calc(var(--beckui-switch-height) * 3 / 5 * var(--becket-dir, 1)));
+}
+

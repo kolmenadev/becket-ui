@@ -1,0 +1,62 @@
+@layer recipes > @layer base
+.beckui--container {
+  margin-inline: auto;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+@layer recipes > @layer variants
+.beckui--container--size_sm {
+  max-width: var(--beckui--sizes-3xl);
+}
+
+@layer recipes > @layer variants
+.beckui--container--size_md {
+  max-width: var(--beckui--sizes-5xl);
+}
+
+@layer recipes > @layer variants
+.beckui--container--size_lg {
+  max-width: var(--beckui--sizes-6xl);
+}
+
+@layer recipes > @layer variants
+.beckui--container--size_xl {
+  max-width: var(--beckui--sizes-7xl);
+}
+
+@layer recipes > @layer variants
+.beckui--container--size_full {
+  max-width: none;
+}
+
+@layer recipes > @layer variants
+.beckui--container--padding_none {
+  padding-inline: var(--beckui--spacing-0);
+}
+
+@layer recipes > @layer variants
+.beckui--container--padding_xs {
+  padding-inline: var(--beckui--spacing-xs);
+}
+
+@layer recipes > @layer variants
+.beckui--container--padding_sm {
+  padding-inline: var(--beckui--spacing-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--container--padding_md {
+  padding-inline: var(--beckui--spacing-md);
+}
+
+@layer recipes > @layer variants
+.beckui--container--padding_lg {
+  padding-inline: var(--beckui--spacing-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--container--padding_xl {
+  padding-inline: var(--beckui--spacing-xl);
+}
+

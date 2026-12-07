@@ -1,0 +1,27 @@
+@layer recipes > @layer base
+.beckui--separator {
+  border: var(--beckui--borders-none);
+  margin: var(--beckui--spacing-0);
+  background-color: var(--beckui--colors-neutral-700);
+  flex-shrink: 0;
+}
+
+@layer recipes > @layer base
+[data-theme='light'] .beckui--separator {
+  background-color: var(--beckui--colors-border);
+}
+
+@layer recipes > @layer variants
+.beckui--separator--orientation_horizontal {
+  width: 100%;
+  height: 1px;
+}
+
+@layer recipes > @layer variants
+.beckui--separator--orientation_vertical {
+  align-self: stretch;
+  width: 1px;
+  height: auto;
+  min-height: var(--beckui--font-sizes-text-md);
+}
+

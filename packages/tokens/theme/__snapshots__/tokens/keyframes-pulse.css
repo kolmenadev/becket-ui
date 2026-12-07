@@ -1,0 +1,7 @@
+@layer tokens
+@keyframes pulse {
+  50% {
+  opacity: .5;
+  }
+}
+

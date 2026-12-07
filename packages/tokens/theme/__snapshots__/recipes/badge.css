@@ -1,0 +1,102 @@
+@layer recipes > @layer base
+.beckui--badge {
+  background: var(--beckui-label-bg, transparent);
+  overflow: hidden;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui-label-border, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--beckui--font-weights-bold);
+  letter-spacing: var(--beckui--letter-spacings-wide);
+  line-height: var(--beckui--line-heights-tight);
+  color: var(--beckui-label-color, inherit);
+  vertical-align: middle;
+  -webkit-user-select: none;
+  user-select: none;
+  text-transform: uppercase;
+  max-width: 100%;
+}
+
+@layer recipes > @layer variants
+.beckui--badge--size_sm {
+  padding-inline: var(--beckui--spacing-2);
+  padding-block: var(--beckui--spacing-1);
+  font-size: var(--beckui--font-sizes-xs);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--size_md {
+  padding-inline: var(--beckui--spacing-3);
+  padding-block: var(--beckui--spacing-1);
+  font-size: var(--beckui--font-sizes-xs);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--size_lg {
+  padding-inline: var(--beckui--spacing-3);
+  padding-block: var(--beckui--spacing-2);
+  font-size: var(--beckui--font-sizes-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--radius_none {
+  border-radius: var(--beckui--radii-none);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--radius_sm {
+  border-radius: var(--beckui--radii-sm);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--radius_md {
+  border-radius: var(--beckui--radii-md);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--radius_lg {
+  border-radius: var(--beckui--radii-lg);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--radius_xl {
+  border-radius: var(--beckui--radii-xl);
+}
+
+@layer recipes > @layer variants
+.beckui--badge--radius_full {
+  border-radius: var(--beckui--radii-full);
+}
+
+@layer recipes > @layer compound_variants
+.beckui--badge--compound__withGradient_true {
+  border-width: 0px;
+  border-style: solid;
+  border-color: var(--beckui--colors-transparent);
+  background-color: var(--beckui--colors-transparent);
+  background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
+  background-origin: border-box;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: var(--beckui-label-color, var(--beckui--colors-neutral-900));
+}
+
+@layer recipes > @layer compound_variants
+.beckui--badge--compound__variant_outline__withGradient_true {
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--beckui--colors-transparent);
+  background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
+  background-origin: border-box;
+  -webkit-background-clip: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  color: var(--beckui-label-color, var(--beckui--colors-accent));
+  text-transform: uppercase;
+}
+

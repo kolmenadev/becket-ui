@@ -1,0 +1,10 @@
+@layer tokens
+@keyframes spin {
+  to {
+  transform: rotate(360deg);
+  }
+  from {
+  transform: rotate(0deg);
+  }
+}
+
