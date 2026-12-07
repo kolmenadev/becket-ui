@@ -120,6 +120,21 @@ describe('Dialog', () => {
     });
   });
 
+  it('skips a disabled control with a tabindex and any negative tabindex', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <button disabled tabIndex={0}>
+          Off
+        </button>
+        <div tabIndex={-2}>Not tabbable</div>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
   it('starts a dialog on its autofocus attribute', async () => {
     render(
       <Dialog open title="Rename" footer={<Button>Save</Button>}>

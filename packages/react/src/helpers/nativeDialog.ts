@@ -95,7 +95,7 @@ export function useNativeDialog(
           : (el.querySelector<HTMLElement>('[autofocus]') ??
             [
               ...el.querySelectorAll<HTMLElement>(
-                'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])',
+                'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex^="-"]):not(:disabled)',
               ),
             ].find(
               // checkVisibility skips display:none, visibility:hidden and a closed <details>; jsdom lacks it, so there a candidate counts as visible.
