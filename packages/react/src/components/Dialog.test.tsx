@@ -55,6 +55,19 @@ describe('Dialog', () => {
     );
   });
 
+  it('keeps a consumer aria-labelledby and aria-describedby next to its own ids', () => {
+    render(
+      <Dialog open title="Confirm" aria-labelledby="mine" aria-describedby="mine-desc">
+        Native dialog body.
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toContain('mine');
+    expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toHaveLength(2);
+    expect(dialog.getAttribute('aria-describedby')?.split(' ')).toContain('mine-desc');
+    expect(dialog.getAttribute('aria-describedby')?.split(' ')).toHaveLength(2);
+  });
+
   it('omits labelledby when there is no title node', () => {
     render(<ConfirmDialog ariaLabel="Unnamed confirm" />);
     const dialog = screen.getByRole('dialog', { name: 'Unnamed confirm' });
