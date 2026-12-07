@@ -36,12 +36,24 @@ test('rejects an unknown tag value', () => {
   assert.match(check({ tags: "tags: ['status:ready', 'runtime:none']," })[0], /unknown tag status:ready/);
 });
 
-test('rejects runtime:none when the component has use client or imports a client hook', () => {
+test('rejects runtime:none when the component has use client or calls a client hook', () => {
   const tags = "tags: ['status:beta', 'runtime:none'],";
   assert.match(check({ tags, component: "'use client';\nexport const Thing = () => null;\n" })[0], /runtime:none, but Thing\.tsx/);
-  assert.match(check({ tags, component: "import { useState } from 'react';\nexport const Thing = () => null;\n" })[0], /runtime:none, but Thing\.tsx/);
+  assert.match(check({ tags, component: "import { useState } from 'react';\nexport const Thing = () => useState(0);\n" })[0], /runtime:none, but Thing\.tsx/);
 });
 
 test('rejects a client tier on a component with no client code', () => {
   assert.match(check({ tags: "tags: ['status:beta', 'runtime:optional']," })[0], /ships no client code; use runtime:none/);
+});
+
+test('reads double-quoted tags', () => {
+  assert.deepEqual(check({ tags: 'tags: ["status:beta", "runtime:none"],' }), []);
+});
+
+test('ignores a commented-out tags line', () => {
+  assert.match(check({ tags: "/* tags: ['status:beta', 'runtime:none'], */" })[0], /needs exactly one status: tag/);
+});
+
+test('does not read a hook name in rendered text as client code', () => {
+  assert.deepEqual(check({ tags: "tags: ['status:beta', 'runtime:none'],", component: 'export const Thing = () => <code>useState</code>;\n' }), []);
 });

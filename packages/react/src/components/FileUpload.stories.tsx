@@ -6,7 +6,7 @@ import { VStack } from './Stack';
 import { Text } from './Text';
 
 export default {
-  tags: ['status:beta', 'runtime:optional'],
+  tags: ['status:beta', 'runtime:enhanced'],
   title: 'Forms/FileUpload',
   component: FileUpload,
   args: {

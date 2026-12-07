@@ -13,12 +13,14 @@ export function checkStoryTags(dir) {
     const [status, runtime] = ['status:', 'runtime:'].map((prefix) =>
       [
         ...(stories
-          .slice(stories.search(/^(const meta\b|export default \{)/m))
-          .split(/^export const /m)[0]
+          // Comments are cut first: a commented-out tags line must not count.
+          .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+          .split(/^(?:const meta\b|export default \{)/m)[1]
+          ?.split(/^export const /m)[0]
           .match(/\btags:\s*\[([^\]]*)\]/)?.[1]
-          .matchAll(/'([^']+)'/g) ?? []),
+          .matchAll(/(['"])(.+?)\1/g) ?? []),
       ]
-        .map((match) => match[1])
+        .map((match) => match[2])
         .filter((tag) => tag.startsWith(prefix)),
     );
     if (status.length !== 1) problems.push(`${file}: needs exactly one status: tag, found ${status.length}`);
@@ -28,7 +30,7 @@ export function checkStoryTags(dir) {
     const source = join(dir, file.replace('.stories.tsx', '.tsx'));
     if (runtime.length !== 1 || !existsSync(source)) continue;
     const code = readFileSync(source, 'utf8');
-    const hasClientCode = /^'use client'/m.test(code) || /\b(useState|useEffect|useLayoutEffect|useContext|useReducer)\b/.test(code);
+    const hasClientCode = /^'use client'/m.test(code) || /\b(useState|useEffect|useLayoutEffect|useContext|useReducer)\(/.test(code);
     // none means it renders and works with no JS at all; every other tier ships client code.
     if (runtime[0] === 'runtime:none' && hasClientCode)
       problems.push(`${file}: runtime:none, but ${file.replace('.stories.tsx', '.tsx')} has 'use client' or a client hook`);

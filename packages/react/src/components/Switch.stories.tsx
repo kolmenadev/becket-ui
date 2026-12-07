@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Switch, type SwitchProps } from './Switch';
 
 const meta: Meta<typeof Switch> = {
-  tags: ['status:beta', 'runtime:enhanced'],
+  tags: ['status:beta', 'runtime:required'],
   title: 'Forms/Switch',
   component: Switch,
   args: {
