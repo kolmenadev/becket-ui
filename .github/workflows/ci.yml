@@ -98,6 +98,30 @@ jobs:
         env:
           BECKET_PROBE_REACT: ${{ matrix.react }}
 
+  safari:
+    needs: check
+    runs-on: macos-latest
+    # Non-blocking until it has run clean for a while (MAV-266).
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo safaridriver --enable
+      # Safari skips buttons and links on Tab unless this preference is on, which would make every
+      # keyboard test fail for a reason users with the default setting also meet. The tests assert the
+      # sequence with the preference on; the default setting stays a manual pass.
+      - run: defaults write com.apple.Safari WebKitTabToLinksPreferenceKey -bool true
+      - run: pnpm --filter @becket-ui/react test:browser --project safari
+
   a11y-browser:
     needs: check
     runs-on: ubuntu-latest
