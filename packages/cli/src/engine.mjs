@@ -1,10 +1,39 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, matchesGlob } from 'node:path';
+import { join } from 'node:path';
 
 import { presets } from './presets.mjs';
 import { rules } from './rules/index.mjs';
+
+// Not path.matchesGlob: it is experimental on Node 22.12, the floor (MAV-17), and its warning lands in the report.
+// Supports `**`, `*`, `?`, `{a,b}` and `[...]`, which is what path.matchesGlob took.
+export function matchesGlob(file, glob) {
+  let source = '';
+  let isInBraces = false;
+  for (let i = 0; i < glob.length; i++) {
+    const char = glob[i];
+    if (char === '*' && glob[i + 1] === '*') {
+      const isDirectory = glob[i + 2] === '/';
+      source += isDirectory ? '(?:.*/)?' : '.*';
+      i += isDirectory ? 2 : 1;
+    } else if (char === '*') source += '[^/]*';
+    else if (char === '?') source += '[^/]';
+    else if (char === '[' && glob.includes(']', i)) {
+      const end = glob.indexOf(']', i);
+      source += glob.slice(i, end + 1).replace(/^\[!/, '[^');
+      i = end;
+    } else if (char === '{' && glob.includes('}', i)) {
+      source += '(?:';
+      isInBraces = true;
+    } else if (char === '}' && isInBraces) {
+      source += ')';
+      isInBraces = false;
+    } else if (char === ',' && isInBraces) source += '|';
+    else source += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${source}$`).test(file);
+}
 
 export function check({ repo, mode, base, paths = [], config }) {
   const git = (...gitArgs) =>
@@ -25,7 +54,7 @@ export function check({ repo, mode, base, paths = [], config }) {
       '--exclude-standard',
       '--',
       ...paths,
-    ).split('\0'))
+    ).split('\u0000'))
       if (file && existsSync(join(repo, file))) scope.set(file, null);
   } else {
     let lines;

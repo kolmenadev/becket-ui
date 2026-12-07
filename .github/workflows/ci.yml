@@ -27,8 +27,9 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
+      - run: node -v
       - run: pnpm install --frozen-lockfile
       # Warn mode: findings show as annotations on the PR without failing it. CI can't tell a name
       # kept with a written reason from a slip (the commit hooks let those pass on a second try).
@@ -63,6 +64,37 @@ jobs:
       - run: pnpm example:build
       - run: node scripts/assert-next-example.mjs
 
+  # The floor claim is about install, import and types, so each leg runs pack:check, not the tests.
+  # `lts/*` resolves the current LTS; a failing 22.12.0 leg is fixed in the code, the floor stays.
+  compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { node: '22.12.0', react: installed }
+          - { node: 'lts/*', react: installed }
+          - { node: '22.12.0', react: '19.0.0' }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node -v
+      # `installed` leaves the probe off; a version swaps react in the consumer.
+      - run: pnpm pack:check
+        env:
+          BECKET_PROBE_REACT: ${{ matrix.react }}
+
   a11y-browser:
     needs: check
     runs-on: ubuntu-latest
@@ -78,7 +110,7 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @becket-ui/react test:browser src/stories.a11y.browser.test.tsx
