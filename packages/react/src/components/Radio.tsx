@@ -15,6 +15,7 @@ import { radio as radioRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeIDs } from '../helpers/mergeIDs';
 import { useOptionalField } from './Field';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 type RadioSize = 'sm' | 'md';
 
@@ -27,10 +28,6 @@ const RadioGroupContext = createContext<{
   size: RadioSize;
   onValueChange?: (value: string) => void;
 } | null>(null);
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChange'> & {
   name?: string;

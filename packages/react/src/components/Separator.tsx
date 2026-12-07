@@ -1,6 +1,8 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { separator as separatorRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 type SeparatorOrientation = 'horizontal' | 'vertical';
 
 export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
@@ -8,10 +10,6 @@ export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
   /** When true, hide from the accessibility tree (decorative). */
   decorative?: boolean;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Separator = forwardRef<HTMLHRElement, SeparatorProps>(
   ({ orientation = 'horizontal', decorative = false, className, ...props }, ref) => {

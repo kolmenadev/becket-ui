@@ -20,6 +20,7 @@ import { field, selectRecipe, textFieldRecipe, textareaRecipe } from '@becket-ui
 import { warnDeprecated } from '../helpers/deprecate';
 import { mergeIDs } from '../helpers/mergeIDs';
 import { WarningIcon } from './Glyphs';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 // The component tsconfig does not load @types/node, and tsc fails on a bare process name
 // (seen on MAV-190).
@@ -60,10 +61,6 @@ export function useOptionalField(): FieldContextValue | null {
   if (!ctx) return null;
   const { registerDescribedBy: _register, ...publicCtx } = ctx;
   return publicCtx;
-}
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
 }
 
 export type FieldProps = ComponentPropsWithoutRef<'div'> & {

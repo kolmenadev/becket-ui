@@ -2,16 +2,13 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'rea
 import { checkbox as checkboxRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeIDs } from '../helpers/mergeIDs';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   label?: ReactNode;
   description?: ReactNode;
   size?: 'sm' | 'md';
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ id, label, description, disabled, className, size = 'md', ...props }, ref) => {

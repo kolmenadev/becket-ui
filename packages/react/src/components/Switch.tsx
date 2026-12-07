@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { switchRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> & {
   checked?: boolean;
   defaultChecked?: boolean;
@@ -17,10 +19,6 @@ export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChang
   /** Visible name. Prefer this over a control-only `aria-label`. */
   label?: ReactNode;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
   (

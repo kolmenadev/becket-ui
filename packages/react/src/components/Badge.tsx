@@ -8,6 +8,7 @@ import {
   type LabelVariant,
   type LabelVisual,
 } from '../helpers/labelColors';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 type BadgeSize = 'sm' | 'md' | 'lg';
 // style-check keep: public API, the prop type is named in the published .d.ts
@@ -27,10 +28,6 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
   customColors?: LabelCustomColors;
   as?: ElementType;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
   (

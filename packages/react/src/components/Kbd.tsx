@@ -1,11 +1,9 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { kbd as kbdRecipe } from '@becket-ui/tokens/recipes';
 
-export type KbdProps = ComponentPropsWithoutRef<'kbd'>;
+import { mergeClassName } from '../helpers/mergeClassName';
 
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+export type KbdProps = ComponentPropsWithoutRef<'kbd'>;
 
 /** A keyboard key or shortcut, e.g. <Kbd>⌘</Kbd> <Kbd>K</Kbd>. */
 export const Kbd = forwardRef<HTMLElement, KbdProps>(({ className, ...props }, ref) => (

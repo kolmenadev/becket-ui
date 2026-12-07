@@ -1,6 +1,8 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { prose as proseRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 type ProseSize = 'sm' | 'md' | 'lg';
 
 export type ProseProps = ComponentPropsWithoutRef<'div'> & {
@@ -9,10 +11,6 @@ export type ProseProps = ComponentPropsWithoutRef<'div'> & {
   /** Usually `article` for a blog post. */
   as?: ElementType;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 /**
  * Styles HTML from Markdown or MDX with Becket tokens. CSS only, no JS.

@@ -18,11 +18,9 @@ import {
 } from 'react';
 import { menu as menuRecipe } from '@becket-ui/tokens/recipes';
 
-const MenuContext = createContext<{ closeAndRestoreFocus: () => void } | null>(null);
+import { mergeClassName } from '../helpers/mergeClassName';
 
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+const MenuContext = createContext<{ closeAndRestoreFocus: () => void } | null>(null);
 
 function menuItems(root: HTMLDetailsElement | null) {
   return [...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];

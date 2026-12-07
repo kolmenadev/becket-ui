@@ -8,10 +8,7 @@ import {
   type Breakpoint,
   type SemanticBreakpoint,
 } from '../helpers/responsive';
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
+import { mergeClassName } from '../helpers/mergeClassName';
 
 type HideBreakpoint = NonNullable<HideVariantProps['below']>;
 

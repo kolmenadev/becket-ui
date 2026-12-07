@@ -2,6 +2,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react
 import { spinner as spinnerRecipe } from '@becket-ui/tokens/recipes';
 
 import { VisuallyHidden } from './VisuallyHidden';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 type SpinnerSize = 'sm' | 'md' | 'lg';
 
@@ -10,10 +11,6 @@ export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & 
   /** Text a screen reader reads from the status region; defaults to "Loading". */
   label?: ReactNode;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(
   ({ size = 'md', label = 'Loading', className, ...props }, ref) => {

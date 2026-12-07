@@ -1,6 +1,8 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { box as boxRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+
 type BoxSpacing = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 type BoxBackground = 'none' | 'background' | 'surface' | 'subtle';
 type BoxRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -12,10 +14,6 @@ export type BoxProps = ComponentPropsWithoutRef<'div'> & {
   radius?: BoxRadius;
   as?: ElementType;
 };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 export const Box = forwardRef<HTMLDivElement, BoxProps>(
   (

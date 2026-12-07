@@ -16,6 +16,7 @@ import { dialog as dialogRecipe } from '@becket-ui/tokens/recipes';
 import { mergeIDs } from '../helpers/mergeIDs';
 import { assignRef, useNativeDialog } from '../helpers/nativeDialog';
 import { CloseIcon } from './Glyphs';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 const DialogContext = createContext<{
   setOpen: (open: boolean) => void;
@@ -31,10 +32,6 @@ function useDialog() {
     throw new Error('Dialog parts must be used within Dialog');
   }
   return ctx;
-}
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
 }
 
 export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'title'> & {

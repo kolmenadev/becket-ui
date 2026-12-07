@@ -5,6 +5,7 @@ import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ElementType, Reac
 import { button } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
+import { mergeClassName } from '../helpers/mergeClassName';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
 type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
@@ -38,10 +39,6 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 
 // The component tsconfig does not load @types/node, and tsc fails on a bare process name.
 declare const process: { env: { NODE_ENV?: string } };
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
 
 // forwardRef can't express a generic component; the cast restores the per-element prop types.
 export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementType; className?: string }>(
