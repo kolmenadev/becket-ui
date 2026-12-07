@@ -41,6 +41,7 @@ jobs:
       - run: node scripts/assert-no-wcag-claims.mjs
       - run: node scripts/sync-package-readmes.mjs --check
       - run: pnpm publish:check
+      - run: node scripts/check-example-themes.mjs
       - run: pnpm build
       - run: git diff --exit-code -- packages/tokens/index.css
       - run: pnpm api:check
