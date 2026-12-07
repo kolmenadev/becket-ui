@@ -20,6 +20,8 @@ import {
 import { createPortal } from 'react-dom';
 import { tooltip as tooltipRecipe } from '@becket-ui/tokens/recipes';
 
+import { assignRef } from '../helpers/nativeDialog';
+
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 
 export type TooltipProps = {
@@ -31,37 +33,6 @@ export type TooltipProps = {
   delayMs?: number;
   disabled?: boolean;
 };
-
-const OFFSET_PX = 8;
-
-type TriggerProps = {
-  ref?: Ref<HTMLElement>;
-  tabIndex?: number;
-  onMouseEnter?: MouseEventHandler<HTMLElement>;
-  onMouseLeave?: MouseEventHandler<HTMLElement>;
-  onFocus?: FocusEventHandler<HTMLElement>;
-  onBlur?: FocusEventHandler<HTMLElement>;
-};
-
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
-
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
-  if (typeof ref === 'function') {
-    ref(value);
-  } else if (ref) {
-    ref.current = value;
-  }
-}
-
-function mergeRefs<T>(...refs: Array<Ref<T> | undefined>) {
-  return (node: T | null) => {
-    for (const ref of refs) {
-      assignRef(ref, node);
-    }
-  };
-}
 
 function chain<E>(their?: (event: E) => void, ours?: (event: E) => void) {
   return (event: E) => {
@@ -75,49 +46,6 @@ let hasWarnedHiddenTrigger = false;
 
 // style-check keep: types the process global, since the component tsconfig does not load @types/node.
 declare const process: { env: { NODE_ENV?: string } };
-
-function computePosition(
-  trigger: DOMRect,
-  tip: DOMRect,
-  placement: TooltipPlacement,
-): { top: number; left: number } {
-  const cx = trigger.left + trigger.width / 2;
-  const cy = trigger.top + trigger.height / 2;
-
-  switch (placement) {
-    case 'bottom':
-      return {
-        top: trigger.bottom + OFFSET_PX,
-        left: cx - tip.width / 2,
-      };
-    case 'left':
-      return {
-        top: cy - tip.height / 2,
-        left: trigger.left - tip.width - OFFSET_PX,
-      };
-    case 'right':
-      return {
-        top: cy - tip.height / 2,
-        left: trigger.right + OFFSET_PX,
-      };
-    case 'top':
-    default:
-      return {
-        top: trigger.top - tip.height - OFFSET_PX,
-        left: cx - tip.width / 2,
-      };
-  }
-}
-
-function clampToViewport(top: number, left: number, tip: DOMRect): { top: number; left: number } {
-  const pad = 4;
-  const maxLeft = window.innerWidth - tip.width - pad;
-  const maxTop = window.innerHeight - tip.height - pad;
-  return {
-    top: Math.min(Math.max(pad, top), Math.max(pad, maxTop)),
-    left: Math.min(Math.max(pad, left), Math.max(pad, maxLeft)),
-  };
-}
 
 /** Makes a trigger that isn't a tab stop into one; wrap a disabled button yourself. */
 export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
@@ -216,14 +144,30 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
           close();
           return;
         }
+        const trigger = triggerRef.current.getBoundingClientRect();
         const tip = tipRef.current.getBoundingClientRect();
-        const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
-        const clamped = clampToViewport(raw.top, raw.left, tip);
+        // 8px between the trigger and the tip; a tip that would leave the viewport is held 4px inside it.
         // The tip's rendered offset from its own top and left is where its containing block starts:
         // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
         setCoords({
-          top: clamped.top - (tip.top - parseFloat(tipRef.current.style.top)),
-          left: clamped.left - (tip.left - parseFloat(tipRef.current.style.left)),
+          top:
+            Math.min(
+              Math.max(
+                4,
+                placement === 'bottom' ? trigger.bottom + 8 : placement === 'left' || placement === 'right' ? trigger.top + trigger.height / 2 - tip.height / 2 : trigger.top - tip.height - 8,
+              ),
+              Math.max(4, window.innerHeight - tip.height - 4),
+            ) -
+            (tip.top - parseFloat(tipRef.current.style.top)),
+          left:
+            Math.min(
+              Math.max(
+                4,
+                placement === 'left' ? trigger.left - tip.width - 8 : placement === 'right' ? trigger.right + 8 : trigger.left + trigger.width / 2 - tip.width / 2,
+              ),
+              Math.max(4, window.innerWidth - tip.width - 4),
+            ) -
+            (tip.left - parseFloat(tipRef.current.style.left)),
         });
       };
       window.addEventListener('keydown', handleKey, true);
@@ -238,14 +182,31 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
 
     useLayoutEffect(() => {
       if (!open || !triggerRef.current || !tipRef.current) return;
+      // The same placement as the scroll handler above, written out at both uses.
+      const trigger = triggerRef.current.getBoundingClientRect();
       const tip = tipRef.current.getBoundingClientRect();
-      const raw = computePosition(triggerRef.current.getBoundingClientRect(), tip, placement);
-      const clamped = clampToViewport(raw.top, raw.left, tip);
+      // 8px between the trigger and the tip; a tip that would leave the viewport is held 4px inside it.
       // The tip's rendered offset from its own top and left is where its containing block starts:
       // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
       setCoords({
-        top: clamped.top - (tip.top - parseFloat(tipRef.current.style.top)),
-        left: clamped.left - (tip.left - parseFloat(tipRef.current.style.left)),
+        top:
+          Math.min(
+            Math.max(
+              4,
+              placement === 'bottom' ? trigger.bottom + 8 : placement === 'left' || placement === 'right' ? trigger.top + trigger.height / 2 - tip.height / 2 : trigger.top - tip.height - 8,
+            ),
+            Math.max(4, window.innerHeight - tip.height - 4),
+          ) -
+          (tip.top - parseFloat(tipRef.current.style.top)),
+        left:
+          Math.min(
+            Math.max(
+              4,
+              placement === 'left' ? trigger.left - tip.width - 8 : placement === 'right' ? trigger.right + 8 : trigger.left + trigger.width / 2 - tip.width / 2,
+            ),
+            Math.max(4, window.innerWidth - tip.width - 4),
+          ) -
+          (tip.left - parseFloat(tipRef.current.style.left)),
       });
     }, [open, placement, content]);
 
@@ -311,7 +272,14 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     const child =
       !isWrapped &&
       childArray.length === 1 &&
-      isValidElement<TriggerProps>(childArray[0]) &&
+      isValidElement<{
+        ref?: Ref<HTMLElement>;
+        tabIndex?: number;
+        onMouseEnter?: MouseEventHandler<HTMLElement>;
+        onMouseLeave?: MouseEventHandler<HTMLElement>;
+        onFocus?: FocusEventHandler<HTMLElement>;
+        onBlur?: FocusEventHandler<HTMLElement>;
+      }>(childArray[0]) &&
       childArray[0].type !== Fragment
         ? childArray[0]
         : undefined;
@@ -366,7 +334,10 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       <>
         {child ? (
           cloneElement(child, {
-            ref: mergeRefs(child.props.ref, setTriggerRef),
+            ref: (node: HTMLElement | null) => {
+              assignRef(child.props.ref, node);
+              setTriggerRef(node);
+            },
             onMouseEnter: chain(child.props.onMouseEnter, hoverHandlers.onMouseEnter),
             onMouseLeave: chain(child.props.onMouseLeave, hoverHandlers.onMouseLeave),
             onFocus: chain(child.props.onFocus, hoverHandlers.onFocus),
@@ -396,7 +367,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
                 hidden={!open}
                 onMouseEnter={hoverHandlers.onMouseEnter}
                 onMouseLeave={hoverHandlers.onMouseLeave}
-                className={mergeClassName(tooltipRecipe({ placement }))}
+                className={tooltipRecipe({ placement })}
                 style={{
                   top: coords?.top ?? -9999,
                   left: coords?.left ?? -9999,
