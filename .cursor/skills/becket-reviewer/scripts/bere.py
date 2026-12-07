@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.18.0"
+VERSION = "0.18.1"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -4190,7 +4190,7 @@ def becket_checks(ws):
         for f in files
         if re.match(r"^packages/(react|tokens|mcp)/", f["path"])
         and not re.search(
-            r"/(?:__markup__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
+            r"/(?:__markup__|__snapshots__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
             f["path"],
         )
         and (f["kind"] in ("code", "recipe", "style") or f["path"].endswith("/package.json"))

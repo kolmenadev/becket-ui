@@ -100,6 +100,10 @@ class BecketChecks(unittest.TestCase):
         self.assertEqual(ch["changeset"]["verdict"], "fail")
         self.assertEqual(ch["changeset"]["mode"], "error")
 
+    def test_compiled_css_snapshots_need_no_changeset(self):
+        c = Case([file_diff("packages/tokens/theme/__snapshots__/recipes/button.css", [".beckui--button {", "}"])])
+        self.assertEqual(c.checks()["changeset"]["verdict"], "pass")
+
     def test_changeset_for_tests_only_fails(self):
         c = Case(
             [
