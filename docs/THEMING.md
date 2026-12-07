@@ -71,6 +71,10 @@ Three semantic colors carry the non-text contrast (WCAG 1.4.11), each with a dar
 
 `focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light. Fills that carry `neutral.900` text (filled Button, Pagination current page) keep `primary`.
 
+## Checking your theme
+
+`checkBecketThemeContrast(theme)` runs the WCAG 2.2 AA pairs against any theme you pass `defineBecketTheme`, and lists the ones that fail. Run it on your own theme in CI. In this repo, `scripts/check-example-themes.mjs` does it for the Next example's theme and the config in [Brand theme](#brand-theme), and fails the build when either misses a pair. Pass it files that export `theme` to check others.
+
 ## Theme scope
 
 `data-theme="dark"` and `data-theme="light"` work on any element, nested in either order. The semantic colors are CSS custom properties, so the nearest ancestor with a `data-theme` wins: a dark band inside a light page, or a light card inside a dark one.
