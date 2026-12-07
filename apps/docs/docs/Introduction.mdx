@@ -1,0 +1,29 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import react from '../../../packages/react/package.json';
+
+<Meta title="Introduction" />
+
+# Becket UI
+
+Becket UI is a React component library whose styles are compiled CSS, not a CSS-in-JS runtime. Components take props shaped like Chakra's, and one stylesheet carries every style.
+
+## Install
+
+```sh
+pnpm add @becket-ui/react @becket-ui/tokens
+```
+
+```tsx
+import "@becket-ui/tokens/index.css";
+import { Button } from "@becket-ui/react";
+```
+
+Both packages are at version {react.version}, and React is a peer dependency (`{react.peerDependencies.react}`).
+
+## Status
+
+Becket UI is in Beta: the API may change before 1.0. A change that breaks an existing app ships in a minor release below 1.0, starts its changelog entry with "Breaking:" and says how to migrate.
+
+## Where to go next
+
+Pick a component in the sidebar: each has a Docs page with its props and a story per state. Use the theme toolbar to check a component on the dark and the light background.

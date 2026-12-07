@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import '../../../packages/tokens/index.css';
 
 export default {
+  tags: ['autodocs'],
   decorators: [
     (Story, context) => {
       // Only follow an explicit background pick. With none selected, :root
@@ -43,6 +44,7 @@ export default {
     options: {
       storySort: {
         order: [
+          'Introduction',
           'Layout',
           'Typography',
           'Buttons',
@@ -51,6 +53,8 @@ export default {
           'Disclosure',
           'Feedback',
           'Data Display',
+          'Navigation',
+          'Accessibility',
         ],
       },
     },
