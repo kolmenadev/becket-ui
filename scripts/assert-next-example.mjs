@@ -109,7 +109,7 @@ if (
   throw new Error('Prerendered Next output has no Becket CSS (FOUC / missing index.css)');
 }
 
-if (!/--beckui--colors-primary:\s*oklch\(0\.55 0\.22 280\)/.test(haystack)) {
+if (!/--beckui--colors-primary:\s*oklch\(0\.82 0\.14 280\)/.test(haystack)) {
   throw new Error(
     'Prerendered Next output missing brand primary override (defineBecketTheme / CSS vars)',
   );

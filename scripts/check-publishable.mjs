@@ -37,6 +37,8 @@ for (const { dir, json } of packages) {
     continue;
   }
   if (json.private) errors.push(`${where} (${json.name}): in the publish allowlist but marked private`);
+  // Trusted publishing adds provenance on its own; declaring it means losing it fails here instead of going unnoticed.
+  if (json.publishConfig?.provenance !== true) errors.push(`${where} (${json.name}): publishConfig.provenance must be true`);
   if (!Array.isArray(json.files) || json.files.length === 0) {
     errors.push(`${where} (${json.name}): needs a "files" allowlist so only built output ships`);
   }

@@ -18,6 +18,7 @@ import {
 import { field, selectRecipe, textFieldRecipe, textareaRecipe } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
+import { mergeIDs } from '../helpers/mergeIDs';
 import { WarningIcon } from './Glyphs';
 
 // The component tsconfig does not load @types/node, and tsc fails on a bare process name
@@ -263,8 +264,8 @@ export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
         ref={ref}
         id={id}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
         {...props}
+        aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
         className={mergeClassName(controlClass, className)}
       />
     );
@@ -296,8 +297,8 @@ export const FieldSelect = forwardRef<HTMLSelectElement, FieldSelectProps>(
         ref={ref}
         id={id}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
         {...props}
+        aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
         className={mergeClassName(controlClass, className)}
       />
     );
@@ -317,8 +318,8 @@ export const FieldTextarea = forwardRef<HTMLTextAreaElement, FieldTextareaProps>
         ref={ref}
         id={id}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
         {...props}
+        aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
         className={mergeClassName(controlClass, className)}
       />
     );

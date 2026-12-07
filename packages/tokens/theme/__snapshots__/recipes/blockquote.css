@@ -1,0 +1,28 @@
+@layer recipes.slots > @layer base
+.beckui--blockquote__root {
+  margin: var(--beckui--spacing-0);
+  gap: var(--beckui--spacing-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+@layer recipes.slots > @layer base
+.beckui--blockquote__quote {
+  margin: var(--beckui--spacing-0);
+  padding-inline-start: var(--beckui--spacing-md);
+  border-inline-start-width: 3px;
+  border-inline-start-style: solid;
+  border-inline-start-color: var(--beckui--colors-primary);
+  color: var(--beckui--colors-text);
+  font-style: italic;
+  font-size: var(--beckui--font-sizes-lg);
+  line-height: var(--beckui--line-heights-normal);
+}
+
+@layer recipes.slots > @layer base
+.beckui--blockquote__caption {
+  padding-inline-start: var(--beckui--spacing-md);
+  color: var(--beckui--colors-muted);
+  font-size: var(--beckui--font-sizes-sm);
+}
+

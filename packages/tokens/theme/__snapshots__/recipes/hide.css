@@ -1,0 +1,150 @@
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__below_sm, .beckui--hide--compound__asContents_false__below_sm {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__from_sm {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_false__from_sm {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__below_md, .beckui--hide--compound__asContents_false__below_md {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__from_md {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_false__from_md {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__below_lg, .beckui--hide--compound__asContents_false__below_lg {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__from_lg {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_false__from_lg {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__below_xl, .beckui--hide--compound__asContents_false__below_xl {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__from_xl {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_false__from_xl {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__below_2xl, .beckui--hide--compound__asContents_false__below_2xl {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_true__from_2xl {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants
+.beckui--hide--compound__asContents_false__from_2xl {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 30rem)
+.beckui--hide--compound__asContents_true__below_sm {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 30rem)
+.beckui--hide--compound__asContents_false__below_sm {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 30rem)
+.beckui--hide--compound__asContents_true__from_sm, .beckui--hide--compound__asContents_false__from_sm {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 48rem)
+.beckui--hide--compound__asContents_true__below_md {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 48rem)
+.beckui--hide--compound__asContents_false__below_md {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 48rem)
+.beckui--hide--compound__asContents_true__from_md, .beckui--hide--compound__asContents_false__from_md {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 62rem)
+.beckui--hide--compound__asContents_true__below_lg {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 62rem)
+.beckui--hide--compound__asContents_false__below_lg {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 62rem)
+.beckui--hide--compound__asContents_true__from_lg, .beckui--hide--compound__asContents_false__from_lg {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 80rem)
+.beckui--hide--compound__asContents_true__below_xl {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 80rem)
+.beckui--hide--compound__asContents_false__below_xl {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 80rem)
+.beckui--hide--compound__asContents_true__from_xl, .beckui--hide--compound__asContents_false__from_xl {
+  display: none;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 96rem)
+.beckui--hide--compound__asContents_true__below_2xl {
+  display: contents;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 96rem)
+.beckui--hide--compound__asContents_false__below_2xl {
+  display: block;
+}
+
+@layer recipes > @layer compound_variants > @media (width >= 96rem)
+.beckui--hide--compound__asContents_true__from_2xl, .beckui--hide--compound__asContents_false__from_2xl {
+  display: none;
+}
+

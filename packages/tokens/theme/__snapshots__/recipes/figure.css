@@ -1,0 +1,14 @@
+@layer recipes.slots > @layer base
+.beckui--figure__root {
+  margin: var(--beckui--spacing-0);
+  gap: var(--beckui--spacing-sm);
+  display: flex;
+  flex-direction: column;
+}
+
+@layer recipes.slots > @layer base
+.beckui--figure__caption {
+  color: var(--beckui--colors-muted);
+  font-size: var(--beckui--font-sizes-sm);
+}
+

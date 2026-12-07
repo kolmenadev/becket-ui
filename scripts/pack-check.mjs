@@ -83,6 +83,28 @@ function assertConsumer() {
       console.error(`@becket-ui/react can't be imported with Node ESM:\n${String(error.stderr || error.message).split('\n').slice(0, 3).join('\n')}`);
       process.exit(1);
     }
+    // A server render from the tarballs (MAV-291): the classes the recipes give, and no React warning, which is how a bad peer range shows up.
+    try {
+      execSync(
+        `node --input-type=module -e ${JSON.stringify(
+          [
+            "import { createElement } from 'react';",
+            "import { renderToString } from 'react-dom/server';",
+            "import { Button, Dialog, TextField } from '@becket-ui/react';",
+            'const warnings = [];',
+            "console.error = console.warn = (...args) => warnings.push(args.join(' '));",
+            "const html = renderToString(createElement('div', null, createElement(Button, null, 'Go'), createElement(TextField, { label: 'Name' }), createElement(Dialog, { defaultOpen: true, title: 'Hi' }, 'Body')));",
+            "for (const name of ['beckui--button', 'beckui--field__label', 'beckui--textField', 'beckui--dialog__root']) if (!html.includes(name)) throw new Error('server render has no ' + name);",
+            "if (warnings.length) throw new Error('React warned during the server render: ' + warnings[0]);",
+          ].join(' '),
+        )}`,
+        { cwd: consumer, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+    } catch (error) {
+      // Node prints the whole one-line script before the Error line, so the first lines would show source, not the cause; a crash or signal has no such line, hence the fallback.
+      console.error(`The packed components don't render on the server:\n${String(error.stderr || error.message).split('\n').filter((line) => /^\w*Error\b/.test(line)).slice(0, 2).join('\n') || `no Error line; exit status ${error.status}, signal ${error.signal}`}`);
+      process.exit(1);
+    }
     mkdirSync(join(modules, '@types'));
     for (const types of ['react', 'react-dom']) {
       symlinkSync(realpathSync(join(reactModules, '@types', types)), join(modules, '@types', types));
@@ -256,7 +278,7 @@ try {
   console.log(`  tokens: ${tokens.length} files`);
   console.log(`  react:  ${react.length} files`);
   console.log(`  mcp:    ${mcp.length} files`);
-  console.log(`  node import: ok (${exportCount} exports)`);
+  console.log(`  node import: ok (${exportCount} exports), server render ok`);
   console.log('  types: ok (nodenext, bundler), preset entry included');
   console.log(`  mcp server: ok (${toolCount} tools)`);
 } finally {

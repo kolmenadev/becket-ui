@@ -80,6 +80,8 @@ pnpm pack:check
 pnpm size:check
 ```
 
+A token or recipe change also changes the snapshots in `packages/tokens/theme/__snapshots__` (one file per theme block and per recipe, read from the built `index.css`). `pnpm test:token-snapshots` fails with a diff naming the file; if the change is intended, build the tokens (`pnpm --filter @becket-ui/tokens build`), run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff.
+
 `pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react, tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job summary) and fails when a measure is over its budget. Each budget is the measurement on the day times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the commit message; there is no override flag.
 
 `pnpm --filter @becket-ui/react test` also server-renders every story under Node (`stories.ssr.test.tsx`, no `window` or `document`), so a component that reads the browser while rendering fails there even though jsdom would let it pass.

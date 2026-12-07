@@ -1,0 +1,38 @@
+@layer recipes > @layer base
+.beckui--link {
+  text-decoration: underline;
+  color: var(--beckui--colors-link);
+  text-underline-offset: var(--beckui--spacing-text-1);
+  cursor: pointer;
+}
+
+@layer recipes > @layer base
+.beckui--link:is(:hover, [data-hover]) {
+  color: var(--beckui--colors-link-hover);
+}
+
+@layer recipes > @layer base
+.beckui--link:is(:focus-visible, [data-focus-visible]) {
+  outline: 2px solid transparent;
+  border-radius: var(--beckui--radii-sm);
+  outline-offset: 2px;
+  box-shadow: var(--beckui--shadows-outline);
+}
+
+@layer recipes > @layer variants
+.beckui--link--variant_muted {
+  text-decoration: none;
+  color: var(--beckui--colors-muted);
+}
+
+@layer recipes > @layer variants
+.beckui--link--variant_muted:is(:hover, [data-hover]) {
+  text-decoration: underline;
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer variants
+.beckui--link--visited_true:visited {
+  color: var(--beckui--colors-link-visited);
+}
+

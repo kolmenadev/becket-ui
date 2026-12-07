@@ -1,0 +1,12 @@
+@layer recipes > @layer base
+.beckui--code {
+  background: var(--beckui--colors-surface);
+  padding-inline: var(--beckui--spacing-text-1);
+  padding-block: var(--beckui--spacing-text-1);
+  border-radius: var(--beckui--radii-sm);
+  font-family: var(--beckui--fonts-mono);
+  font-size: var(--beckui--font-sizes-text-sm);
+  color: var(--beckui--colors-text);
+  overflow-wrap: anywhere;
+}
+
