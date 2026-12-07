@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { Heading, type HeadingProps } from './Heading';
 import { heading as headingRecipe } from '@becket-ui/tokens/recipes';
+
 import { knobs } from '../helpers/storybookControls';
+import { Heading, type HeadingProps } from './Heading';
 
 const meta: Meta<typeof Heading> = {
   title: 'Typography/Heading',

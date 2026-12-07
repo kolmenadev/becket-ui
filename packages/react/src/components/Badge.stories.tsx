@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { badge as badgeRecipe } from '@becket-ui/tokens/recipes';
+
 import { BothThemes } from '../helpers/storybookBothThemes';
 import { Flex } from './Flex';
 import { HStack, Stack } from './Stack';
 import { Badge, type BadgeProps } from './Badge';
-import { badge as badgeRecipe } from '@becket-ui/tokens/recipes';
 
 const meta: Meta<typeof Badge> = {
   title: 'Data Display/Badge',

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
+import { textFieldRecipe } from '@becket-ui/tokens/recipes';
+
 import { Stack } from './Stack';
 import { TextField, type TextFieldProps } from './TextField';
-import { textFieldRecipe } from '@becket-ui/tokens/recipes';
 
 const meta: Meta<typeof TextField> = {
   title: 'Forms/TextField',

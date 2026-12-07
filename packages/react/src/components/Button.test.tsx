@@ -50,7 +50,7 @@ describe('Button', () => {
 
   it('types props by the rendered element', () => {
     // Compile-time checks: these lines fail `tsc` if the polymorphic types regress.
-    const typed = (
+    expect(
       <>
         <Button as="a" href="/docs" download>
           Docs
@@ -62,13 +62,11 @@ describe('Button', () => {
           Docs
         </Button>
       </>
-    );
-    expect(typed).toBeTruthy();
+    ).toBeTruthy();
   });
 
   it('does not submit a wrapping form', async () => {
     const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
-    const user = userEvent.setup();
     render(
       <form
         onSubmit={(event) => {
@@ -80,7 +78,7 @@ describe('Button', () => {
       </form>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Confirm' }));
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

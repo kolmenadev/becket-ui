@@ -49,8 +49,12 @@ export const Default: Story = {
   ),
 };
 
-// as const: keeps each entry a [name, component] tuple, so `Glyph` renders as a component.
-const GLYPHS = [
+
+export const Glyphs: Story = {
+  render: () => (
+    <Flex wrap="wrap" gap="lg">
+      {/* as const: keeps each entry a [name, component] tuple, so `Glyph` renders as a component. */}
+      {([
   ['ChevronDownIcon', ChevronDownIcon],
   ['ChevronRightIcon', ChevronRightIcon],
   ['CloseIcon', CloseIcon],
@@ -66,12 +70,7 @@ const GLYPHS = [
   ['WarningIcon', WarningIcon],
   ['UploadIcon', UploadIcon],
   ['ErrorIcon', ErrorIcon],
-] as const;
-
-export const Glyphs: Story = {
-  render: () => (
-    <Flex wrap="wrap" gap="lg">
-      {GLYPHS.map(([name, Glyph]) => (
+] as const).map(([name, Glyph]) => (
         <VStack key={name} gap="xs" align="center">
           <Glyph size="lg" />
           <Text fontSize="xs" color="muted">

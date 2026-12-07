@@ -16,6 +16,7 @@ describe('Field describedBy', () => {
     render(<TextField label="Offset" helperText="Optional hint" />);
     const describedBy = screen.getByLabelText('Offset').getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
+    // `as string`: getElementById takes a string, and the assertion above fails on a missing attribute.
     expect(document.getElementById(describedBy as string)?.textContent).toBe('Optional hint');
   });
 
@@ -23,6 +24,7 @@ describe('Field describedBy', () => {
     render(<TextField label="Email" invalid helperText="Enter a valid email address" />);
     const describedBy = screen.getByLabelText('Email').getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
+    // `as string`: same as above.
     const node = document.getElementById(describedBy as string);
     expect(node?.getAttribute('role')).toBe('alert');
     expect(node?.textContent).toBe('Enter a valid email address');

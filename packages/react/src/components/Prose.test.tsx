@@ -17,8 +17,7 @@ const markdownOutput = `
 describe('Prose', () => {
   it('renders an article landmark with the size variant', async () => {
     const { container } = render(<Prose as="article" size="lg" dangerouslySetInnerHTML={{ __html: markdownOutput }} />);
-    const article = screen.getByRole('article');
-    expect(article.className).toMatch(/beckui--prose--size_lg/);
+    expect(screen.getByRole('article').className).toMatch(/beckui--prose--size_lg/);
     expect(screen.getByRole('heading', { level: 2, name: 'Setup' })).toBeTruthy();
     await assertNoAxeViolations(container);
   });

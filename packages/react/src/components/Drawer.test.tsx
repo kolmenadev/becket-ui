@@ -8,7 +8,7 @@ import { Drawer, DrawerClose, DrawerHeader, DrawerTitle } from './Drawer';
 
 function FiltersDrawer({
   onOpenChange = () => {},
-  role = 'dialog' as 'dialog' | 'alertdialog',
+  role = 'dialog',
 }: {
   onOpenChange?: (open: boolean) => void;
   role?: 'dialog' | 'alertdialog';
@@ -34,10 +34,10 @@ describe('Drawer', () => {
   it('names the dialog from the title and describes it from the body', () => {
     render(<FiltersDrawer />);
     const dialog = screen.getByRole('dialog', { name: 'Filters' });
-    const labelledBy = dialog.getAttribute('aria-labelledby');
-    const describedBy = dialog.getAttribute('aria-describedby');
-    expect(document.getElementById(labelledBy as string)?.textContent).toBe('Filters');
-    expect(document.getElementById(describedBy as string)?.textContent).toContain('Same a11y as Dialog');
+    // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') as string)?.textContent).toBe('Filters');
+    // `as string`: same as above.
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') as string)?.textContent).toContain('Same a11y as Dialog');
   });
 
   it('moves an alertdialog initial focus to the footer action, not Close', async () => {

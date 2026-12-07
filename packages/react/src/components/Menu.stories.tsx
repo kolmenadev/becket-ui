@@ -60,6 +60,7 @@ export const Open: Story = {
 };
 
 // style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+// style-check keep: RTL is an initialism and keeps one case; the story id and name stay "RTL".
 export const RTL: Story = {
   ...Open,
   decorators: [

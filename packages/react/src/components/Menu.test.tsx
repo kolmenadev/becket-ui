@@ -7,7 +7,6 @@ import { Menu, MenuItem } from './Menu';
 
 describe('Menu', () => {
   it('exposes expanded and haspopup on the trigger', async () => {
-    const user = userEvent.setup();
     render(
       <Menu label="Actions">
         <MenuItem>Edit</MenuItem>
@@ -19,7 +18,7 @@ describe('Menu', () => {
     expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
 
-    await user.click(trigger);
+    await userEvent.setup().click(trigger);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 

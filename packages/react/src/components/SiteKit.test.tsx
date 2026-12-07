@@ -69,12 +69,11 @@ describe('media', () => {
         <Image src="/chart.png" alt="Signups grew 40% in March" radius="md" />
       </Figure>,
     );
-    const img = screen.getByRole('img', { name: 'Signups grew 40% in March' });
-    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(screen.getByRole('img', { name: 'Signups grew 40% in March' }).getAttribute('loading')).toBe('lazy');
     expect(container.querySelector('figcaption')?.textContent).toBe('Monthly signups');
+    // This line must fail `tsc`: Image requires alt, so the ignore below pins that the type rejects a missing one.
     // @ts-expect-error alt is required
-    const missingAlt = <Image src="/a.png" />;
-    expect(missingAlt).toBeTruthy();
+    expect(<Image src="/a.png" />).toBeTruthy();
     await assertNoAxeViolations(container);
   });
 
@@ -86,6 +85,7 @@ describe('media', () => {
     rerender(<Avatar name="Ada Lovelace" src="/ada.png" />);
     const photo = container.querySelector('img');
     expect(photo?.getAttribute('alt')).toBe('');
+    // `as HTMLImageElement`: querySelector('img') is typed as the element or null, and the alt assertion above fails on null.
     fireEvent.error(photo as HTMLImageElement);
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getByRole('img', { name: 'Ada Lovelace' }).textContent).toBe('AL');
@@ -126,6 +126,7 @@ describe('layout', () => {
   });
 
   it('every class Grid and GridItem emit exists in the prebuilt index.css', () => {
+    // style-check keep: read once, then searched for every class; inlined, the file would be read again for each class.
     const css = readFileSync(join(__dirname, '..', '..', '..', 'tokens', 'index.css'), 'utf8');
     render(
       <Grid columns={{ base: 1, sm: 2, md: 12, lg: 6, xl: 4, '2xl': 3 }} gap="lg" data-testid="grid">
@@ -135,10 +136,11 @@ describe('layout', () => {
         <GridItem colSpan={8}>B</GridItem>
       </Grid>,
     );
-    const classes = [...document.querySelectorAll('[class]')].flatMap((el) => [...el.classList]);
-    const missing = classes
-      .filter((name) => name.startsWith('beckui--'))
-      .filter((name) => !css.includes(`.${name.replace(/[^\w-]/g, (char) => `\\${char}`)}`));
-    expect(missing).toEqual([]);
+    expect(
+      [...document.querySelectorAll('[class]')]
+        .flatMap((el) => [...el.classList])
+        .filter((name) => name.startsWith('beckui--'))
+        .filter((name) => !css.includes(`.${name.replace(/[^\w-]/g, (char) => `\\${char}`)}`)),
+    ).toEqual([]);
   });
 });

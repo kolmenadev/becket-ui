@@ -161,6 +161,7 @@ export const Controlled: Story = {
   },
 };
 
+// style-check keep: RTL is an initialism and keeps one case; the story id and name stay "RTL".
 export const RTL: Story = {
   ...Open,
   args: { placement: 'start' },

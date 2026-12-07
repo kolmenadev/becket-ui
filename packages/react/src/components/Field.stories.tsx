@@ -12,7 +12,8 @@ import {
 import { Stack } from './Stack';
 import { Text } from './Text';
 
-const fieldDensityCss = defineBecketTheme({
+// style-check keep: built once when the file loads; inlined into render, the theme would be rebuilt on every render.
+const fieldDensityCSS = defineBecketTheme({
   density: { field: { md: { px: '0.35rem', py: '0.1rem' } } },
 });
 
@@ -110,7 +111,7 @@ export const Sizes: Story = {
 export const DensityOverride: Story = {
   render: (args: FieldProps) => (
     <>
-      <style>{fieldDensityCss}</style>
+      <style>{fieldDensityCSS}</style>
       <Stack gap="md" align="start">
         <Field {...args}>
           <FieldLabel>Dense field</FieldLabel>

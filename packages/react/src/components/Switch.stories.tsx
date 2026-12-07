@@ -82,21 +82,22 @@ export const Sizes: Story = {
 
 export const Controlled: Story = {
   render: function ControlledSwitch() {
-    const [on, setOn] = useState(false);
+    const [isOn, setOn] = useState(false);
     return (
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
         <Switch
-          checked={on}
+          checked={isOn}
           onCheckedChange={setOn}
           label="Controlled"
         />
-        <span>{on ? 'On' : 'Off'}</span>
+        <span>{isOn ? 'On' : 'Off'}</span>
       </div>
     );
   },
 };
 
 // style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
+// style-check keep: RTL is an initialism and keeps one case; the story id and name stay "RTL".
 export const RTL: Story = {
   ...Default,
   args: { ...Default.args, defaultChecked: true },

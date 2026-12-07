@@ -125,8 +125,7 @@ export const NativeForm: Story = {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          setSubmitted(String(data.get('billing') ?? ''));
+          setSubmitted(String(new FormData(event.currentTarget).get('billing') ?? ''));
         }}
       >
         <Stack gap="md">
