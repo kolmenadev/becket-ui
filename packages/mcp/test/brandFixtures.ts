@@ -113,7 +113,7 @@ export const gradientSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
   <text class="word" y="90">Wave</text>
 </svg>`;
 
-export function brandManualPDF(): Buffer {
+export function brandManualPDF(fontName = 'OpenSans-SemiBoldItalic'): Buffer {
   const stream = [
     '0.039 0.239 0.569 rg 50 600 200 100 re f',
     '0.96 0.65 0.14 rg 300 600 100 100 re f',
@@ -127,8 +127,8 @@ export function brandManualPDF(): Buffer {
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    `<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+OpenSans-SemiBoldItalic /FirstChar 32 /LastChar 126 /Widths [${Array(95).fill(600).join(' ')}] /FontDescriptor 6 0 R >>`,
-    '<< /Type /FontDescriptor /FontName /ABCDEF+OpenSans-SemiBoldItalic /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>',
+    `<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+${fontName} /FirstChar 32 /LastChar 126 /Widths [${Array(95).fill(600).join(' ')}] /FontDescriptor 6 0 R >>`,
+    `<< /Type /FontDescriptor /FontName /ABCDEF+${fontName} /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>`,
   ];
   let out = '%PDF-1.4\n';
   const offsets: number[] = [];
@@ -141,4 +141,18 @@ export function brandManualPDF(): Buffer {
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}`;
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, 'latin1');
+}
+
+export function interlacedPNG(): Buffer {
+  // 8-byte signature, then IHDR: its data starts at byte 16 and the interlace flag is byte 28 of the file.
+  const header = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header);
+  header.writeUInt32BE(13, 8);
+  header.write('IHDR', 12);
+  header.writeUInt32BE(8, 16);
+  header.writeUInt32BE(8, 20);
+  header[24] = 8;
+  header[25] = 2;
+  header[28] = 1;
+  return Buffer.concat([header, Buffer.alloc(30_000, 0x78)]);
 }

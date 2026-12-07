@@ -115,8 +115,20 @@ export function extractImageColors(source: Source): {
     const [width, height] = [source.bytes.readUInt32BE(16), source.bytes.readUInt32BE(20)];
     if (width * height > maxPixels)
       throw new Error(`The PNG is ${width}×${height}; the limit is ${maxPixels / 1e6} megapixels.`);
+    // IHDR data starts at byte 16 and its interlace flag is at byte 28. An interlaced PNG is inflated with no output cap in pngjs, so it is refused unread.
+    if (source.bytes[28] === 1)
+      throw new Error("That PNG is interlaced. Export it as a non-interlaced PNG or give me the colors.");
     return {
-      colors: colorsFromPixels(PNG.sync.read(source.bytes)),
+      colors: colorsFromPixels(
+        (() => {
+          try {
+            return PNG.sync.read(source.bytes);
+          } catch {
+            // A fixed message: pngjs error text can quote the file.
+            throw new Error("Couldn't decode that PNG file.");
+          }
+        })(),
+      ),
       method: 'PNG pixels',
       skipped: [],
     };
@@ -124,12 +136,19 @@ export function extractImageColors(source: Source): {
   if (source.kind === 'jpeg') {
     return {
       colors: colorsFromPixels(
-        jpeg.decode(source.bytes, {
-          useTArray: true,
-          formatAsRGBA: true,
-          maxResolutionInMP: maxPixels / 1e6,
-          maxMemoryUsageInMB: 1024,
-        }),
+        (() => {
+          try {
+            return jpeg.decode(source.bytes, {
+              useTArray: true,
+              formatAsRGBA: true,
+              maxResolutionInMP: maxPixels / 1e6,
+              maxMemoryUsageInMB: 1024,
+            });
+          } catch {
+            // A fixed message: jpeg-js error text can quote the file.
+            throw new Error("Couldn't decode that JPEG file.");
+          }
+        })(),
       ),
       method: 'JPEG pixels',
       skipped: [],

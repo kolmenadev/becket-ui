@@ -118,4 +118,22 @@ describe('paths', () => {
       /No \.tsx, \.jsx, \.ts or \.css files/,
     );
   });
+
+  it('echoes an imported name only when it is a plain identifier', () => {
+    const messages = reviewUsage({ code: "import { a-b, X } from '@becket-ui/react';", data })
+      .map((finding) => finding.message)
+      .join('\n');
+    expect(messages).not.toContain('a-b');
+    expect(messages).toContain('"X"');
+    expect(messages).toContain('<unrecognised value>');
+  });
+
+  it('skips a line over 2,000 characters quickly and says so', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    expect(
+      reviewUsage({ code: `<p ${'a'.repeat(400_000)} style={{ color: 1 }}`, data }).map((finding) => finding.rule),
+    ).toEqual(['line-skipped']);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });

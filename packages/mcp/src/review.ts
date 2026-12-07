@@ -49,7 +49,7 @@ const lineRules: { rule: string; severity: Finding['severity']; css?: true; patt
   {
     rule: 'no-raw-text',
     severity: 'advisory',
-    pattern: /<(?:p|span)\s[^>]*style=\{\{[^}]*(?:fontSize|fontWeight|color)\s*:/,
+    pattern: /<(?:p|span)\s[^>]{0,400}style=\{\{[^}]{0,400}(?:fontSize|fontWeight|color)\s*:/,
     message: 'Styles text with an inline style on p/span.',
     fix: 'Use <Text fontSize="sm" color="muted">, or <Text as="strong"> for bold.',
   },
@@ -94,6 +94,18 @@ const lineRules: { rule: string; severity: Finding['severity']; css?: true; patt
 export function reviewUsage({ code, data, file }: { code: string; data: Data; file?: string }): Finding[] {
   const findings: Finding[] = [];
   code.split('\n').forEach((text, index) => {
+    // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
+    if (text.length > 2000) {
+      findings.push({
+        file,
+        line: index + 1,
+        rule: 'line-skipped',
+        severity: 'advisory',
+        message: 'The line is over 2,000 characters and was not checked.',
+        fix: 'Review the source file, not the minified output.',
+      });
+      return;
+    }
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
       if (pattern.test(text) && (css || !file?.endsWith('.css'))) findings.push({ ...rule, file, line: index + 1 });
@@ -104,9 +116,12 @@ export function reviewUsage({ code, data, file }: { code: string; data: Data; fi
     ...data.catalog.components.flatMap((component) => [...component.exports, ...component.hooks, ...component.types]),
     ...data.catalog.helpers.flatMap((helper) => [...helper.exports, ...helper.types]),
   ]);
+  // Line numbers grow from the previous import's position, so the code is never re-split from the start.
+  let line = 1;
+  let counted = 0;
   for (const match of code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g)) {
-    // style-check keep: inlined, the code before the import would be split again for every imported name.
-    const line = code.slice(0, match.index).split('\n').length;
+    line += code.slice(counted, match.index).split('\n').length - 1;
+    counted = match.index;
     for (const raw of match[1].split(',')) {
       const name = raw.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0].trim();
       if (name && !known.has(name)) {
@@ -115,7 +130,8 @@ export function reviewUsage({ code, data, file }: { code: string; data: Data; fi
           line,
           rule: 'unknown-export',
           severity: 'primary',
-          message: `"${name}" is not exported by @becket-ui/react.`,
+          // Only a plain identifier is echoed; anything else is document text that must not reach the agent.
+          message: `"${/^[A-Za-z_$][\w$]*$/.test(name) ? name : '<unrecognised value>'}" is not exported by @becket-ui/react.`,
           fix: 'Check list_components; compose existing components instead of inventing one.',
         });
       }
