@@ -71,3 +71,23 @@ export const RTL: Story = {
     ),
   ],
 };
+
+export const HoverItem: Story = {
+  render: (args: MenuProps) => (
+    <Menu {...args} open>
+      <MenuItem data-hover>Edit</MenuItem>
+      <MenuItem>Duplicate</MenuItem>
+    </Menu>
+  ),
+  parameters: { state: 'data-hover' },
+};
+
+export const FocusItem: Story = {
+  render: (args: MenuProps) => (
+    <Menu {...args} open>
+      <MenuItem data-focus-visible>Edit</MenuItem>
+      <MenuItem>Duplicate</MenuItem>
+    </Menu>
+  ),
+  parameters: { state: 'data-focus-visible' },
+};
