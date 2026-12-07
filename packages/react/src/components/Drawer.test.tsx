@@ -153,6 +153,17 @@ describe('Drawer', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it('keeps a consumer aria-describedby next to the body id', () => {
+    render(
+      <Drawer open title="Filters" aria-describedby="mine-desc">
+        Body.
+      </Drawer>,
+    );
+    const ids = screen.getByRole('dialog').getAttribute('aria-describedby')?.split(' ');
+    expect(ids).toContain('mine-desc');
+    expect(ids).toHaveLength(2);
+  });
+
   it('merges a consumer aria-labelledby with the title id', () => {
     const { rerender } = render(<Drawer open title="Filters" aria-labelledby="ext" />);
     expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBe(
