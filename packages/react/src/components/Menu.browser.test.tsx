@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page, server, userEvent } from 'vitest/browser';
 
 import { Button } from './Button';
 import { Menu, MenuItem } from './Menu';
@@ -142,12 +142,14 @@ describe('Menu', () => {
   // APG Menu Button and Menu, keyboard interaction, in an open menu: Home and End move to the first
   // and last item, Escape closes the menu and returns focus to the button, Tab closes it and moves
   // to the next element in the tab sequence.
-  it.each([
+  it.for<[string, string, boolean]>([
     ['{End}', 'Archive', true],
     ['{End}{Home}', 'Edit', true],
     ['{Escape}', 'Actions', false],
     ['{Tab}', 'After', false],
-  ])('moves focus for %s in the open menu to %s', async (keys, target, isOpen) => {
+  ])('moves focus for %s in the open menu to %s', async ([keys, target, isOpen], { skip }) => {
+    // Safari's automation session skips buttons on Tab (its Tab-to-highlight setting is not honored there), so a test that Tabs to a button can't reach it (MAV-266).
+    skip(keys === '{Tab}' && server.browser === 'safari');
     render(
       <>
         <Menu label="Actions">

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page, server, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
@@ -10,13 +10,16 @@ import { Dialog } from './Dialog';
 import { Drawer } from './Drawer';
 import { Tooltip } from './Tooltip';
 
+// Safari's automation session skips buttons on Tab (its Tab-to-highlight setting is not honored there), so a test that Tabs to a button can't reach it (MAV-266).
+const isSafari = server.browser === 'safari';
+
 afterEach(() => {
   cleanup();
   window.scrollTo(0, 0);
 });
 
 describe('Tooltip', () => {
-  it('opens on keyboard focus and closes on Escape without moving focus', async () => {
+  it.skipIf(isSafari)('opens on keyboard focus and closes on Escape without moving focus', async () => {
     render(
       <Tooltip content="Short glossary hint." delayMs={0}>
         <Button>Hint</Button>
@@ -35,7 +38,7 @@ describe('Tooltip', () => {
     await expect.element(page.getByRole('button', { name: 'Hint' })).toHaveFocus();
   });
 
-  it('closes when Tab moves focus to the next control', async () => {
+  it.skipIf(isSafari)('closes when Tab moves focus to the next control', async () => {
     render(
       <>
         <Tooltip content="Short glossary hint." delayMs={0}>
@@ -100,7 +103,7 @@ describe('Tooltip', () => {
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  it('stays open and follows the trigger when the page scrolls', async () => {
+  it.skipIf(isSafari)('stays open and follows the trigger when the page scrolls', async () => {
     render(
       <div style={{ height: '3000px', paddingTop: '200px' }}>
         <Tooltip content="Short glossary hint." delayMs={0}>
@@ -124,7 +127,7 @@ describe('Tooltip', () => {
     ).toBeLessThan(3);
   });
 
-  it('stays open after the pointer leaves the tip while the trigger keeps focus', async () => {
+  it.skipIf(isSafari)('stays open after the pointer leaves the tip while the trigger keeps focus', async () => {
     render(
       <>
         <Tooltip content="Short glossary hint." delayMs={0}>
