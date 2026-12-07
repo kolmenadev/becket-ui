@@ -3383,6 +3383,9 @@
     .beckui--avatar__root--size_sm {
       --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-5));
     }
+    .beckui--avatar__initials--size_sm {
+      display: none;
+    }
     .beckui--avatar__root--size_md {
       --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-8));
     }

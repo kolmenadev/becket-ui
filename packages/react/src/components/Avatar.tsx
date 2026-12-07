@@ -10,7 +10,7 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   name: string;
   /** Photo URL. Without it, or if it fails to load, the initials show. */
   src?: string;
-  /** Fibonacci steps: 20, 32, 52 or 84px. Default `md`. */
+  /** Fibonacci steps: 20, 32, 52 or 84px. Default `md`. `sm` shows no initials; use `md` or larger where identity matters. */
   size?: AvatarSize;
 };
 
