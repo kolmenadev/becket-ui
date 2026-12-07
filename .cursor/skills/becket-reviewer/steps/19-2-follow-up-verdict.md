@@ -21,7 +21,7 @@ Say what was fixed, accept a reasoned "Invalid", and leave the rest open. A find
 5. `unclear`: you cannot tell from what you are given. Unclear threads are left alone, so prefer it to a guess.
 6. Judge only the earlier comment. A new problem in the changed code is the review's job, not yours.
 7. Give evidence in at most 40 words: what changed, or what is still there. When the author argued and the problem is still there, the evidence is posted as the reply, so write it for the author.
-8. `confidence`, on `addressed` and `not_addressed`: `certain` only when the code shown proves the point, so you would say it to the author's face. Anything you doubt is `likely`, and so is any point about code that is not in the input: that is your blind spot, never a defect, and is never `certain`. A `likely` point is not posted; the team reviews it as a lesson.
+8. `confidence`, on `addressed` and `not_addressed`: `certain` only when the code shown proves the point, so you would say it to the author's face. Anything you doubt is `likely`, and so is any point about code that is not in the input: that is your blind spot, never a defect, and is never `certain`. A `likely` point is not posted. On an `addressed` verdict it is kept as a lesson for the team to review; on `not_addressed` it is kept only when the author replied, and otherwise the thread stays open with nothing said.
 9. `follow_up`, only on `addressed`: what the fix still misses, in at most 30 words. Leave it out when nothing is left.
 
 ## 3. How you are called

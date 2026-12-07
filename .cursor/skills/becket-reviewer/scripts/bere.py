@@ -5277,7 +5277,8 @@ def s_19_3(ws):
         blind_spot = re.search(
             r"not (?:in|shown in|part of) (?:this|my|the) (?:input|diff|hunk)"
             r"|\b(?:I|Bere) (?:can ?not|can't|could not|couldn't) (?:see|verify)"
-            r"|\bunverified (?:here|from this input)",
+            r"|\bunverified (?:here|from this input)"
+            r"|\b(?:is|are|stays|remains?|left|was|were) (?:unverified|unseen)\b",
             more_full + " " + evidence_full,
             re.I,
         )

@@ -3193,8 +3193,15 @@ class FollowUp(unittest.TestCase):
 
         long_tail = "The retry still drops the error on line 9. " + "It matters for every caller. " * 8
         ws = followup_ws(
-            candidates=[candidate("T01"), candidate("T02")],
+            candidates=[candidate("T01"), candidate("T02"), candidate("T03")],
             verdicts=[
+                {
+                    "id": "T03",
+                    "verdict": "addressed",
+                    "confidence": "certain",
+                    "evidence": "Fixed.",
+                    "follow_up": long_tail + "These paths are unverified.",
+                },
                 {
                     "id": "T01",
                     "verdict": "not_addressed",
@@ -3214,9 +3221,8 @@ class FollowUp(unittest.TestCase):
         run("run", "19.3", "--ws", str(ws))
         acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
         self.assertIn("Unverified findings", acts["PT01"]["body"])
-        self.assertNotIn(
-            "body", acts["PT02"], "a blind spot at the end of a long follow-up is not cut before the check"
-        )
+        for blind in ("PT02", "PT03"):
+            self.assertNotIn("body", acts[blind], "a blind spot at the end of a long follow-up is not cut first")
 
     def test_the_lessons_command_lists_held_back_points_once_and_skips_learned_ones(self):
         home = Path(tempfile.mkdtemp(prefix="bere-home-", dir=ROOT.name))
