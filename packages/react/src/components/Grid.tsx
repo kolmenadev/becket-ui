@@ -19,25 +19,6 @@ export type GridItemProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-function mergeClassName(...classes: (string | undefined)[]): string {
-  return classes.filter(Boolean).join(' ');
-}
-
-// Map a value or a breakpoint object through fn. The prebuilt CSS ships every
-// 1–12 count and span at every breakpoint (panda.config staticCss), so these
-// classes exist in apps that don't run Panda.
-function mapResponsive<T, R>(value: ResponsiveValue<T> | undefined, fn: (item: T) => R) {
-  const resolved = normalizeResponsiveValue(value as never) as unknown;
-  if (resolved == null) return undefined;
-  if (Array.isArray(resolved)) return resolved.map((item) => (item == null ? undefined : fn(item as T)));
-  if (typeof resolved === 'object') {
-    return Object.fromEntries(
-      Object.entries(resolved as Record<string, T>).map(([breakpoint, item]) => [breakpoint, fn(item)]),
-    );
-  }
-  return fn(resolved as T);
-}
-
 const toTemplate = (count: Columns) => `repeat(${count}, minmax(0, 1fr))`;
 const toSpan = (span: Span) => (span === 'full' ? '1 / -1' : `span ${span} / span ${span}`);
 
@@ -47,14 +28,34 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
     <Component
       ref={ref}
       {...props}
-      className={mergeClassName(
+      className={[
         css({
           display: 'grid',
-          gridTemplateColumns: mapResponsive(columns, toTemplate) as never,
+          // A value or a breakpoint object, mapped through toTemplate. The prebuilt CSS ships every 1–12 count at every
+          // breakpoint (panda.config staticCss), so these classes exist in apps that don't run Panda.
+          // as never: Panda's gridTemplateColumns type doesn't take the mapped shape; as unknown: normalizeResponsiveValue is typed for one value but passes a breakpoint object or array through.
+          gridTemplateColumns: ((resolved: unknown) => {
+            if (resolved == null) return undefined;
+            if (Array.isArray(resolved))
+              return resolved.map((item) => (item == null ? undefined : toTemplate(item)));
+            if (typeof resolved === 'object')
+              return Object.fromEntries(
+                // as: narrowed to object above; the keys are breakpoint names and the values are column counts.
+                Object.entries(resolved as Record<string, Columns>).map(([breakpoint, item]) => [
+                  breakpoint,
+                  toTemplate(item),
+                ]),
+              );
+            // as: not null, array or object, so it is the single column count.
+            return toTemplate(resolved as Columns);
+          })(normalizeResponsiveValue(columns as never) as unknown) as never,
+          // as never: normalizeGapValue returns a loose type that Panda's gap type doesn't accept.
           gap: normalizeGapValue(gap) as never,
         }),
         className,
-      )}
+      ]
+        .filter(Boolean)
+        .join(' ')}
     />
   ),
 );
@@ -66,10 +67,32 @@ export const GridItem = forwardRef<HTMLDivElement, GridItemProps>(
     <Component
       ref={ref}
       {...props}
-      className={mergeClassName(
-        css({ minWidth: '0', ...(colSpan != null && { gridColumn: mapResponsive(colSpan, toSpan) as never }) }),
+      className={[
+        css({
+          minWidth: '0',
+          ...(colSpan != null && {
+            // The same mapping as Grid's columns, through toSpan; as never and as unknown for the same reasons.
+            gridColumn: ((resolved: unknown) => {
+              if (resolved == null) return undefined;
+              if (Array.isArray(resolved))
+                return resolved.map((item) => (item == null ? undefined : toSpan(item)));
+              if (typeof resolved === 'object')
+                return Object.fromEntries(
+                  // as: narrowed to object above; the keys are breakpoint names and the values are spans.
+                  Object.entries(resolved as Record<string, Span>).map(([breakpoint, item]) => [
+                    breakpoint,
+                    toSpan(item),
+                  ]),
+                );
+              // as: not null, array or object, so it is the single span.
+              return toSpan(resolved as Span);
+            })(normalizeResponsiveValue(colSpan as never) as unknown) as never,
+          }),
+        }),
         className,
-      )}
+      ]
+        .filter(Boolean)
+        .join(' ')}
     />
   ),
 );
