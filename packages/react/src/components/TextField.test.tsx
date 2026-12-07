@@ -88,4 +88,11 @@ describe('TextField', () => {
     expect(profile.get('terms')).toBe('yes');
     expect(profile.get('billing')).toBe('yearly');
   });
+
+  it('keeps a consumer aria-describedby next to the helper id', () => {
+    render(<TextField label="Name" helperText="Your full name." aria-describedby="mine" />);
+    const ids = screen.getByRole('textbox', { name: 'Name' }).getAttribute('aria-describedby')?.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids).toContain('mine');
+  });
 });
