@@ -13,7 +13,9 @@ import {
   type ReactNode,
 } from 'react';
 import { dialog as dialogRecipe } from '@becket-ui/tokens/recipes';
+import { mergeIDs } from '../helpers/mergeIDs';
 import { assignRef, useNativeDialog } from '../helpers/nativeDialog';
+import { CloseIcon } from './Glyphs';
 
 type DialogRole = 'dialog' | 'alertdialog';
 
@@ -52,6 +54,8 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
    * initial focus is the first footer action (Cancel) when present.
    */
   role?: DialogRole;
+  /** Accessible name of the composed close button. Defaults are English. */
+  closeLabel?: string;
   children?: ReactNode;
 };
 
@@ -64,9 +68,12 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       title,
       footer,
       role = 'dialog',
+      closeLabel = 'Close',
       className,
       children,
       onClick,
+      onClose,
+      onCancel,
       ...props
     },
     ref,
@@ -74,6 +81,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
     const innerRef = useRef<HTMLDialogElement>(null);
     const {
       setOpen,
+      handleNativeClose,
+      handleCancel,
       titleId,
       descriptionId,
       labelledBy,
@@ -105,8 +114,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
           className={mergeClassName(styles.root, className)}
           {...props}
           aria-modal="true"
-          aria-labelledby={labelledBy}
-          aria-describedby={describedBy}
+          aria-labelledby={mergeIDs(props['aria-labelledby'], labelledBy)}
+          aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
           onClick={(event: MouseEvent<HTMLDialogElement>) => {
             onClick?.(event);
             if (event.defaultPrevented || !lightDismiss) return;
@@ -122,14 +131,21 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
             )
               setOpen(false);
           }}
-          onClose={() => setOpen(false)}
+          onClose={(event) => {
+            onClose?.(event);
+            handleNativeClose();
+          }}
+          onCancel={(event) => {
+            onCancel?.(event);
+            handleCancel(event);
+          }}
         >
           {composeChrome ? (
             <>
               {title != null && (
                 <DialogHeader>
                   <DialogTitle>{title}</DialogTitle>
-                  <DialogClose />
+                  <DialogClose aria-label={closeLabel} />
                 </DialogHeader>
               )}
               <DialogBody>{children}</DialogBody>
@@ -221,16 +237,16 @@ export const DialogClose = forwardRef<HTMLButtonElement, DialogCloseProps>(
         type={type}
         data-becket-dialog-close=""
         {...props}
-        // Visible children name the button (WCAG 2.5.3 Label in Name); only the default × glyph
+        // Visible children name the button (WCAG 2.5.3 Label in Name); only the default glyph
         // needs "Close".
-        aria-label={props['aria-label'] ?? (children === undefined ? 'Close' : undefined)}
+        aria-label={props['aria-label'] ?? (children == null ? 'Close' : undefined)}
         className={mergeClassName(styles.close, className)}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) setOpen(false);
         }}
       >
-        {children ?? '×'}
+        {children ?? <CloseIcon aria-hidden />}
       </button>
     );
   },

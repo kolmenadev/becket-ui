@@ -19,7 +19,12 @@ afterEach(async () => {
 function FiltersDrawer({
   role,
   onBehindFocus,
-}: Pick<ComponentProps<typeof Drawer>, 'role'> & { onBehindFocus?: () => void }) {
+  isVetoing = false,
+  onClose,
+}: Pick<ComponentProps<typeof Drawer>, 'role' | 'onClose'> & {
+  onBehindFocus?: () => void;
+  isVetoing?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -27,8 +32,10 @@ function FiltersDrawer({
       <Button onFocus={onBehindFocus}>Behind</Button>
       <Drawer
         open={open}
-        onOpenChange={setOpen}
+        // A vetoing parent only ever opens it, so Escape has nowhere to go.
+        onOpenChange={isVetoing ? (next) => next && setOpen(true) : setOpen}
         role={role}
+        onClose={onClose}
         title="Filters"
         footer={
           <>
@@ -66,6 +73,24 @@ describe('Drawer', () => {
 
     expect(document.querySelector('dialog')?.open).toBe(false);
     await expect.element(page.getByRole('button', { name: 'Open' })).toHaveFocus();
+  });
+
+  it('stays open on Escape while the parent keeps it open', async () => {
+    const onClose = vi.fn();
+    render(<FiltersDrawer isVetoing onClose={onClose} />);
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .poll(() => document.querySelector('dialog')?.contains(document.activeElement))
+      .toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+
+    await expect.element(page.getByText('Drawer body.')).toBeVisible();
+    await expect.poll(() => document.querySelector('dialog')?.open).toBe(true);
+    // A close the browser queues for a later task would land within two frames.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('never focuses the page behind while Tab and Shift+Tab walk the drawer', async () => {

@@ -2,11 +2,15 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   type MutableRefObject,
+  type SyntheticEvent,
   type Ref,
   type RefObject,
 } from 'react';
+import { warnDeprecated } from './deprecate';
 
 type NativeDialogOptions = {
   open?: boolean;
@@ -43,6 +47,13 @@ export function useNativeDialog(
     setSlots((prev) => (prev.description === present ? prev : { ...prev, description: present }));
   }, []);
 
+  const closingFromProps = useRef(false);
+  // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value. Synced in a layout effect, not in render, so a discarded render can't leave it wrong.
+  const isOpenRef = useRef(isOpen);
+  useLayoutEffect(() => {
+    isOpenRef.current = isOpen;
+  });
+
   const setOpen = useCallback(
     (next: boolean) => {
       if (!isControlled) setUncontrolled(next);
@@ -56,7 +67,11 @@ export function useNativeDialog(
     if (!el) return;
 
     if (!isOpen) {
-      if (el.open) el.close();
+      if (el.open) {
+        // Only an open dialog fires `close`; setting this on a closed one would swallow the next real close.
+        closingFromProps.current = true;
+        el.close();
+      }
       return;
     }
 
@@ -88,6 +103,36 @@ export function useNativeDialog(
   return {
     isOpen,
     setOpen,
+    handleNativeClose: () => {
+      if (closingFromProps.current) {
+        closingFromProps.current = false;
+        return;
+      }
+      setOpen(false);
+      if (!isControlled) return;
+      // Chromium makes a second Escape without user activity non-cancelable, so the browser closed the dialog
+      // anyway; a parent that kept `open` true gets it back, or the DOM and the prop disagree.
+      setTimeout(() => {
+        if (isOpenRef.current && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+      });
+    },
+    handleCancel: (event: SyntheticEvent<HTMLDialogElement>) => {
+      // A consumer onCancel that closed the dialog itself: its `close` event reports it, once.
+      if (event.defaultPrevented || !event.currentTarget.open) return;
+      // The browser would close the dialog itself; state closes it instead, so a controlled parent can veto.
+      event.preventDefault();
+      // Not cancelable: the browser closes the dialog anyway and its `close` event reports it.
+      if (!event.cancelable) return;
+      setOpen(false);
+      if (!isControlled) return;
+      setTimeout(() => {
+        if (isOpenRef.current)
+          warnDeprecated(
+            'dialog-escape-controlled',
+            'Controlled Dialog/Drawer: update `open` in `onOpenChange`; Escape no longer closes on its own.',
+          );
+      });
+    },
     titleId,
     descriptionId,
     labelledBy,
