@@ -36,6 +36,15 @@ export const Muted: Story = {
 };
 
 export const MutedInline: Story = {
+  parameters: {
+    docs: {
+      description: {
+        // Values are the "muted link against body text" row in packages/tokens/theme/contrast.mjs (MAV-212); update both together.
+        story:
+          'Muted text against body text measures 1.45:1 in dark and 3.27:1 in light, short of the 3:1 that lets color alone tell them apart (WCAG 1.4.1, G183). In running text a muted link keeps its underline; navigation and lists drop it.',
+      },
+    },
+  },
   render: () => (
     <Stack gap="sm">
       <Text>
