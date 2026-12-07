@@ -718,6 +718,7 @@ The commit status moves to success when the review is complete. With `reviews.fa
 #### 18.22 Skipped and aborted runs `[docs]` `[output]`
 
 - When a review is skipped, `reviews.review_status` makes it post the reason, for example a draft, a base branch that is not reviewed, or a rate limit.
+- A skip for "no reviewable files after the filters" (for example after the base branch was merged into the PR) also sets the required `bere` status to `success` with "Review skipped: <reason>" when `commit_status` is on, so the check appears on the head commit (MAV-338). A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
 - With `reviews.abort_on_close: true` (the default) a review in progress is aborted when the PR is closed or merged, so nothing more is posted.
 
 #### 18.23 Other surfaces `[docs]`

@@ -21,7 +21,8 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.17.1"
+VERSION = "0.18.2"
+NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -1266,7 +1267,7 @@ def skip_reason(pr, cfg, *, selected, total):
     if total > cfg.get("max_files", 150):
         return f"{total:d} files changed, over the limit of {cfg['max_files']:d}"
     if selected == 0:
-        return "no reviewable files after the filters"
+        return NOTHING_TO_REVIEW
     return None
 
 
@@ -1553,7 +1554,8 @@ def cmd_intake(args):
         t for t in review_threads if not t["resolved"] and (t["outdated"] or t["path"] in pr["changed_since"])
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
-        (incremental and pr.get("skip_reason") == "no reviewable files after the filters" and waiting)
+        # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
+        (pr.get("skip_reason") == NOTHING_TO_REVIEW and ((incremental and waiting) or standing))
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
         or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
     ):
@@ -4189,7 +4191,7 @@ def becket_checks(ws):
         for f in files
         if re.match(r"^packages/(react|tokens|mcp)/", f["path"])
         and not re.search(
-            r"/(?:__markup__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
+            r"/(?:__markup__|__snapshots__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
             f["path"],
         )
         and (f["kind"] in ("code", "recipe", "style") or f["path"].endswith("/package.json"))
@@ -4773,6 +4775,17 @@ def s_18_22(ws, phase):
                 path=repo_api_path(ws, "/issues/{}/comments".format(pr["number"])),
                 payload={"body": body},
                 why="say why the review was skipped",
+            )
+        # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
+        # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing.
+        if why == NOTHING_TO_REVIEW and cfg.get("commit_status") and pr.get("head_sha"):
+            emit(
+                ws,
+                "status-final",
+                method="POST",
+                path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
+                payload={"state": "success", "context": cfg["status_context"], "description": "Review skipped: " + why},
+                why="commit status: success (nothing to review)",
             )
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
