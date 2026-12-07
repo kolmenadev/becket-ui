@@ -115,4 +115,25 @@ describe('Button', () => {
     expect(console.warn).toHaveBeenCalledTimes(1);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
   });
+
+  it('warns once when rendered as an element that is not keyboard-operable', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { rerender } = render(<Button as="div">Go</Button>);
+    rerender(<Button as="div">Go again</Button>);
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('not keyboard-operable'));
+  });
+
+  it('does not warn for an anchor with an href or a component', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <>
+        <Button as="a" href="/x">
+          Docs
+        </Button>
+        <Button as={(props: object) => <span {...props} />}>Custom</Button>
+      </>,
+    );
+    expect(console.warn).not.toHaveBeenCalled();
+  });
 });

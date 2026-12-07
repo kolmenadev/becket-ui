@@ -7,6 +7,8 @@ type TableSize = 'sm' | 'md';
 
 const TableContext = createContext<TableSize>('md');
 
+const TableHeaderContext = createContext(false);
+
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
 }
@@ -43,7 +45,11 @@ TableCaption.displayName = 'TableCaption';
 export const TableHeader = forwardRef<HTMLTableSectionElement, ComponentPropsWithoutRef<'thead'>>(
   ({ className, ...props }, ref) => {
     const styles = tableRecipe({ size: useTableSize() });
-    return <thead ref={ref} {...props} className={mergeClassName(styles.thead, className)} />;
+    return (
+      <TableHeaderContext.Provider value>
+        <thead ref={ref} {...props} className={mergeClassName(styles.thead, className)} />
+      </TableHeaderContext.Provider>
+    );
   },
 );
 TableHeader.displayName = 'TableHeader';
@@ -51,7 +57,11 @@ TableHeader.displayName = 'TableHeader';
 export const TableBody = forwardRef<HTMLTableSectionElement, ComponentPropsWithoutRef<'tbody'>>(
   ({ className, ...props }, ref) => {
     const styles = tableRecipe({ size: useTableSize() });
-    return <tbody ref={ref} {...props} className={mergeClassName(styles.tbody, className)} />;
+    return (
+      <TableHeaderContext.Provider value={false}>
+        <tbody ref={ref} {...props} className={mergeClassName(styles.tbody, className)} />
+      </TableHeaderContext.Provider>
+    );
   },
 );
 TableBody.displayName = 'TableBody';
@@ -75,7 +85,8 @@ TableRow.displayName = 'TableRow';
 export const TableColumnHeader = forwardRef<HTMLTableCellElement, ComponentPropsWithoutRef<'th'>>(
   ({ className, ...props }, ref) => {
     const styles = tableRecipe({ size: useTableSize() });
-    return <th ref={ref} {...props} className={mergeClassName(styles.th, className)} />;
+    // Inside thead a th labels its column; elsewhere (a row header) the consumer says scope="row".
+    return <th ref={ref} scope={useContext(TableHeaderContext) ? 'col' : undefined} {...props} className={mergeClassName(styles.th, className)} />;
   },
 );
 TableColumnHeader.displayName = 'TableColumnHeader';

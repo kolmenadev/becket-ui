@@ -19,6 +19,8 @@ export const List = forwardRef<HTMLUListElement & HTMLOListElement, ListProps>(
   ({ as: Component = 'ul', spacing = 'sm', marker, className, ...props }, ref) => (
     <Component
       ref={ref}
+      // list-style: none makes WebKit drop the list semantics, so the role puts them back.
+      role={marker === 'none' ? 'list' : undefined}
       {...props}
       className={mergeClassName(
         listRecipe({ spacing, marker: marker ?? (Component === 'ol' ? 'decimal' : 'disc') }),

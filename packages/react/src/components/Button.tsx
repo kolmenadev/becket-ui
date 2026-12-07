@@ -71,6 +71,12 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
         '`Button` prop `borderRadius` is deprecated; use `radius`. Removed in 1.0.',
       );
     }
+    if (typeof ButtonComponent === 'string' && ButtonComponent !== 'button' && !(ButtonComponent === 'a' && 'href' in props)) {
+      warnDeprecated(
+        'Button.as',
+        `\`Button\` rendered as <${ButtonComponent}> is not keyboard-operable. Use \`button\`, or \`a\` with an \`href\`.`,
+      );
+    }
     const recipeClassName = (button)({
       variant: variant ?? visual ?? 'outline',
       size,
