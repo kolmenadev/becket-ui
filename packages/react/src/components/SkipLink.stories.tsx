@@ -25,7 +25,7 @@ export const Default: Story = {
     <>
       <SkipLink href="#story-main" />
       <main id="story-main">
-        <Text color="muted">Press Tab: the skip link appears at the top left.</Text>
+        <Text color="muted">Press Tab: the skip link appears at the top, on the start edge.</Text>
       </main>
     </>
   ),

@@ -7,7 +7,7 @@ type ContainerPadding = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
   /** Max width from the size scale: sm 48rem, md 64rem, lg 72rem, xl 80rem, full none. */
   size?: ContainerSize;
-  /** Inline (left and right) page gutter. Vertical spacing belongs to Stack. */
+  /** Inline (start and end) page gutter. Vertical spacing belongs to Stack. */
   padding?: ContainerPadding;
   /** Render as a landmark, e.g. `main` or `section`. */
   as?: ElementType;

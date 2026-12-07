@@ -31,9 +31,9 @@ export const Default: Story = {};
 export const Vertical: Story = {
   render: () => (
     <HStack gap="md" style={{ height: '3rem', alignItems: 'stretch' }}>
-      <Text>Left</Text>
+      <Text>Start</Text>
       <Separator orientation="vertical" />
-      <Text>Right</Text>
+      <Text>End</Text>
     </HStack>
   ),
 };
