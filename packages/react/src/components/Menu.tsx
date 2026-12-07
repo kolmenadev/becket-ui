@@ -53,7 +53,8 @@ export const Menu = forwardRef<HTMLDetailsElement, MenuProps>(
       if (!expanded) return;
       // style-check keep: removeEventListener needs the same function reference that addEventListener got.
       const closeOnOutsidePress = (event: PointerEvent) => {
-        if (event.target instanceof Node && !detailsRef.current?.contains(event.target)) close();
+        // composedPath, not target: inside a shadow root the target is retargeted to the host.
+        if (detailsRef.current && !event.composedPath().includes(detailsRef.current)) close();
       };
       document.addEventListener('pointerdown', closeOnOutsidePress);
       return () => document.removeEventListener('pointerdown', closeOnOutsidePress);

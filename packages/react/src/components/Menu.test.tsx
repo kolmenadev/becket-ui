@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
@@ -84,6 +84,26 @@ describe('Menu', () => {
     await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'));
   });
 
+  it('does not close on a press inside a menu rendered in a shadow root', async () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const mount = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    const { unmount } = render(
+      <Menu label="Actions">
+        <MenuItem>Edit</MenuItem>
+      </Menu>,
+      { container: mount },
+    );
+    const trigger = within(mount).getByText('Actions');
+    await userEvent.click(trigger);
+    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
+
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: within(mount).getByRole('menu') });
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    unmount();
+    host.remove();
+  });
+
   it('closes when focus moves to another control, and keeps focus there', async () => {
     render(
       <>
@@ -119,7 +139,7 @@ describe('Menu', () => {
     await user.click(screen.getByText('Second'));
 
     await waitFor(() => expect(screen.getByText('First').getAttribute('aria-expanded')).toBe('false'));
-    expect(screen.getByText('Second').getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(screen.getByText('Second').getAttribute('aria-expanded')).toBe('true'));
   });
 
   it('has no axe violations', async () => {
