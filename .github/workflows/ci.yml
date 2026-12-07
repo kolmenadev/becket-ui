@@ -123,6 +123,7 @@ jobs:
       # keyboard test fail for a reason users with the default setting also meet. The tests assert the
       # sequence with the preference on; the default setting stays a manual pass.
       - run: defaults write com.apple.Safari WebKitTabToLinksPreferenceKey -bool true
+      - run: defaults write com.apple.Safari com.apple.Safari.WebKit2TabsToLinks -bool true
       - run: pnpm --filter @becket-ui/react test:browser --project safari
 
   a11y-browser:
