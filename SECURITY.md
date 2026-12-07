@@ -1,0 +1,13 @@
+# Security policy
+
+Becket UI is pre-1.0. Security fixes are released for the latest minor of the fixed group (`@becket-ui/react`, `@becket-ui/tokens` and `@becket-ui/mcp` share one version); upgrade to the newest release to receive them.
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately through GitHub's **Report a vulnerability** button on the Security tab of [kolmenadev/becket-ui](https://github.com/kolmenadev/becket-ui/security), not through public issues. We aim to acknowledge reports within 5 working days and to agree a disclosure date with you, normally within 90 days.
+
+Good-faith research on your own installations is welcome; do not test against systems you do not own.
+
+## Provenance
+
+Every package is published from GitHub Actions with npm trusted publishing and carries SLSA provenance. You can check it with `npm audit signatures`.
