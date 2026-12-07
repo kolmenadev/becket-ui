@@ -769,13 +769,8 @@ label: ReactNode;
 // @public (undocumented)
 export const MenuIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
-// Warning: (ae-forgotten-export) The symbol "MenuItemProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
-export const MenuItem: ForwardRefExoticComponent<MenuItemProps & RefAttributes<HTMLButtonElement>>;
-
-// @public (undocumented)
-type MenuItemProps = ButtonHTMLAttributes<HTMLButtonElement>;
+export const MenuItem: ForwardRefExoticComponent<ButtonHTMLAttributes<HTMLButtonElement> & RefAttributes<HTMLButtonElement>>;
 
 // @public (undocumented)
 export const MoonIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;

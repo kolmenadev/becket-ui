@@ -22,26 +22,16 @@ declare const process: { env: { NODE_ENV?: string } };
 
 type TabEntry = { value: string; disabled: boolean };
 
-type TabsContextValue = {
+const TabsContext = createContext<{
   value: string;
   setValue: (value: string) => void;
-  baseId: string;
+  baseID: string;
   registered: TabEntry[];
   registry: {
     register: (value: string, disabled: boolean) => void;
     unregister: (value: string) => void;
   };
-};
-
-const TabsContext = createContext<TabsContextValue | null>(null);
-
-function useTabs() {
-  const ctx = useContext(TabsContext);
-  if (!ctx) {
-    throw new Error('Tabs parts must be used within Tabs');
-  }
-  return ctx;
-}
+} | null>(null);
 
 function mergeClassName(...classes: (string | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
@@ -57,8 +47,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const isControlled = value !== undefined;
     const [uncontrolled, setUncontrolled] = useState(defaultValue ?? '');
     const selected = isControlled ? value : uncontrolled;
-    const baseId = useId();
-    const styles = tabsRecipe();
+    const baseID = useId();
     // The tabs in mount order, so a `value` that matches no tab can still hand the tab stop to the first
     // one that can take focus. The ref is what the warning reads: state lags the commit by one render, so
     // a tab added together with the value that selects it would look unknown.
@@ -115,7 +104,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
 
     return (
       <TabsContext.Provider
-        // Memoized on baseId, selected and registered so unrelated parent renders don't re-render every Tab;
+        // Memoized on baseID, selected and registered so unrelated parent renders don't re-render every Tab;
         // setValue stays correct because it reads the latest props through the refs.
         value={useMemo(
           () => ({
@@ -124,14 +113,14 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
               if (!isControlledRef.current) setUncontrolled(next);
               onValueChangeRef.current?.(next);
             },
-            baseId,
+            baseID,
             registered,
             registry,
           }),
-          [baseId, selected, registered, registry],
+          [baseID, selected, registered, registry],
         )}
       >
-        <div ref={ref} {...props} className={mergeClassName(styles.root, className)}>
+        <div ref={ref} {...props} className={mergeClassName(tabsRecipe().root, className)}>
           {children}
         </div>
       </TabsContext.Provider>
@@ -143,55 +132,51 @@ Tabs.displayName = 'Tabs';
 
 export const TabList = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, onKeyDown, ...props }, ref) => {
-    const styles = tabsRecipe();
-
-    const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-      onKeyDown?.(event);
-      if (event.defaultPrevented) return;
-      const tabs = [
-        ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'),
-      ];
-      if (tabs.length === 0) return;
-      const index = tabs.findIndex((tab) => tab === document.activeElement);
-      const focusTab = (nextIndex: number) => {
-        const next = tabs[(nextIndex + tabs.length) % tabs.length];
-        next?.focus();
-        next?.click();
-      };
-      if (event.key === 'Home') {
-        event.preventDefault();
-        focusTab(0);
-        return;
-      }
-      if (event.key === 'End') {
-        event.preventDefault();
-        focusTab(tabs.length - 1);
-        return;
-      }
-      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-      event.preventDefault();
-      // Direction is read on every key press: an app can flip `dir` while the list is mounted.
-      focusTab(
-        index < 0
-          ? 0
-          : index +
-              (event.key ===
-              (getComputedStyle(event.currentTarget).direction === 'rtl'
-                ? 'ArrowLeft'
-                : 'ArrowRight')
-                ? 1
-                : -1),
-      );
-    };
-
     return (
       <div
         ref={ref}
         role="tablist"
         {...props}
         aria-orientation="horizontal"
-        className={mergeClassName(styles.list, className)}
-        onKeyDown={onListKeyDown}
+        className={mergeClassName(tabsRecipe().list, className)}
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+          onKeyDown?.(event);
+          if (event.defaultPrevented) return;
+          const tabs = [
+            ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'),
+          ];
+          if (tabs.length === 0) return;
+          const index = tabs.findIndex((tab) => tab === document.activeElement);
+          const focusTab = (nextIndex: number) => {
+            const next = tabs[(nextIndex + tabs.length) % tabs.length];
+            next?.focus();
+            next?.click();
+          };
+          if (event.key === 'Home') {
+            event.preventDefault();
+            focusTab(0);
+            return;
+          }
+          if (event.key === 'End') {
+            event.preventDefault();
+            focusTab(tabs.length - 1);
+            return;
+          }
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+          event.preventDefault();
+          // Direction is read on every key press: an app can flip `dir` while the list is mounted.
+          focusTab(
+            index < 0
+              ? 0
+              : index +
+                  (event.key ===
+                  (getComputedStyle(event.currentTarget).direction === 'rtl'
+                    ? 'ArrowLeft'
+                    : 'ArrowRight')
+                    ? 1
+                    : -1),
+          );
+        }}
       />
     );
   },
@@ -199,14 +184,13 @@ export const TabList = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'
 
 TabList.displayName = 'TabList';
 
-type TabProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  value: string;
-};
-
-export const Tab = forwardRef<HTMLButtonElement, TabProps>(
+export const Tab = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { value: string }>(
   ({ value, className, type = 'button', ...props }, ref) => {
-    const { value: selected, setValue, baseId, registered, registry } = useTabs();
-    const styles = tabsRecipe();
+    const ctx = useContext(TabsContext);
+    if (!ctx) {
+      throw new Error('Tabs parts must be used within Tabs');
+    }
+    const { value: selected, setValue, baseID, registered, registry } = ctx;
     const selectedNow = selected === value;
     // Registers at commit, in mount order. Two effects, so a `disabled` change updates the entry
     // where it is instead of unregistering the tab and moving it to the end.
@@ -222,10 +206,10 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
         ref={ref}
         type={type}
         role="tab"
-        id={`${baseId}-tab-${value}`}
+        id={`${baseID}-tab-${value}`}
         aria-selected={selectedNow}
         // Only the selected tab's panel is rendered, so an inactive tab would point at nothing.
-        aria-controls={selectedNow ? `${baseId}-panel-${value}` : undefined}
+        aria-controls={selectedNow ? `${baseID}-panel-${value}` : undefined}
         // With no tab selected, the first registered tab that can take focus stays reachable (a
         // disabled button can't); no tab looks selected either way.
         tabIndex={
@@ -236,7 +220,7 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
             : -1
         }
         {...props}
-        className={mergeClassName(styles.tab, className)}
+        className={mergeClassName(tabsRecipe().tab, className)}
         onClick={(event) => {
           props.onClick?.(event);
           if (!event.defaultPrevented) setValue(value);
@@ -248,24 +232,23 @@ export const Tab = forwardRef<HTMLButtonElement, TabProps>(
 
 Tab.displayName = 'Tab';
 
-type TabPanelProps = ComponentPropsWithoutRef<'div'> & {
-  value: string;
-};
-
-export const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
+export const TabPanel = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'> & { value: string }>(
   ({ value, className, children, ...props }, ref) => {
-    const { value: selected, baseId } = useTabs();
-    const styles = tabsRecipe();
+    const ctx = useContext(TabsContext);
+    if (!ctx) {
+      throw new Error('Tabs parts must be used within Tabs');
+    }
+    const { value: selected, baseID } = ctx;
     if (selected !== value) return null;
     return (
       <div
         ref={ref}
         role="tabpanel"
-        id={`${baseId}-panel-${value}`}
-        aria-labelledby={`${baseId}-tab-${value}`}
+        id={`${baseID}-panel-${value}`}
+        aria-labelledby={`${baseID}-tab-${value}`}
         tabIndex={0}
         {...props}
-        className={mergeClassName(styles.panel, className)}
+        className={mergeClassName(tabsRecipe().panel, className)}
       >
         {children}
       </div>
