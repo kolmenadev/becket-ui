@@ -12,16 +12,6 @@ import {
 } from 'react';
 import { warnDeprecated } from './deprecate';
 
-type NativeDialogOptions = {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  /** Composed title is in the tree (skip waiting on DialogTitle mount). */
-  titlePresent?: boolean;
-  /** Composed body has content (skip waiting on DialogBody mount). */
-  descriptionPresent?: boolean;
-};
-
 export function useNativeDialog(
   dialogRef: RefObject<HTMLDialogElement | null>,
   {
@@ -30,22 +20,22 @@ export function useNativeDialog(
     onOpenChange,
     titlePresent = false,
     descriptionPresent = false,
-  }: NativeDialogOptions,
+  }: {
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    /** Composed title is in the tree (skip waiting on DialogTitle mount). */
+    titlePresent?: boolean;
+    /** Composed body has content (skip waiting on DialogBody mount). */
+    descriptionPresent?: boolean;
+  },
 ) {
   const isControlled = open !== undefined;
   const [uncontrolled, setUncontrolled] = useState(defaultOpen);
   const isOpen = isControlled ? Boolean(open) : uncontrolled;
-  const titleId = useId();
-  const descriptionId = useId();
+  const titleID = useId();
+  const descriptionID = useId();
   const [slots, setSlots] = useState({ title: false, description: false });
-
-  const registerTitle = useCallback((present: boolean) => {
-    setSlots((prev) => (prev.title === present ? prev : { ...prev, title: present }));
-  }, []);
-
-  const registerDescription = useCallback((present: boolean) => {
-    setSlots((prev) => (prev.description === present ? prev : { ...prev, description: present }));
-  }, []);
 
   const closingFromProps = useRef(false);
   // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value. Synced in a layout effect, not in render, so a discarded render can't leave it wrong.
@@ -83,7 +73,9 @@ export function useNativeDialog(
       }
     }
 
-    const focusInitial = () => {
+    // style-check keep: the id is read by the cleanup below, after this call returns; inlined, there'd be nothing to cancel.
+    const frame = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
       if (!el.open && !el.hasAttribute('open')) return;
       // An alertdialog starts on its least destructive action. A dialog starts where the form does (APG Dialog, Modal): the
       // autofocus element, else the first tabbable element outside the footer and the close button, else the dialog itself.
@@ -107,16 +99,10 @@ export function useNativeDialog(
             ))) ??
         el
       ).focus();
-    };
-
-    const frame = requestAnimationFrame(() => {
-      requestAnimationFrame(focusInitial);
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [dialogRef, isOpen]);
-
-  const labelledBy = titlePresent || slots.title ? titleId : undefined;
-  const describedBy = descriptionPresent || slots.description ? descriptionId : undefined;
 
   return {
     isOpen,
@@ -152,12 +138,16 @@ export function useNativeDialog(
           );
       });
     },
-    titleId,
-    descriptionId,
-    labelledBy,
-    describedBy,
-    registerTitle,
-    registerDescription,
+    titleID,
+    descriptionID,
+    labelledBy: titlePresent || slots.title ? titleID : undefined,
+    describedBy: descriptionPresent || slots.description ? descriptionID : undefined,
+    registerTitle: useCallback((present: boolean) => {
+      setSlots((prev) => (prev.title === present ? prev : { ...prev, title: present }));
+    }, []),
+    registerDescription: useCallback((present: boolean) => {
+      setSlots((prev) => (prev.description === present ? prev : { ...prev, description: present }));
+    }, []),
   };
 }
 
@@ -167,6 +157,7 @@ export function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
     return;
   }
   if (ref) {
+    // as: a RefObject's current is read-only in the types; a ref object passed in by the consumer is writable.
     (ref as MutableRefObject<T | null>).current = value;
   }
 }

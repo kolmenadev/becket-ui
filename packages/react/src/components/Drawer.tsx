@@ -17,18 +17,13 @@ import { mergeIDs } from '../helpers/mergeIDs';
 import { assignRef, useNativeDialog } from '../helpers/nativeDialog';
 import { CloseIcon } from './Glyphs';
 
-type DrawerPlacement = 'start' | 'end';
-type DrawerRole = 'dialog' | 'alertdialog';
-
-type DrawerContextValue = {
+const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
-  titleId: string;
-  descriptionId: string;
+  titleID: string;
+  descriptionID: string;
   registerTitle: (present: boolean) => void;
   registerDescription: (present: boolean) => void;
-};
-
-const DrawerContext = createContext<DrawerContextValue | null>(null);
+} | null>(null);
 
 function useDrawer() {
   const ctx = useContext(DrawerContext);
@@ -46,13 +41,13 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  placement?: DrawerPlacement;
+  placement?: 'start' | 'end';
   /** Composed heading. When set, Drawer renders header + close. */
   title?: ReactNode;
   /** Composed actions (pass `Button` nodes). When set, Drawer renders the footer. */
   footer?: ReactNode;
   /** Same as Dialog: `alertdialog` disables backdrop dismiss. */
-  role?: DrawerRole;
+  role?: 'dialog' | 'alertdialog';
   /** Accessible name of the composed close button. Defaults are English. */
   closeLabel?: string;
   children?: ReactNode;
@@ -83,8 +78,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       setOpen,
       handleNativeClose,
       handleCancel,
-      titleId,
-      descriptionId,
+      titleID,
+      descriptionID,
       labelledBy,
       describedBy,
       registerTitle,
@@ -96,13 +91,10 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       titlePresent: title != null,
       descriptionPresent: children != null && children !== false,
     });
-    const styles = drawerRecipe({ placement });
-    const composeChrome = title != null || footer != null;
-    const lightDismiss = role !== 'alertdialog';
 
     return (
       <DrawerContext.Provider
-        value={{ setOpen, titleId, descriptionId, registerTitle, registerDescription }}
+        value={{ setOpen, titleID, descriptionID, registerTitle, registerDescription }}
       >
         <dialog
           ref={(node) => {
@@ -111,14 +103,14 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
           }}
           role={role}
           tabIndex={-1}
-          className={mergeClassName(styles.root, className)}
+          className={mergeClassName(drawerRecipe({ placement }).root, className)}
           {...props}
           aria-modal="true"
           aria-labelledby={mergeIDs(props['aria-labelledby'], labelledBy)}
           aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
           onClick={(event: MouseEvent<HTMLDialogElement>) => {
             onClick?.(event);
-            if (event.defaultPrevented || !lightDismiss) return;
+            if (event.defaultPrevented || role === 'alertdialog') return;
             // A click on ::backdrop is dispatched to the dialog with coordinates outside its box; a
             // click in the dialog's own padding lands inside it. Keyboard clicks report detail 0.
             if (event.target !== event.currentTarget || event.detail === 0) return;
@@ -140,7 +132,7 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
             handleCancel(event);
           }}
         >
-          {composeChrome ? (
+          {title != null || footer != null ? (
             <>
               {title != null && (
                 <DrawerHeader>
@@ -164,24 +156,20 @@ Drawer.displayName = 'Drawer';
 
 export const DrawerHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
-    const styles = drawerRecipe();
-    return <div ref={ref} {...props} className={mergeClassName(styles.header, className)} />;
+    return <div ref={ref} {...props} className={mergeClassName(drawerRecipe().header, className)} />;
   },
 );
 DrawerHeader.displayName = 'DrawerHeader';
 
-type DrawerTitleProps = ComponentPropsWithoutRef<'h2'> & { as?: ElementType };
-
-export const DrawerTitle = forwardRef<HTMLHeadingElement, DrawerTitleProps>(
+export const DrawerTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h2'> & { as?: ElementType }>(
   ({ className, as: Comp = 'h2', ...props }, ref) => {
-    const { titleId, registerTitle } = useDrawer();
-    const styles = drawerRecipe();
+    const { titleID, registerTitle } = useDrawer();
     useLayoutEffect(() => {
       registerTitle(true);
       return () => registerTitle(false);
     }, [registerTitle]);
     return (
-      <Comp ref={ref} id={titleId} {...props} className={mergeClassName(styles.title, className)} />
+      <Comp ref={ref} id={titleID} {...props} className={mergeClassName(drawerRecipe().title, className)} />
     );
   },
 );
@@ -189,8 +177,7 @@ DrawerTitle.displayName = 'DrawerTitle';
 
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, children, ...props }, ref) => {
-    const { descriptionId, registerDescription } = useDrawer();
-    const styles = drawerRecipe();
+    const { descriptionID, registerDescription } = useDrawer();
     const hasContent = children != null && children !== false;
     useLayoutEffect(() => {
       registerDescription(hasContent);
@@ -199,9 +186,9 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
     return (
       <div
         ref={ref}
-        id={descriptionId}
+        id={descriptionID}
         {...props}
-        className={mergeClassName(styles.body, className)}
+        className={mergeClassName(drawerRecipe().body, className)}
       >
         {children}
       </div>
@@ -212,13 +199,12 @@ DrawerBody.displayName = 'DrawerBody';
 
 export const DrawerFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
-    const styles = drawerRecipe();
     return (
       <div
         ref={ref}
         data-becket-dialog-footer=""
         {...props}
-        className={mergeClassName(styles.footer, className)}
+        className={mergeClassName(drawerRecipe().footer, className)}
       />
     );
   },
@@ -228,7 +214,6 @@ DrawerFooter.displayName = 'DrawerFooter';
 export const DrawerClose = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   ({ className, children, type = 'button', onClick, ...props }, ref) => {
     const { setOpen } = useDrawer();
-    const styles = drawerRecipe();
     return (
       <button
         ref={ref}
@@ -238,7 +223,7 @@ export const DrawerClose = forwardRef<HTMLButtonElement, ComponentPropsWithoutRe
         // Visible children name the button (WCAG 2.5.3 Label in Name); only the default glyph
         // needs "Close".
         aria-label={props['aria-label'] ?? (children == null ? 'Close' : undefined)}
-        className={mergeClassName(styles.close, className)}
+        className={mergeClassName(drawerRecipe().close, className)}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) setOpen(false);

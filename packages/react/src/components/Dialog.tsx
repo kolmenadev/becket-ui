@@ -17,17 +17,13 @@ import { mergeIDs } from '../helpers/mergeIDs';
 import { assignRef, useNativeDialog } from '../helpers/nativeDialog';
 import { CloseIcon } from './Glyphs';
 
-type DialogRole = 'dialog' | 'alertdialog';
-
-type DialogContextValue = {
+const DialogContext = createContext<{
   setOpen: (open: boolean) => void;
-  titleId: string;
-  descriptionId: string;
+  titleID: string;
+  descriptionID: string;
   registerTitle: (present: boolean) => void;
   registerDescription: (present: boolean) => void;
-};
-
-const DialogContext = createContext<DialogContextValue | null>(null);
+} | null>(null);
 
 function useDialog() {
   const ctx = useContext(DialogContext);
@@ -53,7 +49,7 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
    * `alertdialog` is for confirms: no backdrop dismiss, Escape still closes,
    * initial focus is the first footer action (Cancel) when present.
    */
-  role?: DialogRole;
+  role?: 'dialog' | 'alertdialog';
   /** Accessible name of the composed close button. Defaults are English. */
   closeLabel?: string;
   children?: ReactNode;
@@ -83,8 +79,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       setOpen,
       handleNativeClose,
       handleCancel,
-      titleId,
-      descriptionId,
+      titleID,
+      descriptionID,
       labelledBy,
       describedBy,
       registerTitle,
@@ -96,13 +92,10 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       titlePresent: title != null,
       descriptionPresent: children != null && children !== false,
     });
-    const styles = dialogRecipe();
-    const composeChrome = title != null || footer != null;
-    const lightDismiss = role !== 'alertdialog';
 
     return (
       <DialogContext.Provider
-        value={{ setOpen, titleId, descriptionId, registerTitle, registerDescription }}
+        value={{ setOpen, titleID, descriptionID, registerTitle, registerDescription }}
       >
         <dialog
           ref={(node) => {
@@ -111,14 +104,14 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
           }}
           role={role}
           tabIndex={-1}
-          className={mergeClassName(styles.root, className)}
+          className={mergeClassName(dialogRecipe().root, className)}
           {...props}
           aria-modal="true"
           aria-labelledby={mergeIDs(props['aria-labelledby'], labelledBy)}
           aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
           onClick={(event: MouseEvent<HTMLDialogElement>) => {
             onClick?.(event);
-            if (event.defaultPrevented || !lightDismiss) return;
+            if (event.defaultPrevented || role === 'alertdialog') return;
             // A click on ::backdrop is dispatched to the dialog with coordinates outside its box; a
             // click in the dialog's own padding lands inside it. Keyboard clicks report detail 0.
             if (event.target !== event.currentTarget || event.detail === 0) return;
@@ -140,7 +133,7 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
             handleCancel(event);
           }}
         >
-          {composeChrome ? (
+          {title != null || footer != null ? (
             <>
               {title != null && (
                 <DialogHeader>
@@ -164,24 +157,20 @@ Dialog.displayName = 'Dialog';
 
 export const DialogHeader = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
-    const styles = dialogRecipe();
-    return <div ref={ref} {...props} className={mergeClassName(styles.header, className)} />;
+    return <div ref={ref} {...props} className={mergeClassName(dialogRecipe().header, className)} />;
   },
 );
 DialogHeader.displayName = 'DialogHeader';
 
-type DialogTitleProps = ComponentPropsWithoutRef<'h2'> & { as?: ElementType };
-
-export const DialogTitle = forwardRef<HTMLHeadingElement, DialogTitleProps>(
+export const DialogTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h2'> & { as?: ElementType }>(
   ({ className, as: Comp = 'h2', ...props }, ref) => {
-    const { titleId, registerTitle } = useDialog();
-    const styles = dialogRecipe();
+    const { titleID, registerTitle } = useDialog();
     useLayoutEffect(() => {
       registerTitle(true);
       return () => registerTitle(false);
     }, [registerTitle]);
     return (
-      <Comp ref={ref} id={titleId} {...props} className={mergeClassName(styles.title, className)} />
+      <Comp ref={ref} id={titleID} {...props} className={mergeClassName(dialogRecipe().title, className)} />
     );
   },
 );
@@ -189,8 +178,7 @@ DialogTitle.displayName = 'DialogTitle';
 
 export const DialogBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, children, ...props }, ref) => {
-    const { descriptionId, registerDescription } = useDialog();
-    const styles = dialogRecipe();
+    const { descriptionID, registerDescription } = useDialog();
     const hasContent = children != null && children !== false;
     useLayoutEffect(() => {
       registerDescription(hasContent);
@@ -199,9 +187,9 @@ export const DialogBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
     return (
       <div
         ref={ref}
-        id={descriptionId}
+        id={descriptionID}
         {...props}
-        className={mergeClassName(styles.body, className)}
+        className={mergeClassName(dialogRecipe().body, className)}
       >
         {children}
       </div>
@@ -212,25 +200,21 @@ DialogBody.displayName = 'DialogBody';
 
 export const DialogFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
-    const styles = dialogRecipe();
     return (
       <div
         ref={ref}
         data-becket-dialog-footer=""
         {...props}
-        className={mergeClassName(styles.footer, className)}
+        className={mergeClassName(dialogRecipe().footer, className)}
       />
     );
   },
 );
 DialogFooter.displayName = 'DialogFooter';
 
-type DialogCloseProps = ComponentPropsWithoutRef<'button'>;
-
-export const DialogClose = forwardRef<HTMLButtonElement, DialogCloseProps>(
+export const DialogClose = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   ({ className, children, type = 'button', onClick, ...props }, ref) => {
     const { setOpen } = useDialog();
-    const styles = dialogRecipe();
     return (
       <button
         ref={ref}
@@ -240,7 +224,7 @@ export const DialogClose = forwardRef<HTMLButtonElement, DialogCloseProps>(
         // Visible children name the button (WCAG 2.5.3 Label in Name); only the default glyph
         // needs "Close".
         aria-label={props['aria-label'] ?? (children == null ? 'Close' : undefined)}
-        className={mergeClassName(styles.close, className)}
+        className={mergeClassName(dialogRecipe().close, className)}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) setOpen(false);
