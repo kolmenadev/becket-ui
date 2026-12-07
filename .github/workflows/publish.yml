@@ -94,7 +94,8 @@ jobs:
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version-file: .nvmrc
+          # The current LTS, not the .nvmrc floor: this job holds the identity, so it runs a patched Node (MAV-17).
+          node-version: lts/*
           # No pnpm cache: nothing restored from a cache runs in the job that holds the identity.
           # setup-node v5 caches by itself when it sees `packageManager`, so it is switched off here.
           package-manager-cache: false
