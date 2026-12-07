@@ -834,7 +834,7 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
-    .beckui--button:is(:focus, [data-focus]) {
+    .beckui--button:is(:focus-visible, [data-focus-visible]) {
       outline: 2px solid transparent;
       outline-offset: 2px;
       box-shadow: var(--beckui--shadows-outline);
