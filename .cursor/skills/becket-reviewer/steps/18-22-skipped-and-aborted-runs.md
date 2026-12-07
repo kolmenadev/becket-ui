@@ -6,7 +6,7 @@
 | Runs as | A script. No model tokens. |
 | Stage | open, then post |
 | Reads | `pr.json` (skip reason), `review_status`, `abort_on_close` |
-| Writes | `out/skip.md` |
+| Writes | `out/skip.md`, and `out/status-final.json` when there was nothing to review |
 
 ## 1. Mission
 
@@ -15,7 +15,8 @@ Never leave the author guessing. A review that does not run says why.
 ## 2. What the script does
 
 1. At the start: when intake found a reason to skip, stop the review and, with `review_status` on, post the reason. Reasons: a draft, an ignored title keyword, an ignored author, a missing enabling label, a base branch that is not reviewed, `@bere ignore` in the description, too many files, no reviewable files, or no new commits since the last review.
-2. Before posting: with `abort_on_close` on, check that the pull request is still open. If it was closed or merged, post nothing more.
+2. `bere` is a required check, so a skip that is not an opt-out must still put it on the head commit. When the only reason is "no reviewable files after the filters" (for example after a merge of the base branch), and `commit_status` is on, set `bere` to `success` with "Review skipped: <reason>". A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
+3. Before posting: with `abort_on_close` on, check that the pull request is still open. If it was closed or merged, post nothing more.
 
 ## 3. How to run it
 
@@ -27,6 +28,7 @@ python3 -I scripts/bere.py run --ws <workspace> 18.22 --phase abort
 ## 4. Done when
 
 - [ ] A skipped review states its reason.
+- [ ] A skip for "no reviewable files" leaves `bere` at `success`, so the required check appears.
 - [ ] Nothing is posted to a closed pull request.
 
 ## 5. Never

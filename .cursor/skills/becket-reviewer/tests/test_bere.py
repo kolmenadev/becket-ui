@@ -2444,6 +2444,42 @@ def open_thread(severity):
     }
 
 
+class SkippedRunStatus(unittest.TestCase):
+    def skipped(self, reason, **cfg):
+        ws = followup_ws(cfg=dict({"commit_status": True, "status_context": "bere", "post": False}, **cfg))
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, skip_reason=reason)))
+        run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+        return ws
+
+    def test_nothing_to_review_still_puts_the_required_status_on_the_head_commit(self):
+        ws = self.skipped("no reviewable files after the filters")
+        request = json.loads((ws / "out/status-final.json").read_text())
+        self.assertEqual(
+            (request["method"], request["path"]), ("POST", "repos/kolmenadev/becket-ui/statuses/" + "b" * 40)
+        )
+        self.assertEqual(
+            request["payload"],
+            {
+                "state": "success",
+                "context": "bere",
+                "description": "Review skipped: no reviewable files after the filters",
+            },
+        )
+
+    def test_a_draft_an_ignore_and_no_new_commits_post_no_status(self):
+        for reason in (
+            "draft pull request (set auto_review.drafts to review drafts)",
+            "`@bere ignore` is in the description",
+            "no new commits since the last review (use a full review to start over)",
+        ):
+            self.assertFalse((self.skipped(reason) / "out/status-final.json").exists(), reason)
+
+    def test_no_status_when_commit_status_is_off(self):
+        ws = self.skipped("no reviewable files after the filters", commit_status=False)
+        self.assertFalse((ws / "out/status-final.json").exists())
+
+
 class RequestChanges(unittest.TestCase):
     def test_a_finding_at_the_threshold_requests_changes_and_fails_the_status(self):
         ws = event_ws(findings=[{"id": "F1", "severity": "major"}])
