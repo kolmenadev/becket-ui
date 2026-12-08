@@ -65,6 +65,7 @@ export {
   DialogBody,
   DialogFooter,
   DialogTitle,
+  DialogDescription,
   DialogClose,
 } from './components/Dialog';
 export type { DialogProps, DialogTitleProps } from './components/Dialog';
@@ -74,6 +75,7 @@ export {
   DrawerBody,
   DrawerFooter,
   DrawerTitle,
+  DrawerDescription,
   DrawerClose,
 } from './components/Drawer';
 export type { DrawerProps, DrawerTitleProps } from './components/Drawer';

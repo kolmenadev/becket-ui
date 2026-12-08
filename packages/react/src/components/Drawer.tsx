@@ -22,8 +22,10 @@ const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
   titleID: string;
   descriptionID: string;
+  descriptionPartID: string;
   registerTitle: (present: boolean) => void;
   registerDescription: (present: boolean) => void;
+  registerDescriptionPart: (present: boolean) => void;
 } | null>(null);
 
 function useDrawer() {
@@ -83,6 +85,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       describedBy,
       registerTitle,
       registerDescription,
+      descriptionPartID,
+      registerDescriptionPart,
     } = useNativeDialog(innerRef, {
       open,
       defaultOpen,
@@ -94,7 +98,15 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
 
     return (
       <DrawerContext.Provider
-        value={{ setOpen, titleID, descriptionID, registerTitle, registerDescription }}
+        value={{
+          setOpen,
+          titleID,
+          descriptionID,
+          descriptionPartID,
+          registerTitle,
+          registerDescription,
+          registerDescriptionPart,
+        }}
       >
         <dialog
           ref={(node) => {
@@ -201,6 +213,31 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
   },
 );
 DrawerBody.displayName = 'DrawerBody';
+
+/**
+ * Short text that describes the drawer; when rendered, it replaces the body as the description.
+ * @public
+ */
+export const DrawerDescription = forwardRef<HTMLParagraphElement, Omit<ComponentPropsWithoutRef<'p'>, 'id'>>(
+  ({ className, ...props }, ref) => {
+    const { descriptionPartID, registerDescriptionPart } = useDrawer();
+    // style-check keep: tells the root, which renders before its parts, that a description part is mounted (as the title does); a layout effect, so the first painted frame already points at it.
+    useLayoutEffect(() => {
+      registerDescriptionPart(true);
+      return () => registerDescriptionPart(false);
+    }, [registerDescriptionPart]);
+    // `id` goes after the spread: aria-describedby points at it, so a consumer id would leave the reference dangling.
+    return (
+      <p
+        ref={ref}
+        {...props}
+        id={descriptionPartID}
+        className={mergeClassName(drawerRecipe().body, className)}
+      />
+    );
+  },
+);
+DrawerDescription.displayName = 'DrawerDescription';
 
 /** @public */
 export const DrawerFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
