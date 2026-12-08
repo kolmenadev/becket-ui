@@ -500,7 +500,7 @@ export const ErrorIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTM
 // @public (undocumented)
 export const ExternalLinkIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
-// @public (undocumented)
+// @public
 export const Field: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 size?: FieldSize;
 invalid?: boolean;
