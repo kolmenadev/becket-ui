@@ -81,7 +81,8 @@ describe('Dialog', () => {
 
   it('warns once in development when an open Dialog has no accessible name', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<Dialog open>x</Dialog>);
+    // A blank aria-label names nothing, so it warns like no label at all.
+    render(<Dialog open aria-label="">x</Dialog>);
     render(<Dialog open>x</Dialog>);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('accessible name');

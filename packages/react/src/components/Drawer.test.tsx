@@ -70,7 +70,8 @@ describe('Drawer', () => {
 
   it('warns once in development when an open Drawer has no accessible name', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<Drawer open>x</Drawer>);
+    // A blank aria-label names nothing, so it warns like no label at all.
+    render(<Drawer open aria-label="">x</Drawer>);
     render(<Drawer open>x</Drawer>);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
