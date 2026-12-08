@@ -28,7 +28,7 @@ const meta: Meta<typeof RadioGroup> = {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 2.5.8 target size. The label row is the target, and it is at least 24px high; `sm` with a one-line label measures 24px in Chrome and Firefox.',
+          'Accessibility: WCAG 2.5.8 target size. The label row is the target, and it is at least 24px high; `sm` with a one-line label measures 24px in Chrome and Firefox. Without JavaScript: `name`, `defaultValue`, `value` and `disabled` already work in server-rendered HTML, so the form submits the chosen radio; `onValueChange` and changing a controlled `value` need JavaScript.',
       },
     },
     controls: { include: ['size', 'disabled', 'legend', 'name'] },
