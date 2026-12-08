@@ -4191,8 +4191,8 @@ def becket_checks(ws):
     if base:
         r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
         base = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
-    # A package.json edit limited to `scripts` changes nothing a consumer installs. Without a checkout to
-    # compare, the file counts as consumer-facing.
+    # A package.json edit limited to `scripts` changes nothing a consumer installs, except the install hooks,
+    # which run in the consumer's project. Without a checkout to compare, the file counts as consumer-facing.
     scripts_only = set()
     for f in files:
         if not (base and re.fullmatch(r"packages/(react|tokens|mcp)/package\.json", f["path"])):
@@ -4203,8 +4203,10 @@ def becket_checks(ws):
             new_pkg = json.loads((Path(repo) / f["path"]).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        old_pkg.pop("scripts", None)
-        new_pkg.pop("scripts", None)
+        for pkg in (old_pkg, new_pkg):
+            pkg["scripts"] = {
+                k: v for k, v in pkg.get("scripts", {}).items() if k in ("preinstall", "install", "postinstall")
+            }
         if old_pkg == new_pkg:
             scripts_only.add(f["path"])
     cons = [
