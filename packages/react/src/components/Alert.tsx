@@ -15,9 +15,9 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
   actions?: ReactNode;
   /** When set, the alert shows a dismiss button that calls it. The alert doesn't hide itself. */
   onDismiss?: () => void;
-  /** Accessible name of the dismiss button. Default "Dismiss". */
+  /** Accessible name of the dismiss button. Default "Dismiss". Defaults are English. */
   dismissLabel?: string;
-  /** Names the icon for screen readers. Defaults: "Info", "Success", "Warning", "Error". */
+  /** Names the icon for screen readers. Defaults are English: "Info", "Success", "Warning", "Error". */
   statusLabel?: string;
   /**
    * Default `status`: announced politely when the alert appears or changes. Use `alert` only for

@@ -43,11 +43,11 @@ export type ToastAPI = {
 /** @public */
 export type ToastProviderProps = {
   children?: ReactNode;
-  /** Name of the notifications region landmark. Default "Notifications". */
+  /** Name of the notifications region landmark. Default "Notifications". Defaults are English. */
   label?: string;
   /** Default auto-dismiss time in milliseconds. Default 5000. */
   duration?: number;
-  /** Accessible name of each toast's dismiss button. Default "Dismiss notification". */
+  /** Accessible name of each toast's dismiss button. Default "Dismiss notification". Defaults are English. */
   dismissLabel?: string;
 };
 
