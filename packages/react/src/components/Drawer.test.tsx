@@ -4,7 +4,7 @@ import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
-import { Drawer, DrawerClose, DrawerDescription, DrawerHeader, DrawerTitle } from './Drawer';
+import { Drawer, DrawerBody, DrawerClose, DrawerDescription, DrawerHeader, DrawerTitle } from './Drawer';
 
 function FiltersDrawer({
   onOpenChange = () => {},
@@ -337,6 +337,29 @@ describe('Drawer', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
+  describe('a consumer id on a part', () => {
+    it('keeps it on DrawerTitle and names the dialog through it', () => {
+      render(
+        <Drawer open>
+          <DrawerTitle id="mine">Rename</DrawerTitle>
+        </Drawer>,
+      );
+      expect(screen.getByRole('dialog', { name: 'Rename' }).getAttribute('aria-labelledby')).toBe('mine');
+    });
+
+    it('keeps it on DrawerBody and describes the dialog through it', () => {
+      render(
+        <Drawer open>
+          <DrawerTitle>Rename</DrawerTitle>
+          <DrawerBody id="mine">Links to the old name keep working.</DrawerBody>
+        </Drawer>,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Rename' });
+      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
+      expect(describedText(dialog)).toBe('Links to the old name keep working.');
+    });
+  });
+
   describe('DrawerDescription', () => {
     it('describes the drawer instead of the body, so a form is not read as the description', async () => {
       const { container } = render(
@@ -353,15 +376,16 @@ describe('Drawer', () => {
       await assertNoAxeViolations(container);
     });
 
-    it('keeps its own id, so aria-describedby always resolves', () => {
+    it('keeps a consumer id and is still the description', () => {
       render(
         <Drawer open title="Edit">
-          {/* @ts-expect-error: id is not a prop, a plain-JS consumer could still pass one. */}
           <DrawerDescription id="mine">Short note</DrawerDescription>
           Body
         </Drawer>,
       );
-      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Short note');
+      const dialog = screen.getByRole('dialog', { name: 'Edit' });
+      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
+      expect(describedText(dialog)).toBe('Short note');
     });
 
     it('keeps a consumer aria-describedby next to the description id', () => {

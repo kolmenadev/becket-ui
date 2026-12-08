@@ -23,9 +23,9 @@ const DrawerContext = createContext<{
   titleID: string;
   descriptionID: string;
   descriptionPartID: string;
-  registerTitle: (present: boolean) => void;
-  registerDescription: (present: boolean) => void;
-  registerDescriptionPart: (present: boolean) => void;
+  registerTitle: (id: string | undefined) => void;
+  registerDescription: (id: string | undefined) => void;
+  registerDescriptionPart: (id: string | undefined) => void;
 } | null>(null);
 
 function useDrawer() {
@@ -178,14 +178,20 @@ export type DrawerTitleProps = ComponentPropsWithoutRef<'h2'> & { as?: ElementTy
 
 /** @public */
 export const DrawerTitle = forwardRef<HTMLHeadingElement, DrawerTitleProps>(
-  ({ className, as: Comp = 'h2', ...props }, ref) => {
+  ({ className, as: Comp = 'h2', id, ...props }, ref) => {
     const { titleID, registerTitle } = useDrawer();
+    // A consumer id is kept, and the dialog's aria-labelledby follows it (MAV-356).
     useLayoutEffect(() => {
-      registerTitle(true);
-      return () => registerTitle(false);
-    }, [registerTitle]);
+      registerTitle(id ?? titleID);
+      return () => registerTitle(undefined);
+    }, [id, titleID, registerTitle]);
     return (
-      <Comp ref={ref} id={titleID} {...props} className={mergeClassName(drawerRecipe().title, className)} />
+      <Comp
+        ref={ref}
+        id={id ?? titleID}
+        {...props}
+        className={mergeClassName(drawerRecipe().title, className)}
+      />
     );
   },
 );
@@ -193,17 +199,17 @@ DrawerTitle.displayName = 'DrawerTitle';
 
 /** @public */
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
-  ({ className, children, ...props }, ref) => {
+  ({ className, children, id, ...props }, ref) => {
     const { descriptionID, registerDescription } = useDrawer();
     const hasContent = children != null && children !== false;
     useLayoutEffect(() => {
-      registerDescription(hasContent);
-      return () => registerDescription(false);
-    }, [hasContent, registerDescription]);
+      registerDescription(hasContent ? (id ?? descriptionID) : undefined);
+      return () => registerDescription(undefined);
+    }, [hasContent, id, descriptionID, registerDescription]);
     return (
       <div
         ref={ref}
-        id={descriptionID}
+        id={id ?? descriptionID}
         {...props}
         className={mergeClassName(drawerRecipe().body, className)}
       >
@@ -218,20 +224,19 @@ DrawerBody.displayName = 'DrawerBody';
  * Short text that describes the drawer; when rendered, it replaces the body as the description.
  * @public
  */
-export const DrawerDescription = forwardRef<HTMLParagraphElement, Omit<ComponentPropsWithoutRef<'p'>, 'id'>>(
-  ({ className, ...props }, ref) => {
+export const DrawerDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'>>(
+  ({ className, id, ...props }, ref) => {
     const { descriptionPartID, registerDescriptionPart } = useDrawer();
     // style-check keep: tells the root, which renders before its parts, that a description part is mounted (as the title does); a layout effect, so the first painted frame already points at it.
     useLayoutEffect(() => {
-      registerDescriptionPart(true);
-      return () => registerDescriptionPart(false);
-    }, [registerDescriptionPart]);
-    // `id` goes after the spread: aria-describedby points at it, so a consumer id would leave the reference dangling.
+      registerDescriptionPart(id ?? descriptionPartID);
+      return () => registerDescriptionPart(undefined);
+    }, [id, descriptionPartID, registerDescriptionPart]);
     return (
       <p
         ref={ref}
+        id={id ?? descriptionPartID}
         {...props}
-        id={descriptionPartID}
         className={mergeClassName(drawerRecipe().body, className)}
       />
     );

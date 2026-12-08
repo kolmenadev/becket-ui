@@ -38,7 +38,10 @@ export function useNativeDialog(
   const titleID = useId();
   const descriptionID = useId();
   const descriptionPartID = useId();
-  const [slots, setSlots] = useState({ title: false, description: false, descriptionPart: false });
+  // Each part registers the id it renders: its consumer's `id`, or the generated one.
+  const [slots, setSlots] = useState<{ title?: string; description?: string; descriptionPart?: string }>({});
+  // style-check keep: the name warning's effect runs in the commit that registers the title, so its closure still holds the old `slots`.
+  const registeredTitle = useRef<string | undefined>(undefined);
 
   const closingFromProps = useRef(false);
   // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value. Synced in a layout effect, not in render, so a discarded render can't leave it wrong.
@@ -110,13 +113,12 @@ export function useNativeDialog(
   // style-check keep: reads the rendered DOM and writes to the console, both outside React.
   useEffect(() => {
     if (!isOpen || isNamedByProps) return;
-    // Read the DOM, not `labelledBy`: DialogTitle registers in a layout effect, so this first effect still sees the old state.
-    if (dialogRef.current?.querySelector(`[id="${titleID}"]`)) return;
+    if (registeredTitle.current) return;
     warnDeprecated(
       'dialog-name',
       'Dialog/Drawer has no accessible name. Pass `title`, `aria-label` or `aria-labelledby`, or render a `DialogTitle`/`DrawerTitle`.',
     );
-  }, [dialogRef, isOpen, isNamedByProps, titleID]);
+  }, [dialogRef, isOpen, isNamedByProps]);
 
   return {
     isOpen,
@@ -155,23 +157,19 @@ export function useNativeDialog(
     titleID,
     descriptionID,
     descriptionPartID,
-    labelledBy: titlePresent || slots.title ? titleID : undefined,
+    // The composed props stand in until the parts register, so the server render is already named.
+    labelledBy: slots.title ?? (titlePresent ? titleID : undefined),
     // A description part wins over the body, which describes the dialog only until 1.0 (MAV-355).
-    describedBy: slots.descriptionPart
-      ? descriptionPartID
-      : descriptionPresent || slots.description
-        ? descriptionID
-        : undefined,
-    registerTitle: useCallback((present: boolean) => {
-      setSlots((prev) => (prev.title === present ? prev : { ...prev, title: present }));
+    describedBy: slots.descriptionPart ?? slots.description ?? (descriptionPresent ? descriptionID : undefined),
+    registerTitle: useCallback((id: string | undefined) => {
+      registeredTitle.current = id;
+      setSlots((prev) => (prev.title === id ? prev : { ...prev, title: id }));
     }, []),
-    registerDescription: useCallback((present: boolean) => {
-      setSlots((prev) => (prev.description === present ? prev : { ...prev, description: present }));
+    registerDescription: useCallback((id: string | undefined) => {
+      setSlots((prev) => (prev.description === id ? prev : { ...prev, description: id }));
     }, []),
-    registerDescriptionPart: useCallback((present: boolean) => {
-      setSlots((prev) =>
-        prev.descriptionPart === present ? prev : { ...prev, descriptionPart: present },
-      );
+    registerDescriptionPart: useCallback((id: string | undefined) => {
+      setSlots((prev) => (prev.descriptionPart === id ? prev : { ...prev, descriptionPart: id }));
     }, []),
   };
 }

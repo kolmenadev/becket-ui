@@ -5,7 +5,7 @@ import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
-import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from './Dialog';
+import { Dialog, DialogBody, DialogClose, DialogDescription, DialogHeader, DialogTitle } from './Dialog';
 
 function ConfirmDialog({
   open = true,
@@ -425,6 +425,29 @@ describe('Dialog', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
+  describe('a consumer id on a part', () => {
+    it('keeps it on DialogTitle and names the dialog through it', () => {
+      render(
+        <Dialog open>
+          <DialogTitle id="mine">Rename</DialogTitle>
+        </Dialog>,
+      );
+      expect(screen.getByRole('dialog', { name: 'Rename' }).getAttribute('aria-labelledby')).toBe('mine');
+    });
+
+    it('keeps it on DialogBody and describes the dialog through it', () => {
+      render(
+        <Dialog open>
+          <DialogTitle>Rename</DialogTitle>
+          <DialogBody id="mine">Links to the old name keep working.</DialogBody>
+        </Dialog>,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Rename' });
+      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
+      expect(describedText(dialog)).toBe('Links to the old name keep working.');
+    });
+  });
+
   describe('DialogDescription', () => {
     it('describes the dialog instead of the body, so a form is not read as the description', async () => {
       const { container } = render(
@@ -441,15 +464,16 @@ describe('Dialog', () => {
       await assertNoAxeViolations(container);
     });
 
-    it('keeps its own id, so aria-describedby always resolves', () => {
+    it('keeps a consumer id and is still the description', () => {
       render(
         <Dialog open title="Edit">
-          {/* @ts-expect-error: id is not a prop, a plain-JS consumer could still pass one. */}
           <DialogDescription id="mine">Short note</DialogDescription>
           Body
         </Dialog>,
       );
-      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Short note');
+      const dialog = screen.getByRole('dialog', { name: 'Edit' });
+      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
+      expect(describedText(dialog)).toBe('Short note');
     });
 
     it('keeps a consumer aria-describedby next to the description id', () => {
