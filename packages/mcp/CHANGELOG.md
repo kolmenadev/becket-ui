@@ -1,5 +1,30 @@
 # @becket-ui/mcp
 
+## 0.11.0
+
+### Minor Changes
+
+- 940725f: Components: none. `review_usage` also takes `paths` (files or folders under the working
+  directory) and reports each finding with its file and line. Every rule is now `primary` (the check
+  fails) or `advisory` (inline flex/grid, raw text styles, a raw divider, pixel spacing: worth a
+  look, never a failure), and the result carries the counts and findings as structured content. A
+  path outside the working directory is refused. Pasted `code` works as before.
+
+### Patch Changes
+
+- c3bb0c4: Components: none. Declare provenance in `publishConfig`, so a release that loses it fails
+  `publish:check` instead of going unnoticed. Add `SECURITY.md`.
+- 03928bb: `engines.node` is now `>=22.12.0`, the floor the repo's other packages and CI already
+  use. Node 22.0 to 22.11 are no longer supported.
+- 844616d: Components: none. Internal cleanup of the MCP server sources and build script to follow
+  the style guide. Tool output is unchanged.
+- 2e52311: MCP: label document-derived text, cap inputs, refuse interlaced PNGs. `suggest_theme`
+  prints what it read from a file under one "untrusted file" heading, echoes no SVG color value it
+  can't read and no PDF font name outside a plain-family pattern, and refuses interlaced PNGs
+  without decoding them. Decoder failures give a fixed message. String inputs now have length caps,
+  and `review_usage` echoes an imported name only when it is a plain identifier and skips lines over
+  2,000 characters.
+
 ## 0.10.0
 
 ### Minor Changes

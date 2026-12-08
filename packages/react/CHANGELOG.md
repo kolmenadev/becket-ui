@@ -1,5 +1,133 @@
 # @becket-ui/react
 
+## 0.11.0
+
+### Minor Changes
+
+- ac59e2f: Components: Dialog, Drawer. Escape now asks the parent instead of closing the dialog
+  itself: a controlled Dialog or Drawer closes only when `onOpenChange(false)` sets `open={false}`,
+  so a parent can veto it (a "Discard changes?" confirm). Migration: controlled Dialog/Drawer:
+  update `open` in `onOpenChange`; Escape no longer closes on its own. A development warning fires
+  once when a controlled dialog stays open after Escape. Also: a consumer `onClose` is called (it
+  was overwritten), a state-driven close no longer calls `onOpenChange` a second time, a consumer
+  `aria-labelledby` or `aria-describedby` is merged with the title and body ids instead of being
+  erased, the new `closeLabel` prop names the composed close button (default "Close"), and the
+  default close glyph is `CloseIcon` with `aria-hidden` instead of the text "×".
+- b9e3371: Components: Dialog, Drawer. A `role="dialog"` now opens with focus on
+  `data-becket-initial-focus`, else an element with the `autofocus` attribute, else the first
+  control in the body, instead of the first footer button. An `alertdialog` still starts on its
+  first footer button. Focus lands on the dialog itself when the body has nothing to focus. Below
+  1.0 this ships as `minor`: an app with a form dialog starts on a different control. To keep the
+  old start, mark the footer button with `data-becket-initial-focus`.
+- 4c0e68a: Components: Button, Tag, Badge, Heading. `withGradient` is renamed `gradient` on all
+  four, and the `withGradient` prop still works with a deprecation warning until 1.0 (MAV-288). A
+  gradient Heading now clips the gradient to the text only from `size="xl"` up, where the gradient's
+  end stop reaches 3:1 as large text, and renders solid below that; its start stop is now `link`,
+  which clears 4.5:1 on the canvas in both themes. A new `gradients.text` token holds that gradient.
+
+  Breaking: the recipe variant `withGradient` is renamed `gradient` in the `button`, `tag`, `badge`
+  and `heading` recipes with no alias. Code that calls these recipes directly
+  (`button({ withGradient: true })`) must pass `gradient: true`; components are unaffected. Run
+  `grep -rn withGradient` over your code and replace each use with `gradient`.
+
+- 4e7ff60: Components: Link. `variant="muted"` keeps its underline inside running text, where it
+  differs from the body text by color alone (WCAG 1.4.1). Inside `nav`, `ul` and `ol` it stays
+  without an underline until hover. An app with a muted link in a paragraph will see the underline;
+  wrap navigation in `nav` or a list to keep the old look.
+- 14aa318: Components: Button, Card, Checkbox, Code, Dialog, Drawer, Field, Flex, Heading, Kbd,
+  Link, Mark, Menu, Select, Separator, SimpleGrid, SkipLink, Spinner, Stack, Table, Tabs, Text,
+  Textarea, TextField, VisuallyHidden. Types: every component now exports its `*Props` type from
+  `@becket-ui/react` (`ButtonProps`, `DialogProps`, `DialogTitleProps`, `DrawerTitleProps` and the
+  rest), so a wrapper can type its props.
+
+  Breaking: React peers are now `^19.0.0` (were `>=19`); a project on React 20 or later stays on the
+  previous Becket UI release until a release declares support for it. Every export carries a release
+  tag, and `normalizeResponsiveValue`, `normalizeGapValue` and `resolveBreakpointAlias` are marked
+  `@internal` and `@deprecated`: they stay in the barrel until MAV-288 and are not for app code.
+
+- f3489ff: Components: Table, List, SkipLink, Button. A `Th` inside `Thead` now has `scope="col"`
+  unless you set one (use `scope="row"` for row headers). `List marker="none"` renders `role="list"`
+  so WebKit keeps the list semantics. `SkipLink` warns in development when focus doesn't move into
+  its target; give the target `tabIndex={-1}`. `Button` warns in development, once per button, when
+  `as` is a tag other than `button` or an `a` with an `href`. `Button` is now a client component.
+
+### Patch Changes
+
+- 3b69952: Components: Avatar. At `size="sm"` the avatar no longer shows initials: at 20px they were
+  8px glyphs that were illegible and ignored the browser's text size. The accessible name
+  (`role="img"` with the name) is unchanged. Use `md` or larger where identity matters.
+- 882fd8b: Components: Button. A secondary Button now changes color on hover (new `secondaryHover`
+  color token, 88% secondary mixed with white, `neutral.900` label at AA in both themes), an icon
+  and its label are separated by `gap: sm`, and the base transition animates only background,
+  border, color and shadow instead of `all`. New public token: `secondaryHover` (theme color name
+  and `--beckui--colors-secondary-hover`).
+- da0006b: Components: Checkbox, Radio. The accessible name is now the label text only, and the
+  description is announced once, through `aria-describedby`, instead of also being part of the name.
+  A consumer `aria-label` still wins, and a consumer `aria-labelledby` is merged with the label id.
+  A Checkbox or Radio with a description but no `label` needs an `aria-label`.
+- ebf31b1: Components: AspectRatio, Badge, Tag, Blockquote, Box, Container, Heading, Hide, Icon,
+  Image, List, Prose, Separator, Spinner, Textarea. Internal cleanup with no change in the rendered
+  output or behavior. The unexported helper prop types for `size`, `padding`, `background`,
+  `radius`, `ratio`, `fit`, `marker`, `spacing` and `orientation` no longer appear in the
+  declaration file; the props keep the same values.
+- c3bb0c4: Components: none. Declare provenance in `publishConfig`, so a release that loses it fails
+  `publish:check` instead of going unnoticed. Add `SECURITY.md`.
+- 7bd588f: Components: Dialog, Drawer. Internal cleanup with no change in the rendered output. The
+  unexported helper types `DialogRole`, `DrawerRole` and `DrawerPlacement` no longer appear in the
+  declaration file; the `role` and `placement` props keep the same values.
+- 5783b6b: Components: Field, Checkbox, Radio, Switch. Internal cleanup with no change in the
+  rendered output. The unexported helper types `CheckboxSize`, `SwitchSize`, `FieldLabelProps`,
+  `FieldSelectProps` and `FieldTextareaProps` no longer appear in the declaration file; the props
+  keep the same values. The `useField` result still has `helperId` and `errorId`.
+- bc80f99: Components: Badge, Tag, Stack, Flex. Internal cleanup of the helpers they share (label
+  colors, gradient border lookup, responsive values), with no change in the rendered output or the
+  public types.
+- 0e1846a: Components: Stack, Flex, Grid, SimpleGrid. Internal cleanup with no change in the
+  rendered output. The unexported helper types `AlignVariant`, `JustifyVariant`, and `BorderProp` no
+  longer appear in the declaration file; the `align`, `justify` and `border` props keep the same
+  values.
+- 875e04f: Components: Menu. ArrowUp on a closed menu now opens it and focuses the last item, as the
+  APG menu button pattern says; it focused the first item, because the frame Menu scheduled when it
+  opened moved focus back after the key handler had focused the last. ArrowDown, Enter, Space and a
+  click still focus the first item.
+- fad2b81: Components: Menu. An open menu now closes on a pointer press outside it and when focus
+  moves to a control outside it (without taking focus back). Opening a second menu closes the first.
+- 53d7e90: Components: Menu. The menu (`role="menu"`) is now named by its trigger through
+  `aria-labelledby`, so assistive technology announces "Actions, menu" instead of an unnamed menu.
+- 7cd1432: Components: Field (FieldInput, FieldSelect, FieldTextarea), TextField, Checkbox, Radio,
+  RadioGroup. A consumer `aria-describedby` is now kept next to the component's own helper, error or
+  description id instead of replacing it or being replaced. The id helper also lists each id once.
+- 52082cb: Components: Container. The `padding` prop description says "start and end" instead of
+  "left and right".
+- e5b852d: Components: Mark, Code, Icon, Drawer, Spinner, Kbd, Radio, Checkbox, Prose, Avatar,
+  Container, Card, Center, Hide, Blockquote, List, Image, Table, Button, Tabs, Figure, Switch, Box,
+  Heading, Link, Separator, Badge, SkipLink, Menu, Tag, Dialog, Field, AspectRatio, VisuallyHidden.
+  The class-joining helper that each component defined for itself is now one shared internal helper.
+  No change in the rendered output or the public types.
+- bb01982: Components: Table, Card, Avatar, Button. Internal cleanup with no change in the rendered
+  output or behavior. The unexported helper types `AvatarSize`, `CardSize`, `TableSize` and
+  `PolymorphicButton` no longer appear in the declaration file; the `size` props keep the same
+  values and `Button` keeps the same call signature.
+- 81e4488: Components: Tabs, Menu. Internal cleanup with no change in the rendered output or
+  behavior. The unexported helper type `MenuItemProps` no longer appears in the declaration file;
+  the props keep the same values.
+- 53dfc6c: Components: Tabs. A `value` that matches no tab no longer leaves the tablist unreachable
+  by keyboard: the first registered tab that isn't disabled takes the tab stop (none looks selected)
+  and development builds warn once with the unknown value. An inactive tab no longer sets
+  `aria-controls`, because its panel isn't rendered, so the attribute pointed at an id that wasn't
+  in the page.
+- d210a21: Components: Tooltip. Internal cleanup with no change in the rendered output or behavior;
+  the placement math is written out where it is used and the public types are unchanged.
+- Updated dependencies [3b69952]
+- Updated dependencies [882fd8b]
+- Updated dependencies [0f2025b]
+- Updated dependencies [0f33ffe]
+- Updated dependencies [c3bb0c4]
+- Updated dependencies [4e7ff60]
+- Updated dependencies [f3489ff]
+- Updated dependencies [14afec0]
+  - @becket-ui/tokens@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
