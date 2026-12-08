@@ -237,7 +237,7 @@ describe('style values', () => {
     ]);
   });
 
-  it('reads a tag whole past arrows, comparisons, nested blocks, quoted > and JSX in a prop', () => {
+  it('reads a tag whole past arrows, comparisons, generics, nested blocks, comments, apostrophes and JSX in a prop', () => {
     expect(
       reviewUsage({
         code: [
@@ -249,6 +249,12 @@ describe('style values', () => {
           '<Stack gap="7" hidden={count < 1}>',
           '<Stack actions={<Button />} gap="7">',
           '<Stack title="gap=7" data-x={`gap="7"`}>',
+          "<Stack onClick={() => { // the user's choice",
+          '  open(); }} gap="7">',
+          '<Stack /* it\'s > here */ gap="7">',
+          '<Stack actions={<b>Don\'t</b>} gap="7">',
+          '<Stack render={() => <Text fontSize="5xl">Don\'t</Text>} gap="7">',
+          '<Stack onClick={() => setValue(useState<string>())} gap="7">',
         ].join('\n'),
         data,
       }).map(({ line, message }) => `${line} ${message.split(' has')[0]}`),
@@ -260,6 +266,12 @@ describe('style values', () => {
       '5 Flex gap="7"',
       '6 Stack gap="7"',
       '7 Stack gap="7"',
+      '10 Stack gap="7"',
+      '11 Stack gap="7"',
+      '12 Stack gap="7"',
+      '13 Stack gap="7"',
+      '13 Text fontSize="5xl"',
+      '14 Stack gap="7"',
     ]);
   });
 

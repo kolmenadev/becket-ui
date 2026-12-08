@@ -171,24 +171,54 @@ export function reviewUsage({
   // file gets four per character, and the rule says where it stopped.
   let budget = code.length * 4 + 100_000;
   for (const tag of code.matchAll(/<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b/g)) {
-    // Walks to the `>` that closes this tag, stepping over strings and braces at any depth, so `=>`,
-    // `count < 1`, nested handlers and JSX inside a prop don't end it. `own` keeps the tag's own text,
-    // with everything inside braces or quotes turned to `_`, so a nested tag's props aren't read as
-    // this tag's. The walk stops after 4,000 characters, so a minified file stays quick.
+    // Walks to the `>` that closes this tag. `contexts` follows where the walk is: `tag` (attributes,
+    // where quotes open strings), `js` (inside braces: strings and comments), `text` (the children of
+    // JSX inside a prop, where an apostrophe is only text) and `close` (a closing tag). So `=>`,
+    // `count < 1`, `// the user's choice`, nested handlers and `{<b>Don't</b>}` don't end the tag.
+    // `own` keeps the tag's own text, with strings, comments and everything nested turned to `_`, so
+    // a nested tag's props aren't read as this tag's. The walk stops after 4,000 characters.
+    const contexts = ['tag'];
     let own = '';
-    let depth = 0;
     let quote = '';
+    let comment = '';
     let end = tag.index + tag[0].length;
     for (; end < code.length && end - tag.index < 4000 && budget > 0; end += 1) {
       budget -= 1;
       const char = code[end];
-      if (quote) {
+      const context = contexts.at(-1);
+      if (comment) {
+        if (comment === 'line' ? char === '\n' : char === '/' && code[end - 1] === '*')
+          comment = '';
+      } else if (quote) {
         if (char === quote) quote = '';
-      } else if (char === '"' || char === "'" || char === '`') quote = char;
-      else if (char === '{') depth += 1;
-      else if (char === '}') depth -= 1;
-      else if (depth === 0 && (char === '>' || char === '<')) break;
-      own += quote || depth > 0 ? '_' : char;
+      } else if (context === 'text') {
+        if (char === '{') contexts.push('js');
+        else if (char === '<') contexts.push(code[end + 1] === '/' ? 'close' : 'tag');
+      } else if (context === 'close') {
+        // The closing tag ends the element, and with it the text it held.
+        if (char === '>') contexts.length -= 2;
+      } else if (char === '/' && (code[end + 1] === '/' || code[end + 1] === '*')) {
+        comment = code[end + 1] === '/' ? 'line' : 'block';
+      } else if (char === '"' || char === "'" || (context === 'js' && char === '`')) quote = char;
+      else if (char === '{') contexts.push('js');
+      else if (char === '}' && context === 'js') contexts.pop();
+      else if (context === 'tag' && char === '>') {
+        if (contexts.length === 1) break;
+        // A nested element: self-closing ends it, otherwise its children follow.
+        contexts.pop();
+        if (code[end - 1] !== '/') contexts.push('text');
+      } else if (context === 'tag' && char === '<' && contexts.length === 1) break;
+      // In JavaScript, `<` opens JSX only where an expression starts (after `(`, `=>`, `?`, `return`…),
+      // so the comparison in `count < 1` and the generic in `useState<string>()` don't.
+      else if (
+        context === 'js' &&
+        char === '<' &&
+        /[A-Za-z>]/.test(code[end + 1] ?? '') &&
+        /(?:[(,=:?&|{[}>]|\breturn)$/.test(code.slice(Math.max(0, end - 8), end).trimEnd())
+      ) {
+        contexts.push('tag');
+      }
+      own += contexts.length > 1 || quote || comment ? '_' : char;
     }
     if (budget <= 0) {
       findings.push({
