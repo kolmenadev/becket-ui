@@ -1,6 +1,6 @@
 Design a team settings page for a SaaS workspace called "Hive".
 
-Header: the workspace name as a heading, a "Pro plan" badge next to it, and on the right a
+Header: the workspace name as a heading, a "Pro plan" badge next to it, and at the end a
 light/dark theme toggle and a primary "Invite teammate" button.
 
 Below the header, three stat cards in a responsive grid: seats used (8 of 10), pending invites (2)
