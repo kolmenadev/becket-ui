@@ -119,6 +119,12 @@ class BecketChecks(unittest.TestCase):
         c = Case([file_diff("packages/react/package.json", ['    "lint": "eslint src",'])])
         self.assertEqual(c.checks_on_branch(old, new)["changeset"]["verdict"], "pass")
 
+    def test_package_json_install_hook_needs_a_changeset(self):
+        old = {"name": "@becket-ui/react", "version": "0.9.0", "scripts": {"test": "vitest"}}
+        new = {**old, "scripts": {"test": "vitest", "postinstall": "node setup.mjs"}}
+        c = Case([file_diff("packages/react/package.json", ['    "postinstall": "node setup.mjs",'])])
+        self.assertEqual(c.checks_on_branch(old, new)["changeset"]["verdict"], "fail")
+
     def test_package_json_dependencies_need_a_changeset(self):
         old = {"name": "@becket-ui/react", "version": "0.9.0", "dependencies": {"clsx": "~2.1.0"}}
         new = {**old, "dependencies": {"clsx": "~2.2.0"}}
