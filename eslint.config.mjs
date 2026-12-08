@@ -1,4 +1,4 @@
-import tsParser from '@typescript-eslint/parser';
+import tsParser from '@becket-ui/eslint-parser';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
 
