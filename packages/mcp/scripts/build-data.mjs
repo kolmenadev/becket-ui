@@ -78,6 +78,8 @@ for (const entry of byFile.values()) {
     group: storyTitle ? storyTitle.split('/')[0] : null,
     storyTitle,
     client: /^\s*['"]use client['"]/.test(source),
+    // The story meta's runtime tag (.cursor-config/becket.mdc, Runtime tiers); scripts/check-story-tags.mjs keeps it present and valid.
+    runtime: storiesSource.match(/'runtime:(none|optional|enhanced|required)'/)?.[1] ?? null,
     summary:
       summaryAt >= 0 && beforeSummary.endsWith('*/')
         ? beforeSummary.slice(beforeSummary.lastIndexOf('/**')).replace(/^\/\*\*|\*\/$/g, '').replace(/^\s*\* ?/gm, '').trim() || null

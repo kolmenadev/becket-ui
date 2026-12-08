@@ -15,7 +15,7 @@ pnpm add @becket-ui/react @becket-ui/tokens
 
 - Panda CSS is not required: styles ship prebuilt in index.css. Don't copy .beckui--* class names.
 - index.css paints the page background, text color and font from the theme.
-- Components marked client in list_components use state or effects ('use client'); the rest render in React Server Components.
+- list_components shows each component's runtime tier: runtime:none works with no JS, runtime:optional works without JS, runtime:enhanced is usable without JS and JS adds keyboard behavior, runtime:required needs JS.
 
 To brand Becket, call set_theme with brand colors or tokens, or suggest_theme with a logo, image URL or brand manual.
 
@@ -34,9 +34,12 @@ export function listComponents(data: Data): string {
         `## ${group}\n${components
           .map((component) => {
             const parts = component.exports.filter((name) => name !== component.name);
-            return `- ${component.name}${parts.length ? ` (also: ${parts.join(', ')})` : ''} [${[component.client ? 'client' : 'server-safe', component.examples.length ? `${component.examples.length} examples` : null]
-              .filter(Boolean)
-              .join(', ')}]${component.summary ? ` — ${component.summary.split('\n')[0]}` : ''}`;
+            // style-check keep: read twice, to decide on the brackets and to fill them.
+            const labels = [
+              component.runtime && `runtime:${component.runtime}`,
+              component.examples.length ? `${component.examples.length} examples` : null,
+            ].filter(Boolean);
+            return `- ${component.name}${parts.length ? ` (also: ${parts.join(', ')})` : ''}${labels.length ? ` [${labels.join(', ')}]` : ''}${component.summary ? ` — ${component.summary.split('\n')[0]}` : ''}`;
           })
           .join('\n')}`,
     )
