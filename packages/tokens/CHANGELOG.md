@@ -1,5 +1,45 @@
 # @becket-ui/tokens
 
+## 0.11.0
+
+### Minor Changes
+
+- 882fd8b: Components: Button. A secondary Button now changes color on hover (new `secondaryHover`
+  color token, 88% secondary mixed with white, `neutral.900` label at AA in both themes), an icon
+  and its label are separated by `gap: sm`, and the base transition animates only background,
+  border, color and shadow instead of `all`. New public token: `secondaryHover` (theme color name
+  and `--beckui--colors-secondary-hover`).
+- 0f2025b: Components: Button, Dialog, Drawer. A Button without `fullWidth` now sizes to its label
+  plus padding instead of a fixed 12.5rem (`field`), and the Dialog and Drawer footer rules that
+  tried to do this and never applied are removed. Migration: add `fullWidth`, or a width, where the
+  200px box was wanted.
+- 0f33ffe: Contrast: `contrastPairs` gains 15 pairs for borders, the switch, neutral Tag, Badge and
+  Button, Tooltip, Avatar, muted links and the gradient Heading, each measured in dark and light,
+  and a pair can name tokens per theme with `foregroundByTheme` and `backgroundByTheme`. Eleven
+  results across nine pairs fall below their minimum and are tracked as known gaps (MAV-212, due in
+  0.12.0), and `checkBecketThemeContrast` reports them in `knownGaps`; the default theme no longer
+  has none. Select: the chevron is painted with the `muted` token instead of a fixed gray, so it
+  follows the theme, and its size is the new `--beckui-select-arrow` property. `deriveBecketTheme`
+  darkens `tertiary` when a gradient Heading would miss 3:1 on the light background.
+- 4e7ff60: Components: Link. `variant="muted"` keeps its underline inside running text, where it
+  differs from the body text by color alone (WCAG 1.4.1). Inside `nav`, `ul` and `ol` it stays
+  without an underline until hover. An app with a muted link in a paragraph will see the underline;
+  wrap navigation in `nav` or a list to keep the old look.
+- f3489ff: Components: Button. Breaking: the Button focus ring follows `:focus-visible`, so it no
+  longer shows on a mouse click, and the static state attribute changes from `data-focus` to
+  `data-focus-visible`. If you set `data-focus` on a Button (stories, visual tests, a custom focus
+  manager), replace it with `data-focus-visible` or the ring disappears.
+
+### Patch Changes
+
+- 3b69952: Components: Avatar. At `size="sm"` the avatar no longer shows initials: at 20px they were
+  8px glyphs that were illegible and ignored the browser's text size. The accessible name
+  (`role="img"` with the name) is unchanged. Use `md` or larger where identity matters.
+- c3bb0c4: Components: none. Declare provenance in `publishConfig`, so a release that loses it fails
+  `publish:check` instead of going unnoticed. Add `SECURITY.md`.
+- 14afec0: Components: none. Internal cleanup of the theme and recipe sources to follow the style
+  guide. The built `index.css` and the public API are unchanged.
+
 ## 0.10.0
 
 ### Minor Changes
