@@ -14,7 +14,7 @@
 - Every surface you build (page, sidebar, header, nav) uses token colors (`var(--beckui--colors-background|surface|text|muted|border)`), never hex or `#fff`/`#000`, so it flips with the theme.
 
 **Styling idiom: props first, then tokens. Never classes.**
-- Use component props for the design language: `Button visual="primary|secondary|neutral|outline" size="sm|md"`, `Card visual="elevated|outline|subtle" size="sm|md|lg"`, `Field size="sm|md|lg" invalid`.
+- Use component props for the design language: `Button variant="primary|secondary|neutral|outline" size="sm|md"`, `Card variant="elevated|outline|subtle" size="sm|md|lg"`, `Field size="sm|md|lg" invalid`.
 - Layout glue: `Stack` / `HStack` / `VStack` with `gap="xs|sm|md|lg|xl"` (or the Fibonacci steps `0 1 2 3 5 8 13 21 34`), `align`, `justify`. Prefer semantic gaps (`gap="md"`).
 - When you need your own CSS, use the tokens as variables, never literal colors:
   - color: `var(--beckui--colors-background|surface|text|muted|border|primary|secondary|tertiary|accent|danger|warning|success)`
@@ -22,38 +22,38 @@
 - Never write or copy `.beckui--*` class names — they are generated recipe classes, not API.
 - Brand colors (`primary` yellow, `secondary` sage, `tertiary` amber) are identity; `danger`/`warning`/`success` are status only. Don't use a brand color to mean an error or a success.
 
-**Where the truth lives.** `styles.css` → `tokens/index.css` holds every token and recipe; each `components/<group>/<Name>/<Name>.prompt.md` has real usage, and `<Name>.d.ts` the exact props. Compound parts are separate exports: `FieldLabel`, `FieldControl`, `FieldHelper`, `FieldError`; `CardHeader`, `CardTitle`, `CardDescription`, `CardBody`, `CardFooter`; `DialogHeader`, `DialogTitle`, `DialogBody`, `DialogFooter`, `DialogClose`.
+**Where the truth lives.** `styles.css` → `tokens/index.css` holds every token and recipe; each `components/<group>/<Name>/<Name>.prompt.md` has real usage, and `<Name>.d.ts` the exact props. Compound parts are separate exports: `FieldLabel`, `FieldInput`, `FieldHelper`, `FieldError`; `CardHeader`, `CardTitle`, `CardDescription`, `CardBody`, `CardFooter`; `DialogHeader`, `DialogTitle`, `DialogBody`, `DialogFooter`, `DialogClose`.
 
 **Pick the Becket component before writing markup.**
 - Content and media: `List`/`ListItem`, `Code`, `Kbd`, `Mark`, `Blockquote` + `BlockquoteCaption`, `Image alt` (required) in `Figure caption`, `Avatar name src size="sm|md|lg|xl"` (initials fallback), `AspectRatio ratio="1:1|3:2|8:5|13:8|16:9"` (Fibonacci ratios, portrait flips like `"5:8"`; `16:9`/`9:16` only for video). Layout extras: `Center`, `Grid columns={{ base: 1, md: 12 }}` + `GridItem colSpan`. A11y: `SkipLink href="#main"` first in the page, `VisuallyHidden` for screen-reader-only text.
 - Long-form content (articles, posts, docs from Markdown): `<Prose as="article" size="sm|md|lg">` styles plain HTML; wrap embedded components in `data-not-prose`.
-- Typography: `Heading size="sm…6xl"` (`as="h1"…` for the level, `gradient` for brand headings); `Text` takes style props (`fontSize="xs|sm|md|lg|xl|2xl"`, `color="muted"`) and `as`; `Link visual="default|muted"`.
-- Layout: `Container as="main" size="sm|md|lg|xl|full" padding` for page width and gutters; `Box padding background="surface|subtle" radius` for plain blocks; `Stack`/`HStack`/`VStack` first; `Flex` (`direction`, `align`, `justify="between"`, `wrap`, `gap`) for the rest; `SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap="md"` for card grids; `Separator orientation="horizontal|vertical"`; `Hide below="desktop"` / `from="tablet"` for responsive branches.
-- Forms: inside a labeled field use `Field` + `FieldControl` / `FieldSelect` / `FieldTextarea`. Standalone: `TextField`, `Select`, `Textarea` (`label`, `helperText`, `errorText`, `size="sm|md|lg"`, `invalid`). Choices: `Checkbox` and `Switch` take `label` (`Switch size="sm|md|lg"`); radios are `<RadioGroup name legend defaultValue><Radio value label description /></RadioGroup>`.
-- Display: `Tag` / `Badge` with `visual="primary|secondary|neutral|outline"` and `size="sm|md|lg"`; `Table` (`size="sm|md"`) with `TableHeader`, `TableBody`, `TableRow`, `TableColumnHeader`, `TableCell`, `TableCaption` (short aliases `Thead`, `Tbody`, `Tr`, `Th`, `Td`). Loading: `Spinner size="sm|md|lg"`. Icons: `Icon size="sm|md|lg|xl"` around an SVG, or built-in glyphs (`ChevronDownIcon`, `ChevronRightIcon`, `CloseIcon`, `MenuIcon`, `CheckIcon`, `CopyIcon`, `ExternalLinkIcon`, `LinkIcon`, `SearchIcon`, `SunIcon`, `MoonIcon`, `InfoIcon`, `WarningIcon`); decorative unless given `label`.
+- Typography: `Heading size="sm…6xl"` (`as="h1"…` for the level, `gradient` for brand headings); `Text` takes style props (`fontSize="xs|sm|md|lg|xl|2xl"`, `color="muted"`) and `as`; `Link variant="default|muted"`.
+- Layout: `Container as="main" size="sm|md|lg|xl|full" padding` for page width and gutters; `Box padding background="surface|subtle" radius` for plain blocks; `Stack`/`HStack`/`VStack` first; `Flex` (`direction`, `align`, `justify="between"`, `wrap`, `gap`) for the rest; `SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} gap="md"` for card grids; `Separator orientation="horizontal|vertical"`; `Hide below="lg"` / `from="md"` for responsive branches.
+- Forms: inside a labeled field use `Field` + `FieldInput` / `FieldSelect` / `FieldTextarea`. Standalone: `TextField`, `Select`, `Textarea` (`label`, `helperText`, `errorText`, `size="sm|md|lg"`, `invalid`). Choices: `Checkbox` and `Switch` take `label` (`Switch size="sm|md|lg"`); radios are `<RadioGroup name legend defaultValue><Radio value label description /></RadioGroup>`.
+- Display: `Tag` / `Badge` with `variant="primary|secondary|neutral|outline"` and `size="sm|md|lg"`; `Table` (`size="sm|md"`) with `TableHeader`, `TableBody`, `TableRow`, `TableColumnHeader`, `TableCell`, `TableCaption` (short aliases `Thead`, `Tbody`, `Tr`, `Th`, `Td`). Loading: `Spinner size="sm|md|lg"`. Icons: `Icon size="sm|md|lg|xl"` around an SVG, or built-in glyphs (`ChevronDownIcon`, `ChevronRightIcon`, `CloseIcon`, `MenuIcon`, `CheckIcon`, `CopyIcon`, `ExternalLinkIcon`, `LinkIcon`, `SearchIcon`, `SunIcon`, `MoonIcon`, `InfoIcon`, `WarningIcon`); decorative unless given `label`.
 - Disclosure: `<Tabs defaultValue="a"><TabList><Tab value="a">…</Tab></TabList><TabPanel value="a">…</TabPanel></Tabs>`.
 - Overlays: `Drawer` mirrors Dialog (`DrawerHeader`, `DrawerTitle`, `DrawerBody`, `DrawerFooter`, `DrawerClose`; `placement="start|end"`); `<Menu label="Actions"><MenuItem>…</MenuItem></Menu>`; `<Tooltip content="…" placement="top">` around one focusable trigger. Dialog, Drawer and Menu cards show the open panel (`open` / `onOpenChange` for Dialog and Drawer; Menu is a native `<details>`). The Tooltip card shows only its trigger; the bubble appears on hover or focus.
 
 **Idiomatic example.**
 
 ```jsx
-const { Button, Card, CardBody, CardFooter, CardHeader, CardTitle, Field, FieldControl, FieldHelper, FieldLabel, HStack, Stack } = window.Becket;
+const { Button, Card, CardBody, CardFooter, CardHeader, CardTitle, Field, FieldHelper, FieldInput, FieldLabel, HStack, Stack } = window.Becket;
 
-<Card visual="elevated">
+<Card variant="elevated">
   <CardHeader><CardTitle>Profile</CardTitle></CardHeader>
   <CardBody>
     <Stack gap="md">
       <Field>
         <FieldLabel>Display name</FieldLabel>
-        <FieldControl placeholder="Ada Lovelace" />
+        <FieldInput placeholder="Ada Lovelace" />
         <FieldHelper>Shown on your public profile.</FieldHelper>
       </Field>
     </Stack>
   </CardBody>
   <CardFooter>
     <HStack gap="sm" justify="end">
-      <Button visual="neutral">Cancel</Button>
-      <Button visual="primary">Save</Button>
+      <Button variant="neutral">Cancel</Button>
+      <Button variant="primary">Save</Button>
     </HStack>
   </CardFooter>
 </Card>

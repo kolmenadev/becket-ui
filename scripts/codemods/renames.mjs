@@ -1,5 +1,6 @@
-// style-check keep: inlined, the table would be rebuilt for every JSX element
-const attributeRenames = {
+// style-check keep: inlined, the table would be rebuilt for every JSX element; exported so
+// scripts/check-conventions.test.mjs checks the Claude Design guide against the same renames.
+export const attributeRenames = {
   Button: { visual: 'variant', borderRadius: 'radius' },
   Tag: { visual: 'variant', borderRadius: 'radius' },
   Badge: { visual: 'variant', borderRadius: 'radius' },
