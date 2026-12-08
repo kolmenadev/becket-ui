@@ -32,6 +32,7 @@ const meta: Meta<typeof Field> = {
     fullWidth: { control: { type: 'boolean' } },
   },
   parameters: {
+    docs: { description: { component: '### Accessibility\n\nOn submit, show a form-level error summary with links to the fields (WCAG 3.3.1). Several `role="alert"` errors mounted together may be announced at once.' } },
     controls: { include: ['size', 'invalid', 'fullWidth'] },
   },
 };

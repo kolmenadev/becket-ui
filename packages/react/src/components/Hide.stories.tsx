@@ -15,7 +15,15 @@ const meta: Meta<typeof Hide> = {
     contents: { control: { type: 'boolean' } },
   },
   args: { contents: true },
-  parameters: knobs(['below', 'from', 'contents']),
+  parameters: {
+    ...knobs(['below', 'from', 'contents']),
+    docs: {
+      description: {
+        component:
+          "### Accessibility\n\n`display: contents` can drop the semantics of a landmark or list in some browsers. Do not use `as` with `nav`, `ul`, `ol` or `main`; set `contents={false}` if you need the element's own box and semantics.",
+      },
+    },
+  },
 };
 
 export default meta;
