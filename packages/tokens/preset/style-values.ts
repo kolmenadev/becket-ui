@@ -21,7 +21,7 @@ export const gapValues = [
   '2xl',
 ] as const;
 
-/** Off-scale `gap` values that still work; they leave in rc.1 (MAV-194). Use `3` or `5`. @public */
+/** Off-scale `gap` values that still work at base only; they leave in rc.1 (MAV-194). Use `3` or `5`. @public */
 export const offScaleGapValues = ['4', '6'] as const;
 
 /** `flexDirection` values (Stack and Flex `direction`). @public */

@@ -53,7 +53,7 @@ export default defineConfig({
     css: [
       {
         properties: {
-          gap: [...gapValues, ...offScaleGapValues],
+          gap: [...gapValues],
           flexDirection: [...directionValues],
           alignItems: [...alignValues],
           justifyContent: [...justifyValues],
@@ -64,6 +64,8 @@ export default defineConfig({
       },
       {
         properties: {
+          // Base only, as before: these leave in rc.1 (MAV-194), so they get no new responsive classes.
+          gap: [...offScaleGapValues],
           flexGrow: [...growValues],
           flexShrink: [...shrinkValues],
           flexBasis: [...basisValues],

@@ -37,13 +37,16 @@ describe('every listed style-prop value has a class in the prebuilt index.css', 
   it('renders each value at every breakpoint it can take and finds each class', () => {
     render(
       <>
-        {[...gapValues, ...offScaleGapValues].map((gap) => (
+        {gapValues.map((gap) => (
           <div key={gap}>
             <Stack gap={everyBreakpoint(gap)} />
             <Flex gap={everyBreakpoint(gap)} />
             <SimpleGrid gap={everyBreakpoint(gap)} />
             <Grid gap={everyBreakpoint(gap)} />
           </div>
+        ))}
+        {offScaleGapValues.map((gap) => (
+          <Stack key={gap} gap={gap} />
         ))}
         {directionValues.map((direction) => (
           <Flex key={direction} direction={everyBreakpoint(direction)} />

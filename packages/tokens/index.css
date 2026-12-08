@@ -4085,14 +4085,8 @@
     .sm\:beckui--gap_34 {
       gap: var(--beckui--spacing-34);
     }
-    .sm\:beckui--gap_4 {
-      gap: var(--beckui--spacing-4);
-    }
     .sm\:beckui--gap_5 {
       gap: var(--beckui--spacing-5);
-    }
-    .sm\:beckui--gap_6 {
-      gap: var(--beckui--spacing-6);
     }
     .sm\:beckui--gap_8 {
       gap: var(--beckui--spacing-8);
@@ -4279,14 +4273,8 @@
     .md\:beckui--gap_34 {
       gap: var(--beckui--spacing-34);
     }
-    .md\:beckui--gap_4 {
-      gap: var(--beckui--spacing-4);
-    }
     .md\:beckui--gap_5 {
       gap: var(--beckui--spacing-5);
-    }
-    .md\:beckui--gap_6 {
-      gap: var(--beckui--spacing-6);
     }
     .md\:beckui--gap_8 {
       gap: var(--beckui--spacing-8);
@@ -4482,14 +4470,8 @@
     .lg\:beckui--gap_34 {
       gap: var(--beckui--spacing-34);
     }
-    .lg\:beckui--gap_4 {
-      gap: var(--beckui--spacing-4);
-    }
     .lg\:beckui--gap_5 {
       gap: var(--beckui--spacing-5);
-    }
-    .lg\:beckui--gap_6 {
-      gap: var(--beckui--spacing-6);
     }
     .lg\:beckui--gap_8 {
       gap: var(--beckui--spacing-8);
@@ -4673,14 +4655,8 @@
     .xl\:beckui--gap_34 {
       gap: var(--beckui--spacing-34);
     }
-    .xl\:beckui--gap_4 {
-      gap: var(--beckui--spacing-4);
-    }
     .xl\:beckui--gap_5 {
       gap: var(--beckui--spacing-5);
-    }
-    .xl\:beckui--gap_6 {
-      gap: var(--beckui--spacing-6);
     }
     .xl\:beckui--gap_8 {
       gap: var(--beckui--spacing-8);
@@ -4864,14 +4840,8 @@
     .\32xl\:beckui--gap_34 {
       gap: var(--beckui--spacing-34);
     }
-    .\32xl\:beckui--gap_4 {
-      gap: var(--beckui--spacing-4);
-    }
     .\32xl\:beckui--gap_5 {
       gap: var(--beckui--spacing-5);
-    }
-    .\32xl\:beckui--gap_6 {
-      gap: var(--beckui--spacing-6);
     }
     .\32xl\:beckui--gap_8 {
       gap: var(--beckui--spacing-8);
