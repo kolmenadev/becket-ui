@@ -57,7 +57,8 @@
     "test:visual": "vitest run -c vitest.visual.config.ts",
     "test:visual:update": "vitest run -c vitest.visual.config.ts --update",
     "storybook": "storybook dev -p 6006 -c ../../apps/docs/.storybook --project-root ../../apps/docs",
-    "build-storybook": "storybook build -c ../../apps/docs/.storybook --project-root ../../apps/docs"
+    "build-storybook": "storybook build -c ../../apps/docs/.storybook --project-root ../../apps/docs",
+    "lint": "eslint src"
   },
   "peerDependencies": {
     "@becket-ui/tokens": "^0.11.0",
