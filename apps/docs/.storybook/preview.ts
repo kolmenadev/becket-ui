@@ -1,6 +1,8 @@
 import type { Preview } from '@storybook/react';
 import { createElement } from 'react';
+
 import '../../../packages/tokens/index.css';
+import { ComponentDocsPage } from './ComponentDocsPage';
 
 export default {
   tags: ['autodocs'],
@@ -38,13 +40,16 @@ export default {
         { name: 'light', value: '#ffffff' },
       ],
     },
+    docs: { page: ComponentDocsPage },
     controls: {
-      exclude: /^(on[A-Z].*|dangerouslySetInnerHTML|suppressContentEditableWarning|suppressHydrationWarning)$/,
+      exclude:
+        /^(on[A-Z].*|dangerouslySetInnerHTML|suppressContentEditableWarning|suppressHydrationWarning)$/,
     },
     options: {
       storySort: {
         order: [
           'Introduction',
+          'Foundations',
           'Layout',
           'Typography',
           'Buttons',

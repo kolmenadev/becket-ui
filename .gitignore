@@ -114,3 +114,5 @@ packages/react/axe-results/
 
 # Python bytecode, from running Bere or its tests
 __pycache__/
+
+apps/docs/docs/foundations/
