@@ -90,6 +90,7 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       onOpenChange,
       titlePresent: title != null,
       descriptionPresent: children != null && children !== false,
+      isNamedByProps: props['aria-label'] != null || props['aria-labelledby'] != null,
     });
 
     return (

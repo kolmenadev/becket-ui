@@ -20,6 +20,7 @@ export function useNativeDialog(
     onOpenChange,
     titlePresent = false,
     descriptionPresent = false,
+    isNamedByProps = false,
   }: {
     open?: boolean;
     defaultOpen?: boolean;
@@ -28,6 +29,7 @@ export function useNativeDialog(
     titlePresent?: boolean;
     /** Composed body has content (skip waiting on DialogBody mount). */
     descriptionPresent?: boolean;
+    isNamedByProps?: boolean;
   },
 ) {
   const isControlled = open !== undefined;
@@ -103,6 +105,17 @@ export function useNativeDialog(
     });
     return () => cancelAnimationFrame(frame);
   }, [dialogRef, isOpen]);
+
+  // style-check keep: reads the rendered DOM and writes to the console, both outside React.
+  useEffect(() => {
+    if (!isOpen || isNamedByProps) return;
+    // Read the DOM, not `labelledBy`: DialogTitle registers in a layout effect, so this first effect still sees the old state.
+    if (dialogRef.current?.querySelector(`[id="${titleID}"]`)) return;
+    warnDeprecated(
+      'dialog-name',
+      'Dialog/Drawer has no accessible name. Pass `title`, `aria-label` or `aria-labelledby`, or render a `DialogTitle`/`DrawerTitle`.',
+    );
+  }, [dialogRef, isOpen, isNamedByProps, titleID]);
 
   return {
     isOpen,

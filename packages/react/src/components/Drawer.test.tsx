@@ -31,6 +31,52 @@ function FiltersDrawer({
 }
 
 describe('Drawer', () => {
+  // These run first: the name warning is once per module, so a case after the warning would pass without checking.
+  it.each([
+    ['title', <Drawer open title="T">x</Drawer>],
+    ['aria-label', <Drawer open aria-label="T">x</Drawer>],
+    [
+      'aria-labelledby',
+      <>
+        <span id="x">T</span>
+        <Drawer open aria-labelledby="x">
+          x
+        </Drawer>
+      </>,
+    ],
+    [
+      'a DrawerTitle child',
+      <Drawer open>
+        <DrawerHeader>
+          <DrawerTitle>T</DrawerTitle>
+        </DrawerHeader>
+        x
+      </Drawer>,
+    ],
+  ])('does not warn about the name when named by %s', (_, element) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(element);
+    expect(screen.getByRole('dialog', { name: 'T' })).toBeTruthy();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('does not warn about the name while closed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Drawer>x</Drawer>);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('warns once in development when an open Drawer has no accessible name', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Drawer open>x</Drawer>);
+    render(<Drawer open>x</Drawer>);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
+    warn.mockRestore();
+  });
+
   it('names the dialog from the title and describes it from the body', () => {
     render(<FiltersDrawer />);
     const dialog = screen.getByRole('dialog', { name: 'Filters' });

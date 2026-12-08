@@ -42,6 +42,52 @@ function ConfirmDialog({
 }
 
 describe('Dialog', () => {
+  // These run first: the name warning is once per module, so a case after the warning would pass without checking.
+  it.each([
+    ['title', <Dialog open title="T">x</Dialog>],
+    ['aria-label', <Dialog open aria-label="T">x</Dialog>],
+    [
+      'aria-labelledby',
+      <>
+        <span id="x">T</span>
+        <Dialog open aria-labelledby="x">
+          x
+        </Dialog>
+      </>,
+    ],
+    [
+      'a DialogTitle child',
+      <Dialog open>
+        <DialogHeader>
+          <DialogTitle>T</DialogTitle>
+        </DialogHeader>
+        x
+      </Dialog>,
+    ],
+  ])('does not warn about the name when named by %s', (_, element) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(element);
+    expect(screen.getByRole('dialog', { name: 'T' })).toBeTruthy();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('does not warn about the name while closed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Dialog>x</Dialog>);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('warns once in development when an open Dialog has no accessible name', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Dialog open>x</Dialog>);
+    render(<Dialog open>x</Dialog>);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
+    warn.mockRestore();
+  });
+
   it('points labelledby and describedby at rendered title and body', () => {
     render(<ConfirmDialog />);
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });

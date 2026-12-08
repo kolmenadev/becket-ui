@@ -89,6 +89,7 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       onOpenChange,
       titlePresent: title != null,
       descriptionPresent: children != null && children !== false,
+      isNamedByProps: props['aria-label'] != null || props['aria-labelledby'] != null,
     });
 
     return (
