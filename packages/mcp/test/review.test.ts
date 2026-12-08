@@ -275,6 +275,30 @@ describe('style values', () => {
     ]);
   });
 
+  it('opens JSX after an expression start on an earlier line, as Prettier formats nested elements', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<Stack',
+          '  actions={',
+          "            <b>Don't</b>",
+          '  }',
+          '  gap="7"',
+          '/>',
+          '<Flex',
+          '  render={() => {',
+          '    return (',
+          "              <b>It's</b>",
+          '    );',
+          '  }}',
+          '  gap="7"',
+          '/>',
+        ].join('\n'),
+        data,
+      }).map(({ line, message }) => `${line} ${message.split(' has')[0]}`),
+    ).toEqual(['5 Stack gap="7"', '13 Flex gap="7"']);
+  });
+
   it('stops quickly on a file of unclosed tags and says where', () => {
     // style-check keep: the timer must start before the review it measures; inlined, it would start after.
     const started = performance.now();

@@ -208,15 +208,17 @@ export function reviewUsage({
         contexts.pop();
         if (code[end - 1] !== '/') contexts.push('text');
       } else if (context === 'tag' && char === '<' && contexts.length === 1) break;
-      // In JavaScript, `<` opens JSX only where an expression starts (after `(`, `=>`, `?`, `return`…),
-      // so the comparison in `count < 1` and the generic in `useState<string>()` don't.
-      else if (
-        context === 'js' &&
-        char === '<' &&
-        /[A-Za-z>]/.test(code[end + 1] ?? '') &&
-        /(?:[(,=:?&|{[}>]|\breturn)$/.test(code.slice(Math.max(0, end - 8), end).trimEnd())
-      ) {
-        contexts.push('tag');
+      // In JavaScript, `<` opens JSX only where an expression starts: after `(`, `=>`, `?`, `return`…
+      // on this line or an earlier one. So the comparison in `count < 1` and the generic in
+      // `useState<string>()` don't.
+      else if (context === 'js' && char === '<' && /[A-Za-z>]/.test(code[end + 1] ?? '')) {
+        let previous = end - 1;
+        while (previous > 0 && /\s/.test(code[previous])) previous -= 1;
+        if (
+          /[(,=:?&|{[}>]/.test(code[previous]) ||
+          /\breturn$/.test(code.slice(Math.max(0, previous - 6), previous + 1))
+        )
+          contexts.push('tag');
       }
       own += contexts.length > 1 || quote || comment ? '_' : char;
     }
