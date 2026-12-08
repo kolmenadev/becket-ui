@@ -13,6 +13,7 @@ export type Component = {
   group: string | null;
   storyTitle: string | null;
   client: boolean;
+  runtime: 'none' | 'optional' | 'enhanced' | 'required' | null;
   summary: string | null;
   recipe: string | null;
   variants: Record<string, string[]> | null;

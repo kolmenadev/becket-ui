@@ -57,10 +57,35 @@ describe('tools', () => {
     expect(installation(data)).toContain('data-theme');
   });
 
-  it('list_components groups components and flags client ones', () => {
+  it('list_components groups components and shows each runtime tier', () => {
     const text = listComponents(data);
     expect(text).toContain('## Layout');
-    expect(text).toMatch(/- Dialog \(also: [^)]*DialogHeader[^)]*\) \[client/);
+    expect(text).toMatch(/- Dialog \(also: [^)]*DialogHeader[^)]*\) \[runtime:required/);
+    expect(text).toMatch(/- Button \[runtime:optional/);
+    expect(text).not.toContain('server-safe');
+  });
+
+  it('catalogs the runtime tag of every component that has stories', () => {
+    for (const component of data.catalog.components) {
+      const storiesPath = join(__dirname, '..', '..', 'react', 'src', 'components', `${component.file}.stories.tsx`);
+      if (!existsSync(storiesPath)) continue;
+      expect([component.name, component.runtime]).toEqual([
+        component.name,
+        readFileSync(storiesPath, 'utf8').match(/'runtime:(\w+)'/)?.[1],
+      ]);
+    }
+  });
+
+  it('lists a component with no runtime tier without a tier label', () => {
+    expect(
+      listComponents({
+        ...data,
+        catalog: {
+          ...data.catalog,
+          components: [{ ...data.catalog.components[0], name: 'Untagged', exports: ['Untagged'], runtime: null, examples: [] }],
+        },
+      }),
+    ).toMatch(/^- Untagged( —.*)?$/m);
   });
 
   it('get_component_props returns declarations and exact variant values', () => {
