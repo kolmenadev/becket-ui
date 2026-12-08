@@ -1,5 +1,23 @@
 import { defineConfig } from '@pandacss/dev';
-import { becketPrefix, becketPreset } from './preset';
+import {
+  alignValues,
+  basisValues,
+  becketPrefix,
+  becketPreset,
+  directionValues,
+  displayValues,
+  gapValues,
+  growValues,
+  justifyValues,
+  minChildWidthValues,
+  offScaleGapValues,
+  orderValues,
+  shrinkValues,
+  textColorValues,
+  textFontSizeValues,
+  wrapValues,
+} from './preset';
+import { breakpoints } from './preset/theme-tokens';
 
 export default defineConfig({
   preflight: true,
@@ -28,87 +46,37 @@ export default defineConfig({
   // Panda 2 no longer adds preset-base on its own once `presets` is set: without it, every
   // pattern except box and container (stack, flex, grid…) and the base utilities go missing.
   presets: ['@pandacss/preset-base', '@pandacss/preset-panda', becketPreset],
+  // Every list comes from preset/style-values.ts, so the values MAV-194 types and MAV-357 checks
+  // are the ones index.css ships.
   staticCss: {
     recipes: '*',
     css: [
       {
         properties: {
-          // Fibonacci (0,1,2,3,5,8,13,21,34) + semantic + leftover Panda numeric keys still in CSS vars
-          gap: [
-            '0',
-            '1',
-            '2',
-            '3',
-            '5',
-            '8',
-            '13',
-            '21',
-            '34',
-            '4',
-            '6',
-            'xs',
-            'sm',
-            'md',
-            'lg',
-            'xl',
-            '2xl',
-          ],
+          gap: [...gapValues],
+          flexDirection: [...directionValues],
+          alignItems: [...alignValues],
+          justifyContent: [...justifyValues],
+          flexWrap: [...wrapValues],
+          display: [...displayValues],
         },
+        conditions: ['base', ...Object.keys(breakpoints)],
       },
       {
         properties: {
-          justifyContent: ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly'],
-          alignItems: ['start', 'center', 'end', 'stretch', 'baseline'],
-          flexWrap: ['wrap', 'nowrap', 'wrap-reverse'],
-          flexDirection: ['row', 'column', 'row-reverse', 'column-reverse'],
-        },
-      },
-      {
-        properties: {
+          // Base only, as before: these leave in rc.1 (MAV-194), so they get no new responsive classes.
+          gap: [...offScaleGapValues],
+          flexGrow: [...growValues],
+          flexShrink: [...shrinkValues],
+          flexBasis: [...basisValues],
+          order: [...orderValues],
+          fontSize: [...textFontSizeValues],
+          color: [...textColorValues],
+          // A boolean utility: its one value is "on", not a list to keep in style-values.ts.
           truncate: ['true'],
+          // SimpleGrid's minChildWidth becomes this template (Panda's grid pattern).
+          gridTemplateColumns: minChildWidthValues.map((width) => `repeat(auto-fit, minmax(${width}, 1fr))`),
         },
-      },
-      {
-        properties: {
-          display: ['none', 'contents', 'block'],
-        },
-      },
-      {
-        properties: {
-          display: ['none', 'contents', 'block'],
-        },
-        conditions: ['sm', 'md', 'lg', 'xl', '2xl'],
-      },
-      {
-        properties: {
-          gridTemplateColumns: [
-            'repeat(1, minmax(0, 1fr))',
-            'repeat(2, minmax(0, 1fr))',
-            'repeat(3, minmax(0, 1fr))',
-            'repeat(4, minmax(0, 1fr))',
-            'repeat(auto-fit, minmax(8rem, 1fr))',
-            'repeat(auto-fit, minmax(10rem, 1fr))',
-            'repeat(auto-fit, minmax(12rem, 1fr))',
-            'repeat(auto-fit, minmax(16rem, 1fr))',
-          ],
-        },
-      },
-      {
-        properties: {
-          gridTemplateColumns: [
-            'repeat(1, minmax(0, 1fr))',
-            'repeat(2, minmax(0, 1fr))',
-            'repeat(3, minmax(0, 1fr))',
-            'repeat(4, minmax(0, 1fr))',
-          ],
-        },
-        conditions: ['sm', 'md', 'lg'],
-      },
-      {
-        properties: {
-          gap: ['0', '1', '2', '3', '5', '8', 'sm', 'md', 'lg', 'xl'],
-        },
-        conditions: ['sm', 'md', 'lg'],
       },
       // Grid / GridItem (12-column layout): every count and span, at every breakpoint.
       {
@@ -116,7 +84,7 @@ export default defineConfig({
           gridTemplateColumns: Array.from({ length: 12 }, (_, i) => `repeat(${i + 1}, minmax(0, 1fr))`),
           gridColumn: [...Array.from({ length: 12 }, (_, i) => `span ${i + 1} / span ${i + 1}`), '1 / -1'],
         },
-        conditions: ['base', 'sm', 'md', 'lg', 'xl', '2xl'],
+        conditions: ['base', ...Object.keys(breakpoints)],
       },
     ],
   },
