@@ -172,21 +172,20 @@ export function listFiles({
   path,
   found,
   extensions = ['.tsx', '.jsx', '.ts', '.css'],
+  skipped = ['node_modules', 'dist', 'build', '.git', '.next', 'coverage'],
 }: {
   path: string;
   found: Set<string>;
   extensions?: string[];
+  skipped?: string[];
 }): void {
   if (statSync(path).isFile()) {
     if (extensions.includes(extname(path))) found.add(path);
   } else {
     for (const entry of readdirSync(path, { withFileTypes: true })) {
-      if (
-        entry.isDirectory() &&
-        !['node_modules', 'dist', 'build', '.git', '.next', 'coverage'].includes(entry.name)
-      )
-        listFiles({ path: join(path, entry.name), found, extensions });
-      if (entry.isFile()) listFiles({ path: join(path, entry.name), found, extensions });
+      if (entry.isDirectory() && !skipped.includes(entry.name))
+        listFiles({ path: join(path, entry.name), found, extensions, skipped });
+      if (entry.isFile()) listFiles({ path: join(path, entry.name), found, extensions, skipped });
     }
   }
   if (found.size > 500) throw new Error('Over the limit of 500 files. Pass a narrower folder.');

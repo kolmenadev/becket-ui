@@ -207,6 +207,20 @@ describe('doctor', () => {
     ).toEqual([]);
   });
 
+  it('ignores build output, vendored scripts and files over 1 MB', () => {
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'out/_next/app.js': "import '@becket-ui/tokens/index.css';\n",
+            'public/pdf.worker.min.js': 'data-theme',
+            'src/vendor/huge.js': `import '@becket-ui/tokens/index.css';\n${'x'.repeat(1.5 * 1024 * 1024)}`,
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('refuses a path outside the working directory or one that does not exist', () => {
     const app = makeApp();
     expect(() => doctor({ path: '../', data, cwd: app })).toThrow(

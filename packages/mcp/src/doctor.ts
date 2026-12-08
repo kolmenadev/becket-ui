@@ -83,17 +83,31 @@ export function doctor({
   }
 
   const found = new Set<string>();
-  // An app's entry can be plain JavaScript (Create React App, Vite's vanilla templates), unlike the TSX review_usage reads.
+  // An app's entry can be plain JavaScript (Create React App, Vite's vanilla templates), unlike the TSX review_usage
+  // reads. That also reaches build output and vendored scripts, so their folders are skipped too.
   listFiles({
     path: app,
     found,
     extensions: ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.cjs', '.css'],
+    skipped: [
+      'node_modules',
+      'dist',
+      'build',
+      '.git',
+      '.next',
+      'coverage',
+      'out',
+      '.output',
+      'storybook-static',
+      '.vercel',
+      '.turbo',
+      'public',
+    ],
   });
-  const sources = [...found].map((file) => {
-    if (statSync(file).size > 1024 * 1024)
-      throw new Error(`${relative(base, file)} is over 1 MB; doctor reads files up to that size.`);
-    return { file: relative(app, file), code: readFileSync(file, 'utf8') };
-  });
+  const sources = [...found]
+    // A minified or over-1 MB file is generated, not the app's setup, and one shouldn't stop every check.
+    .filter((file) => !/\.min\.[cm]?js$/.test(file) && statSync(file).size <= 1024 * 1024)
+    .map((file) => ({ file: relative(app, file), code: readFileSync(file, 'utf8') }));
 
   const imports = sources.flatMap(({ file, code }) =>
     Array.from({ length: code.split('@becket-ui/tokens/index.css').length - 1 }, () => file),
