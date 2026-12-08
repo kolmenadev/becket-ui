@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -175,6 +175,36 @@ describe('doctor', () => {
         message: '@chakra-ui/react is installed. Becket has no provider; remove Chakra UI.',
       },
     ]);
+  });
+
+  it('finds packages hoisted to a workspace root above the app', () => {
+    const root = makeApp({
+      files: { 'apps/web/src/main.tsx': "import '@becket-ui/tokens/index.css';\n" },
+    });
+    rmSync(join(root, 'src'), { recursive: true });
+    writeFileSync(
+      join(root, 'apps', 'web', 'App.tsx'),
+      "document.documentElement.dataset.theme = 'dark';\n",
+    );
+    writeFileSync(join(root, 'apps', 'web', 'package.json'), JSON.stringify({ name: 'web' }));
+    expect(
+      doctor({ path: join('apps', 'web'), data, cwd: root }).filter((check) => !check.passes),
+    ).toEqual([]);
+  });
+
+  it('reads the CSS import and data-theme from a JavaScript entry', () => {
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'src/main.tsx': 'export {};\n',
+            'src/App.tsx': 'export {};\n',
+            'src/index.js':
+              "import '@becket-ui/tokens/index.css';\ndocument.documentElement.dataset.theme = 'dark';\n",
+          },
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('refuses a path outside the working directory or one that does not exist', () => {

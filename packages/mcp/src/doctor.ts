@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { Data } from './data';
 import { listFiles } from './review';
@@ -30,14 +30,18 @@ export function doctor({
     );
   }
 
-  // style-check keep: four packages are looked up. Only `version` is read, so following a package
-  // manager's node_modules symlinks (pnpm's store) exposes nothing else.
+  // style-check keep: four packages are looked up. Resolved the way Node does, walking up from the app
+  // (a workspace hoists packages to its root) but no further than the working directory. Only `version`
+  // is read, so following a package manager's node_modules symlinks (pnpm's store) exposes nothing else.
   const installed = (name: string): string | undefined => {
-    try {
-      return JSON.parse(readFileSync(join(app, 'node_modules', name, 'package.json'), 'utf8'))
-        .version;
-    } catch {
-      return undefined;
+    for (let folder = app; ; folder = dirname(folder)) {
+      try {
+        return JSON.parse(readFileSync(join(folder, 'node_modules', name, 'package.json'), 'utf8'))
+          .version;
+      } catch {
+        // Not installed in this folder: try the parent.
+      }
+      if (folder === base) return undefined;
     }
   };
   // style-check keep: each is read by the install check, the version check and its message.
@@ -79,7 +83,12 @@ export function doctor({
   }
 
   const found = new Set<string>();
-  listFiles(app, found);
+  // An app's entry can be plain JavaScript (Create React App, Vite's vanilla templates), unlike the TSX review_usage reads.
+  listFiles({
+    path: app,
+    found,
+    extensions: ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.cjs', '.css'],
+  });
   const sources = [...found].map((file) => {
     if (statSync(file).size > 1024 * 1024)
       throw new Error(`${relative(base, file)} is over 1 MB; doctor reads files up to that size.`);
