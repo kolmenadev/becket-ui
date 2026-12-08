@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -129,5 +131,71 @@ describe('Radio', () => {
     const ids = screen.getByRole('radio').getAttribute('aria-describedby')?.split(' ');
     expect(ids).toHaveLength(2);
     expect(ids).toContain('mine');
+  });
+});
+
+// The server HTML is set as innerHTML and never hydrated, so these forms are what a page submits with JS off.
+function submitWithoutJS(group: ReactElement) {
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = renderToString(<form>{group}</form>);
+  // `as HTMLFormElement`: renderToString wrote the form above, so the selector always matches.
+  const form = container.querySelector('form') as HTMLFormElement;
+  // style-check keep: evaluation order; the form is read before the container is removed below.
+  const result = {
+    data: new FormData(form),
+    names: [...form.querySelectorAll('input')].map((input) => input.name),
+    checked: [...form.querySelectorAll('input:checked')].map((input) => input.getAttribute('value')),
+    disabled: [...form.querySelectorAll('input')].map((input) => input.hasAttribute('disabled')),
+  };
+  container.remove();
+  return result;
+}
+
+describe('Radio server HTML without JS', () => {
+  it('submits the defaultValue', () => {
+    const { data } = submitWithoutJS(
+      <RadioGroup legend="Plan" name="plan" defaultValue="pro">
+        <Radio value="free" label="Free" />
+        <Radio value="pro" label="Pro" />
+        <Radio value="team" label="Team" />
+      </RadioGroup>,
+    );
+    expect(data.get('plan')).toBe('pro');
+  });
+
+  it('submits a controlled value', () => {
+    const { data } = submitWithoutJS(
+      <RadioGroup legend="Plan" name="plan" value="team" onValueChange={() => {}}>
+        <Radio value="free" label="Free" />
+        <Radio value="pro" label="Pro" />
+        <Radio value="team" label="Team" />
+      </RadioGroup>,
+    );
+    expect(data.get('plan')).toBe('team');
+  });
+
+  it('gives every radio one shared generated name', () => {
+    const { names } = submitWithoutJS(
+      <RadioGroup legend="Plan">
+        <Radio value="free" label="Free" />
+        <Radio value="pro" label="Pro" />
+      </RadioGroup>,
+    );
+    expect(names[0]).not.toBe('');
+    expect(new Set(names).size).toBe(1);
+  });
+
+  it('submits nothing from a disabled group', () => {
+    const { data, names, checked, disabled } = submitWithoutJS(
+      <RadioGroup legend="Plan" name="plan" defaultValue="pro" disabled>
+        <Radio value="free" label="Free" />
+        <Radio value="pro" label="Pro" />
+      </RadioGroup>,
+    );
+    // Name and checked state are still rendered, so `disabled` is what keeps the value out.
+    expect(names).toEqual(['plan', 'plan']);
+    expect(checked).toEqual(['pro']);
+    expect(disabled).toEqual([true, true]);
+    expect(data.has('plan')).toBe(false);
   });
 });

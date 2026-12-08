@@ -204,8 +204,16 @@ for (const pair of pairs) {
   let text = '';
   if (pair.before !== pair.after) {
     const folder = mkdtempSync(join(tmpdir(), 'becket-diff-'));
-    writeFileSync(join(folder, 'before'), pair.before);
-    writeFileSync(join(folder, 'after'), pair.after);
+    // A review compares API, not docs: adding JSDoc only drops API Extractor's " (undocumented)" note.
+    // A stale check compares the files exactly.
+    writeFileSync(
+      join(folder, 'before'),
+      pair.kind === 'review' ? pair.before.replaceAll(' (undocumented)', '') : pair.before,
+    );
+    writeFileSync(
+      join(folder, 'after'),
+      pair.kind === 'review' ? pair.after.replaceAll(' (undocumented)', '') : pair.after,
+    );
     // The acknowledgement rule is defined on unified-diff lines, and Node has no unified diff.
     const diff = spawnSync(
       'git',

@@ -1,12 +1,53 @@
 import { StrictMode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Field, FieldControl, FieldError, FieldHelper, FieldInput, FieldLabel } from './Field';
 import { Radio, RadioGroup } from './Radio';
 import { TextField } from './TextField';
 
 describe('Field describedBy', () => {
+  it('still links a FieldHelper nested below a direct child', () => {
+    render(
+      <Field>
+        <FieldLabel>Name</FieldLabel>
+        <FieldInput />
+        <div>
+          <FieldHelper>Hint</FieldHelper>
+        </div>
+      </Field>,
+    );
+    expect(
+      // `as string`: getElementById takes a string, and a missing attribute makes textContent undefined, failing the assertion.
+      document.getElementById(screen.getByLabelText('Name').getAttribute('aria-describedby') as string)
+        ?.textContent,
+    ).toBe('Hint');
+  });
+
+  it.each([
+    ['a helper', <TextField label="Email" helperText="We never share it" />],
+    ['an error', <TextField label="Email" invalid helperText="Hint" errorText="Required" />],
+    ['no helper', <TextField label="Email" />],
+    [
+      'a FieldHelper child',
+      <Field>
+        <FieldLabel>Name</FieldLabel>
+        <FieldInput />
+        <FieldHelper>Hint</FieldHelper>
+      </Field>,
+    ],
+  ])('hydrates the server HTML of a field with %s without a mismatch', async (_, element) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(element);
+    render(element, { container, hydrate: true });
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+    await assertNoAxeViolations(container);
+  });
+
   it('omits aria-describedby when TextField has no helper', () => {
     render(<TextField label="Offset" />);
     expect(screen.getByLabelText('Offset').getAttribute('aria-describedby')).toBeNull();
