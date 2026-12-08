@@ -338,4 +338,18 @@ describe('ToastProvider', () => {
       'useToast must be used within ToastProvider',
     );
   });
+
+  it('names the region and the dismiss button with the strings it is given', async () => {
+    render(
+      <ToastProvider label="Avisos" dismissLabel="Cerrar aviso">
+        <Trigger toast={{ title: 'Guardado' }} />
+      </ToastProvider>,
+    );
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByRole('region', { name: 'Avisos' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cerrar aviso' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).toBeNull();
+  });
 });
