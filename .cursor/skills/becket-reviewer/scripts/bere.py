@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.18.2"
+VERSION = "0.18.3"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -4186,10 +4186,34 @@ def becket_checks(ws):
         )
 
     # changeset: CONTRIBUTING.md "Versions"
+    # Exports and package.json files are compared where the PR branched off: main may have changed since.
+    base = known_base(repo, pr) if repo else None
+    if base:
+        r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
+        base = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+    # A package.json edit limited to `scripts` changes nothing a consumer installs, except the install hooks,
+    # which run in the consumer's project. Without a checkout to compare, the file counts as consumer-facing.
+    scripts_only = set()
+    for f in files:
+        if not (base and re.fullmatch(r"packages/(react|tokens|mcp)/package\.json", f["path"])):
+            continue
+        r = subprocess.run(["git", "-C", repo, "show", "{}:{}".format(base, f["path"])], capture_output=True, text=True)
+        try:
+            old_pkg = json.loads(r.stdout)
+            new_pkg = json.loads((Path(repo) / f["path"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for pkg in (old_pkg, new_pkg):
+            pkg["scripts"] = {
+                k: v for k, v in pkg.get("scripts", {}).items() if k in ("preinstall", "install", "postinstall")
+            }
+        if old_pkg == new_pkg:
+            scripts_only.add(f["path"])
     cons = [
         f["path"]
         for f in files
         if re.match(r"^packages/(react|tokens|mcp)/", f["path"])
+        and f["path"] not in scripts_only
         and not re.search(
             r"/(?:__markup__|__snapshots__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
             f["path"],
@@ -4210,11 +4234,6 @@ def becket_checks(ws):
         for m in re.finditer(r"""^["']?(@becket-ui/[a-z0-9-]+)["']?\s*:\s*(major|minor|patch)\s*$""", text, re.M):
             bumps[m.group(1)] = m.group(2)
     removed_exports = []
-    # Exports are compared where the PR branched off: main may have gained exports since.
-    base = known_base(repo, pr) if repo else None
-    if base:
-        r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
-        base = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
     for f in files:
         if f["path"] not in (
             "packages/react/src/index.ts",
