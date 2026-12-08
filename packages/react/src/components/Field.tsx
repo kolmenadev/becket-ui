@@ -1,8 +1,10 @@
 'use client';
 
 import {
+  Children,
   createContext,
   forwardRef,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
@@ -74,7 +76,10 @@ export type FieldProps = ComponentPropsWithoutRef<'div'> & {
   children?: ReactNode;
 };
 
-/** @public */
+/**
+ * `FieldHelper` and `FieldError` as direct children are linked in server HTML; deeper nesting links after hydration.
+ * @public
+ */
 export const Field = forwardRef<HTMLDivElement, FieldProps>(
   (
     {
@@ -95,6 +100,25 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
     const errorID = `${id}-error`;
     const [slots, setSlots] = useState({ helper: false, error: false });
     const hasWarnedRef = useRef(false);
+
+    // Found during render so server HTML carries aria-describedby before any JS runs. Direct children
+    // only, the documented composition; a helper nested deeper registers in a layout effect and links
+    // after hydration.
+    let hasHelper = false;
+    let hasError = false;
+    for (const child of Children.toArray(children)) {
+      if (!isValidElement<{ helperText?: ReactNode; errorText?: ReactNode }>(child)) continue;
+      if (child.type === FieldHelper) hasHelper = true;
+      if (child.type === FieldError) hasError = true;
+      if (child.type !== FieldMessages) continue;
+      // The rule FieldMessages renders by, written out again here: two uses, below the Rule of 3.
+      // A drift would make the server and client ids differ, and the hydration test fails.
+      const [hint, errorMessage] = [child.props.helperText, child.props.errorText].map((text) =>
+        text == null || typeof text === 'boolean' || text === '' ? undefined : text,
+      );
+      if (hint != null && (!invalid || errorMessage != null)) hasHelper = true;
+      if (invalid && (errorMessage ?? hint) != null) hasError = true;
+    }
 
     // Reads the committed DOM, not `slots`: FieldHelper and FieldError register in layout effects,
     // and React runs this effect from the first render, with no slots yet, before re-rendering.
@@ -126,7 +150,7 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(
           errorId: errorID,
           // Error first: a screen reader reads what to fix before the hint.
           describedBy:
-            [invalid && slots.error && errorID, slots.helper && helperID]
+            [invalid && (hasError || slots.error) && errorID, (hasHelper || slots.helper) && helperID]
               .filter(Boolean)
               .join(' ') || undefined,
           registerDescribedBy: useCallback(
