@@ -31,6 +31,7 @@ jobs:
           cache: pnpm
       - run: node -v
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       # Blocks the PR on any finding. Keep a name on purpose with "// style-check keep: <reason>" on the line above it.
       - name: Style check (lines this PR adds)
         if: github.event_name == 'pull_request'

@@ -1,0 +1,11 @@
+{
+  "name": "@becket-ui/eslint-parser",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.mjs",
+  "dependencies": {
+    "@typescript-eslint/parser": "8.74.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

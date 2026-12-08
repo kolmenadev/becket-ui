@@ -491,7 +491,7 @@ Interactive primitives **do not ship** without automated a11y tests. Manual Stor
 | --- | --- | --- |
 | **CI gate** | axe-core in **Vitest + jsdom** + Testing Library | `@becket-ui/react` tests, helper `@becket-ui/a11y` (`private: true`) |
 | **Keyboard / APG** | `@testing-library/user-event` | Dialog, Drawer, Menu, Tabs, Tooltip, Switch (Tab, Escape, arrows) |
-| **Static** | Biome a11y rules or `eslint-plugin-jsx-a11y` when repo lint lands | lint |
+| **Static** | `eslint-plugin-jsx-a11y`, run by `pnpm lint` | lint |
 | **Local authoring** | `@storybook/addon-a11y` | Storybook panel only |
 
 **Out:** Playwright, Storybook test-runner, Chromatic, Cypress, Pa11y, Lighthouse-CI, a from-scratch WCAG engine, publishing `@becket-ui/a11y` on npm in 0.1.0.

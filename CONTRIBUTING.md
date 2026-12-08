@@ -109,7 +109,7 @@ The example installs with `npm ci --ignore-scripts` from the committed `apps/nex
 
 Example app: `http://localhost:3002`.
 
-Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` has no package linters yet.
+Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on `packages/react/src` (React hooks and `jsx-a11y` rules); findings that predate it are listed in `packages/react/eslint-suppressions.json`, and CI fails only on new ones.
 
 Format: Prettier is a root devDependency (`pnpm prettier --write .`).
 
