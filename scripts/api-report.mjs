@@ -243,8 +243,11 @@ for (const pair of pairs) {
             ),
         )
       : // A removed `--beckui-*` line gains one more `-`, so it starts with `---` and no space.
-        // The file header is `--- a/api/...`.
-        text.split('\n').some((line) => line.startsWith('-') && !line.startsWith('--- '))
+        // The file header is `--- a/api/...`. A removed `//` line is API Extractor's own note
+        // (`// @public (undocumented)` loses "(undocumented)" when JSDoc is added), not API.
+        text
+          .split('\n')
+          .some((line) => line.startsWith('-') && !line.startsWith('--- ') && !line.startsWith('-//'))
   ) {
     removed.add(pair.packageName);
     removedDiffs.push(text);

@@ -65,6 +65,15 @@ test('an addition passes without a changeset', () => {
   assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
 });
 
+test('documenting an export passes without a changeset', () => {
+  const result = checkFixture({
+    base: { 'react.api.md': '// @public (undocumented)\nexport const Field;\n' },
+    head: { 'react.api.md': '// @public\nexport const Field;\n' },
+  });
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
+});
+
 test('a removal without a changeset fails', () => {
   const result = checkFixture({ head: { 'react.api.md': 'changed\n' } });
   assert.equal(result.status, 1);
