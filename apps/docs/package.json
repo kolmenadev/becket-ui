@@ -5,9 +5,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"No tests in docs\"",
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "node ../../scripts/check-example-themes.mjs && storybook build"
+    "test": "node --test scripts",
+    "storybook": "node scripts/build-foundations.mjs && storybook dev -p 6006",
+    "build-storybook": "node ../../scripts/check-example-themes.mjs && node scripts/build-foundations.mjs && storybook build"
   },
   "keywords": [],
   "author": "",
