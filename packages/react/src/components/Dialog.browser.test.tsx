@@ -58,6 +58,18 @@ describe('Dialog', () => {
     await expect.element(page.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
+  it('is modal through showModal and sets no aria-modal of its own', async () => {
+    render(<ConfirmDialog />);
+
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    const dialog = page.getByRole('dialog', { name: 'Confirm' });
+    await expect.element(dialog).toBeVisible();
+    expect(dialog.element().matches(':modal')).toBe(true);
+    expect(dialog.element().hasAttribute('aria-modal')).toBe(false);
+  });
+
   it('closes on Escape and returns focus to the trigger', async () => {
     render(<ConfirmDialog />);
     page.getByRole('button', { name: 'Open' }).element().focus();
