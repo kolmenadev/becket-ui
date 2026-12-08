@@ -1,0 +1,169 @@
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+import type { Data } from './data';
+import { listFiles } from './review';
+
+export type Check = { id: string; passes: boolean; message: string };
+
+// Reads the app under the working directory and changes nothing; anything outside it throws a message the agent can act on.
+export function doctor({
+  path = '.',
+  data,
+  cwd = process.cwd(),
+}: {
+  path?: string;
+  data: Data;
+  cwd?: string;
+}): Check[] {
+  const base = realpathSync(cwd);
+  let app: string;
+  try {
+    app = realpathSync(resolve(base, path));
+  } catch {
+    throw new Error(`"${path}" does not exist under ${base}.`);
+  }
+  const inside = relative(base, app);
+  if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    throw new Error(
+      `"${path}" is outside the working directory (${base}). doctor reads files under it only.`,
+    );
+  }
+
+  // style-check keep: four packages are looked up. Resolved the way Node does, walking up from the app
+  // (a workspace hoists packages to its root) but no further than the working directory. Only `version`
+  // is read, so following a package manager's node_modules symlinks (pnpm's store) exposes nothing else.
+  const installed = (name: string): string | undefined => {
+    for (let folder = app; ; folder = dirname(folder)) {
+      try {
+        return JSON.parse(readFileSync(join(folder, 'node_modules', name, 'package.json'), 'utf8'))
+          .version;
+      } catch {
+        // Not installed in this folder: try the parent.
+      }
+      if (folder === base) return undefined;
+    }
+  };
+  // style-check keep: each is read by the install check, the version check and its message.
+  const becketReact = installed('@becket-ui/react');
+  // style-check keep: each is read by the install check, the version check and its message.
+  const becketTokens = installed('@becket-ui/tokens');
+  const checks: Check[] = [];
+  if (becketReact === undefined || becketTokens === undefined) {
+    checks.push({
+      id: 'becket-installed',
+      passes: false,
+      message: `Becket UI is not installed in ${inside || 'the working directory'}. Run: pnpm add @becket-ui/react @becket-ui/tokens`,
+    });
+  } else {
+    checks.push({ id: 'becket-installed', passes: true, message: 'Becket UI is installed.' });
+    checks.push(
+      becketReact === data.catalog.version && becketTokens === data.catalog.version
+        ? {
+            id: 'version-match',
+            passes: true,
+            message: `The app and this server are on ${data.catalog.version}.`,
+          }
+        : {
+            id: 'version-match',
+            passes: false,
+            message: `The app has @becket-ui/react ${becketReact} and @becket-ui/tokens ${becketTokens}; this server describes ${data.catalog.version}. Pin @becket-ui/mcp to the app's version, or upgrade the app to ${data.catalog.version}.`,
+          },
+    );
+    const [react, reactDOM] = [installed('react'), installed('react-dom')];
+    checks.push(
+      react?.startsWith('19.') && reactDOM?.startsWith('19.')
+        ? { id: 'react-peer', passes: true, message: 'react and react-dom are 19.' }
+        : {
+            id: 'react-peer',
+            passes: false,
+            message: `Becket UI needs react and react-dom 19; the app has react ${react ?? 'missing'} and react-dom ${reactDOM ?? 'missing'}.`,
+          },
+    );
+  }
+
+  const found = new Set<string>();
+  // An app's entry can be plain JavaScript (Create React App, Vite's vanilla templates), unlike the TSX review_usage
+  // reads. That also reaches build output and vendored scripts, so their folders are skipped too.
+  listFiles({
+    path: app,
+    found,
+    extensions: ['.tsx', '.jsx', '.ts', '.js', '.mjs', '.cjs', '.css'],
+    skipped: [
+      'node_modules',
+      'dist',
+      'build',
+      '.git',
+      '.next',
+      'coverage',
+      'out',
+      '.output',
+      'storybook-static',
+      '.vercel',
+      '.turbo',
+      'public',
+    ],
+  });
+  const sources = [...found]
+    // A minified or over-1 MB file is generated, not the app's setup, and one shouldn't stop every check.
+    .filter((file) => !/\.min\.[cm]?js$/.test(file) && statSync(file).size <= 1024 * 1024)
+    .map((file) => ({ file: relative(app, file), code: readFileSync(file, 'utf8') }));
+
+  const imports = sources.flatMap(({ file, code }) =>
+    Array.from({ length: code.split('@becket-ui/tokens/index.css').length - 1 }, () => file),
+  );
+  if (imports.length === 1)
+    checks.push({
+      id: 'css-import',
+      passes: true,
+      message: `${imports[0]} imports @becket-ui/tokens/index.css.`,
+    });
+  else
+    checks.push({
+      id: 'css-import',
+      passes: false,
+      message:
+        imports.length === 0
+          ? 'No file imports @becket-ui/tokens/index.css. Import it once at the app root.'
+          : `@becket-ui/tokens/index.css is imported ${imports.length} times (${[...new Set(imports)].join(', ')}). Import it once.`,
+    });
+
+  // Theme CSS from set_theme holds [data-theme] selectors, so .css files don't count; a Vite app sets it in index.html.
+  checks.push(
+    sources.some(
+      ({ file, code }) => extname(file) !== '.css' && /data-theme|dataset\.theme/.test(code),
+    ) ||
+      (existsSync(join(app, 'index.html')) &&
+        /data-theme/.test(readFileSync(join(app, 'index.html'), 'utf8')))
+      ? { id: 'data-theme', passes: true, message: 'The app sets data-theme.' }
+      : {
+          id: 'data-theme',
+          passes: false,
+          message:
+            'Nothing sets data-theme. Set <html data-theme="dark"> (or light) at the app root.',
+        },
+  );
+
+  let manifest: {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  } = {};
+  try {
+    manifest = JSON.parse(readFileSync(join(app, 'package.json'), 'utf8'));
+  } catch {
+    // No package.json: becket-installed already reports the missing install.
+  }
+  const chakra = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter(
+    (name) => name.startsWith('@chakra-ui/'),
+  );
+  checks.push(
+    chakra.length === 0
+      ? { id: 'no-chakra', passes: true, message: 'Chakra UI is not installed.' }
+      : {
+          id: 'no-chakra',
+          passes: false,
+          message: `${chakra.join(', ')} ${chakra.length === 1 ? 'is' : 'are'} installed. Becket has no provider; remove Chakra UI.`,
+        },
+  );
+  return checks;
+}
