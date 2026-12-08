@@ -145,6 +145,7 @@ function submitWithoutJS(group: ReactElement) {
     data: new FormData(form),
     names: [...form.querySelectorAll('input')].map((input) => input.name),
     checked: [...form.querySelectorAll('input:checked')].map((input) => input.getAttribute('value')),
+    disabled: [...form.querySelectorAll('input')].map((input) => input.hasAttribute('disabled')),
   };
   container.remove();
   return result;
@@ -185,7 +186,7 @@ describe('Radio server HTML without JS', () => {
   });
 
   it('submits nothing from a disabled group', () => {
-    const { data, names, checked } = submitWithoutJS(
+    const { data, names, checked, disabled } = submitWithoutJS(
       <RadioGroup legend="Plan" name="plan" defaultValue="pro" disabled>
         <Radio value="free" label="Free" />
         <Radio value="pro" label="Pro" />
@@ -194,6 +195,7 @@ describe('Radio server HTML without JS', () => {
     // Name and checked state are still rendered, so `disabled` is what keeps the value out.
     expect(names).toEqual(['plan', 'plan']);
     expect(checked).toEqual(['pro']);
+    expect(disabled).toEqual([true, true]);
     expect(data.has('plan')).toBe(false);
   });
 });
