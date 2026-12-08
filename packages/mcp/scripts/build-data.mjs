@@ -27,7 +27,12 @@ for (const [, isType, names, folder, file] of read(join(reactDir, 'src', 'index.
 )) {
   const key = `${folder}/${file}`;
   const entry = byFile.get(key) ?? { folder, file, values: [], types: [] };
-  (isType ? entry.types : entry.values).push(...names.split(',').map((name) => name.trim()).filter(Boolean));
+  (isType ? entry.types : entry.values).push(
+    ...names
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
   byFile.set(key, entry);
 }
 
@@ -52,17 +57,30 @@ for (const entry of byFile.values()) {
     if (!match) continue;
     // A story ends at the first top-level line that closes it.
     let end = i;
-    while (end < lines.length && !/^\};?\s*$/.test(lines[end]) && !(end === i && /;\s*$/.test(lines[end]))) end += 1;
+    while (
+      end < lines.length &&
+      !/^\};?\s*$/.test(lines[end]) &&
+      !(end === i && /;\s*$/.test(lines[end]))
+    )
+      end += 1;
     examples.push({
       name: match[1],
       code: lines
-        .slice(i > 0 && /^\s*\*\/\s*$/.test(lines[i - 1]) ? lines.slice(0, i).findLastIndex((line) => /^\s*\/\*\*/.test(line)) : i, end + 1)
+        .slice(
+          i > 0 && /^\s*\*\/\s*$/.test(lines[i - 1])
+            ? lines.slice(0, i).findLastIndex((line) => /^\s*\/\*\*/.test(line))
+            : i,
+          end + 1,
+        )
         .join('\n'),
     });
   }
   const componentExports = entry.values.filter((name) => /^[A-Z]/.test(name));
   // A file exporting a family (Glyphs: CheckIcon, CloseIcon, …) is listed under the file name.
-  const primary = componentExports.includes(entry.file) || componentExports.length !== 1 ? entry.file : componentExports[0];
+  const primary =
+    componentExports.includes(entry.file) || componentExports.length !== 1
+      ? entry.file
+      : componentExports[0];
 
   const camel = primary[0].toLowerCase() + primary.slice(1);
   const recipe = recipes[camel] ? camel : recipes[`${camel}Recipe`] ? `${camel}Recipe` : null;
@@ -82,7 +100,11 @@ for (const entry of byFile.values()) {
     runtime: storiesSource.match(/'runtime:(none|optional|enhanced|required)'/)?.[1] ?? null,
     summary:
       summaryAt >= 0 && beforeSummary.endsWith('*/')
-        ? beforeSummary.slice(beforeSummary.lastIndexOf('/**')).replace(/^\/\*\*|\*\/$/g, '').replace(/^\s*\* ?/gm, '').trim() || null
+        ? beforeSummary
+            .slice(beforeSummary.lastIndexOf('/**'))
+            .replace(/^\/\*\*|\*\/$/g, '')
+            .replace(/^\s*\* ?/gm, '')
+            .trim() || null
         : null,
     recipe,
     variants: recipe ? recipes[recipe] : null,
@@ -97,42 +119,135 @@ writeFileSync(
   JSON.stringify({ package: pkg.name, version: pkg.version, components, helpers }, null, 2) + '\n',
 );
 const css = read(join(repo, 'packages', 'tokens', 'index.css'));
-const [base, lightOverrides] = [':where(:root, :host) {', "[data-theme='light'] {"].map((selector) => {
-  let text = '';
-  const start = css.indexOf(selector);
-  if (start >= 0) {
-    const open = css.indexOf('{', start);
-    let depth = 0;
-    for (let i = open; i < css.length; i += 1) {
-      if (css[i] === '{') depth += 1;
-      if (css[i] === '}' && --depth === 0) {
-        text = css.slice(open + 1, i);
-        break;
+const [base, lightOverrides] = [':where(:root, :host) {', "[data-theme='light'] {"].map(
+  (selector) => {
+    let text = '';
+    const start = css.indexOf(selector);
+    if (start >= 0) {
+      const open = css.indexOf('{', start);
+      let depth = 0;
+      for (let i = open; i < css.length; i += 1) {
+        if (css[i] === '{') depth += 1;
+        if (css[i] === '}' && --depth === 0) {
+          text = css.slice(open + 1, i);
+          break;
+        }
       }
     }
-  }
-  return Object.fromEntries([...text.matchAll(/(--beckui--[\w-]+):\s*([^;}]+);?/g)].map(([, name, value]) => [name, value.trim()]));
-});
+    return Object.fromEntries(
+      [...text.matchAll(/(--beckui--[\w-]+):\s*([^;}]+);?/g)].map(([, name, value]) => [
+        name,
+        value.trim(),
+      ]),
+    );
+  },
+);
 const light = { ...base, ...lightOverrides };
 // Scales are `calc(<unit> * n)`; the second replace shows the computed length so agents see 1.25rem, not a formula.
 const resolve = ({ table, value, depth = 0 }) =>
   depth > 5
     ? value
     : value
-        .replace(/var\((--beckui--[\w-]+)\)/g, (whole, name) => (table[name] ? resolve({ table, value: table[name], depth: depth + 1 }) : whole))
-        .replace(/^calc\(([\d.]+)(r?em) \* ([\d.]+)\)$/, (_, unit, suffix, factor) => `${Number((unit * factor).toFixed(4))}${suffix}`);
+        .replace(/var\((--beckui--[\w-]+)\)/g, (whole, name) =>
+          table[name] ? resolve({ table, value: table[name], depth: depth + 1 }) : whole,
+        )
+        .replace(
+          /^calc\(([\d.]+)(r?em) \* ([\d.]+)\)$/,
+          (_, unit, suffix, factor) => `${Number((unit * factor).toFixed(4))}${suffix}`,
+        );
 
 writeFileSync(
   join(out, 'theme.json'),
   JSON.stringify(
     Object.fromEntries(
       Object.entries({
-        colors: ['background', 'text', 'muted', 'surface', 'border', 'primary', 'secondary', 'tertiary', 'accent', 'danger', 'warning', 'success', 'info', 'link', 'link-hover', 'link-visited'],
-        spacing: ['unit', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '0', '1', '2', '3', '5', '8', '13', '21', '34', 'text-unit', 'text-1', 'text-2', 'text-3', 'text-5', 'text-8', 'text-13'],
+        colors: [
+          'background',
+          'text',
+          'muted',
+          'surface',
+          'border',
+          'primary',
+          'secondary',
+          'tertiary',
+          'accent',
+          'danger',
+          'warning',
+          'success',
+          'info',
+          'link',
+          'link-hover',
+          'link-visited',
+        ],
+        spacing: [
+          'unit',
+          'xs',
+          'sm',
+          'md',
+          'lg',
+          'xl',
+          '2xl',
+          '0',
+          '1',
+          '2',
+          '3',
+          '5',
+          '8',
+          '13',
+          '21',
+          '34',
+          'text-unit',
+          'text-1',
+          'text-2',
+          'text-3',
+          'text-5',
+          'text-8',
+          'text-13',
+        ],
         radii: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
-        sizes: ['5', '8', '13', '21', '34', '55', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', 'prose', 'field'],
-        'font-sizes': ['base', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl'],
+        sizes: [
+          '5',
+          '8',
+          '13',
+          '21',
+          '34',
+          '55',
+          'xs',
+          'sm',
+          'md',
+          'lg',
+          'xl',
+          '2xl',
+          '3xl',
+          '4xl',
+          '5xl',
+          '6xl',
+          '7xl',
+          '8xl',
+          'prose',
+          'field',
+        ],
+        'font-sizes': [
+          'base',
+          'xs',
+          'sm',
+          'md',
+          'lg',
+          'xl',
+          '2xl',
+          '3xl',
+          '4xl',
+          '5xl',
+          '6xl',
+          'text-xs',
+          'text-sm',
+          'text-md',
+          'text-lg',
+          'text-xl',
+          'text-2xl',
+        ],
         shadows: ['sm', 'md', 'lg', 'elevated'],
+        fonts: ['sans', 'mono'],
       }).map(([group, keys]) => [
         group,
         keys
@@ -141,7 +256,12 @@ writeFileSync(
           .map((name) => {
             const dark = resolve({ table: base, value: base[name] });
             const lightValue = resolve({ table: light, value: light[name] });
-            return { token: name.replace(`--beckui--${group}-`, ''), cssVar: `var(${name})`, value: dark, ...(lightValue !== dark ? { light: lightValue } : {}) };
+            return {
+              token: name.replace(`--beckui--${group}-`, ''),
+              cssVar: `var(${name})`,
+              value: dark,
+              ...(lightValue !== dark ? { light: lightValue } : {}),
+            };
           }),
       ]),
     ),
@@ -151,4 +271,6 @@ writeFileSync(
 );
 copyFileSync(join(reactDir, 'guides', 'building-with-becket.md'), join(out, 'guidelines.md'));
 
-console.log(`mcp data: ${components.length} component files, ${components.reduce((n, c) => n + c.exports.length, 0)} component exports, @becket-ui/react ${pkg.version}`);
+console.log(
+  `mcp data: ${components.length} component files, ${components.reduce((n, c) => n + c.exports.length, 0)} component exports, @becket-ui/react ${pkg.version}`,
+);

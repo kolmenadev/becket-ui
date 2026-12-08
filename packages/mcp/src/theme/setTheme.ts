@@ -3,10 +3,15 @@ import {
   checkBecketThemeContrast,
   defineBecketTheme,
   deriveBecketTheme,
+  formatOklch,
+  resolveBecketColors,
+  type BecketColorToken,
   type BecketContrastReport,
   type BecketTheme,
   type BecketThemeColors,
 } from '@becket-ui/tokens/theme';
+
+import type { Data } from '../data';
 
 export type SetThemeInput = {
   brand?: string[];
@@ -22,14 +27,7 @@ export type SetThemeInput = {
 // as const: literal group names, so `input[group]` type-checks against SetThemeInput.
 const groups = ['colors', 'fonts', 'radii', 'fontSizes', 'spacing', 'sizes', 'density'] as const;
 
-export function setTheme(input: SetThemeInput): string {
-  if (
-    !input.brand?.length &&
-    !groups.some((group) => input[group] && Object.keys(input[group]).length > 0)
-  ) {
-    return `Nothing to set. Pass brand colors (\`brand: ["#0a3d91"]\`) and/or exact tokens: ${groups.join(', ')}. To start from a logo, image URL or brand manual, call suggest_theme first.`;
-  }
-
+export function setTheme({ input, data }: { input: SetThemeInput; data: Data }): string {
   const notes: { token: string; reason: string }[] = [];
   const theme: BecketTheme = {};
 
@@ -161,50 +159,180 @@ export function setTheme(input: SetThemeInput): string {
   }
 
   const required = contrast.results.filter((result) => result.level === 'required');
+  // style-check keep: resolved once for every color token below; inlined, each token would resolve the whole theme.
+  const resolved = resolveBecketColors(theme);
+  // style-check keep: the DESIGN.md frontmatter and its sections both read every group.
+  const design: {
+    colors: { token: string; dark: string; light: string }[];
+    typography: [string, string][];
+    spacing: [string, string][];
+    rounded: [string, string][];
+    shadows: [string, string][];
+  } = {
+    colors: data.theme.colors.map(({ token }) => {
+      // as: data.theme lists Becket's own color tokens, all of which resolveBecketColors covers.
+      const key = token.replace(/-(\w)/g, (_, letter: string) =>
+        letter.toUpperCase(),
+      ) as BecketColorToken;
+      return {
+        token,
+        dark: formatOklch(resolved.dark[key]),
+        light: formatOklch(resolved.light[key]),
+      };
+    }),
+    typography: [],
+    spacing: [],
+    rounded: [],
+    shadows: [],
+  };
+  // as const: each row's label indexes `design` and its key indexes `theme`.
+  for (const [label, key, defaults = [], base] of [
+    ['typography', 'fonts', data.theme.fonts, undefined],
+    ['typography', 'fontSizes', data.theme['font-sizes'], 'base'],
+    ['spacing', 'spacing', data.theme.spacing, 'unit'],
+    ['rounded', 'radii', data.theme.radii, undefined],
+    ['shadows', undefined, data.theme.shadows, undefined],
+  ] as const) {
+    const overrides: Record<string, string> = (key && theme[key]) || {};
+    for (const { token, value } of defaults) {
+      // The named steps only: the numeric scale and the text-* steps follow from them.
+      if (/^\d+$|^text-(?!unit$)/.test(token)) continue;
+      const camel = token.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+      // In index.css each step is a multiple of its base, so a step the input leaves alone scales with it.
+      const ratio = Number(
+        (
+          parseFloat(value) / parseFloat(defaults.find((step) => step.token === base)?.value ?? '')
+        ).toFixed(4),
+      );
+      design[label].push([
+        camel,
+        overrides[camel] ??
+          (!base || !overrides[base] || token === 'text-unit'
+            ? value
+            : /^[\d.]+rem$/.test(overrides[base])
+              ? `${Number((parseFloat(overrides[base]) * ratio).toFixed(4))}rem`
+              : `calc(${overrides[base]} * ${ratio})`),
+      ]);
+    }
+  }
   return [
-    `# Becket theme${contrast.passes ? '' : ' (contrast failures, see below)'}`,
-    '## Contrast',
-    [
-      contrast.passes
-        ? `All ${required.length} required pairs reach their threshold in dark and light.`
-        : `${contrast.failures.length} of ${required.length} required pairs below threshold. Don't ship this theme as is.`,
-      // Failures and known gaps together are every failing result.
-      contrast.results.some((result) => !result.passes)
-        ? [
-            '| theme | where | ratio | needs | result |',
-            '| --- | --- | --- | --- | --- |',
-            ...[
-              ...contrast.failures.map((result) => ({ result, label: '**FAIL**' })),
-              ...contrast.knownGaps.map((result) => ({ result, label: 'known gap' })),
-            ].map(
-              ({ result, label }) =>
-                `| ${result.theme} | ${result.use} | ${result.ratio}:1 | ${result.minimum}:1 | ${label} |`,
-            ),
-          ].join('\n')
-        : null,
-      contrast.knownGaps.length
-        ? `Known gaps aren't enforced yet because Becket's own default theme misses them too, but fix them when you can. Each names the Becket issue that fixes it and the release it's due in: ${[
-            ...new Set(
-              contrast.knownGaps.map(
-                (result) => `${result.note} (${result.issue}, due in ${result.until})`,
-              ),
-            ),
-          ].join(' ')}`
-        : null,
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
-    '## Theme CSS',
-    `Write this to a file such as \`src/becket-theme.css\` and import it right after \`@becket-ui/tokens/index.css\`. It's unlayered, so it wins over Becket's defaults. Keep \`data-theme\` on <html>.\n\n\`\`\`css\n${defineBecketTheme(theme)}\`\`\``,
-    '## Same theme in code',
-    `\`\`\`ts\nimport { defineBecketTheme } from '@becket-ui/tokens/theme';\n\nexport const becketTheme = defineBecketTheme(${JSON.stringify(theme, null, 2)});\n\`\`\`\nPrefer the CSS file above; injecting \`becketTheme\` in a <style> tag after index.css works too. Use one, not both.`,
-    notes.length
-      ? `## Why each value\n${notes.map((note) => `- ${note.token}: ${note.reason}`).join('\n')}`
-      : null,
-    '## Next',
-    contrast.passes
-      ? "Show the user the brand colors and any value that was shaded for contrast, then write the CSS file. Don't hand-edit colors afterwards; call set_theme again so they stay checked."
-      : `Tell the user which pairs fail and why. ${input.brand?.length ? 'Offer to unpin the failing color so Becket shades it,' : 'Offer to pass the color as `brand` instead of an exact token, so Becket shades it,'} or to pick another value, then call set_theme again. Don't write a failing theme without the user's say-so.`,
+    ...(!input.brand?.length &&
+    !groups.some((group) => input[group] && Object.keys(input[group]).length > 0)
+      ? [
+          `Nothing to set. Pass brand colors (\`brand: ["#0a3d91"]\`) and/or exact tokens: ${groups.join(', ')}. To start from a logo, image URL or brand manual, call suggest_theme first. The DESIGN.md below describes Becket's default theme.`,
+        ]
+      : [
+          `# Becket theme${contrast.passes ? '' : ' (contrast failures, see below)'}`,
+          '## Contrast',
+          [
+            contrast.passes
+              ? `All ${required.length} required pairs reach their threshold in dark and light.`
+              : `${contrast.failures.length} of ${required.length} required pairs below threshold. Don't ship this theme as is.`,
+            // Failures and known gaps together are every failing result.
+            contrast.results.some((result) => !result.passes)
+              ? [
+                  '| theme | where | ratio | needs | result |',
+                  '| --- | --- | --- | --- | --- |',
+                  ...[
+                    ...contrast.failures.map((result) => ({ result, label: '**FAIL**' })),
+                    ...contrast.knownGaps.map((result) => ({ result, label: 'known gap' })),
+                  ].map(
+                    ({ result, label }) =>
+                      `| ${result.theme} | ${result.use} | ${result.ratio}:1 | ${result.minimum}:1 | ${label} |`,
+                  ),
+                ].join('\n')
+              : null,
+            contrast.knownGaps.length
+              ? `Known gaps aren't enforced yet because Becket's own default theme misses them too, but fix them when you can. Each names the Becket issue that fixes it and the release it's due in: ${[
+                  ...new Set(
+                    contrast.knownGaps.map(
+                      (result) => `${result.note} (${result.issue}, due in ${result.until})`,
+                    ),
+                  ),
+                ].join(' ')}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+          '## Theme CSS',
+          `Write this to a file such as \`src/becket-theme.css\` and import it right after \`@becket-ui/tokens/index.css\`. It's unlayered, so it wins over Becket's defaults. Keep \`data-theme\` on <html>.\n\n\`\`\`css\n${defineBecketTheme(theme)}\`\`\``,
+          '## Same theme in code',
+          `\`\`\`ts\nimport { defineBecketTheme } from '@becket-ui/tokens/theme';\n\nexport const becketTheme = defineBecketTheme(${JSON.stringify(theme, null, 2)});\n\`\`\`\nPrefer the CSS file above; injecting \`becketTheme\` in a <style> tag after index.css works too. Use one, not both.`,
+          notes.length
+            ? `## Why each value\n${notes.map((note) => `- ${note.token}: ${note.reason}`).join('\n')}`
+            : null,
+          '## Next',
+          contrast.passes
+            ? "Show the user the brand colors and any value that was shaded for contrast, then write the CSS file. Don't hand-edit colors afterwards; call set_theme again so they stay checked."
+            : `Tell the user which pairs fail and why. ${input.brand?.length ? 'Offer to unpin the failing color so Becket shades it,' : 'Offer to pass the color as `brand` instead of an exact token, so Becket shades it,'} or to pick another value, then call set_theme again. Don't write a failing theme without the user's say-so.`,
+        ]),
+    '## DESIGN.md',
+    `For design tools that read a DESIGN.md (such as Impeccable), write this to \`DESIGN.md\` at the app root, so they check the app against Becket's values instead of reporting them as drift. Call set_theme again after changing the theme.\n\n\`\`\`md\n${[
+      '---',
+      'name: Becket UI theme',
+      'colors:',
+      ...design.colors.map(({ token, dark, light }) =>
+        dark === light
+          ? `  ${token}: ${JSON.stringify(dark)}`
+          : `  ${token}: { dark: ${JSON.stringify(dark)}, light: ${JSON.stringify(light)} }`,
+      ),
+      // as const: each label indexes `design`.
+      ...(['typography', 'spacing', 'rounded', 'shadows'] as const).flatMap((label) => [
+        `${label}:`,
+        ...design[label].map(([token, value]) => `  ${token}: ${JSON.stringify(value)}`),
+      ]),
+      '---',
+      '',
+      '## Overview',
+      '',
+      'Becket UI theme for a React app built with @becket-ui/react, in dark and light. Every value is a Becket token; components take token names as props (gap="md", color="muted"), never literal values.',
+      '',
+      '## Colors',
+      '',
+      '| token | dark | light | meaning |',
+      '| --- | --- | --- | --- |',
+      ...design.colors.map(
+        ({ token, dark, light }) =>
+          `| ${token} | ${dark} | ${light} | ${
+            new Map([
+              ['primary', 'brand, main actions'],
+              ['danger', 'errors, destructive actions'],
+              ['warning', 'caution'],
+              ['success', 'success, confirmation'],
+              ['info', 'neutral information'],
+              ['link', 'links'],
+            ]).get(token) ?? ''
+          } |`,
+      ),
+      '',
+      '## Typography',
+      '',
+      ...design.typography.map(([token, value]) => `- ${token}: ${value}`),
+      '',
+      '## Layout',
+      '',
+      'Spacing scale; gap, padding and margin props take these names.',
+      '',
+      ...design.spacing.map(([token, value]) => `- ${token}: ${value}`),
+      '',
+      '## Elevation & Depth',
+      '',
+      ...design.shadows.map(([token, value]) => `- ${token}: ${value}`),
+      '',
+      '## Shapes',
+      '',
+      ...design.rounded.map(([token, value]) => `- ${token}: ${value}`),
+      '',
+      '## Components',
+      '',
+      'Use @becket-ui/react components; call list_components for the set.',
+      '',
+      "## Do's and Don'ts",
+      '',
+      '- Do use Becket components (Stack, Text, Button, TextField…) instead of raw elements.',
+      "- Don't style with literal colors, pixel values or `.beckui--*` classes; use props and token names.",
+      '- Do use color for meaning (danger, warning, success, info), never as decoration.',
+    ].join('\n')}\n\`\`\``,
   ]
     .filter(Boolean)
     .join('\n\n');

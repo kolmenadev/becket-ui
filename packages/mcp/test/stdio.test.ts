@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -10,7 +11,12 @@ let client: Client;
 
 beforeAll(async () => {
   client = new Client({ name: 'becket-mcp-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(__dirname, '..', 'dist', 'server.js')] }));
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(__dirname, '..', 'dist', 'server.js')],
+    }),
+  );
 });
 
 afterAll(async () => {
@@ -38,10 +44,15 @@ describe('stdio server', () => {
   });
 
   it('sets a theme over the wire', async () => {
-    const text = textOf(await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }));
+    const text = textOf(
+      await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }),
+    );
     expect(text).toContain('All 82 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(/known gap/i);
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
+    expect(text).toContain('## DESIGN.md');
+    expect(text).toContain('```md\n---\nname: Becket UI theme');
+    expect(existsSync(join(process.cwd(), 'DESIGN.md'))).toBe(false);
   });
 
   it('refuses an oversized set_theme value or key and stays up', async () => {
@@ -50,37 +61,57 @@ describe('stdio server', () => {
       expect(result.isError).toBe(true);
       expect(textOf(result)).toContain('Input validation error');
     }
-    expect(textOf(await client.callTool({ name: 'set_theme', arguments: { brand: ['#0a3d91'] } }))).toContain(
-      'required pairs reach their threshold in dark and light',
-    );
+    expect(
+      textOf(await client.callTool({ name: 'set_theme', arguments: { brand: ['#0a3d91'] } })),
+    ).toContain('required pairs reach their threshold in dark and light');
   });
 
   it('answers get_component_props for Button and Field', async () => {
-    expect(textOf(await client.callTool({ name: 'get_component_props', arguments: { name: 'Button' } }))).toContain(
-      'export type ButtonProps',
-    );
-    expect(textOf(await client.callTool({ name: 'get_component_props', arguments: { name: 'FieldLabel' } }))).toContain('# Field');
+    expect(
+      textOf(await client.callTool({ name: 'get_component_props', arguments: { name: 'Button' } })),
+    ).toContain('export type ButtonProps');
+    expect(
+      textOf(
+        await client.callTool({ name: 'get_component_props', arguments: { name: 'FieldLabel' } }),
+      ),
+    ).toContain('# Field');
   });
 
   it('suggests a theme from a brand manual over the wire', async () => {
     expect(
-      textOf(await client.callTool({ name: 'suggest_theme', arguments: { base64: brandManualPDF().toString('base64') } })),
+      textOf(
+        await client.callTool({
+          name: 'suggest_theme',
+          arguments: { base64: brandManualPDF().toString('base64') },
+        }),
+      ),
     ).toContain('Your manual uses Open Sans');
   });
 
   it('reviews code over the wire', async () => {
     expect(
-      textOf(await client.callTool({ name: 'review_usage', arguments: { code: "<h1 style={{ color: '#fff' }}>Hi</h1>" } })),
+      textOf(
+        await client.callTool({
+          name: 'review_usage',
+          arguments: { code: "<h1 style={{ color: '#fff' }}>Hi</h1>" },
+        }),
+      ),
     ).toContain('[no-raw-heading]');
   });
 
   it('returns the counts and findings as structured content, and refuses a path outside the working directory', async () => {
-    expect((await client.callTool({ name: 'review_usage', arguments: { code: '<h1>Hi</h1>' } })).structuredContent).toMatchObject({
+    expect(
+      (await client.callTool({ name: 'review_usage', arguments: { code: '<h1>Hi</h1>' } }))
+        .structuredContent,
+    ).toMatchObject({
       primary: 1,
       advisory: 0,
       findings: [{ line: 1, rule: 'no-raw-heading', severity: 'primary' }],
     });
-    const emptyPaths = await client.callTool({ name: 'review_usage', arguments: { code: '<h1>Hi</h1>', paths: [] } });
+    const emptyPaths = await client.callTool({
+      name: 'review_usage',
+      arguments: { code: '<h1>Hi</h1>', paths: [] },
+    });
     expect(emptyPaths.isError).toBeFalsy();
     expect(emptyPaths.structuredContent).toMatchObject({ primary: 1 });
     const refused = await client.callTool({ name: 'review_usage', arguments: { paths: ['/etc'] } });
@@ -93,7 +124,10 @@ describe('stdio server', () => {
     expect(
       await client
         .callTool({ name: 'review_usage', arguments: { code: 'a'.repeat(500_001) } })
-        .then((result) => result.isError === true, () => true),
+        .then(
+          (result) => result.isError === true,
+          () => true,
+        ),
     ).toBe(true);
     expect(
       (await client.callTool({ name: 'review_usage', arguments: { code: '<p>ok</p>' } })).isError,
@@ -101,7 +135,10 @@ describe('stdio server', () => {
     expect(
       await client
         .callTool({ name: 'get_component_props', arguments: { name: 'a'.repeat(129) } })
-        .then((result) => result.isError === true, () => true),
+        .then(
+          (result) => result.isError === true,
+          () => true,
+        ),
     ).toBe(true);
   });
 });

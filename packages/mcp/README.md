@@ -24,7 +24,7 @@ It ships with the same version number as `@becket-ui/react`: `@becket-ui/mcp@lat
 | `get_guidelines`        | The app-code guide, whole or one section (`component`, `tokens`, `accessibility`, `example`, `checklist`, …)                                               |
 | `review_usage`          | Checks pasted code or files and folders (`paths`) for raw layout, text and controls, literal colors, pixel spacing, recipe classes, Chakra imports and unknown exports, each with the Becket fix, file and line, and a severity |
 | `suggest_theme`         | Reads a logo (PNG, JPEG, SVG) or brand manual (PDF) from a path, https URL or base64 and suggests brand tokens, with a step-by-step script for the agent |
-| `set_theme`             | Turns brand colors and tokens into theme CSS and `defineBecketTheme()` code. Becket UI is designed toward WCAG 2.2 AA; conformance not yet verified. Writes nothing |
+| `set_theme`             | Turns brand colors and tokens into theme CSS and `defineBecketTheme()` code, plus a `DESIGN.md` so design tools such as Impeccable check the app against Becket's values. Becket UI is designed toward WCAG 2.2 AA; conformance not yet verified. Writes nothing |
 
 ## Connect
 
