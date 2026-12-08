@@ -14,7 +14,7 @@ import {
 } from './Card';
 
 const meta: Meta<typeof Card> = {
-  tags: ['status:beta', 'runtime:optional'],
+  tags: ['status:beta', 'runtime:none'],
   title: 'Data Display/Card',
   component: Card,
   args: {

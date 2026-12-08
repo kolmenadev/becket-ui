@@ -533,6 +533,9 @@
 --beckui-button-px-sm
 --beckui-button-py-md
 --beckui-button-py-sm
+--beckui-card-description-size
+--beckui-card-header-gap
+--beckui-card-title-size
 --beckui-field-px-lg
 --beckui-field-px-md
 --beckui-field-px-sm

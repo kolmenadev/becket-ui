@@ -17,7 +17,9 @@ export const card: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 'sm',
+      // Read from the root, so each part follows its nearest Card's size without React context and
+      // the parts render without client JS (MAV-82). The fallback is the md size.
+      gap: 'var(--beckui-card-header-gap, {spacing.sm})',
       flexWrap: 'wrap',
       width: '100%',
     },
@@ -38,33 +40,43 @@ export const card: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontWeight: 'bold',
       color: 'text',
       lineHeight: 'tight',
+      fontSize: 'var(--beckui-card-title-size, {fontSizes.md})',
     },
     description: {
       fontFamily: 'sans',
       color: 'muted',
       lineHeight: 'normal',
-      fontSize: 'sm',
+      fontSize: 'var(--beckui-card-description-size, {fontSizes.sm})',
     },
   },
   variants: {
     size: {
       sm: {
-        root: { gap: 'sm', p: 'sm' },
-        header: { gap: '1' },
-        title: { fontSize: 'sm' },
-        description: { fontSize: 'xs' },
+        root: {
+          gap: 'sm',
+          p: 'sm',
+          '--beckui-card-header-gap': '{spacing.1}',
+          '--beckui-card-title-size': '{fontSizes.sm}',
+          '--beckui-card-description-size': '{fontSizes.xs}',
+        },
       },
       md: {
-        root: { gap: 'md', p: 'md' },
-        header: { gap: 'sm' },
-        title: { fontSize: 'md' },
-        description: { fontSize: 'sm' },
+        root: {
+          gap: 'md',
+          p: 'md',
+          '--beckui-card-header-gap': '{spacing.sm}',
+          '--beckui-card-title-size': '{fontSizes.md}',
+          '--beckui-card-description-size': '{fontSizes.sm}',
+        },
       },
       lg: {
-        root: { gap: 'lg', p: 'lg' },
-        header: { gap: 'md' },
-        title: { fontSize: 'lg' },
-        description: { fontSize: 'md' },
+        root: {
+          gap: 'lg',
+          p: 'lg',
+          '--beckui-card-header-gap': '{spacing.md}',
+          '--beckui-card-title-size': '{fontSizes.lg}',
+          '--beckui-card-description-size': '{fontSizes.md}',
+        },
       },
     },
     variant: {
