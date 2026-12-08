@@ -142,7 +142,7 @@ export function reviewUsage({ code, data, file }: { code: string; data: Data; fi
 
 // Symlinks are never followed, so a link inside the working directory can't lead out of it.
 // `found` is a Set so overlapping paths count each file once, and the walk stops at the 501st file instead of finishing first.
-function listFiles(path: string, found: Set<string>): void {
+export function listFiles(path: string, found: Set<string>): void {
   if (statSync(path).isFile()) {
     if (['.tsx', '.jsx', '.ts', '.css'].includes(extname(path))) found.add(path);
   } else {
