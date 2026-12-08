@@ -54,6 +54,8 @@ pnpm --filter @becket-ui/react storybook
 
 Storybook resolves `@becket-ui/react` from workspace **`src/`**, not `dist/`. Published tarballs ship compiled `dist/` only.
 
+**Status and runtime tags.** Each component's story meta carries one `status:` tag (`beta`, `stable` or `deprecated`) and one `runtime:` tag (`none`, `optional`, `enhanced` or `required`; the tiers in `.cursor-config/becket.mdc`). The docs Storybook turns them into badges: the runtime tier next to the component in the sidebar (No JS, No-JS mode, JS-enhanced, Needs JS), and both on the component's Docs page, with the import line. `scripts/check-story-tags.mjs` fails CI when a meta lacks either tag or its runtime tier doesn't match the component's code, so change the tag in the same PR as the component. The Foundations pages are generated from `packages/tokens/figma/manifest.json` by `apps/docs/scripts/build-foundations.mjs`, which runs before `storybook` and `build-storybook`; they aren't committed.
+
 MCP server (`packages/mcp`): build it with its dependencies, then run its tests.
 
 ```bash
