@@ -15,7 +15,7 @@ pnpm add @becket-ui/react @becket-ui/tokens
 
 - Panda CSS is not required: styles ship prebuilt in index.css. Don't copy .beckui--* class names.
 - index.css paints the page background, text color and font from the theme.
-- list_components shows each component's runtime tier: runtime:none works with no JS, runtime:optional works without JS, runtime:enhanced is usable without JS and JS adds keyboard behavior, runtime:required needs JS.
+- list_components shows each component's runtime tier: runtime:none ships no client JS (safe in React Server Components); runtime:optional is a client component that works fully without JS; runtime:enhanced is usable without JS, and JS adds keyboard behavior; runtime:required needs JS.
 
 To brand Becket, call set_theme with brand colors or tokens, or suggest_theme with a logo, image URL or brand manual.
 
