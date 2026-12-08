@@ -1,12 +1,34 @@
-import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { formatOklch, parseColor } from '@becket-ui/tokens/theme';
+import { beforeAll, describe, expect, it } from 'vitest';
 
-import { setTheme, type SetThemeInput } from '../src/theme/setTheme';
+import { loadData, type Data } from '../src/data';
+import { setTheme as setThemeWith, type SetThemeInput } from '../src/theme/setTheme';
+
+const dataDir = join(__dirname, '..', 'dist', 'data');
+let data: Data;
+
+beforeAll(() => {
+  if (!existsSync(dataDir))
+    throw new Error('Run `pnpm -F @becket-ui/mcp build` first (generates dist/data).');
+  data = loadData(dataDir);
+});
+
+// style-check keep: every case calls it; the data is the same built catalog each time.
+const setTheme = (input: SetThemeInput) => setThemeWith({ input, data });
+
+// style-check keep: the DESIGN.md cases below each read the file out of the result.
+const designOf = (text: string) =>
+  text.match(/## DESIGN\.md[\s\S]*?```md\n([\s\S]*?)\n```/)?.[1] ?? '';
 
 describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
     expect(text).toContain('All 82 required pairs reach their threshold in dark and light.');
-    expect(text).toMatch(/```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/);
+    expect(text).toMatch(
+      /```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/,
+    );
     expect(text).toContain(":root, [data-theme='dark'] {");
     expect(text).toContain("\n[data-theme='light'] {");
     expect(text).toContain('Keep `data-theme` on <html>.');
@@ -87,6 +109,70 @@ describe('set_theme', () => {
       'Use hex, rgb(), hsl() or oklch().',
     );
     expect(setTheme({})).toContain('Nothing to set.');
+  });
+
+  it('returns a DESIGN.md whose sections come in order and whose colors match the theme CSS', () => {
+    const text = setTheme({ brand: ['#0a3d91'] });
+    const design = designOf(text);
+    expect(design.startsWith('---\nname: Becket UI theme\ncolors:\n')).toBe(true);
+    const headings = [
+      '## Overview',
+      '## Colors',
+      '## Typography',
+      '## Layout',
+      '## Elevation & Depth',
+      '## Shapes',
+      '## Components',
+      "## Do's and Don'ts",
+    ];
+    expect(headings.map((heading) => design.indexOf(heading))).toEqual(
+      headings.map((heading) => design.indexOf(heading)).toSorted((a, b) => a - b),
+    );
+    expect(headings.every((heading) => design.includes(`\n${heading}\n`))).toBe(true);
+    // !: the theme CSS writes primary as a color set_theme already parsed.
+    expect(design).toContain(
+      `  primary: ${JSON.stringify(formatOklch(parseColor(text.match(/```css\n[\s\S]*?--beckui--colors-primary: ([^;]+);/)?.[1] ?? '')!))}`,
+    );
+  });
+
+  it('records overridden fonts and radii in DESIGN.md, and scales the steps of an overridden base', () => {
+    const design = designOf(
+      setTheme({ fonts: { sans: 'Inter' }, radii: { md: '4px' }, fontSizes: { base: '18px' } }),
+    );
+    expect(design).toContain(
+      `  sans: ${JSON.stringify("Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif")}`,
+    );
+    expect(design).toContain('  md: "0.25rem"');
+    expect(design).toContain('  base: "1.125rem"');
+    // xs is base × 0.75 in index.css.
+    expect(design).toContain('- xs: 0.8438rem');
+  });
+
+  it('describes the default theme when there is nothing to set', () => {
+    const text = setTheme({});
+    expect(text).toContain('Nothing to set.');
+    const design = designOf(text);
+    for (const { token, value, light } of data.theme.colors) {
+      // Same color, written the same way: index.css writes 0.70 and 99% where formatOklch writes 0.7 and 0.99.
+      // !: every default in theme.json is a color index.css declares.
+      const [dark, lightValue] = [value, light ?? value].map((color) =>
+        formatOklch(parseColor(color)!),
+      );
+      expect(design).toContain(
+        dark === lightValue
+          ? `  ${token}: ${JSON.stringify(dark)}`
+          : `  ${token}: { dark: ${JSON.stringify(dark)}, light: ${JSON.stringify(lightValue)} }`,
+      );
+    }
+    for (const { token, value } of [
+      ...data.theme['font-sizes'].filter(({ token }) => !token.startsWith('text-')),
+      ...data.theme.radii,
+    ]) {
+      expect(design).toContain(`  ${token}: ${JSON.stringify(value)}`);
+    }
+    expect(design).toContain(
+      `  sans: ${JSON.stringify(data.theme.fonts.find(({ token }) => token === 'sans')?.value)}`,
+    );
   });
 
   it.each<SetThemeInput>([

@@ -217,7 +217,7 @@ export function createServer(data: Data = loadData()): McpServer {
     {
       title: 'Set a brand theme',
       description:
-        'Becket UI is designed toward WCAG 2.2 AA; conformance not yet verified. Give one to three brand colors (Becket derives every color token) and/or exact tokens. Returns the CSS to write, the same theme as defineBecketTheme() code, why each value was chosen, and a contrast report. Writes nothing; you write the file. For a logo, image URL or brand manual, call suggest_theme first.',
+        'Becket UI is designed toward WCAG 2.2 AA; conformance not yet verified. Give one to three brand colors (Becket derives every color token) and/or exact tokens. Returns the CSS to write, the same theme as defineBecketTheme() code, why each value was chosen, a contrast report, and a DESIGN.md for design tools such as Impeccable. Writes nothing; you write the files. For a logo, image URL or brand manual, call suggest_theme first.',
       inputSchema: {
         brand: z
           .array(css)
@@ -247,7 +247,7 @@ export function createServer(data: Data = loadData()): McpServer {
       },
       annotations: readOnly,
     },
-    async (input) => text(setTheme(input)),
+    async (input) => text(setTheme({ input, data })),
   );
 
   server.registerTool(

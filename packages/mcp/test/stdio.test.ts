@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -72,6 +72,9 @@ describe('stdio server', () => {
     expect(text).toContain('All 82 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(/known gap/i);
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
+    expect(text).toContain('## DESIGN.md');
+    expect(text).toContain('```md\n---\nname: Becket UI theme');
+    expect(existsSync(join(process.cwd(), 'DESIGN.md'))).toBe(false);
   });
 
   it('refuses an oversized set_theme value or key and stays up', async () => {
