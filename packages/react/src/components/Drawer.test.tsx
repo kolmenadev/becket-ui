@@ -78,6 +78,11 @@ describe('Drawer', () => {
     warn.mockRestore();
   });
 
+  it('sets no aria-modal: jsdom opens without showModal, where the drawer is not modal', () => {
+    render(<FiltersDrawer />);
+    expect(screen.getByRole('dialog', { name: 'Filters' }).hasAttribute('aria-modal')).toBe(false);
+  });
+
   it('names the dialog from the title and describes it from the body', () => {
     render(<FiltersDrawer />);
     const dialog = screen.getByRole('dialog', { name: 'Filters' });

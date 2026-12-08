@@ -105,7 +105,6 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
           tabIndex={-1}
           className={mergeClassName(drawerRecipe({ placement }).root, className)}
           {...props}
-          aria-modal="true"
           aria-labelledby={mergeIDs(props['aria-labelledby'], labelledBy)}
           aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
           onClick={(event: MouseEvent<HTMLDialogElement>) => {

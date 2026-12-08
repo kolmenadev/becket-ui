@@ -106,7 +106,6 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
           tabIndex={-1}
           className={mergeClassName(dialogRecipe().root, className)}
           {...props}
-          aria-modal="true"
           aria-labelledby={mergeIDs(props['aria-labelledby'], labelledBy)}
           aria-describedby={mergeIDs(props['aria-describedby'], describedBy)}
           onClick={(event: MouseEvent<HTMLDialogElement>) => {

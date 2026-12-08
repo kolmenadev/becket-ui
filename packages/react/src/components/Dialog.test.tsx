@@ -100,6 +100,11 @@ describe('Dialog', () => {
     );
   });
 
+  it('sets no aria-modal: jsdom opens without showModal, where the dialog is not modal', () => {
+    render(<ConfirmDialog />);
+    expect(screen.getByRole('dialog', { name: 'Confirm' }).hasAttribute('aria-modal')).toBe(false);
+  });
+
   it('keeps a consumer aria-labelledby and aria-describedby next to its own ids', () => {
     render(
       <Dialog open title="Confirm" aria-labelledby="mine" aria-describedby="mine-desc">
