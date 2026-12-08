@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
 import { Text } from './Text';
+import { TextField } from './TextField';
 import {
   Dialog,
   DialogBody,
   DialogClose,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -19,6 +21,12 @@ const meta: Meta<typeof Dialog> = {
   component: Dialog,
   parameters: {
     controls: { disable: true },
+    docs: {
+      description: {
+        component:
+          'Description: put a short `DialogDescription` first when the dialog needs one. Until 1.0 the body describes the dialog when there is none; from 1.0 it no longer does (MAV-355).',
+      },
+    },
   },
 };
 export default meta;
@@ -122,6 +130,38 @@ export const Open: Story = {
           }
         >
           <Text>They get an email with a link to join this workspace.</Text>
+        </Dialog>
+      </>
+    );
+  },
+};
+
+// The description part keeps a form body from being read aloud as the description on open (MAV-223).
+export const WithDescription: Story = {
+  render: function DescribedDialogDemo() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <Button variant="primary" onClick={() => setOpen(true)}>
+          Open dialog
+        </Button>
+        <Dialog
+          open={open}
+          onOpenChange={setOpen}
+          title="Rename project"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => setOpen(false)}>
+                Rename
+              </Button>
+            </>
+          }
+        >
+          <DialogDescription>Links to the old name keep working.</DialogDescription>
+          <TextField label="Project name" defaultValue="Becket" />
         </Dialog>
       </>
     );

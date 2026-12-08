@@ -22,8 +22,10 @@ const DialogContext = createContext<{
   setOpen: (open: boolean) => void;
   titleID: string;
   descriptionID: string;
+  descriptionPartID: string;
   registerTitle: (present: boolean) => void;
   registerDescription: (present: boolean) => void;
+  registerDescriptionPart: (present: boolean) => void;
 } | null>(null);
 
 function useDialog() {
@@ -84,6 +86,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       describedBy,
       registerTitle,
       registerDescription,
+      descriptionPartID,
+      registerDescriptionPart,
     } = useNativeDialog(innerRef, {
       open,
       defaultOpen,
@@ -95,7 +99,15 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
 
     return (
       <DialogContext.Provider
-        value={{ setOpen, titleID, descriptionID, registerTitle, registerDescription }}
+        value={{
+          setOpen,
+          titleID,
+          descriptionID,
+          descriptionPartID,
+          registerTitle,
+          registerDescription,
+          registerDescriptionPart,
+        }}
       >
         <dialog
           ref={(node) => {
@@ -202,6 +214,30 @@ export const DialogBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
   },
 );
 DialogBody.displayName = 'DialogBody';
+
+/**
+ * Short text that describes the dialog; when rendered, it replaces the body as the description.
+ * @public
+ */
+export const DialogDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'>>(
+  ({ className, ...props }, ref) => {
+    const { descriptionPartID, registerDescriptionPart } = useDialog();
+    // style-check keep: tells the root, which renders before its parts, that a description part is mounted (as the title does); a layout effect, so the first painted frame already points at it.
+    useLayoutEffect(() => {
+      registerDescriptionPart(true);
+      return () => registerDescriptionPart(false);
+    }, [registerDescriptionPart]);
+    return (
+      <p
+        ref={ref}
+        id={descriptionPartID}
+        {...props}
+        className={mergeClassName(dialogRecipe().body, className)}
+      />
+    );
+  },
+);
+DialogDescription.displayName = 'DialogDescription';
 
 /** @public */
 export const DialogFooter = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(

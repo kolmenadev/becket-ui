@@ -4,7 +4,7 @@ import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
-import { Drawer, DrawerClose, DrawerHeader, DrawerTitle } from './Drawer';
+import { Drawer, DrawerClose, DrawerDescription, DrawerHeader, DrawerTitle } from './Drawer';
 
 function FiltersDrawer({
   onOpenChange = () => {},
@@ -28,6 +28,15 @@ function FiltersDrawer({
       Same a11y as Dialog.
     </Drawer>
   );
+}
+
+// The text a screen reader reads as the description: every element aria-describedby points at.
+function describedText(dialog: HTMLElement) {
+  return (dialog.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+    .trim();
 }
 
 describe('Drawer', () => {
@@ -326,5 +335,50 @@ describe('Drawer', () => {
       </Drawer>,
     );
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
+  describe('DrawerDescription', () => {
+    it('describes the drawer instead of the body, so a form is not read as the description', async () => {
+      const { container } = render(
+        <Drawer open title="Edit">
+          <DrawerDescription>Changes save when you close it.</DrawerDescription>
+          <label>
+            Name <input />
+          </label>
+        </Drawer>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe(
+        'Changes save when you close it.',
+      );
+      await assertNoAxeViolations(container);
+    });
+
+    it('keeps a consumer aria-describedby next to the description id', () => {
+      render(
+        <>
+          <span id="mine">Unsaved.</span>
+          <Drawer open title="Edit" aria-describedby="mine">
+            <DrawerDescription>Short note</DrawerDescription>
+            Body
+          </Drawer>
+        </>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Unsaved. Short note');
+    });
+
+    it('falls back to the body when the description part goes away', () => {
+      const { rerender } = render(
+        <Drawer open title="Edit">
+          <DrawerDescription>Short note</DrawerDescription>
+          Body text
+        </Drawer>,
+      );
+      rerender(
+        <Drawer open title="Edit">
+          Body text
+        </Drawer>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Body text');
+    });
   });
 });

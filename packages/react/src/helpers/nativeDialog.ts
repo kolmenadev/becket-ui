@@ -37,7 +37,8 @@ export function useNativeDialog(
   const isOpen = isControlled ? Boolean(open) : uncontrolled;
   const titleID = useId();
   const descriptionID = useId();
-  const [slots, setSlots] = useState({ title: false, description: false });
+  const descriptionPartID = useId();
+  const [slots, setSlots] = useState({ title: false, description: false, descriptionPart: false });
 
   const closingFromProps = useRef(false);
   // style-check keep: read after a timeout, when the render that follows a veto has already run; a closure would hold the stale value. Synced in a layout effect, not in render, so a discarded render can't leave it wrong.
@@ -153,13 +154,24 @@ export function useNativeDialog(
     },
     titleID,
     descriptionID,
+    descriptionPartID,
     labelledBy: titlePresent || slots.title ? titleID : undefined,
-    describedBy: descriptionPresent || slots.description ? descriptionID : undefined,
+    // A description part wins over the body, which describes the dialog only until 1.0 (MAV-355).
+    describedBy: slots.descriptionPart
+      ? descriptionPartID
+      : descriptionPresent || slots.description
+        ? descriptionID
+        : undefined,
     registerTitle: useCallback((present: boolean) => {
       setSlots((prev) => (prev.title === present ? prev : { ...prev, title: present }));
     }, []),
     registerDescription: useCallback((present: boolean) => {
       setSlots((prev) => (prev.description === present ? prev : { ...prev, description: present }));
+    }, []),
+    registerDescriptionPart: useCallback((present: boolean) => {
+      setSlots((prev) =>
+        prev.descriptionPart === present ? prev : { ...prev, descriptionPart: present },
+      );
     }, []),
   };
 }

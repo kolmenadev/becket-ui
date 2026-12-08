@@ -4,10 +4,12 @@ import { drawer as drawerRecipe } from '@becket-ui/tokens/recipes';
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
 import { Text } from './Text';
+import { TextField } from './TextField';
 import {
   Drawer,
   DrawerBody,
   DrawerClose,
+  DrawerDescription,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
@@ -26,7 +28,7 @@ const meta: Meta<typeof Drawer> = {
     docs: {
       description: {
         component:
-          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.',
+          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Until 1.0 the body describes the drawer when there is none; from 1.0 it no longer does (MAV-355).',
       },
     },
     controls: { include: ['placement'] },
@@ -97,6 +99,34 @@ export const Open: Story = {
           }
         >
           <Text>Same a11y as Dialog: Escape, backdrop, focus return. Placement is CSS.</Text>
+        </Drawer>
+      </>
+    );
+  },
+};
+
+// The description part keeps a form body from being read aloud as the description on open (MAV-223).
+export const WithDescription: Story = {
+  render: function DescribedDrawerDemo(args: DrawerProps) {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <Button variant="primary" onClick={() => setOpen(true)}>
+          Open drawer
+        </Button>
+        <Drawer
+          {...args}
+          open={open}
+          onOpenChange={setOpen}
+          title="Edit profile"
+          footer={
+            <Button variant="primary" onClick={() => setOpen(false)}>
+              Save
+            </Button>
+          }
+        >
+          <DrawerDescription>Your name shows on comments and invites.</DrawerDescription>
+          <TextField label="Display name" defaultValue="Ada" />
         </Drawer>
       </>
     );

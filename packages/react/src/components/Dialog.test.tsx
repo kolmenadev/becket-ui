@@ -5,7 +5,7 @@ import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
-import { Dialog, DialogClose, DialogHeader, DialogTitle } from './Dialog';
+import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from './Dialog';
 
 function ConfirmDialog({
   open = true,
@@ -39,6 +39,15 @@ function ConfirmDialog({
       Native dialog body.
     </Dialog>
   );
+}
+
+// The text a screen reader reads as the description: every element aria-describedby points at.
+function describedText(dialog: HTMLElement) {
+  return (dialog.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ')
+    .trim();
 }
 
 describe('Dialog', () => {
@@ -414,5 +423,50 @@ describe('Dialog', () => {
       </Dialog>,
     );
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
+  describe('DialogDescription', () => {
+    it('describes the dialog instead of the body, so a form is not read as the description', async () => {
+      const { container } = render(
+        <Dialog open title="Edit">
+          <DialogDescription>Changes save when you close it.</DialogDescription>
+          <label>
+            Name <input />
+          </label>
+        </Dialog>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe(
+        'Changes save when you close it.',
+      );
+      await assertNoAxeViolations(container);
+    });
+
+    it('keeps a consumer aria-describedby next to the description id', () => {
+      render(
+        <>
+          <span id="mine">Unsaved.</span>
+          <Dialog open title="Edit" aria-describedby="mine">
+            <DialogDescription>Short note</DialogDescription>
+            Body
+          </Dialog>
+        </>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Unsaved. Short note');
+    });
+
+    it('falls back to the body when the description part goes away', () => {
+      const { rerender } = render(
+        <Dialog open title="Edit">
+          <DialogDescription>Short note</DialogDescription>
+          Body text
+        </Dialog>,
+      );
+      rerender(
+        <Dialog open title="Edit">
+          Body text
+        </Dialog>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Body text');
+    });
   });
 });
