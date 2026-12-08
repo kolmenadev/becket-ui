@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -31,6 +32,7 @@ describe('stdio server', () => {
   it('lists the tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      'doctor',
       'get_component_example',
       'get_component_props',
       'get_guidelines',
@@ -41,6 +43,26 @@ describe('stdio server', () => {
       'set_theme',
       'suggest_theme',
     ]);
+  });
+
+  it('runs doctor over the wire on an app in its working directory', async () => {
+    const app = mkdtempSync(join(tmpdir(), 'becket-doctor-stdio-'));
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'app' }));
+    const inApp = new Client({ name: 'becket-mcp-test', version: '0.0.0' });
+    await inApp.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [join(__dirname, '..', 'dist', 'server.js')],
+        cwd: app,
+      }),
+    );
+    try {
+      const result = await inApp.callTool({ name: 'doctor', arguments: {} });
+      expect(result.structuredContent).toMatchObject({ failed: 3 });
+      expect(textOf(result)).toContain('[becket-installed] Becket UI is not installed');
+    } finally {
+      await inApp.close();
+    }
   });
 
   it('sets a theme over the wire', async () => {

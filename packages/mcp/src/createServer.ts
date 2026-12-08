@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import { loadData, type Data } from './data';
+import { doctor } from './doctor';
 import { formatReview, reviewPaths, reviewUsage } from './review';
 import { setTheme } from './theme/setTheme';
 import { suggestTheme } from './theme/suggestTheme';
@@ -154,6 +155,51 @@ export function createServer(data: Data = loadData()): McpServer {
             advisory: findings.filter((finding) => finding.severity === 'advisory').length,
             findings,
           },
+        };
+      } catch (error) {
+        return { ...text(error instanceof Error ? error.message : String(error)), isError: true };
+      }
+    },
+  );
+
+  server.registerTool(
+    'doctor',
+    {
+      title: "Check an app's Becket setup",
+      description:
+        'Check a whole app (a folder under the working directory, default ".") for Becket setup mistakes: Becket installed, its version equal to this server\'s, react and react-dom 19, @becket-ui/tokens/index.css imported exactly once, data-theme set, no Chakra UI. Each failure says how to fix it. Reads files, changes nothing. Run when starting in an app or when components render unstyled.',
+      inputSchema: {
+        path: z
+          .string()
+          .max(512)
+          .optional()
+          .describe('The app root under the working directory, e.g. "apps/web". Default "."'),
+      },
+      outputSchema: {
+        failed: z.number().describe('Checks that failed'),
+        checks: z.array(z.object({ id: z.string(), passes: z.boolean(), message: z.string() })),
+      },
+      annotations: readOnly,
+    },
+    async ({ path }) => {
+      try {
+        const checks = doctor({ path, data });
+        const failed = checks.filter((check) => !check.passes);
+        return {
+          ...text(
+            [
+              failed.length === 0
+                ? `All ${checks.length} checks pass.`
+                : `${failed.length} check(s) failed:\n${failed.map((check) => `- [${check.id}] ${check.message}`).join('\n')}\n`,
+              `Passed: ${
+                checks
+                  .filter((check) => check.passes)
+                  .map((check) => check.id)
+                  .join(', ') || 'none'
+              }.`,
+            ].join('\n'),
+          ),
+          structuredContent: { failed: failed.length, checks },
         };
       } catch (error) {
         return { ...text(error instanceof Error ? error.message : String(error)), isError: true };

@@ -1,0 +1,254 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { loadData, type Data } from '../src/data';
+import { doctor } from '../src/doctor';
+
+const dataDir = join(__dirname, '..', 'dist', 'data');
+let data: Data;
+let outside: string;
+
+beforeAll(() => {
+  if (!existsSync(dataDir))
+    throw new Error('Run `pnpm -F @becket-ui/mcp build` first (generates dist/data).');
+  data = loadData(dataDir);
+  outside = mkdtempSync(join(tmpdir(), 'becket-doctor-outside-'));
+  writeFileSync(join(outside, 'Hidden.tsx'), "import '@becket-ui/tokens/index.css';\n");
+});
+
+// style-check keep: every case builds its own app from this healthy baseline plus one change.
+function makeApp({
+  versions = {},
+  files = {},
+  manifest = {},
+}: {
+  versions?: Record<string, string | null>;
+  files?: Record<string, string>;
+  manifest?: Record<string, unknown>;
+} = {}) {
+  const app = mkdtempSync(join(tmpdir(), 'becket-doctor-'));
+  for (const [name, version] of Object.entries({
+    '@becket-ui/react': data.catalog.version,
+    '@becket-ui/tokens': data.catalog.version,
+    react: '19.2.0',
+    'react-dom': '19.2.0',
+    ...versions,
+  })) {
+    if (version === null) continue;
+    mkdirSync(join(app, 'node_modules', name), { recursive: true });
+    writeFileSync(
+      join(app, 'node_modules', name, 'package.json'),
+      JSON.stringify({ name, version }),
+    );
+  }
+  for (const [file, code] of Object.entries({
+    'src/main.tsx': "import '@becket-ui/tokens/index.css';\n",
+    'src/App.tsx': "document.documentElement.dataset.theme = 'dark';\n",
+    ...files,
+  })) {
+    mkdirSync(dirname(join(app, file)), { recursive: true });
+    writeFileSync(join(app, file), code);
+  }
+  writeFileSync(
+    join(app, 'package.json'),
+    JSON.stringify({
+      name: 'app',
+      dependencies: { '@becket-ui/react': data.catalog.version },
+      ...manifest,
+    }),
+  );
+  return app;
+}
+
+const failures = (app: string) =>
+  doctor({ data, cwd: app })
+    .filter((check) => !check.passes)
+    .map(({ id, message }) => ({ id, message }));
+
+describe('doctor', () => {
+  it('passes every check on a healthy app', () => {
+    expect(doctor({ data, cwd: makeApp() }).map(({ id, passes }) => [id, passes])).toEqual([
+      ['becket-installed', true],
+      ['version-match', true],
+      ['react-peer', true],
+      ['css-import', true],
+      ['data-theme', true],
+      ['no-chakra', true],
+    ]);
+  });
+
+  it('reports a missing install and skips the version checks', () => {
+    expect(
+      failures(makeApp({ versions: { '@becket-ui/react': null, '@becket-ui/tokens': null } })),
+    ).toEqual([
+      {
+        id: 'becket-installed',
+        message:
+          'Becket UI is not installed in the working directory. Run: pnpm add @becket-ui/react @becket-ui/tokens',
+      },
+    ]);
+  });
+
+  it('reports a Becket version that differs from the server', () => {
+    expect(failures(makeApp({ versions: { '@becket-ui/react': '0.1.0' } }))).toEqual([
+      {
+        id: 'version-match',
+        message: `The app has @becket-ui/react 0.1.0 and @becket-ui/tokens ${data.catalog.version}; this server describes ${data.catalog.version}. Pin @becket-ui/mcp to the app's version, or upgrade the app to ${data.catalog.version}.`,
+      },
+    ]);
+  });
+
+  it('reports React 18', () => {
+    expect(failures(makeApp({ versions: { react: '18.3.1', 'react-dom': '18.3.1' } }))).toEqual([
+      {
+        id: 'react-peer',
+        message:
+          'Becket UI needs react and react-dom 19; the app has react 18.3.1 and react-dom 18.3.1.',
+      },
+    ]);
+  });
+
+  it('reports a missing CSS import', () => {
+    expect(
+      failures(makeApp({ files: { 'src/main.tsx': "import { App } from './App';\n" } })),
+    ).toEqual([
+      {
+        id: 'css-import',
+        message: 'No file imports @becket-ui/tokens/index.css. Import it once at the app root.',
+      },
+    ]);
+  });
+
+  it('reports the CSS imported twice, naming the files', () => {
+    expect(
+      failures(
+        makeApp({ files: { 'src/styles.css': "@import '@becket-ui/tokens/index.css';\n" } }),
+      ),
+    ).toEqual([
+      {
+        id: 'css-import',
+        message: `@becket-ui/tokens/index.css is imported 2 times (${join('src', 'main.tsx')}, ${join('src', 'styles.css')}). Import it once.`,
+      },
+    ]);
+  });
+
+  it('reports no data-theme, and a theme CSS selector does not count', () => {
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'src/App.tsx': 'export const App = () => null;\n',
+            'src/theme.css': "[data-theme='light'] { --x: 1; }\n",
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        id: 'data-theme',
+        message:
+          'Nothing sets data-theme. Set <html data-theme="dark"> (or light) at the app root.',
+      },
+    ]);
+  });
+
+  it('accepts data-theme set in a Vite index.html', () => {
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'src/App.tsx': 'export const App = () => null;\n',
+            'index.html': '<html data-theme="dark"></html>\n',
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports Chakra UI in package.json', () => {
+    expect(
+      failures(makeApp({ manifest: { devDependencies: { '@chakra-ui/react': '^3.0.0' } } })),
+    ).toEqual([
+      {
+        id: 'no-chakra',
+        message: '@chakra-ui/react is installed. Becket has no provider; remove Chakra UI.',
+      },
+    ]);
+  });
+
+  it('finds packages hoisted to a workspace root above the app', () => {
+    const root = makeApp({
+      files: { 'apps/web/src/main.tsx': "import '@becket-ui/tokens/index.css';\n" },
+    });
+    rmSync(join(root, 'src'), { recursive: true });
+    writeFileSync(
+      join(root, 'apps', 'web', 'App.tsx'),
+      "document.documentElement.dataset.theme = 'dark';\n",
+    );
+    writeFileSync(join(root, 'apps', 'web', 'package.json'), JSON.stringify({ name: 'web' }));
+    expect(
+      doctor({ path: join('apps', 'web'), data, cwd: root }).filter((check) => !check.passes),
+    ).toEqual([]);
+  });
+
+  it('reads the CSS import and data-theme from a JavaScript entry', () => {
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'src/main.tsx': 'export {};\n',
+            'src/App.tsx': 'export {};\n',
+            'src/index.js':
+              "import '@becket-ui/tokens/index.css';\ndocument.documentElement.dataset.theme = 'dark';\n",
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignores build output, public files and files over 1 MB', () => {
+    // Each file imports the CSS a second time, so css-import would fail if doctor read it.
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'out/_next/app.js': "import '@becket-ui/tokens/index.css';\n",
+            'public/vendor.js': "import '@becket-ui/tokens/index.css';\n",
+            'src/vendor/huge.js': `import '@becket-ui/tokens/index.css';\n${'x'.repeat(1.5 * 1024 * 1024)}`,
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("doesn't count a minified script as the app setting data-theme", () => {
+    // Nothing else sets data-theme, so the check passes only if doctor read the minified file.
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'src/App.tsx': 'export const App = () => null;\n',
+            'src/vendor/pdf.worker.min.js': "document.documentElement.dataset.theme = 'dark';\n",
+          },
+        }),
+      ).map(({ id }) => id),
+    ).toEqual(['data-theme']);
+  });
+
+  it('refuses a path outside the working directory or one that does not exist', () => {
+    const app = makeApp();
+    expect(() => doctor({ path: '../', data, cwd: app })).toThrow(
+      'is outside the working directory',
+    );
+    expect(() => doctor({ path: 'missing', data, cwd: app })).toThrow(
+      `"missing" does not exist under`,
+    );
+  });
+
+  it('does not read files behind a symlink that leaves the app', () => {
+    const app = makeApp();
+    symlinkSync(outside, join(app, 'src', 'escape'));
+    expect(failures(app)).toEqual([]);
+  });
+});

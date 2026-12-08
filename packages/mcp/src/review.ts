@@ -16,7 +16,14 @@ export type Finding = {
 // Heuristic on purpose: it flags the patterns agents most often write instead of Becket components.
 // css: the rule also reads .css files; the others match JSX.
 // style-check keep: the reviewUsage callback runs once per line; inlined, the array and its regexes would be rebuilt on every line.
-const lineRules: { rule: string; severity: Finding['severity']; css?: true; pattern: RegExp; message: string; fix: string }[] = [
+const lineRules: {
+  rule: string;
+  severity: Finding['severity'];
+  css?: true;
+  pattern: RegExp;
+  message: string;
+  fix: string;
+}[] = [
   {
     rule: 'no-chakra',
     severity: 'primary',
@@ -78,7 +85,8 @@ const lineRules: { rule: string; severity: Finding['severity']; css?: true; patt
   {
     rule: 'no-pixel-spacing',
     severity: 'advisory',
-    pattern: /\b(?:gap|padding|margin|rowGap|columnGap)(?:Top|Bottom|Left|Right|Inline|Block)?\s*:\s*(?:['"]?\d+(?:px)?['"]?)\s*[,}]/,
+    pattern:
+      /\b(?:gap|padding|margin|rowGap|columnGap)(?:Top|Bottom|Left|Right|Inline|Block)?\s*:\s*(?:['"]?\d+(?:px)?['"]?)\s*[,}]/,
     message: 'Sets spacing in pixels.',
     fix: 'Use gap="xs|sm|md|lg|xl" on layout components, or var(--beckui--spacing-<token>) in your own CSS.',
   },
@@ -91,7 +99,15 @@ const lineRules: { rule: string; severity: Finding['severity']; css?: true; patt
   },
 ];
 
-export function reviewUsage({ code, data, file }: { code: string; data: Data; file?: string }): Finding[] {
+export function reviewUsage({
+  code,
+  data,
+  file,
+}: {
+  code: string;
+  data: Data;
+  file?: string;
+}): Finding[] {
   const findings: Finding[] = [];
   code.split('\n').forEach((text, index) => {
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
@@ -108,22 +124,32 @@ export function reviewUsage({ code, data, file }: { code: string; data: Data; fi
     }
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
-      if (pattern.test(text) && (css || !file?.endsWith('.css'))) findings.push({ ...rule, file, line: index + 1 });
+      if (pattern.test(text) && (css || !file?.endsWith('.css')))
+        findings.push({ ...rule, file, line: index + 1 });
     }
   });
   // style-check keep: the loop below checks every imported name against this set; inlined, it would be rebuilt per name.
   const known = new Set([
-    ...data.catalog.components.flatMap((component) => [...component.exports, ...component.hooks, ...component.types]),
+    ...data.catalog.components.flatMap((component) => [
+      ...component.exports,
+      ...component.hooks,
+      ...component.types,
+    ]),
     ...data.catalog.helpers.flatMap((helper) => [...helper.exports, ...helper.types]),
   ]);
   // Line numbers grow from the previous import's position, so the code is never re-split from the start.
   let line = 1;
   let counted = 0;
-  for (const match of code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g)) {
+  for (const match of code.matchAll(
+    /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g,
+  )) {
     line += code.slice(counted, match.index).split('\n').length - 1;
     counted = match.index;
     for (const raw of match[1].split(',')) {
-      const name = raw.replace(/^\s*type\s+/, '').split(/\s+as\s+/)[0].trim();
+      const name = raw
+        .replace(/^\s*type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        .trim();
       if (name && !known.has(name)) {
         findings.push({
           file,
@@ -142,20 +168,39 @@ export function reviewUsage({ code, data, file }: { code: string; data: Data; fi
 
 // Symlinks are never followed, so a link inside the working directory can't lead out of it.
 // `found` is a Set so overlapping paths count each file once, and the walk stops at the 501st file instead of finishing first.
-function listFiles(path: string, found: Set<string>): void {
+export function listFiles({
+  path,
+  found,
+  extensions = ['.tsx', '.jsx', '.ts', '.css'],
+  skipped = ['node_modules', 'dist', 'build', '.git', '.next', 'coverage'],
+}: {
+  path: string;
+  found: Set<string>;
+  extensions?: string[];
+  skipped?: string[];
+}): void {
   if (statSync(path).isFile()) {
-    if (['.tsx', '.jsx', '.ts', '.css'].includes(extname(path))) found.add(path);
+    if (extensions.includes(extname(path))) found.add(path);
   } else {
     for (const entry of readdirSync(path, { withFileTypes: true })) {
-      if (entry.isDirectory() && !['node_modules', 'dist', 'build', '.git', '.next', 'coverage'].includes(entry.name)) listFiles(join(path, entry.name), found);
-      if (entry.isFile()) listFiles(join(path, entry.name), found);
+      if (entry.isDirectory() && !skipped.includes(entry.name))
+        listFiles({ path: join(path, entry.name), found, extensions, skipped });
+      if (entry.isFile()) listFiles({ path: join(path, entry.name), found, extensions, skipped });
     }
   }
   if (found.size > 500) throw new Error('Over the limit of 500 files. Pass a narrower folder.');
 }
 
 // Files and folders under the working directory only; anything else throws a message the agent can act on.
-export function reviewPaths({ paths, data, cwd = process.cwd() }: { paths: string[]; data: Data; cwd?: string }): Finding[] {
+export function reviewPaths({
+  paths,
+  data,
+  cwd = process.cwd(),
+}: {
+  paths: string[];
+  data: Data;
+  cwd?: string;
+}): Finding[] {
   const base = realpathSync(cwd);
   const found = new Set<string>();
   for (const path of paths) {
@@ -167,14 +212,19 @@ export function reviewPaths({ paths, data, cwd = process.cwd() }: { paths: strin
     }
     const inside = relative(base, real);
     if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
-      throw new Error(`"${path}" is outside the working directory (${base}). review_usage reads files under it only.`);
+      throw new Error(
+        `"${path}" is outside the working directory (${base}). review_usage reads files under it only.`,
+      );
     }
-    listFiles(real, found);
+    listFiles({ path: real, found });
   }
   const files = [...found];
   if (files.length === 0) throw new Error('No .tsx, .jsx, .ts or .css files found in those paths.');
   return files.flatMap((file) => {
-    if (statSync(file).size > 1024 * 1024) throw new Error(`${relative(base, file)} is over 1 MB; review_usage reads files up to that size.`);
+    if (statSync(file).size > 1024 * 1024)
+      throw new Error(
+        `${relative(base, file)} is over 1 MB; review_usage reads files up to that size.`,
+      );
     return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) });
   });
 }
@@ -183,9 +233,17 @@ export function formatReview(findings: Finding[]): string {
   const primary = findings.filter((finding) => finding.severity === 'primary');
   const advisory = findings.filter((finding) => finding.severity === 'advisory');
   const [primaryLines, advisoryLines] = [primary, advisory].map((items) =>
-    items.map((finding) => `- ${finding.file ? `${finding.file}:` : 'line '}${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`).join('\n'),
+    items
+      .map(
+        (finding) =>
+          `- ${finding.file ? `${finding.file}:` : 'line '}${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`,
+      )
+      .join('\n'),
   );
-  const advisories = advisory.length === 0 ? '' : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
+  const advisories =
+    advisory.length === 0
+      ? ''
+      : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
   if (primary.length === 0) {
     return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, theme, imports).${advisories}`;
   }
