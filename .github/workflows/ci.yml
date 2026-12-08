@@ -31,12 +31,9 @@ jobs:
           cache: pnpm
       - run: node -v
       - run: pnpm install --frozen-lockfile
-      # Warn mode: findings show as annotations on the PR without failing it. CI can't tell a name
-      # kept with a written reason from a slip (the commit hooks let those pass on a second try).
-      # Drop continue-on-error once the check reads reason comments for names.
+      # Blocks the PR on any finding. Keep a name on purpose with "// style-check keep: <reason>" on the line above it.
       - name: Style check (lines this PR adds)
         if: github.event_name == 'pull_request'
-        continue-on-error: true
         run: pnpm lint:style --base origin/${{ github.base_ref }}
       - run: node scripts/assert-no-wcag-claims.mjs
       - run: node scripts/sync-package-readmes.mjs --check
