@@ -20,7 +20,15 @@ const meta: Meta<typeof Heading> = {
     },
     children: { control: { type: 'text' } },
   },
-  parameters: knobs(['size', 'gradient', 'as', 'children']),
+  parameters: {
+    ...knobs(['size', 'gradient', 'as', 'children']),
+    docs: {
+      description: {
+        component:
+          '### Accessibility\n\nPick the heading level with `as` so levels do not skip. `Heading` defaults to `h2` (WCAG 1.3.1, 2.4.6).',
+      },
+    },
+  },
 };
 export default meta;
 

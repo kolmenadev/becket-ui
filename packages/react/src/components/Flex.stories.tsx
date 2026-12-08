@@ -30,19 +30,22 @@ const meta: Meta<typeof Flex> = {
     border: { control: { type: 'select' }, options: [...gradientBorderOptions] },
     inline: { control: { type: 'boolean' } },
   },
-  parameters: knobs([
-    'direction',
-    'gap',
-    'align',
-    'justify',
-    'wrap',
-    'basis',
-    'grow',
-    'shrink',
-    'inline',
-    'border',
-    'order',
-  ]),
+  parameters: {
+    ...knobs([
+      'direction',
+      'gap',
+      'align',
+      'justify',
+      'wrap',
+      'basis',
+      'grow',
+      'shrink',
+      'inline',
+      'border',
+      'order',
+    ]),
+    docs: { description: { component: '### Accessibility\n\nKeep DOM order equal to reading and focus order. `order` and `direction="row-reverse"` change only the visual order (WCAG 1.3.2, 2.4.3).' } },
+  },
 };
 export default meta;
 
