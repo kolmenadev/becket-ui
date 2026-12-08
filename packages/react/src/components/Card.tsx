@@ -1,13 +1,4 @@
-'use client';
-
-import {
-  createContext,
-  forwardRef,
-  useContext,
-  type ComponentPropsWithoutRef,
-  type ElementType,
-  type ReactNode,
-} from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type ElementType, type ReactNode } from 'react';
 import { card } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
@@ -15,11 +6,6 @@ import { mergeClassName } from '../helpers/mergeClassName';
 
 /** @public */
 type CardVariant = 'outline' | 'subtle' | 'elevated';
-
-const CardContext = createContext<{ size: 'sm' | 'md' | 'lg'; variant: CardVariant }>({
-  size: 'md',
-  variant: 'subtle',
-});
 
 /** @public */
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
@@ -54,29 +40,24 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
         '`Card` prop `visual` is deprecated; use `variant`. Removed in 1.0.',
       );
     }
+    // The size reaches the parts as CSS custom properties set on the root (card recipe), not
+    // through context, so Card renders without client JS (MAV-82).
     return (
-      <CardContext.Provider value={{ size, variant: variant ?? visual ?? 'subtle' }}>
-        <Component
-          ref={ref}
-          {...props}
-          className={mergeClassName(
-            card({ size, variant: variant ?? visual ?? 'subtle', fullWidth }).root,
-            className,
-          )}
-        >
-          {children}
-        </Component>
-      </CardContext.Provider>
+      <Component
+        ref={ref}
+        {...props}
+        className={mergeClassName(
+          card({ size, variant: variant ?? visual ?? 'subtle', fullWidth }).root,
+          className,
+        )}
+      >
+        {children}
+      </Component>
     );
   },
 );
 
 Card.displayName = 'Card';
-
-function useCardStyles() {
-  const { size, variant } = useContext(CardContext);
-  return card({ size, variant });
-}
 
 type CardSlotProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
@@ -87,7 +68,7 @@ type CardSlotProps = ComponentPropsWithoutRef<'div'> & {
 export const CardHeader = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
     return (
-      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().header, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(card().header, className)} />
     );
   },
 );
@@ -97,7 +78,7 @@ CardHeader.displayName = 'CardHeader';
 export const CardBody = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
     return (
-      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().body, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(card().body, className)} />
     );
   },
 );
@@ -107,7 +88,7 @@ CardBody.displayName = 'CardBody';
 export const CardFooter = forwardRef<HTMLDivElement, CardSlotProps>(
   ({ as: Component = 'div', className, ...props }, ref) => {
     return (
-      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().footer, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(card().footer, className)} />
     );
   },
 );
@@ -117,7 +98,7 @@ CardFooter.displayName = 'CardFooter';
 export const CardTitle = forwardRef<HTMLHeadingElement, ComponentPropsWithoutRef<'h3'> & { as?: ElementType }>(
   ({ as: Component = 'h3', className, ...props }, ref) => {
     return (
-      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().title, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(card().title, className)} />
     );
   },
 );
@@ -127,7 +108,7 @@ CardTitle.displayName = 'CardTitle';
 export const CardDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'> & { as?: ElementType }>(
   ({ as: Component = 'p', className, ...props }, ref) => {
     return (
-      <Component ref={ref} {...props} className={mergeClassName(useCardStyles().description, className)} />
+      <Component ref={ref} {...props} className={mergeClassName(card().description, className)} />
     );
   },
 );
