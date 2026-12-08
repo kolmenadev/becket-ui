@@ -62,6 +62,8 @@ import {
   spacing,
 } from './theme-tokens';
 
+export * from './style-values';
+
 /**
  * Class / CSS-variable prefix. Set `prefix` on the consumer `defineConfig` to match.
  * @public
