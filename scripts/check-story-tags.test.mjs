@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 import { checkStoryTags } from './check-story-tags.mjs';
 
-function check({ tags, component = "export const Thing = () => null;\n" }) {
+function check({ tags, storyTags = "['no-screenshot']", component = "export const Thing = () => null;\n" }) {
   const folder = mkdtempSync(join(tmpdir(), 'becket-tags-fixture-'));
   try {
-    writeFileSync(join(folder, 'Thing.stories.tsx'), `const meta = {\n  title: 'Thing',\n  ${tags}\n};\nexport default meta;\nexport const Default = { tags: ['no-screenshot'] };\n`);
+    writeFileSync(join(folder, 'Thing.stories.tsx'), `const meta = {\n  title: 'Thing',\n  ${tags}\n};\nexport default meta;\nexport const Default = { tags: ${storyTags} };\n`);
     writeFileSync(join(folder, 'Thing.tsx'), component);
     return checkStoryTags(folder);
   } finally {
@@ -60,6 +60,10 @@ test('does not read a hook call written as text as client code', () => {
 
 test('reads the meta own tags, not args.tags or story tags', () => {
   assert.match(check({ tags: "args: { tags: ['status:beta', 'runtime:none'] }," })[0], /needs exactly one status: tag/);
+});
+
+test('does not count a story-level status or runtime tag as the meta tag', () => {
+  assert.match(check({ tags: '', storyTags: "['status:beta', 'runtime:none']" })[0], /needs exactly one status: tag, found 0/);
 });
 
 test('recognizes a double-quoted use client directive', () => {
