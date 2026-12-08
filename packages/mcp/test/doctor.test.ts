@@ -207,18 +207,33 @@ describe('doctor', () => {
     ).toEqual([]);
   });
 
-  it('ignores build output, vendored scripts and files over 1 MB', () => {
+  it('ignores build output, public files and files over 1 MB', () => {
+    // Each file imports the CSS a second time, so css-import would fail if doctor read it.
     expect(
       failures(
         makeApp({
           files: {
             'out/_next/app.js': "import '@becket-ui/tokens/index.css';\n",
-            'public/pdf.worker.min.js': 'data-theme',
+            'public/vendor.js': "import '@becket-ui/tokens/index.css';\n",
             'src/vendor/huge.js': `import '@becket-ui/tokens/index.css';\n${'x'.repeat(1.5 * 1024 * 1024)}`,
           },
         }),
       ),
     ).toEqual([]);
+  });
+
+  it("doesn't count a minified script as the app setting data-theme", () => {
+    // Nothing else sets data-theme, so the check passes only if doctor read the minified file.
+    expect(
+      failures(
+        makeApp({
+          files: {
+            'src/App.tsx': 'export const App = () => null;\n',
+            'src/vendor/pdf.worker.min.js': "document.documentElement.dataset.theme = 'dark';\n",
+          },
+        }),
+      ).map(({ id }) => id),
+    ).toEqual(['data-theme']);
   });
 
   it('refuses a path outside the working directory or one that does not exist', () => {
