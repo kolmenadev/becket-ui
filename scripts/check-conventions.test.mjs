@@ -33,8 +33,11 @@ function findDeprecatedUses({ conventions, apiReport, sources }) {
     // Merged into one object so a rename shared by several components is reported once.
     ...Object.entries(Object.assign({}, ...Object.values(attributeRenames)))
       // A camelCase prop (borderRadius, asContents) can't be an English word in the prose, and
-      // asContents takes no value; `visual` can, so it counts only with `=`.
-      .filter(([old]) => new RegExp(`\\b${old}${/[A-Z]/.test(old) ? '\\b' : '='}`).test(line))
+      // asContents takes no value, but a style object key (`borderRadius: …`) is CSS, not the prop.
+      // `visual` can be prose, so it counts only before `=`.
+      .filter(([old]) =>
+        new RegExp(`\\b${old}${/[A-Z]/.test(old) ? '\\b(?!\\s*:)' : '\\s*='}`).test(line),
+      )
       .map(
         ([old, replacement]) =>
           `conventions.md:${index + 1}: the ${old} prop is deprecated. Use ${replacement}.`,
@@ -42,7 +45,9 @@ function findDeprecatedUses({ conventions, apiReport, sources }) {
     // The API report lists deprecated exports but not deprecated prop values, so the device words
     // are written out here. MAV-288 removes them, and this list, in rc.1.
     ...Object.entries({ mobile: 'base', tablet: 'md', desktop: 'lg', largeDesktop: 'xl' })
-      .filter(([word]) => line.includes(`"${word}"`))
+      // A quoted value (`below="desktop"`) or a key in a responsive object (`{ base: 1, tablet: 2 }`);
+      // a device word in the prose is neither.
+      .filter(([word]) => new RegExp(`["']${word}["']|[{,]\\s*${word}\\s*:`).test(line))
       .map(
         ([word, breakpoint]) =>
           `conventions.md:${index + 1}: the breakpoint "${word}" is deprecated. Use "${breakpoint}".`,
@@ -72,7 +77,7 @@ test('a deprecated prop prints its line and its replacement', () => {
     findDeprecatedUses({
       ...repo,
       conventions:
-        'Intro\n`Button visual="primary"`, `<Hide asContents>` and `Tag borderRadius="md"`',
+        'Intro\n`Button visual = "primary"`, `<Hide asContents>` and `Tag borderRadius="md"`',
     }),
     [
       'conventions.md:2: the visual prop is deprecated. Use variant.',
@@ -82,9 +87,13 @@ test('a deprecated prop prints its line and its replacement', () => {
   );
 });
 
-test('the word "visual" in prose is not a prop', () => {
+test('the word "visual" in prose and a borderRadius style key are not props', () => {
   assert.deepEqual(
-    findDeprecatedUses({ ...repo, conventions: 'A visual design, made visually.' }),
+    findDeprecatedUses({
+      ...repo,
+      conventions:
+        "A visual design, made visually.\n`style={{ borderRadius: 'var(--beckui--radii-md)' }}`",
+    }),
     [],
   );
 });
@@ -95,10 +104,23 @@ test('a deprecated export prints the note from its JSDoc', () => {
   ]);
 });
 
-test('a device-word breakpoint prints the token breakpoint to use', () => {
-  assert.deepEqual(findDeprecatedUses({ ...repo, conventions: '`Hide below="desktop"`' }), [
-    'conventions.md:1: the breakpoint "desktop" is deprecated. Use "lg".',
-  ]);
+test('a device-word breakpoint, quoted or as a responsive key, prints the token breakpoint to use', () => {
+  assert.deepEqual(
+    findDeprecatedUses({
+      ...repo,
+      conventions: [
+        '`Hide below="desktop"`',
+        "`Hide from='tablet'`",
+        '`SimpleGrid columns={{ base: 1, largeDesktop: 4 }}`',
+        'On a tablet: two columns. On mobile, one.',
+      ].join('\n'),
+    }),
+    [
+      'conventions.md:1: the breakpoint "desktop" is deprecated. Use "lg".',
+      'conventions.md:2: the breakpoint "tablet" is deprecated. Use "md".',
+      'conventions.md:3: the breakpoint "largeDesktop" is deprecated. Use "xl".',
+    ],
+  );
 });
 
 test('an export newly marked @deprecated in the API report is caught with no edit here', () => {
