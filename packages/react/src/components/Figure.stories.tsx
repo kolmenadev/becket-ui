@@ -3,7 +3,7 @@ import { sampleLandscape } from '../helpers/storybookImages';
 import { Figure, type FigureProps } from './Figure';
 import { Image } from './Image';
 
-const meta: Meta<typeof Figure> = { title: 'Data Display/Figure', component: Figure };
+const meta: Meta<typeof Figure> = { title: 'Data Display/Figure', component: Figure, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<FigureProps>;

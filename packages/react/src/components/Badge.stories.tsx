@@ -7,6 +7,7 @@ import { HStack, Stack } from './Stack';
 import { Badge, type BadgeProps } from './Badge';
 
 const meta: Meta<typeof Badge> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Data Display/Badge',
   component: Badge,
   args: {

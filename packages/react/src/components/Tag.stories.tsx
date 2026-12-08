@@ -12,6 +12,7 @@ const tagDensityCSS = defineBecketTheme({
 });
 
 const meta: Meta<typeof Tag> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Data Display/Tag',
   component: Tag,
   args: {

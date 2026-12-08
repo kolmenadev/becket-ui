@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Blockquote, BlockquoteCaption, type BlockquoteProps } from './Blockquote';
 
-const meta: Meta<typeof Blockquote> = { title: 'Typography/Blockquote', component: Blockquote };
+const meta: Meta<typeof Blockquote> = { title: 'Typography/Blockquote', component: Blockquote, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<BlockquoteProps>;

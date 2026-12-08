@@ -6,6 +6,7 @@ import { SimpleGrid } from './SimpleGrid';
 import { Text } from './Text';
 
 const meta: Meta<typeof Hide> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/Hide',
   component: Hide,
   argTypes: {

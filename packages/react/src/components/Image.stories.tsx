@@ -5,6 +5,7 @@ import { Image, type ImageProps } from './Image';
 import { SimpleGrid } from './SimpleGrid';
 
 const meta: Meta<typeof Image> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Data Display/Image',
   component: Image,
   args: { radius: 'md', fit: 'cover' },

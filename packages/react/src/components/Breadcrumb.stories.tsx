@@ -6,6 +6,7 @@ import { Breadcrumb, BreadcrumbItem, type BreadcrumbProps } from './Breadcrumb';
 import { Stack } from './Stack';
 
 export default {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Navigation/Breadcrumb',
   component: Breadcrumb,
   args: { size: 'sm', separator: 'chevron' },

@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { Link, type LinkProps } from './Link';
 
 const meta: Meta<typeof Link> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Typography/Link',
   component: Link,
   args: {

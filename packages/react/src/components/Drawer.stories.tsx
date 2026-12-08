@@ -15,6 +15,7 @@ import {
 } from './Drawer';
 
 const meta: Meta<typeof Drawer> = {
+  tags: ['status:beta', 'runtime:required'],
   title: 'Overlays/Drawer',
   component: Drawer,
   args: { placement: 'end' },

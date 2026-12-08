@@ -5,6 +5,7 @@ import { Stack } from './Stack';
 import { Step, Steps, type StepsProps } from './Steps';
 
 export default {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Navigation/Steps',
   component: Steps,
   args: { orientation: 'horizontal', size: 'md' },

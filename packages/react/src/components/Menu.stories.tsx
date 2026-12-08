@@ -4,6 +4,7 @@ import { Text } from './Text';
 import { Menu, MenuItem, type MenuProps } from './Menu';
 
 const meta: Meta<typeof Menu> = {
+  tags: ['status:beta', 'runtime:enhanced'],
   title: 'Overlays/Menu',
   component: Menu,
   args: { label: 'Actions' },

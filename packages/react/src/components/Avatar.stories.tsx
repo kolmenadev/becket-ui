@@ -5,6 +5,7 @@ import { Avatar, type AvatarProps } from './Avatar';
 import { HStack } from './Stack';
 
 const meta: Meta<typeof Avatar> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Data Display/Avatar',
   component: Avatar,
   args: { name: 'Ada Lovelace', size: 'md' },

@@ -18,6 +18,7 @@ const fieldDensityCSS = defineBecketTheme({
 });
 
 const meta: Meta<typeof Field> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Forms/Field',
   component: Field,
   args: {

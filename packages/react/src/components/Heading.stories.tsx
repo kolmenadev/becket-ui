@@ -5,6 +5,7 @@ import { knobs } from '../helpers/storybookControls';
 import { Heading, type HeadingProps } from './Heading';
 
 const meta: Meta<typeof Heading> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Typography/Heading',
   component: Heading,
   argTypes: {

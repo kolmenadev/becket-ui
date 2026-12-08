@@ -4,6 +4,7 @@ import { Stack } from './Stack';
 import { Table, TableCaption, Tbody, Td, Tfoot, Th, Thead, Tr, type TableProps } from './Table';
 
 const meta: Meta<typeof Table> = {
+  tags: ['status:beta', 'runtime:optional'],
   title: 'Data Display/Table',
   component: Table,
   args: { size: 'md' },

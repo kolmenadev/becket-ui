@@ -14,6 +14,7 @@ import { demoChip, demoChipLg, demoChipMd, demoChipWide } from '../helpers/story
 import { Flex, type FlexProps } from './Flex';
 
 const meta: Meta<typeof Flex> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/Flex',
   component: Flex,
   argTypes: {

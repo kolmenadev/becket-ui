@@ -5,6 +5,7 @@ import { Stack } from './Stack';
 import { Checkbox, type CheckboxProps } from './Checkbox';
 
 const meta: Meta<typeof Checkbox> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Forms/Checkbox',
   component: Checkbox,
   args: {

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { Kbd, type KbdProps } from './Kbd';
 import { Text } from './Text';
 
-const meta: Meta<typeof Kbd> = { title: 'Typography/Kbd', component: Kbd };
+const meta: Meta<typeof Kbd> = { title: 'Typography/Kbd', component: Kbd, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<KbdProps>;

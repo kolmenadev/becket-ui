@@ -3,6 +3,7 @@ import { list as listRecipe } from '@becket-ui/tokens/recipes';
 import { List, ListItem, type ListProps } from './List';
 
 const meta: Meta<typeof List> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Typography/List',
   component: List,
   args: { spacing: 'sm' },

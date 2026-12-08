@@ -34,6 +34,7 @@ const products: ComboboxOption[] = [
 ];
 
 export default {
+  tags: ['status:beta', 'runtime:required'],
   title: 'Forms/Combobox',
   component: Combobox,
   args: {

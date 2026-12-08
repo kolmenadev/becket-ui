@@ -6,6 +6,7 @@ import { Prose, type ProseProps } from './Prose';
 import { Text } from './Text';
 
 const meta: Meta<typeof Prose> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Typography/Prose',
   component: Prose,
   args: { size: 'md' },

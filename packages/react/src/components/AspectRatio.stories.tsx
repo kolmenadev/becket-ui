@@ -6,7 +6,7 @@ import { SimpleGrid } from './SimpleGrid';
 import { VStack } from './Stack';
 import { Text } from './Text';
 
-const meta: Meta<typeof AspectRatio> = { title: 'Layout/AspectRatio', component: AspectRatio };
+const meta: Meta<typeof AspectRatio> = { title: 'Layout/AspectRatio', component: AspectRatio, tags: ['status:beta', 'runtime:none'] };
 export default meta;
 
 type Story = StoryObj<AspectRatioProps>;

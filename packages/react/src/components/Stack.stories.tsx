@@ -12,6 +12,7 @@ import { demoChipBlock } from '../helpers/storybookDemoChip';
 import { Stack, HStack, VStack, type StackProps } from './Stack';
 
 const meta: Meta<typeof Stack> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Layout/Stack',
   component: Stack,
   argTypes: {
