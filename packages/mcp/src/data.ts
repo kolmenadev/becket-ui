@@ -31,7 +31,14 @@ export type Catalog = {
 export type ThemeToken = { token: string; cssVar: string; value: string; light?: string };
 export type Theme = Record<string, ThemeToken[]>;
 
-export type Data = { catalog: Catalog; theme: Theme; guidelines: string };
+export type StyleValues = {
+  gapValues: string[];
+  offScaleGapValues: string[];
+  textFontSizeValues: string[];
+  textColorValues: string[];
+};
+
+export type Data = { catalog: Catalog; theme: Theme; guidelines: string; styleValues: StyleValues };
 
 export function loadData(dataDir = join(dirname(fileURLToPath(import.meta.url)), 'data')): Data {
   const read = (file: string) => readFileSync(join(dataDir, file), 'utf8');
@@ -41,5 +48,7 @@ export function loadData(dataDir = join(dirname(fileURLToPath(import.meta.url)),
     // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
     theme: JSON.parse(read('theme.json')) as Theme,
     guidelines: read('guidelines.md'),
+    // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
+    styleValues: JSON.parse(read('style-values.json')) as StyleValues,
   };
 }

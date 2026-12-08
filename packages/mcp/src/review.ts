@@ -163,6 +163,50 @@ export function reviewUsage({
       }
     }
   }
+  // A style-prop value with no class in index.css typechecks (the types end in `string & {}` until
+  // rc.1, MAV-194) and renders nothing. Whole tags are matched, not lines, so props on their own
+  // lines count. Only literal values are read: responsive objects and variables are out of scope.
+  for (const tag of code.matchAll(/<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b([^<>]*)>/g)) {
+    for (const attribute of tag[2].matchAll(
+      /\s(gap|fontSize|color)=(?:"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|(-?[\d.]+))\s*\})/g,
+    )) {
+      const [, prop] = attribute;
+      // Text takes fontSize and color; the layout components take gap.
+      if ((prop === 'gap') === (tag[1] === 'Text')) continue;
+      const list = new Map([
+        ['gap', { values: data.styleValues.gapValues, cssVar: 'spacing' }],
+        ['fontSize', { values: data.styleValues.textFontSizeValues, cssVar: 'font-sizes' }],
+        ['color', { values: data.styleValues.textColorValues, cssVar: 'colors' }],
+      ]).get(prop);
+      // One of the five alternatives matched: a quoted string, or a number in braces.
+      const value = attribute.slice(2).find((literal) => literal !== undefined) ?? '';
+      if (!list || list.values.includes(value)) continue;
+      // +2 steps past the `<` and the whitespace before the prop, so a prop on its own line gets that line.
+      const before = code.slice(0, tag.index + tag[1].length + attribute.index + 2).split('\n');
+      if (/TODO\s*\(MAV-\d+\)/.test(code.split('\n')[before.length - 1])) continue;
+      // Only a short token-like value is echoed; anything else is document text that must not reach the agent.
+      const shown = `${prop}="${/^[\w.#%-]{1,24}$/.test(value) ? value : '<unrecognised value>'}"`;
+      findings.push(
+        prop === 'gap' && data.styleValues.offScaleGapValues.includes(value)
+          ? {
+              file,
+              line: before.length,
+              rule: 'style-value-off-scale',
+              severity: 'advisory',
+              message: `${tag[1]} ${shown} is off Becket's spacing scale and is removed in rc.1 (MAV-194).`,
+              fix: `Replace ${shown} with gap="3" or gap="5".`,
+            }
+          : {
+              file,
+              line: before.length,
+              rule: 'style-value-missing',
+              severity: 'primary',
+              message: `${tag[1]} ${shown} has no class in @becket-ui/tokens/index.css, so it renders nothing.`,
+              fix: `Replace ${shown} with one of ${list.values.join(', ')}. For any other value, use className or style with var(--beckui--${list.cssVar}-<token>).`,
+            },
+      );
+    }
+  }
   return findings.toSorted((a, b) => a.line - b.line);
 }
 
@@ -245,7 +289,7 @@ export function formatReview(findings: Finding[]): string {
       ? ''
       : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
   if (primary.length === 0) {
-    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, theme, imports).${advisories}`;
+    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, style values, theme, imports).${advisories}`;
   }
   return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
 }
