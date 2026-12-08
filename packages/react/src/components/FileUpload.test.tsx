@@ -266,4 +266,22 @@ describe('FileUpload', () => {
     expect(picker().getAttribute('aria-invalid')).toBe('true');
     await assertNoAxeViolations(container);
   });
+
+  it('uses the strings it is given in place of the English defaults', async () => {
+    render(
+      <FileUpload
+        label="Document"
+        buttonLabel="Elegir archivo"
+        dropLabel="o suéltalo aquí"
+        listLabel="Archivos elegidos"
+        removeLabel={(file) => `Quitar ${file.name}`}
+      />,
+    );
+    await setup().upload(picker(), pdf);
+    expect(screen.getByLabelText('Elegir archivo')).toBe(picker());
+    expect(screen.getByText('o suéltalo aquí')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Archivos elegidos' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Quitar report.pdf' })).toBeTruthy();
+    expect(screen.queryByText(/Choose file|drop it here/)).toBeNull();
+  });
 });

@@ -36,7 +36,7 @@ export type StepProps = Omit<ComponentPropsWithoutRef<'li'>, 'title'> & {
   title: ReactNode;
   description?: ReactNode;
   /**
-   * Read after the title by screen readers. Defaults to "(completed)" and "(not started)"; the
+   * Read after the title by screen readers. Defaults are English: "(completed)" and "(not started)"; the
    * current step has `aria-current="step"` and no text unless you pass one.
    */
   statusLabel?: string;

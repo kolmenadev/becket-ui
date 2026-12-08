@@ -10,7 +10,8 @@ export type BreadcrumbProps = ComponentPropsWithoutRef<'nav'> & {
 
 /**
  * The trail of pages leading to the current one: a `nav` landmark around an ordered list of
- * `BreadcrumbItem`s. Renders without client JS.
+ * `BreadcrumbItem`s. Renders without client JS. Its landmark is named "Breadcrumb" unless you pass
+ * `aria-label`. Defaults are English.
  * @public
  */
 export const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
