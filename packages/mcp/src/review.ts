@@ -166,7 +166,12 @@ export function reviewUsage({
   // A style-prop value with no class in index.css typechecks (the types end in `string & {}` until
   // rc.1, MAV-194) and renders nothing. Whole tags are matched, not lines, so props on their own
   // lines count. Only literal values are read: responsive objects and variables are out of scope.
-  for (const tag of code.matchAll(/<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b([^<>]*)>/g)) {
+  // The tag body steps over quoted strings and braces (two levels, for `style={{ … }}`), so a `>` in
+  // `onClick={() => …}` or `title="a > b"` doesn't end it. A `<` inside braces does: nested JSX is
+  // matched as its own tag, so its props are reported against it.
+  for (const tag of code.matchAll(
+    /<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b((?:[^<>{}"']|"[^"]*"|'[^']*'|\{(?:[^{}<]|\{[^{}<]*\})*\})*)>/g,
+  )) {
     for (const attribute of tag[2].matchAll(
       /\s(gap|fontSize|color)=(?:"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|(-?[\d.]+))\s*\})/g,
     )) {

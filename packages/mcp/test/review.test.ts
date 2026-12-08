@@ -237,6 +237,20 @@ describe('style values', () => {
     ]);
   });
 
+  it('reads props after an arrow function, a style object or a quoted >, and reports nested JSX against its own tag', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<Stack onClick={() => open()} gap="7">',
+          '<Flex style={{ order: 1 }} gap="7">',
+          '<Text title="a > b" fontSize="5xl">',
+          '<Stack gap="sm" actions={<Flex gap="7" />}>',
+        ].join('\n'),
+        data,
+      }).map(({ line, message }) => `${line} ${message.split(' has')[0]}`),
+    ).toEqual(['1 Stack gap="7"', '2 Flex gap="7"', '3 Text fontSize="5xl"', '4 Flex gap="7"']);
+  });
+
   it('passes every listed value on its prop, written as a string or in braces', () => {
     expect(
       reviewUsage({
