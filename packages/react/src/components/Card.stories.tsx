@@ -33,6 +33,12 @@ const meta: Meta<typeof Card> = {
     fullWidth: { control: { type: 'boolean' } },
   },
   parameters: {
+    docs: {
+      description: {
+        component:
+          '### Accessibility\n\nPick the heading level with `as` so levels do not skip. `CardTitle` defaults to `h3` (WCAG 1.3.1, 2.4.6).',
+      },
+    },
     controls: { include: ['size', 'variant', 'fullWidth'] },
   },
 };
