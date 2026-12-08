@@ -218,7 +218,7 @@ DrawerBody.displayName = 'DrawerBody';
  * Short text that describes the drawer; when rendered, it replaces the body as the description.
  * @public
  */
-export const DrawerDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'>>(
+export const DrawerDescription = forwardRef<HTMLParagraphElement, Omit<ComponentPropsWithoutRef<'p'>, 'id'>>(
   ({ className, ...props }, ref) => {
     const { descriptionPartID, registerDescriptionPart } = useDrawer();
     // style-check keep: tells the root, which renders before its parts, that a description part is mounted (as the title does); a layout effect, so the first painted frame already points at it.
@@ -226,11 +226,12 @@ export const DrawerDescription = forwardRef<HTMLParagraphElement, ComponentProps
       registerDescriptionPart(true);
       return () => registerDescriptionPart(false);
     }, [registerDescriptionPart]);
+    // `id` goes after the spread: aria-describedby points at it, so a consumer id would leave the reference dangling.
     return (
       <p
         ref={ref}
-        id={descriptionPartID}
         {...props}
+        id={descriptionPartID}
         className={mergeClassName(drawerRecipe().body, className)}
       />
     );

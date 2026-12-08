@@ -353,6 +353,17 @@ describe('Drawer', () => {
       await assertNoAxeViolations(container);
     });
 
+    it('keeps its own id, so aria-describedby always resolves', () => {
+      render(
+        <Drawer open title="Edit">
+          {/* @ts-expect-error: id is not a prop, a plain-JS consumer could still pass one. */}
+          <DrawerDescription id="mine">Short note</DrawerDescription>
+          Body
+        </Drawer>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Short note');
+    });
+
     it('keeps a consumer aria-describedby next to the description id', () => {
       render(
         <>
