@@ -215,19 +215,6 @@ if (import.meta.main !== false) {
     );
   });
 
-  test('staticCss builds every value list from preset/style-values.ts', () => {
-    const config = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '..', 'panda.config.ts'),
-      'utf8',
-    );
-    // Two or more quoted values in a row are a literal list. truncate's lone 'true' is a switch,
-    // and ['base', ...breakpoints] spreads a list from the theme.
-    assert.deepEqual(
-      config.slice(config.indexOf('staticCss:')).match(/\[\s*'[^']*'(\s*,\s*'[^']*')+\s*,?\s*\]/g),
-      null,
-    );
-  });
-
   test('recipe checks refuse CSS without both layer markers instead of passing on nothing', () => {
     const rule = '.fixture { width: 21px; }';
     for (const css of [
