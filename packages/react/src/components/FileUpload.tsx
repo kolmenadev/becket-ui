@@ -47,13 +47,13 @@ export type FileUploadProps = Omit<
     onFilesChange?: (files: File[]) => void;
     /** Files that weren't added, with every reason. Their messages also show under the zone. */
     onFilesReject?: (rejections: FileRejection[]) => void;
-    /** Text of the picker button. Default "Choose file" or "Choose files". */
+    /** Text of the picker button. Default "Choose file" or "Choose files". Defaults are English. */
     buttonLabel?: ReactNode;
-    /** Text next to the button. Default "or drop it here" or "or drop them here". */
+    /** Text next to the button. Default "or drop it here" or "or drop them here". Defaults are English. */
     dropLabel?: ReactNode;
-    /** Name of the list of chosen files. Default "Selected files". */
+    /** Name of the list of chosen files. Default "Selected files". Defaults are English. */
     listLabel?: string;
-    /** Accessible name of each remove button. Default `Remove ${file.name}`. */
+    /** Accessible name of each remove button. Default `Remove ${file.name}`. Defaults are English. */
     removeLabel?: (file: File) => string;
     /** One message per file and reason. */
     formatError?: (code: FileUploadErrorCode, file: File) => string;

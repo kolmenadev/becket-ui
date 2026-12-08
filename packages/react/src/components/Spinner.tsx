@@ -7,7 +7,7 @@ import { mergeClassName } from '../helpers/mergeClassName';
 /** @public */
 export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   size?: 'sm' | 'md' | 'lg';
-  /** Text a screen reader reads from the status region; defaults to "Loading". */
+  /** Text a screen reader reads from the status region. Default "Loading". Defaults are English. */
   label?: ReactNode;
 };
 
