@@ -2,10 +2,18 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import { loadData, type Data } from './data';
+import { doctor } from './doctor';
 import { formatReview, reviewPaths, reviewUsage } from './review';
 import { setTheme } from './theme/setTheme';
 import { suggestTheme } from './theme/suggestTheme';
-import { componentExample, componentProps, guidelines, installation, listComponents, theme } from './tools';
+import {
+  componentExample,
+  componentProps,
+  guidelines,
+  installation,
+  listComponents,
+  theme,
+} from './tools';
 
 // as const: the MCP SDK types a text block's `type` as the literal 'text'.
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
@@ -18,7 +26,8 @@ export function createServer(data: Data = loadData()): McpServer {
     'installation',
     {
       title: 'Install Becket UI',
-      description: 'How to install and set up Becket UI in a React app: packages, the one CSS import, and the theme on <html>.',
+      description:
+        'How to install and set up Becket UI in a React app: packages, the one CSS import, and the theme on <html>.',
       annotations: readOnly,
     },
     async () => text(installation(data)),
@@ -28,7 +37,8 @@ export function createServer(data: Data = loadData()): McpServer {
     'list_components',
     {
       title: 'List Becket components',
-      description: 'Every public Becket UI component by group, with its parts and whether it needs client JS.',
+      description:
+        'Every public Becket UI component by group, with its parts and whether it needs client JS.',
       annotations: readOnly,
     },
     async () => text(listComponents(data)),
@@ -38,8 +48,11 @@ export function createServer(data: Data = loadData()): McpServer {
     'get_component_props',
     {
       title: 'Get component props',
-      description: 'Exact props of a Becket component (TypeScript declarations) and its recipe variant values. Accepts a component or part name, e.g. Button, CardHeader, SearchIcon.',
-      inputSchema: { name: z.string().max(128).describe('Component or part name, e.g. "Card" or "CardHeader"') },
+      description:
+        'Exact props of a Becket component (TypeScript declarations) and its recipe variant values. Accepts a component or part name, e.g. Button, CardHeader, SearchIcon.',
+      inputSchema: {
+        name: z.string().max(128).describe('Component or part name, e.g. "Card" or "CardHeader"'),
+      },
       annotations: readOnly,
     },
     async ({ name }) => text(componentProps(data, name)),
@@ -49,7 +62,8 @@ export function createServer(data: Data = loadData()): McpServer {
     'get_component_example',
     {
       title: 'Get component examples',
-      description: 'Usage examples for a Becket component (its Storybook stories). Optionally pick one story by name.',
+      description:
+        'Usage examples for a Becket component (its Storybook stories). Optionally pick one story by name.',
       inputSchema: {
         name: z.string().max(128).describe('Component name, e.g. "Dialog"'),
         story: z.string().max(128).optional().describe('Story name, e.g. "Open"'),
@@ -63,9 +77,13 @@ export function createServer(data: Data = loadData()): McpServer {
     'get_theme',
     {
       title: 'Get theme tokens',
-      description: 'Becket design tokens with dark and light values: colors, spacing, radii, sizes, font-sizes, shadows.',
+      description:
+        'Becket design tokens with dark and light values: colors, spacing, radii, sizes, font-sizes, shadows.',
       inputSchema: {
-        group: z.enum(['colors', 'spacing', 'radii', 'sizes', 'font-sizes', 'shadows']).optional().describe('One token group; omit for all'),
+        group: z
+          .enum(['colors', 'spacing', 'radii', 'sizes', 'font-sizes', 'shadows'])
+          .optional()
+          .describe('One token group; omit for all'),
       },
       annotations: readOnly,
     },
@@ -76,9 +94,16 @@ export function createServer(data: Data = loadData()): McpServer {
     'get_guidelines',
     {
       title: 'Get the Becket app-code guide',
-      description: 'Rules for writing app code with Becket: which component replaces each raw element, props-then-tokens styling, abstraction, state, accessibility. Read before writing UI.',
+      description:
+        'Rules for writing app code with Becket: which component replaces each raw element, props-then-tokens styling, abstraction, state, accessibility. Read before writing UI.',
       inputSchema: {
-        topic: z.string().max(128).optional().describe('Section filter, e.g. "component", "tokens", "accessibility", "example", "checklist"'),
+        topic: z
+          .string()
+          .max(128)
+          .optional()
+          .describe(
+            'Section filter, e.g. "component", "tokens", "accessibility", "example", "checklist"',
+          ),
       },
       annotations: readOnly,
     },
@@ -93,7 +118,11 @@ export function createServer(data: Data = loadData()): McpServer {
         'Check React code against the Becket app-code guide: raw layout/text/controls, literal colors, pixel spacing, recipe classes, Chakra imports, unknown exports. Pass pasted `code`, or `paths` (files or folders under the working directory with .tsx, .jsx, .ts or .css) to report each file and line. Findings are primary (the check fails) or advisory (worth a look, never a failure). Run before finishing.',
       inputSchema: {
         code: z.string().max(500_000).optional().describe('The TSX/JSX source to review'),
-        paths: z.array(z.string().max(512)).max(50).optional().describe('Files or folders under the working directory, e.g. ["src/app"]'),
+        paths: z
+          .array(z.string().max(512))
+          .max(50)
+          .optional()
+          .describe('Files or folders under the working directory, e.g. ["src/app"]'),
       },
       outputSchema: {
         primary: z.number().describe('Findings that fail the check'),
@@ -112,9 +141,13 @@ export function createServer(data: Data = loadData()): McpServer {
       annotations: readOnly,
     },
     async ({ code, paths }) => {
-      if (code === undefined && !paths?.length) return { ...text('Pass `code` or `paths`.'), isError: true };
+      if (code === undefined && !paths?.length)
+        return { ...text('Pass `code` or `paths`.'), isError: true };
       try {
-        const findings = [...(code === undefined ? [] : reviewUsage({ code, data })), ...(paths?.length ? reviewPaths({ paths, data }) : [])];
+        const findings = [
+          ...(code === undefined ? [] : reviewUsage({ code, data })),
+          ...(paths?.length ? reviewPaths({ paths, data }) : []),
+        ];
         return {
           ...text(formatReview(findings)),
           structuredContent: {
@@ -122,6 +155,51 @@ export function createServer(data: Data = loadData()): McpServer {
             advisory: findings.filter((finding) => finding.severity === 'advisory').length,
             findings,
           },
+        };
+      } catch (error) {
+        return { ...text(error instanceof Error ? error.message : String(error)), isError: true };
+      }
+    },
+  );
+
+  server.registerTool(
+    'doctor',
+    {
+      title: "Check an app's Becket setup",
+      description:
+        'Check a whole app (a folder under the working directory, default ".") for Becket setup mistakes: Becket installed, its version equal to this server\'s, react and react-dom 19, @becket-ui/tokens/index.css imported exactly once, data-theme set, no Chakra UI. Each failure says how to fix it. Reads files, changes nothing. Run when starting in an app or when components render unstyled.',
+      inputSchema: {
+        path: z
+          .string()
+          .max(512)
+          .optional()
+          .describe('The app root under the working directory, e.g. "apps/web". Default "."'),
+      },
+      outputSchema: {
+        failed: z.number().describe('Checks that failed'),
+        checks: z.array(z.object({ id: z.string(), passes: z.boolean(), message: z.string() })),
+      },
+      annotations: readOnly,
+    },
+    async ({ path }) => {
+      try {
+        const checks = doctor({ path, data });
+        const failed = checks.filter((check) => !check.passes);
+        return {
+          ...text(
+            [
+              failed.length === 0
+                ? `All ${checks.length} checks pass.`
+                : `${failed.length} check(s) failed:\n${failed.map((check) => `- [${check.id}] ${check.message}`).join('\n')}\n`,
+              `Passed: ${
+                checks
+                  .filter((check) => check.passes)
+                  .map((check) => check.id)
+                  .join(', ') || 'none'
+              }.`,
+            ].join('\n'),
+          ),
+          structuredContent: { failed: failed.length, checks },
         };
       } catch (error) {
         return { ...text(error instanceof Error ? error.message : String(error)), isError: true };
@@ -141,15 +219,26 @@ export function createServer(data: Data = loadData()): McpServer {
       description:
         'Becket UI is designed toward WCAG 2.2 AA; conformance not yet verified. Give one to three brand colors (Becket derives every color token) and/or exact tokens. Returns the CSS to write, the same theme as defineBecketTheme() code, why each value was chosen, and a contrast report. Writes nothing; you write the file. For a logo, image URL or brand manual, call suggest_theme first.',
       inputSchema: {
-        brand: z.array(css).min(1).max(3).optional().describe('Brand colors, most important first: hex, rgb(), hsl() or oklch()'),
+        brand: z
+          .array(css)
+          .min(1)
+          .max(3)
+          .optional()
+          .describe('Brand colors, most important first: hex, rgb(), hsl() or oklch()'),
         colors: z
           .record(key, z.union([css, z.record(key, css)]))
           .optional()
-          .describe('Exact color tokens to keep, e.g. { "background": { "dark": "#101820", "light": "#ffffff" } }. With brand, these are pinned and the rest is derived.'),
+          .describe(
+            'Exact color tokens to keep, e.g. { "background": { "dark": "#101820", "light": "#ffffff" } }. With brand, these are pinned and the rest is derived.',
+          ),
         fonts: tokens.optional().describe('{ "sans": "Inter", "mono": "JetBrains Mono" }'),
         radii: tokens.optional().describe('none, sm, md, lg, xl, full, e.g. { "md": "0.25rem" }'),
-        fontSizes: tokens.optional().describe('{ "base": "1rem" } resizes all text; xs–6xl override single steps'),
-        spacing: tokens.optional().describe('{ "unit": "0.25rem" } resizes all spacing; textUnit (em) spacing inside text'),
+        fontSizes: tokens
+          .optional()
+          .describe('{ "base": "1rem" } resizes all text; xs–6xl override single steps'),
+        spacing: tokens
+          .optional()
+          .describe('{ "unit": "0.25rem" } resizes all spacing; textUnit (em) spacing inside text'),
         sizes: tokens.optional().describe('{ "field": "16rem" }'),
         density: z
           .record(key, z.record(key, z.object({ px: css.optional(), py: css.optional() })))
@@ -166,12 +255,27 @@ export function createServer(data: Data = loadData()): McpServer {
     {
       title: 'Suggest a brand theme',
       description:
-        "Read a logo (PNG, JPEG, SVG) or a brand manual (PDF) and suggest Becket brand tokens: colors, plus fonts, corner radius and text size when a manual states them. Returns what it found and a step-by-step script: ask the user one decision at a time, then call set_theme with what they confirm. Pass exactly one of path, url (public https) or base64. For an image only pasted in chat, pass the colors you see in `colors` instead.",
+        'Read a logo (PNG, JPEG, SVG) or a brand manual (PDF) and suggest Becket brand tokens: colors, plus fonts, corner radius and text size when a manual states them. Returns what it found and a step-by-step script: ask the user one decision at a time, then call set_theme with what they confirm. Pass exactly one of path, url (public https) or base64. For an image only pasted in chat, pass the colors you see in `colors` instead.',
       inputSchema: {
-        path: z.string().max(2_048).optional().describe('Local file path, absolute or relative to the working directory'),
+        path: z
+          .string()
+          .max(2_048)
+          .optional()
+          .describe('Local file path, absolute or relative to the working directory'),
         url: z.string().max(2_048).optional().describe('Public https URL of the image or PDF'),
-        base64: z.string().max(34_000_000).optional().describe('File contents as base64 or a data: URL'),
-        colors: z.array(z.string().max(64)).min(1).max(8).optional().describe('Colors you read from an image you can see but cannot pass as a file, most prominent first'),
+        base64: z
+          .string()
+          .max(34_000_000)
+          .optional()
+          .describe('File contents as base64 or a data: URL'),
+        colors: z
+          .array(z.string().max(64))
+          .min(1)
+          .max(8)
+          .optional()
+          .describe(
+            'Colors you read from an image you can see but cannot pass as a file, most prominent first',
+          ),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
