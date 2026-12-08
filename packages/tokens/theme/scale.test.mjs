@@ -63,6 +63,19 @@ export function findScaleProblems(css) {
           .filter((name) => !defined.has(name)),
       ),
     ],
+    // A utility class can exist and still render nothing when the variable it reads is gone:
+    // gap_4 and gap_6 read spacing variables that only Panda's preset declares (MAV-123).
+    // A var() with a fallback still renders, so only bare ones count.
+    undeclaredInUtilities: [
+      ...new Set(
+        [...css.slice(utilitiesStart).matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(
+          ([, selector, declarations]) =>
+            [...declarations.matchAll(/var\((--beckui--[\w-]+)\s*\)/g)]
+              .filter(([, name]) => !defined.has(name))
+              .map(([, name]) => `${selector.trim()}: ${name}`),
+        ),
+      ),
+    ],
     rawLengths: [
       ...new Set(
         [...recipes.matchAll(/([\w-]+):\s*([^;{}]+);/g)]
@@ -180,6 +193,26 @@ if (import.meta.main !== false) {
       'min-width: 1e+1px',
       'max-height: 1e-1px',
     ]);
+  });
+
+  test('every variable a utility class reads is declared', () => {
+    assert.deepEqual(problems.undeclaredInUtilities, []);
+  });
+
+  test('the utility check names the class whose bare variable is missing', () => {
+    assert.deepEqual(
+      findScaleProblems(`:root { --beckui--spacing-sm: 1rem; }
+@layer recipes {}
+@layer utilities {
+  .beckui--gap_sm { gap: var(--beckui--spacing-sm); }
+  .beckui--gap_4 { gap: var(--beckui--spacing-4); }
+  @media screen and (min-width: 48rem) {
+    .md\\:beckui--gap_4 { gap: var(--beckui--spacing-4 ); }
+  }
+  .beckui--with-fallback { gap: var(--beckui--spacing-6, 0); }
+}`).undeclaredInUtilities,
+      ['.beckui--gap_4: --beckui--spacing-4', '.md\\:beckui--gap_4: --beckui--spacing-4'],
+    );
   });
 
   test('recipe checks refuse CSS without both layer markers instead of passing on nothing', () => {
