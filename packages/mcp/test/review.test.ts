@@ -237,7 +237,7 @@ describe('style values', () => {
     ]);
   });
 
-  it('reads props after an arrow function, a style object or a quoted >, and reports nested JSX against its own tag', () => {
+  it('reads a tag whole past arrows, comparisons, nested blocks, quoted > and JSX in a prop', () => {
     expect(
       reviewUsage({
         code: [
@@ -245,10 +245,34 @@ describe('style values', () => {
           '<Flex style={{ order: 1 }} gap="7">',
           '<Text title="a > b" fontSize="5xl">',
           '<Stack gap="sm" actions={<Flex gap="7" />}>',
+          '<Flex gap="7" onClick={() => { if (a) { track({ id }) } }}>',
+          '<Stack gap="7" hidden={count < 1}>',
+          '<Stack actions={<Button />} gap="7">',
+          '<Stack title="gap=7" data-x={`gap="7"`}>',
         ].join('\n'),
         data,
       }).map(({ line, message }) => `${line} ${message.split(' has')[0]}`),
-    ).toEqual(['1 Stack gap="7"', '2 Flex gap="7"', '3 Text fontSize="5xl"', '4 Flex gap="7"']);
+    ).toEqual([
+      '1 Stack gap="7"',
+      '2 Flex gap="7"',
+      '3 Text fontSize="5xl"',
+      '4 Flex gap="7"',
+      '5 Flex gap="7"',
+      '6 Stack gap="7"',
+      '7 Stack gap="7"',
+    ]);
+  });
+
+  it('stops quickly on a file of unclosed tags and says where', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    expect(
+      reviewUsage({ code: '<Stack{\n'.repeat(40_000), data }).map(({ rule, line }) => [
+        rule,
+        line > 1,
+      ]),
+    ).toEqual([['style-values-skipped', true]]);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it('passes every listed value on its prop, written as a string or in braces', () => {

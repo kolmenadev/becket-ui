@@ -166,15 +166,44 @@ export function reviewUsage({
   // A style-prop value with no class in index.css typechecks (the types end in `string & {}` until
   // rc.1, MAV-194) and renders nothing. Whole tags are matched, not lines, so props on their own
   // lines count. Only literal values are read: responsive objects and variables are out of scope.
-  // The tag body steps over quoted strings and braces (two levels, for `style={{ … }}`), so a `>` in
-  // `onClick={() => …}` or `title="a > b"` doesn't end it. A `<` inside braces does: nested JSX is
-  // matched as its own tag, so its props are reported against it.
-  for (const tag of code.matchAll(
-    /<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b((?:[^<>{}"']|"[^"]*"|'[^']*'|\{(?:[^{}<]|\{[^{}<]*\})*\})*)>/g,
-  )) {
-    for (const attribute of tag[2].matchAll(
-      /\s(gap|fontSize|color)=(?:"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|(-?[\d.]+))\s*\})/g,
-    )) {
+  // A walk covers a tag's attributes, not its children, so normal code walks each character once,
+  // or twice inside JSX passed as a prop. A file of unclosed tags would walk 4,000 per tag, so the
+  // file gets four per character, and the rule says where it stopped.
+  let budget = code.length * 4 + 100_000;
+  for (const tag of code.matchAll(/<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b/g)) {
+    // Walks to the `>` that closes this tag, stepping over strings and braces at any depth, so `=>`,
+    // `count < 1`, nested handlers and JSX inside a prop don't end it. `own` keeps the tag's own text,
+    // with everything inside braces or quotes turned to `_`, so a nested tag's props aren't read as
+    // this tag's. The walk stops after 4,000 characters, so a minified file stays quick.
+    let own = '';
+    let depth = 0;
+    let quote = '';
+    let end = tag.index + tag[0].length;
+    for (; end < code.length && end - tag.index < 4000 && budget > 0; end += 1) {
+      budget -= 1;
+      const char = code[end];
+      if (quote) {
+        if (char === quote) quote = '';
+      } else if (char === '"' || char === "'" || char === '`') quote = char;
+      else if (char === '{') depth += 1;
+      else if (char === '}') depth -= 1;
+      else if (depth === 0 && (char === '>' || char === '<')) break;
+      own += quote || depth > 0 ? '_' : char;
+    }
+    if (budget <= 0) {
+      findings.push({
+        file,
+        line: code.slice(0, tag.index).split('\n').length,
+        rule: 'style-values-skipped',
+        severity: 'advisory',
+        message:
+          'Style values were not checked from this line on: the file has too many unclosed tags.',
+        fix: 'Review the source file, not generated or minified output.',
+      });
+      break;
+    }
+    if (code[end] !== '>') continue;
+    for (const attribute of own.matchAll(/\s(gap|fontSize|color)=/g)) {
       const [, prop] = attribute;
       // Text takes fontSize and color; the layout components take gap.
       if ((prop === 'gap') === (tag[1] === 'Text')) continue;
@@ -183,11 +212,18 @@ export function reviewUsage({
         ['fontSize', { values: data.styleValues.textFontSizeValues, cssVar: 'font-sizes' }],
         ['color', { values: data.styleValues.textColorValues, cssVar: 'colors' }],
       ]).get(prop);
-      // One of the five alternatives matched: a quoted string, or a number in braces.
-      const value = attribute.slice(2).find((literal) => literal !== undefined) ?? '';
-      if (!list || list.values.includes(value)) continue;
-      // +2 steps past the `<` and the whitespace before the prop, so a prop on its own line gets that line.
-      const before = code.slice(0, tag.index + tag[1].length + attribute.index + 2).split('\n');
+      // The literal right after the `=`: a quoted string, or a string or number in braces. Anything
+      // else (a responsive object, a variable) leaves it undefined.
+      const value = Object.assign(
+        /"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|(-?[\d.]+))\s*\}/y,
+        { lastIndex: tag.index + tag[0].length + attribute.index + attribute[0].length },
+      )
+        .exec(code)
+        ?.slice(1)
+        .find((literal) => literal !== undefined);
+      if (value === undefined || !list || list.values.includes(value)) continue;
+      // +1 steps past the whitespace before the prop, so a prop on its own line gets that line.
+      const before = code.slice(0, tag.index + tag[0].length + attribute.index + 1).split('\n');
       if (/TODO\s*\(MAV-\d+\)/.test(code.split('\n')[before.length - 1])) continue;
       // Only a short token-like value is echoed; anything else is document text that must not reach the agent.
       const shown = `${prop}="${/^[\w.#%-]{1,24}$/.test(value) ? value : '<unrecognised value>'}"`;
