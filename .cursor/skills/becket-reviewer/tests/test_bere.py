@@ -86,6 +86,19 @@ class Case:
         run("run", "20.3", "--ws", str(self.ws))
         return {p.stem[len("becket-") :]: json.loads(p.read_text()) for p in (self.ws / "checks").glob("becket-*.json")}
 
+    def checks_on_branch(self, old_pkg, new_pkg):
+        # main holds old_pkg and the PR branch new_pkg, so the check can compare them at the merge base.
+        path = self.repo / "packages/react/package.json"
+        git = ["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.repo)], check=True)
+        path.write_text(json.dumps(old_pkg))
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-qm", "base"], check=True)
+        subprocess.run(git + ["checkout", "-qb", "pr"], check=True)
+        path.write_text(json.dumps(new_pkg))
+        subprocess.run(git + ["commit", "-qam", "pr"], check=True)
+        return self.checks()
+
     def files(self):
         return {f["path"]: f for f in json.loads((self.ws / "files.json").read_text())}
 
@@ -99,6 +112,18 @@ class BecketChecks(unittest.TestCase):
         ch = c.checks()
         self.assertEqual(ch["changeset"]["verdict"], "fail")
         self.assertEqual(ch["changeset"]["mode"], "error")
+
+    def test_package_json_scripts_need_no_changeset(self):
+        old = {"name": "@becket-ui/react", "version": "0.9.0", "scripts": {"test": "vitest"}}
+        new = {**old, "scripts": {"test": "vitest", "lint": "eslint src"}}
+        c = Case([file_diff("packages/react/package.json", ['    "lint": "eslint src",'])])
+        self.assertEqual(c.checks_on_branch(old, new)["changeset"]["verdict"], "pass")
+
+    def test_package_json_dependencies_need_a_changeset(self):
+        old = {"name": "@becket-ui/react", "version": "0.9.0", "dependencies": {"clsx": "~2.1.0"}}
+        new = {**old, "dependencies": {"clsx": "~2.2.0"}}
+        c = Case([file_diff("packages/react/package.json", ['    "clsx": "~2.2.0"'], ['    "clsx": "~2.1.0"'])])
+        self.assertEqual(c.checks_on_branch(old, new)["changeset"]["verdict"], "fail")
 
     def test_compiled_css_snapshots_need_no_changeset(self):
         c = Case([file_diff("packages/tokens/theme/__snapshots__/recipes/button.css", [".beckui--button {", "}"])])

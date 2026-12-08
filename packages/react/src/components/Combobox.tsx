@@ -215,7 +215,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     useEffect(() => {
       if (activeIndex < 0) return;
       // jsdom has no scrollIntoView.
-      document.getElementById(`${inputID}-option-${activeIndex}`)?.scrollIntoView?.({
+      document.getElementById(optionID(activeIndex))?.scrollIntoView?.({
         block: 'nearest',
       });
     }, [activeIndex, inputID]);
