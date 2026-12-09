@@ -344,6 +344,22 @@ describe('color literals', () => {
     ]);
   });
 
+  it('reads an apostrophe in a comment as prose, not a string', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const theme = defineBecketTheme({',
+          "  colors: { /* brand's (v2 */ primary: 'oklch(0.5 0.1 200)',",
+          '  /* draft palette,',
+          "  isn't final */ accent: 'oklch(0.6 0.2 290)' },",
+          '});',
+          "const accent = '#f00';",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[6, 'no-color-literals']]);
+  });
+
   it('carries a block comment across lines and counts a code line that starts with *', () => {
     expect(
       reviewUsage({
