@@ -19,7 +19,10 @@ export type CardProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * Groups related content on a surface with header, body and footer; for a plain padded block, use Box.
+ * @public
+ */
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   (
     {

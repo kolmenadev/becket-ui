@@ -66,8 +66,9 @@ function fileKey(file: File) {
 }
 
 /**
- * A drop zone with a native file picker. Checks type, size and count, lists the chosen files with
- * a remove button each, and explains every rejected file next to the control.
+ * A drop zone with a native file picker.
+ * Checks type, size and count, lists the chosen files with a remove button each, and explains every
+ * rejected file next to the control.
  * @public
  */
 export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(

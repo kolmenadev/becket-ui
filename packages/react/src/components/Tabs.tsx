@@ -41,7 +41,10 @@ export type TabsProps = ComponentPropsWithoutRef<'div'> & {
   children?: ReactNode;
 } & ({ value: string; defaultValue?: string } | { value?: undefined; defaultValue: string });
 
-/** @public */
+/**
+ * Switches between panels of content in place; to move between pages, use Link.
+ * @public
+ */
 export const Tabs = forwardRef<HTMLDivElement, TabsProps>(
   ({ value, defaultValue, onValueChange, className, children, ...props }, ref) => {
     const isControlled = value !== undefined;

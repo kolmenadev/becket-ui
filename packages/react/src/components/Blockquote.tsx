@@ -21,8 +21,9 @@ export const BlockquoteCaption = forwardRef<HTMLElement, BlockquoteCaptionProps>
 BlockquoteCaption.displayName = 'BlockquoteCaption';
 
 /**
- * A quotation. Renders <figure><blockquote/><figcaption/></figure> so the caption
- * (who said it) sits outside the quote, as HTML requires.
+ * A quotation.
+ * Renders <figure><blockquote/><figcaption/></figure> so the caption (who said it) sits outside the
+ * quote, as HTML requires.
  * @public
  */
 export const Blockquote = forwardRef<HTMLElement, BlockquoteProps>(({ cite, className, children, ...props }, ref) => {

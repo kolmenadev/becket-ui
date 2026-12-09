@@ -50,6 +50,7 @@ let hasWarnedHiddenTrigger = false;
 declare const process: { env: { NODE_ENV?: string } };
 
 /**
+ * A short text label for a control, shown on hover and focus; never put links or buttons in it.
  * Makes a trigger that isn't a tab stop into one; wrap a disabled button yourself.
  * @public
  */

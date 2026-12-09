@@ -55,6 +55,15 @@ describe('catalog', () => {
     ).toEqual([]);
   });
 
+  it('gives every component a summary whose first line is a sentence', () => {
+    // list_components prints line one only, so it must say what the component is for on its own.
+    expect(
+      data.catalog.components
+        .filter((component) => !/^[A-Z0-9`].*\.$/.test(component.summary?.split('\n')[0] ?? ''))
+        .map((component) => [component.name, component.summary]),
+    ).toEqual([]);
+  });
+
   it('finds components by part and family names', () => {
     expect(findComponent(data, 'CardHeader')?.name).toBe('Card');
     expect(findComponent(data, 'Thead')?.name).toBe('Table');

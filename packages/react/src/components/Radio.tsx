@@ -104,7 +104,10 @@ export type RadioProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 's
   size?: RadioSize;
 };
 
-/** @public */
+/**
+ * Picks one of a few options, all visible (RadioGroup + Radio); for a longer list, use Select.
+ * @public
+ */
 export const Radio = forwardRef<HTMLInputElement, RadioProps>(
   (
     {

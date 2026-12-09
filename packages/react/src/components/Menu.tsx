@@ -32,6 +32,7 @@ export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggl
 };
 
 /**
+ * A list of actions behind a button (Menu + MenuItem); to pick a value, use Select.
  * Focus returns to the trigger on activation and on Escape.
  * @public
  */

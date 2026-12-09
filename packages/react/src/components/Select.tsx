@@ -21,7 +21,10 @@ export type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> 
   fullWidth?: boolean;
 };
 
-/** @public */
+/**
+ * Picks one option from a native list; for a long or searchable list, use Combobox.
+ * @public
+ */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   (
     {
