@@ -3,16 +3,15 @@ import type { ConditionalValue } from '@becket-ui/tokens/types';
 import { warnDeprecated } from './deprecate';
 
 /**
- * Responsive props — Chakra-aligned, mobile-first (min-width).
+ * Responsive props, mobile-first: a breakpoint's value applies from its min-width up.
  *
- * Prefer **object syntax** with a `base`/`mobile` value (Chakra docs + community
- * best practice). Arrays are supported for parity but are harder to read.
- *
- * @see https://chakra-ui.com/docs/styling/responsive-design
+ * Prefer **object syntax** with a `base`/`mobile` value: each value names the breakpoint it
+ * applies from. Arrays are supported but harder to read, since a value's breakpoint is only its
+ * position in the array.
  */
 
 /**
- * Token breakpoints (Panda / Chakra keys).
+ * Breakpoint names, smallest first; `base` applies at every width.
  * @public
  */
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -38,8 +37,7 @@ export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
 export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
 
 /**
- * Chakra-style responsive value: single value, per-breakpoint object, or array
- * (index 0 = base, 1 = sm, 2 = md, …).
+ * One value, an object keyed by breakpoint, or an array (index 0 = base, 1 = sm, 2 = md, …).
  * @public
  */
 export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
