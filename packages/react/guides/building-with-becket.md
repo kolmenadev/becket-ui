@@ -82,13 +82,13 @@ When two Becket components could fit, pick by what the user sees happen.
 
 **Ask for something in an overlay**
 
-| When                                                             | Use                                | Because it                                                                          |
-| ---------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| A short question or task (confirm, rename, a small form)         | `Dialog title footer`              | opens centered and blocks the page until closed                                     |
-| Longer content to scroll or fill in (filters, record details)    | `Drawer placement="end" title`     | slides in from the start or end edge and blocks the page until closed               |
-| Actions on one item (Edit, Duplicate, Delete)                    | `Menu label` + `MenuItem`          | opens under its button and closes when an action runs                               |
-| A short name or hint for a control, often an icon button         | `Tooltip content`                  | shows only while the control is hovered or focused, so nothing in it can be clicked |
-| A panel by its trigger that leaves the page usable (date picker) | No component yet (Popover, MAV-98) | keep yours, with `TODO (MAV-98)` on the line                                        |
+| When                                                             | Use                            | Because it                                                                          |
+| ---------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
+| A short question or task (confirm, rename, a small form)         | `Dialog title footer`          | opens centered and blocks the page until closed                                     |
+| Longer content to scroll or fill in (filters, record details)    | `Drawer placement="end" title` | slides in from the start or end edge and blocks the page until closed               |
+| Actions on one item (Edit, Duplicate, Delete)                    | `Menu label` + `MenuItem`      | opens under its button and closes when an action runs                               |
+| A short name or hint for a control, often an icon button         | `Tooltip content`              | shows only while the control is hovered or focused, so nothing in it can be clicked |
+| A panel by its trigger that leaves the page usable (date picker) | No component yet               | keep yours, with the `TODO` that `review_usage` names on the line                   |
 
 **Pick one or more**
 
