@@ -97,6 +97,26 @@ const lineRules: {
     message: 'Sets data-theme on an element in JSX.',
     fix: 'Set the theme once on <html data-theme="dark|light"> at the app root.',
   },
+  {
+    rule: 'no-custom-overlay',
+    severity: 'primary',
+    // Becket's Dialog and Drawer take role="alertdialog", so role counts only on another tag opened on
+    // the same line; a role on a line of its own is read as one of their props. A hand-built modal
+    // with its role on its own line is still caught by aria-modal, which Dialog and Drawer never take.
+    pattern:
+      /<(?!(?:Dialog|Drawer)\b)[A-Za-z][\w.]*[^<]{0,400}?\srole\s*=\s*\{?\s*['"`](?:alert)?dialog['"`]|(?:^|\s)aria-modal\b|<dialog(?![\w-])/,
+    message:
+      'Builds a modal by hand (role="dialog", role="alertdialog", aria-modal or a raw <dialog>).',
+    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer.',
+  },
+  {
+    rule: 'no-custom-overlay',
+    severity: 'advisory',
+    css: true,
+    pattern: /\bposition\s*:\s*['"`]?fixed\b/,
+    message: 'Positions an element with position: fixed.',
+    fix: 'For a modal or side panel, use <Dialog> or <Drawer> (see get_component_example). A sticky bar can stay.',
+  },
 ];
 
 export function reviewUsage({
@@ -369,7 +389,7 @@ export function formatReview(findings: Finding[]): string {
       ? ''
       : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
   if (primary.length === 0) {
-    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, style values, theme, imports).${advisories}`;
+    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, overlays, colors, spacing, style values, theme, imports).${advisories}`;
   }
   return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
 }

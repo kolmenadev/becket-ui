@@ -142,6 +142,132 @@ describe('paths', () => {
   });
 });
 
+describe('overlays', () => {
+  it('flags a modal built from a div with role="dialog" as primary, even with Becket buttons and token colors', () => {
+    // `\n\nFix them` right after the one line proves there is no other primary finding and no advisory.
+    expect(
+      formatReview(
+        reviewUsage({
+          code: `import { Button, HStack, Text } from '@becket-ui/react';
+<div role="dialog" aria-labelledby="title">
+  <Text id="title">Delete project?</Text>
+  <Text fontSize="sm" color="muted">This cannot be undone.</Text>
+  <HStack gap="sm">
+    <Button variant="outline" onClick={close}>Cancel</Button>
+    <Button variant="primary" onClick={remove}>Delete</Button>
+  </HStack>
+</div>`,
+          data,
+        }),
+      ),
+    ).toMatch(
+      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer\.\n\nFix them/,
+    );
+  });
+
+  it('flags role="alertdialog" on any other tag, aria-modal on its own line and a raw <dialog>', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<Box role="alertdialog">',
+          '<section className="sheet" role={\'dialog\'}>',
+          '<div',
+          '  role="dialog"',
+          '  aria-modal="true"',
+          '>',
+          '<dialog open>',
+          '<dialog',
+        ].join('\n'),
+        data,
+      }).map(({ line, rule, severity }) => [line, rule, severity]),
+    ).toEqual([
+      [1, 'no-custom-overlay', 'primary'],
+      [2, 'no-custom-overlay', 'primary'],
+      [5, 'no-custom-overlay', 'primary'],
+      [7, 'no-custom-overlay', 'primary'],
+      [8, 'no-custom-overlay', 'primary'],
+    ]);
+  });
+
+  it("passes Becket's Dialog and Drawer, with role on the tag's line or a line of its own", () => {
+    expect(
+      reviewUsage({
+        code: `import { Button, Dialog, DialogBody, DialogClose, DialogFooter, DialogHeader, DialogTitle, Drawer, DrawerClose, Text } from '@becket-ui/react';
+<Dialog role="alertdialog" open={open} onOpenChange={setOpen} title="Delete item?">
+  <Text>This cannot be undone.</Text>
+</Dialog>
+<Dialog
+  role="alertdialog"
+  open={open}
+  onOpenChange={setOpen}
+  title="Delete item?"
+  footer={<Button variant="primary">Delete</Button>}
+>
+  <Text>This cannot be undone.</Text>
+</Dialog>
+<Dialog open={open} onOpenChange={setOpen}>
+  <DialogHeader>
+    <DialogTitle>Invite teammate</DialogTitle>
+    <DialogClose />
+  </DialogHeader>
+  <DialogBody>
+    <Text>They get an email.</Text>
+  </DialogBody>
+  <DialogFooter>
+    <Button variant="primary">Send invite</Button>
+  </DialogFooter>
+</Dialog>
+<Drawer role="dialog" open={open} onOpenChange={setOpen} title="Filters">
+  <DrawerClose />
+</Drawer>`,
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it('marks position: fixed as advisory in .tsx and .css, without changing the primary count', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "<Box style={{ position: 'fixed', insetBlockEnd: 0 }} />",
+          '<div role="dialog" style={{ position: "fixed", inset: 0 }}>',
+        ].join('\n'),
+        data,
+        file: 'Overlay.tsx',
+      }).map(({ line, rule, severity }) => [line, rule, severity]),
+    ).toEqual([
+      [1, 'no-custom-overlay', 'advisory'],
+      [2, 'no-custom-overlay', 'primary'],
+      [2, 'no-custom-overlay', 'advisory'],
+    ]);
+    expect(
+      reviewUsage({
+        code: '.bar {\n  position: fixed;\n}\n.sheet[role="dialog"] { position:fixed }',
+        data,
+        file: 'bar.css',
+      }).map(({ line, rule, severity }) => [line, rule, severity]),
+    ).toEqual([
+      [2, 'no-custom-overlay', 'advisory'],
+      [4, 'no-custom-overlay', 'advisory'],
+    ]);
+    expect(
+      formatReview(reviewUsage({ code: "<Box style={{ position: 'fixed' }} />", data })),
+    ).toMatch(/^No issues found\.[\s\S]*1 advisory[\s\S]*\[no-custom-overlay\]/);
+  });
+
+  it('skips a line that names a ticket in a TODO', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<div role="dialog" aria-modal="true"> {/* TODO (MAV-123): move to Dialog */}',
+          "<Box style={{ position: 'fixed' }} /> {/* TODO (MAV-123): sticky bar */}",
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe('style values', () => {
   it('flags gap, fontSize and color literals with no class as primary, naming the value and the allowed list', () => {
     expect(
