@@ -128,7 +128,7 @@ const lineRules: {
     rule: 'no-custom-menu',
     severity: 'primary',
     pattern:
-      /(?:^|\s)(?:role\s*=\s*\{?\s*['"`](?:menu|menubar|menuitem(?:checkbox|radio)?)['"`]|aria-haspopup(?:\s*=\s*\{?\s*(?:['"`](?:menu|true)['"`]|true\b)|(?=\s|\/?>|$)))/,
+      /(?:^|\s)(?:role\s*=\s*\{?\s*['"`](?:menu|menubar|menuitem(?:checkbox|radio)?)['"`]|aria-haspopup(?:\s*=\s*\{?\s*(?:['"`](?:menu|true)['"`]|true\b)|(?=\s|\/?>|$)(?!\s*=)))/,
     message: 'Builds a menu by hand (role="menu", role="menuitem" or aria-haspopup).',
     fix: 'Use <Menu label="…"> with a <MenuItem> per action. See get_component_example for Menu, and get_guidelines("choosing") for when a Menu fits.',
   },
