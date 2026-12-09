@@ -188,8 +188,10 @@ export function reviewUsage({
           text.startsWith('//', at) &&
           // CSS has no `//` comment, and SCSS or code without a file name can hold an unquoted
           // url(https://…) or url(//…): a `//` after a scheme's `:` or a url( is part of the address.
+          // The look-back is a few characters, not the whole line, so a minified line of URLs stays linear.
           !file?.endsWith('.css') &&
-          !/(?::|url\(\s*)$/i.test(text.slice(0, at))
+          text[at - 1] !== ':' &&
+          !/url\(\s{0,8}$/i.test(text.slice(Math.max(0, at - 12), at))
         ) {
           counted += ' '.repeat(text.length - at);
           break;
