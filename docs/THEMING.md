@@ -184,9 +184,9 @@ import '@fontsource/jetbrains-mono/400.css';
 ```
 
 Each file covers every script Inter has, and the browser downloads only the ranges the page uses.
-A brand font replaces the stack instead: `--beckui--fonts-sans: 'Söhne', system-ui, sans-serif;`
-or `defineBecketTheme({ fonts: { sans: "'Söhne', system-ui, sans-serif" } })`. Load its 400, 500
-and 700 weights the same way.
+A brand font replaces the stack instead: `--beckui--fonts-sans: Satoshi, system-ui, sans-serif;`
+or `defineBecketTheme({ fonts: { sans: 'Satoshi, system-ui, sans-serif' } })` (font names for
+`defineBecketTheme` are ASCII). Load its 400, 500 and 700 weights the same way.
 
 ## Motion
 
