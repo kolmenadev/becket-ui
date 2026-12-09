@@ -4,13 +4,22 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { loadData, type Data } from '../src/data';
 import { formatReview, reviewUsage } from '../src/review';
-import { componentExample, componentProps, findComponent, guidelines, installation, listComponents, theme } from '../src/tools';
+import {
+  componentExample,
+  componentProps,
+  findComponent,
+  guidelines,
+  installation,
+  listComponents,
+  theme,
+} from '../src/tools';
 
 const dataDir = join(__dirname, '..', 'dist', 'data');
 let data: Data;
 
 beforeAll(() => {
-  if (!existsSync(dataDir)) throw new Error('Run `pnpm -F @becket-ui/mcp build` first (generates dist/data).');
+  if (!existsSync(dataDir))
+    throw new Error('Run `pnpm -F @becket-ui/mcp build` first (generates dist/data).');
   data = loadData(dataDir);
 });
 
@@ -40,7 +49,9 @@ describe('catalog', () => {
       ),
     ].flatMap(([, names]) => names.split(',').map((name) => name.trim().replace(/^type\s+/, '')));
     expect(
-      data.catalog.components.flatMap((component) => component.exports).filter((name) => !shipped.includes(name)),
+      data.catalog.components
+        .flatMap((component) => component.exports)
+        .filter((name) => !shipped.includes(name)),
     ).toEqual([]);
   });
 
@@ -67,7 +78,15 @@ describe('tools', () => {
 
   it('catalogs the runtime tag of every component that has stories', () => {
     for (const component of data.catalog.components) {
-      const storiesPath = join(__dirname, '..', '..', 'react', 'src', 'components', `${component.file}.stories.tsx`);
+      const storiesPath = join(
+        __dirname,
+        '..',
+        '..',
+        'react',
+        'src',
+        'components',
+        `${component.file}.stories.tsx`,
+      );
       if (!existsSync(storiesPath)) continue;
       expect([component.name, component.runtime]).toEqual([
         component.name,
@@ -82,7 +101,15 @@ describe('tools', () => {
         ...data,
         catalog: {
           ...data.catalog,
-          components: [{ ...data.catalog.components[0], name: 'Untagged', exports: ['Untagged'], runtime: null, examples: [] }],
+          components: [
+            {
+              ...data.catalog.components[0],
+              name: 'Untagged',
+              exports: ['Untagged'],
+              runtime: null,
+              examples: [],
+            },
+          ],
         },
       }),
     ).toMatch(/^- Untagged( —.*)?$/m);
@@ -97,11 +124,15 @@ describe('tools', () => {
   it('get_component_example returns one story or all of them', () => {
     expect(componentExample({ data, name: 'Dialog', story: 'Open' })).toContain('useState(true)');
     expect(componentExample({ data, name: 'Dialog' })).toContain('## Alert');
-    expect(componentExample({ data, name: 'Dialog', story: 'Nope' })).toContain('Available: Default, ForcedColors, Alert, Open');
+    expect(componentExample({ data, name: 'Dialog', story: 'Nope' })).toContain(
+      'Available: Default, ForcedColors, Alert, Open',
+    );
   });
 
   it('get_theme returns dark and light values', () => {
-    expect(theme(data, 'colors')).toMatch(/\| background \| `var\(--beckui--colors-background\)` \| oklch\([^|]+\| oklch\(/);
+    expect(theme(data, 'colors')).toMatch(
+      /\| background \| `var\(--beckui--colors-background\)` \| oklch\([^|]+\| oklch\(/,
+    );
     expect(theme(data, 'nope')).toContain('Unknown token group');
   });
 
@@ -117,30 +148,31 @@ describe('tools', () => {
 
 describe('review_usage', () => {
   it('flags each raw pattern with its Becket fix', () => {
-    // Trimmed from a real Claude Design → Claude Code handoff (2026-10-13).
-    expect(
-      reviewUsage({
-        code: `import { Badge, Switch, Spacer } from '@becket-ui/react';
+    // Trimmed from a real Claude Design → Claude Code handoff (2026-10-13). The exact set, so the
+    // token variables in it can't raise no-recipe-classes unnoticed (MAV-367).
+    expect([
+      ...new Set(
+        reviewUsage({
+          code: `import { Badge, Switch, Spacer } from '@becket-ui/react';
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           <h1 style={{ margin: 0, fontSize: 'var(--beckui--font-sizes-2xl)' }}>Workspace settings</h1>
           <span style={{ color: '#8a8a8a', fontWeight: 600 }}>Muted</span>
           <div style={{ height: 1, background: 'var(--beckui--colors-border)' }} />
           <button onClick={save}>Save</button>
         </div>`,
-        data,
-      }).map((finding) => finding.rule),
-    ).toEqual(
-      expect.arrayContaining([
-        'unknown-export',
-        'no-raw-flex-or-grid',
-        'no-pixel-spacing',
-        'no-raw-heading',
-        'no-raw-text',
-        'no-color-literals',
-        'no-raw-divider',
-        'no-raw-controls',
-      ]),
-    );
+          data,
+        }).map((finding) => finding.rule),
+      ),
+    ]).toEqual([
+      'unknown-export',
+      'no-raw-flex-or-grid',
+      'no-pixel-spacing',
+      'no-raw-heading',
+      'no-raw-text',
+      'no-color-literals',
+      'no-raw-divider',
+      'no-raw-controls',
+    ]);
   });
 
   it('passes Becket code and honors TODO-acknowledged gaps', () => {
