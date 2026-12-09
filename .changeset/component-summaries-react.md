@@ -1,6 +1,5 @@
 ---
 "@becket-ui/react": patch
-"@becket-ui/mcp": patch
 ---
 
 Components: Badge, Box, Button, Card, Center, Checkbox, Container, Dialog, Drawer, Field, Flex,
@@ -9,5 +8,4 @@ Text, Textarea, TextField, ToastProvider, Tooltip, Switch. Each one's JSDoc now 
 sentence on what it's for and which neighbour to use instead, shown in editors and by
 `list_components`. Nine longer summaries (Avatar, Blockquote, Breadcrumb, Combobox, FileUpload,
 Pagination, SimpleGrid, SkipLink, Steps) put their first sentence on its own line, so
-`list_components` no longer cuts it mid-sentence. The MCP catalog drops tag-only lines such as
-`@public` from summaries (MAV-368).
+`list_components` no longer cuts it mid-sentence (MAV-368).
