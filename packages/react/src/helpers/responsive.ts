@@ -5,10 +5,9 @@ import { warnDeprecated } from './deprecate';
 /**
  * Responsive props — Chakra-aligned, mobile-first (min-width).
  *
- * Prefer **object syntax** with a `base`/`mobile` value (Chakra docs + community
- * best practice). Arrays are supported for parity but are harder to read.
- *
- * @see https://chakra-ui.com/docs/styling/responsive-design
+ * Prefer **object syntax** with a `base`/`mobile` value: each value names the breakpoint it
+ * applies from. Arrays are supported but harder to read, since a value's breakpoint is only its
+ * position in the array.
  */
 
 /**
