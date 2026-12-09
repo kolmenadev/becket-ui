@@ -119,7 +119,39 @@ const lineRules: {
       /<(?!(?:Dialog|Drawer)\b)[A-Za-z][\w.]*[^<]{0,400}?\srole\s*=\s*\{?\s*['"`](?:alert)?dialog['"`]|(?:^|\s)aria-modal\b|<dialog(?![\w-])/,
     message:
       'Builds a modal by hand (role="dialog", role="alertdialog", aria-modal or a raw <dialog>).',
-    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer. A non-modal popup (a date picker panel) has no Becket component yet: keep it and add "TODO (MAV-98)" on the line.',
+    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer, and get_guidelines("choosing") to pick between them. A non-modal popup (a date picker panel) has no Becket component yet: keep it and add "TODO (MAV-98)" on the line.',
+  },
+  // Becket's Menu, Tabs, Tooltip, Select and Combobox set these roles themselves and take none from
+  // the caller, so app code that writes one is building the widget. `\s` before `role` keeps a
+  // selector string (querySelector('[role="tab"]')) out; a bare aria-haspopup means "true".
+  {
+    rule: 'no-custom-menu',
+    severity: 'primary',
+    pattern:
+      /(?:^|\s)(?:role\s*=\s*\{?\s*['"`](?:menu|menubar|menuitem(?:checkbox|radio)?)['"`]|aria-haspopup(?:\s*=\s*\{?\s*(?:['"`](?:menu|true)['"`]|true\b)|(?=\s|\/?>|$)))/,
+    message: 'Builds a menu by hand (role="menu", role="menuitem" or aria-haspopup).',
+    fix: 'Use <Menu label="…"> with a <MenuItem> per action. See get_component_example for Menu, and get_guidelines("choosing") for when a Menu fits.',
+  },
+  {
+    rule: 'no-custom-tabs',
+    severity: 'primary',
+    pattern: /(?:^|\s)role\s*=\s*\{?\s*['"`](?:tablist|tab|tabpanel)['"`]/,
+    message: 'Builds tabs by hand (role="tablist", role="tab" or role="tabpanel").',
+    fix: 'Use <Tabs> with <TabList>, a <Tab value> per tab and a <TabPanel value> per panel. See get_component_example for Tabs, and get_guidelines("choosing").',
+  },
+  {
+    rule: 'no-custom-tooltip',
+    severity: 'primary',
+    pattern: /(?:^|\s)role\s*=\s*\{?\s*['"`]tooltip['"`]/,
+    message: 'Builds a tooltip by hand (role="tooltip").',
+    fix: 'Use <Tooltip content="…"> around the control; it stays open on hover and focus and closes on Escape. See get_component_example for Tooltip, and get_guidelines("choosing").',
+  },
+  {
+    rule: 'no-custom-listbox',
+    severity: 'primary',
+    pattern: /(?:^|\s)role\s*=\s*\{?\s*['"`](?:listbox|option|combobox)['"`]/,
+    message: 'Builds a listbox by hand (role="listbox", role="option" or role="combobox").',
+    fix: 'Use <Select> for a short list, or <Combobox> for a long or searchable one. See get_component_example for Select or Combobox, and get_guidelines("choosing") to pick between them.',
   },
   {
     rule: 'no-custom-overlay',
@@ -506,7 +538,7 @@ export function formatReview(findings: Finding[]): string {
       ? ''
       : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
   if (primary.length === 0) {
-    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, overlays, colors, spacing, style values, theme, imports).${advisories}`;
+    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, overlays, menus, tabs, tooltips, listboxes, colors, spacing, style values, theme, imports).${advisories}`;
   }
   return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
 }
