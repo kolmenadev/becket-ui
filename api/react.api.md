@@ -92,8 +92,8 @@ export const Badge: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttribu
 size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
 visual?: LabelVariant;
-radius?: BadgeRadius;
-borderRadius?: BadgeRadius;
+radius?: Radius;
+borderRadius?: Radius;
 gradient?: boolean;
 withGradient?: boolean;
 customColors?: LabelCustomColors;
@@ -105,16 +105,13 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
     visual?: LabelVariant;
-    radius?: BadgeRadius;
-    borderRadius?: BadgeRadius;
+    radius?: Radius;
+    borderRadius?: Radius;
     gradient?: boolean;
     withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
-
-// @public (undocumented)
-type BadgeRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public
 export const Blockquote: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & {
@@ -138,7 +135,7 @@ export type BlockquoteProps = ComponentPropsWithoutRef<'figure'> & {
 export const Box: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 background?: 'none' | 'background' | 'surface' | 'subtle';
-radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+radius?: Radius;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
@@ -146,7 +143,7 @@ as?: ElementType;
 export type BoxProps = ComponentPropsWithoutRef<'div'> & {
     padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
     background?: 'none' | 'background' | 'surface' | 'subtle';
-    radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+    radius?: Radius;
     as?: ElementType;
 };
 
@@ -201,8 +198,8 @@ type ButtonOwnProps = {
     variant?: ButtonVariant;
     visual?: ButtonVariant;
     size?: ButtonSize;
-    radius?: ButtonRadius;
-    borderRadius?: ButtonRadius;
+    radius?: Radius;
+    borderRadius?: Radius;
     gradient?: boolean;
     withGradient?: boolean;
     fullWidth?: boolean;
@@ -216,13 +213,10 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 } & Omit<ComponentPropsWithoutRef<T>, keyof ButtonOwnProps | 'as'>;
 
 // @public (undocumented)
-type ButtonRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+export type ButtonSize = 'sm' | 'md';
 
 // @public (undocumented)
-type ButtonSize = 'sm' | 'md';
-
-// @public (undocumented)
-type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 
 // @public (undocumented)
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -271,7 +265,7 @@ as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
 
 // @public (undocumented)
-type CardVariant = 'outline' | 'subtle' | 'elevated';
+export type CardVariant = 'outline' | 'subtle' | 'elevated';
 
 // @public (undocumented)
 export const Center: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -744,7 +738,7 @@ export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
 const Image_2: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<ImgHTMLAttributes<HTMLImageElement>, HTMLImageElement>, "ref">, "alt"> & {
 alt: string;
 fit?: 'cover' | 'contain';
-radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+radius?: Radius;
 } & RefAttributes<HTMLImageElement>>;
 export { Image_2 as Image }
 
@@ -752,7 +746,7 @@ export { Image_2 as Image }
 export type ImageProps = Omit<ComponentPropsWithoutRef<'img'>, 'alt'> & {
     alt: string;
     fit?: 'cover' | 'contain';
-    radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+    radius?: Radius;
 };
 
 // @public (undocumented)
@@ -798,7 +792,7 @@ export type LinkProps = ComponentPropsWithoutRef<'a'> & {
 };
 
 // @public (undocumented)
-type LinkVariant = 'default' | 'muted';
+export type LinkVariant = 'default' | 'muted';
 
 // @public (undocumented)
 export const List: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLUListElement>, HTMLUListElement>, "ref"> & {
@@ -936,7 +930,10 @@ export type RadioProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 's
 };
 
 // @public (undocumented)
-type RadioSize = 'sm' | 'md';
+export type RadioSize = 'sm' | 'md';
+
+// @public
+export type Radius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @internal @deprecated
 export function resolveBreakpointAlias(key: string): string;
@@ -1187,8 +1184,8 @@ export const Tag: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttribute
 size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
 visual?: LabelVariant;
-radius?: TagRadius;
-borderRadius?: TagRadius;
+radius?: Radius;
+borderRadius?: Radius;
 gradient?: boolean;
 withGradient?: boolean;
 customColors?: LabelCustomColors;
@@ -1200,16 +1197,13 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
     visual?: LabelVariant;
-    radius?: TagRadius;
-    borderRadius?: TagRadius;
+    radius?: Radius;
+    borderRadius?: Radius;
     gradient?: boolean;
     withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
-
-// @public (undocumented)
-type TagRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public (undocumented)
 export const Tbody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
@@ -1347,20 +1341,12 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 
 // Warnings were encountered during analysis:
 //
-// src/components/Badge.tsx - (ae-forgotten-export) The symbol "BadgeRadius" needs to be exported by the entry point index.d.ts
-// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonVariant" needs to be exported by the entry point index.d.ts
-// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonSize" needs to be exported by the entry point index.d.ts
-// src/components/Button.tsx - (ae-forgotten-export) The symbol "ButtonRadius" needs to be exported by the entry point index.d.ts
-// src/components/Card.tsx - (ae-forgotten-export) The symbol "CardVariant" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
-// src/components/Link.tsx - (ae-forgotten-export) The symbol "LinkVariant" needs to be exported by the entry point index.d.ts
-// src/components/Radio.tsx - (ae-forgotten-export) The symbol "RadioSize" needs to be exported by the entry point index.d.ts
 // src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
 // src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
-// src/components/Tag.tsx - (ae-forgotten-export) The symbol "TagRadius" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

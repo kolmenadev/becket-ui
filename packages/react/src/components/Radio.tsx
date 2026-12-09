@@ -18,7 +18,7 @@ import { useOptionalField } from './Field';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 /** @public */
-type RadioSize = 'sm' | 'md';
+export type RadioSize = 'sm' | 'md';
 
 const RadioGroupContext = createContext<{
   name: string;
