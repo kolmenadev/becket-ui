@@ -141,6 +141,20 @@ describe('tools', () => {
     expect(guidelines(data, 'zzz')).toContain('Sections:');
   });
 
+  it('get_guidelines("choosing") returns the choosing section and only it', () => {
+    expect(guidelines(data, 'choosing')).toMatch(/^## 2a\. Choosing[\s\S]*Steps/);
+    expect(guidelines(data, 'choosing')).not.toContain('## 3.');
+  });
+
+  it('names only components the catalog has in the choosing section', () => {
+    // A rename or removal must not leave the section pointing agents at a component that's gone.
+    expect(
+      [...guidelines(data, 'choosing').matchAll(/`([A-Z][a-z]\w*)/g)]
+        .map(([, name]) => name)
+        .filter((name) => !findComponent(data, name)),
+    ).toEqual([]);
+  });
+
   it('unknown names list what exists', () => {
     expect(componentProps(data, 'Carousel')).toContain('No Becket component named "Carousel"');
   });

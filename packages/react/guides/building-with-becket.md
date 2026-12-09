@@ -67,6 +67,52 @@ ticket):
 
 - Font weight on `Text`: no `weight` prop yet (MAV-106). Use `Text as="strong"` for bold.
 
+## 2a. Choosing between neighbouring components
+
+When two Becket components could fit, pick by what the user sees happen.
+
+**Show a message**
+
+| When                                                               | Use                                                                    | Because it                                                                   |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| The message belongs to a page or section (a failed load, a notice) | `Alert status title`                                                   | stays next to its content until dismissed (`onDismiss`) or its cause is gone |
+| Something finished and needs no answer ("Saved", "Invite sent")    | `useToast().show({ status, title })`, `ToastProvider` once at the root | disappears after 5 seconds, unless it's `danger` or has an `action`          |
+| The user must decide before going on (delete, discard changes)     | `Dialog role="alertdialog"`                                            | blocks the page; a backdrop click doesn't close it, Escape cancels           |
+| One field's value is wrong                                         | `TextField invalid errorText`, or `FieldError` inside `Field`          | sits under the field and is read with it by screen readers                   |
+
+**Ask for something in an overlay**
+
+| When                                                             | Use                                | Because it                                                                          |
+| ---------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
+| A short question or task (confirm, rename, a small form)         | `Dialog title footer`              | opens centered and blocks the page until closed                                     |
+| Longer content to scroll or fill in (filters, record details)    | `Drawer placement="end" title`     | slides in from the start or end edge and blocks the page until closed               |
+| Actions on one item (Edit, Duplicate, Delete)                    | `Menu label` + `MenuItem`          | opens under its button and closes when an action runs                               |
+| A short name or hint for a control, often an icon button         | `Tooltip content`                  | shows only while the control is hovered or focused, so nothing in it can be clicked |
+| A panel by its trigger that leaves the page usable (date picker) | No component yet (Popover, MAV-98) | keep yours, with `TODO (MAV-98)` on the line                                        |
+
+**Pick one or more**
+
+| When                                                 | Use                                                | Because it                                   |
+| ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------- |
+| One of a few options the user compares               | `RadioGroup legend` + `Radio`                      | shows every option at once                   |
+| One of a list the user already knows (country, role) | `Select label`                                     | opens the browser's native list              |
+| One of a long list, or results from a server         | `Combobox label options` (`onSearch` for a server) | filters the list as the user types           |
+| Several options from a list                          | a `Checkbox label` per option                      | toggles each one on its own                  |
+| A setting that applies at once (notifications on)    | `Switch label`                                     | takes effect when flipped, with no Save      |
+| A yes or no sent with a form (accept the terms)      | `Checkbox label`                                   | is sent when the form is submitted           |
+| A view of the same page, not a value                 | `Tabs` + `TabList`, `Tab`, `TabPanel`              | swaps the panel in place and submits nothing |
+
+**Move around**
+
+| When                                                       | Use                                                     | Because it                                                                      |
+| ---------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| An action on this page (save, open a dialog)               | `Button`                                                | runs without leaving the page                                                   |
+| Another page, from text or a list                          | `Link href`                                             | navigates and reads as part of the text                                         |
+| A call to action that goes to another page ("Get started") | `Button as="a" href`                                    | looks like a button but navigates like a link, so it opens in a new tab         |
+| Another view inside one page                               | `Tabs`                                                  | changes the panel without changing the URL                                      |
+| Where the page sits in a hierarchy                         | `Breadcrumb` + `BreadcrumbItem` (`current` on the last) | links each level above the current page                                         |
+| The pages of a long list                                   | `Pagination page pageCount href`                        | links previous, next and the pages around the current one                       |
+| Progress through a multi-step process                      | `Steps` + `Step status`                                 | shows where the user is but isn't clickable: add your own Back and Next buttons |
 ## 3. Prefer props, then tokens. Never classes, never literals
 
 Style with component props, written inline where the component is used. That's Becket's design
@@ -332,6 +378,7 @@ decision is a prop with a token value.
 ## 11. Before you finish
 
 - [ ] No flex or grid `div`s, no `h1`–`h6` / `p` / `span` with font styles, no 1px divider `div`s.
+- [ ] Where two components could fit (Dialog or Drawer, Alert or a toast, Select or Combobox), the choice follows § 2a.
 - [ ] No hex or `rgb()` colors, no pixel spacing, no `.beckui--*` classes.
 - [ ] Every inline `style` uses tokens and has a `TODO (MAV-…)` naming the gap it covers.
 - [ ] Local helpers exist only for markup used three or more times, and are built from Becket.
