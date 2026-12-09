@@ -146,6 +146,9 @@ export function reviewUsage({
   let themeDepth = 0;
   // A /* … */ comment still open from an earlier line, so its lines' parens and mentions aren't code.
   let isInBlockComment = false;
+  // The property name of a declaration still open from an earlier line: Prettier puts a long value on
+  // the lines after its name, and the override exemption and the bare-hex check both read the name.
+  let openDeclaration = '';
   // style-check keep: sticky, tested at each position of each line; inlined, it would be rebuilt per character.
   const themeCall = /\bdefineBecketTheme\s*\(/y;
   code.split('\n').forEach((text, index) => {
@@ -154,28 +157,46 @@ export function reviewUsage({
     // file would feel.
     if (themeDepth > 0 || isInBlockComment || /defineBecketTheme|\/\*/.test(text)) {
       // Strings and comments blanked to spaces of the same length, so a paren or a defineBecketTheme(
-      // mention in one isn't read as code, and positions still line up with `text`. A comment carried in
-      // from an earlier line ends at the first raw `*/`; the rest goes in one pass, leftmost first, so the
-      // `//` in 'https://…' stays a string and the apostrophe in /* brand's */ stays a comment. Regex
-      // literals aren't blanked: per line they can't be told from division.
-      let counted = text;
-      if (isInBlockComment) {
-        const closeAt = counted.indexOf('*/');
-        isInBlockComment = closeAt < 0;
-        counted = isInBlockComment
-          ? ' '.repeat(counted.length)
-          : ' '.repeat(closeAt + 2) + counted.slice(closeAt + 2);
+      // mention in one isn't read as code, and positions still line up with `text`. One walk forward,
+      // leftmost first, so the `//` in 'https://…' stays a string and the apostrophe in /* brand's */
+      // stays a comment. A /* with no */ on its line opens a comment that the next lines continue.
+      // Regex literals aren't blanked: per line they can't be told from division.
+      let counted = '';
+      let quoteAt = -1;
+      // A quote with no match on its line is code, and the walk goes back to just after it. No later
+      // quote of the same kind can close either, so each kind goes back once and a line costs a few
+      // passes at most, however many quotes it has.
+      let unclosed = '';
+      for (let at = 0; at < text.length; at += 1) {
+        if (isInBlockComment) {
+          if (text.startsWith('*/', at)) {
+            counted += ' ';
+            at += 1;
+            isInBlockComment = false;
+          }
+          counted += ' ';
+        } else if (quoteAt >= 0) {
+          if (text[at] === '\\') at += 1;
+          else if (text[at] === text[quoteAt]) {
+            counted += ' '.repeat(at + 1 - quoteAt);
+            quoteAt = -1;
+          }
+        } else if (text.startsWith('//', at)) {
+          counted += ' '.repeat(text.length - at);
+          break;
+        } else if (text.startsWith('/*', at)) {
+          counted += '  ';
+          at += 1;
+          isInBlockComment = true;
+        } else if (`'"\``.includes(text[at]) && !unclosed.includes(text[at])) quoteAt = at;
+        else counted += text[at];
+        if (quoteAt >= 0 && at >= text.length - 1) {
+          unclosed += text[quoteAt];
+          counted += text[quoteAt];
+          at = quoteAt;
+          quoteAt = -1;
+        }
       }
-      counted = counted.replace(
-        // A backslash matches only as an escape: if `.` could take it too, an unclosed quote before a
-        // run of backslashes would backtrack exponentially.
-        /(['"`])(?:\\.|(?!\1)[^\\])*\1|\/\*.*?(\*\/|$)|\/\/.*$/g,
-        (blanked, _quote, close) => {
-          // A /* with no */ on its line opens a comment that the next lines continue.
-          if (blanked.startsWith('/*') && !close) isInBlockComment = true;
-          return ' '.repeat(blanked.length);
-        },
-      );
       // Each call ends where its own parens balance, so a wrapping call's `)` stays outside, and the
       // search resumes there for the next call on the line.
       outsideTheme = '';
@@ -193,6 +214,13 @@ export function reviewUsage({
         if (counted[at] === ')') themeDepth -= 1;
       }
     }
+    // style-check keep: evaluation order; read with the declaration open before the line, which the next statement replaces.
+    const continued = `${openDeclaration} ${outsideTheme}`;
+    // The line's last `;`, `{`, `}` or property name decides: a delimiter closes the declaration, a name
+    // opens one, and a line with neither continues the one before it.
+    openDeclaration = (
+      [...outsideTheme.matchAll(/(?<![\w-])[\w-]+\s*:|[;{}]/g)].at(-1)?.[0] ?? openDeclaration
+    ).replace(/^[;{}]$/, '');
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
       findings.push({
@@ -208,7 +236,7 @@ export function reviewUsage({
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
       if (
-        pattern.test(rule.rule === 'no-color-literals' ? outsideTheme : text) &&
+        pattern.test(rule.rule === 'no-color-literals' ? continued : text) &&
         (css || !file?.endsWith('.css'))
       )
         findings.push({ ...rule, file, line: index + 1 });

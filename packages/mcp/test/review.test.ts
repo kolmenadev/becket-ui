@@ -482,6 +482,33 @@ describe('color literals', () => {
     ).toEqual(['no-color-literals']);
   });
 
+  it('reads a value on the lines after its property name, up to the next ; { or }', () => {
+    expect(
+      reviewUsage({
+        code: [
+          ':root {',
+          '  --beckui--colors-primary:',
+          '    rgb(1 2 3);',
+          '  --beckui--shadows-md:',
+          '    0 1px rgb(0 0 0 / 10%),',
+          '    0 2px rgb(0 0 0 / 20%);',
+          '}',
+          '.hero {',
+          '  color:',
+          '    #fff;',
+          '  box-shadow:',
+          '    0 1px var(--beckui--colors-border),',
+          '    0 2px #000;',
+          '  --beckui--colors-accent: rgb(1 2 3); outline-color:',
+          '    #abc;',
+          '}',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line }) => line),
+    ).toEqual([10, 13, 15]);
+  });
+
   it("flags a gradient's to: color but passes a to= fragment link", () => {
     expect(
       reviewUsage({
@@ -502,6 +529,13 @@ describe('color literals', () => {
     // style-check keep: the timer must start before the review it measures; inlined, it would start after.
     const started = performance.now();
     reviewUsage({ code: `defineBecketTheme(' ${'\\'.repeat(40)}`, data });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('scans a long line of escaped quotes that mentions a theme call quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `const pattern = /${"\\'".repeat(32000)}/; // defineBecketTheme`, data });
     expect(performance.now() - started).toBeLessThan(100);
   });
 });
