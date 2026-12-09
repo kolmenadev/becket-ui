@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -653,7 +660,7 @@ describe('overlays', () => {
         }),
       ),
     ).toMatch(
-      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer\. A non-modal popup .* add "TODO \(MAV-98\)" on the line\.\n\nFix them/,
+      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer, and get_guidelines\("choosing"\) to pick between them\. A non-modal popup .* add "TODO \(MAV-98\)" on the line\.\n\nFix them/,
     );
   });
 
@@ -754,6 +761,114 @@ describe('overlays', () => {
           '<div role="dialog" aria-modal="true"> {/* TODO (MAV-123): move to Dialog */}',
           "<Box style={{ position: 'fixed' }} /> {/* TODO (MAV-123): sticky bar */}",
           '<div role="dialog" aria-label="Choose a date"> {/* TODO (MAV-98): Popover */}',
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('hand-built widgets', () => {
+  it('flags each widget role on a raw element and names the Becket component in the fix', () => {
+    // style-check keep: read three times below, for the lines, the fixes and the formatted text.
+    const findings = reviewUsage({
+      code: [
+        '<ul role="menu">',
+        '  <li role="menuitem" onClick={edit}>Edit</li>',
+        '<div role="menuitemcheckbox" aria-checked="true">',
+        '<Box as="button" aria-haspopup="menu">',
+        '<Box as="button" aria-haspopup = {true}>',
+        '<Box',
+        '  as="button"',
+        '  aria-haspopup',
+        '>',
+        '<div role="tablist">',
+        '  <Box as="button" role={\'tab\'} aria-selected>',
+        '<section role="tabpanel">',
+        '<span role="tooltip" id="hint">Copy link</span>',
+        '<div role="combobox" aria-expanded>',
+        '<ul role="listbox">',
+        '  <li role="option">Mexico</li>',
+      ].join('\n'),
+      data,
+    });
+    expect(findings.map(({ line, rule, severity }) => [line, rule, severity])).toEqual([
+      [1, 'no-custom-menu', 'primary'],
+      [2, 'no-custom-menu', 'primary'],
+      [3, 'no-custom-menu', 'primary'],
+      [4, 'no-custom-menu', 'primary'],
+      [5, 'no-custom-menu', 'primary'],
+      [8, 'no-custom-menu', 'primary'],
+      [10, 'no-custom-tabs', 'primary'],
+      [11, 'no-custom-tabs', 'primary'],
+      [12, 'no-custom-tabs', 'primary'],
+      [13, 'no-custom-tooltip', 'primary'],
+      [14, 'no-custom-listbox', 'primary'],
+      [15, 'no-custom-listbox', 'primary'],
+      [16, 'no-custom-listbox', 'primary'],
+    ]);
+    expect([...new Set(findings.map(({ rule, fix }) => `${rule}: ${fix}`))]).toEqual([
+      expect.stringMatching(
+        /^no-custom-menu: Use <Menu label="…"> with a <MenuItem>.*get_component_example for Menu.*get_guidelines\("choosing"\)/,
+      ),
+      expect.stringMatching(
+        /^no-custom-tabs: Use <Tabs> with <TabList>.*get_component_example for Tabs.*get_guidelines\("choosing"\)/,
+      ),
+      expect.stringMatching(
+        /^no-custom-tooltip: Use <Tooltip content="…">.*get_component_example for Tooltip.*get_guidelines\("choosing"\)/,
+      ),
+      expect.stringMatching(
+        /^no-custom-listbox: Use <Select> for a short list, or <Combobox> for a long or searchable one\..*get_guidelines\("choosing"\)/,
+      ),
+    ]);
+    expect(formatReview(findings)).toMatch(
+      /^13 issue\(s\):\n- line 1 \[no-custom-menu\] Builds a menu by hand/,
+    );
+  });
+
+  it('passes a role in a selector string, aria-haspopup="false" or "dialog", and roles no widget rule covers', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const items = root.querySelectorAll(\'[role="menuitem"]\');',
+          "screen.getByRole('tab', { name: 'Billing' });",
+          '<Box as="button" aria-haspopup="false">',
+          '<Box as="button" aria-haspopup="listbox">',
+          '<Box as="button" aria-haspopup = "listbox">',
+          '<Box as="button" aria-haspopup ={false}>',
+          '<Box role="status">',
+          '<Box as="nav" role="navigation">',
+          '<Box role="tabular">',
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it("passes Becket's Menu, Tabs, Tooltip, Select and Combobox as their stories use them", () => {
+    for (const name of ['Menu', 'Tabs', 'Tooltip', 'Select', 'Combobox']) {
+      expect(
+        reviewUsage({
+          code: readFileSync(
+            join(__dirname, `../../react/src/components/${name}.stories.tsx`),
+            'utf8',
+          ),
+          data,
+        })
+          .filter(({ rule }) => rule.startsWith('no-custom-'))
+          .map(({ line, rule }) => `${name}.stories.tsx:${line} ${rule}`),
+      ).toEqual([]);
+    }
+  });
+
+  it('skips a widget line that names a ticket in a TODO', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<ul role="menu"> {/* TODO (MAV-123): move to Menu */}',
+          '<div role="tablist"> {/* TODO (MAV-123): move to Tabs */}',
+          '<span role="tooltip"> {/* TODO (MAV-123) */}',
+          '<ul role="listbox"> {/* TODO (MAV-123) */}',
         ].join('\n'),
         data,
       }),
