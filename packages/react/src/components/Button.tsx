@@ -47,7 +47,10 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 declare const process: { env: { NODE_ENV?: string } };
 
 // forwardRef can't express a generic component; the cast restores the per-element prop types.
-/** @public */
+/**
+ * Runs an action; to navigate, use Link in text or `Button as="a"` for a call to action.
+ * @public
+ */
 export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementType; className?: string }>(
   (
     {

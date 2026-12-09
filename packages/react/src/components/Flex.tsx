@@ -27,7 +27,10 @@ export type FlexProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * A flex row or column with wrap, grow and basis; for a plain row or column with a gap, use Stack.
+ * @public
+ */
 export const Flex = forwardRef<HTMLDivElement, FlexProps>(
   (
     {

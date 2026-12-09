@@ -15,7 +15,10 @@ export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   children: ReactNode;
 };
 
-/** @public */
+/**
+ * Sizes your own SVG, named with `label` when it carries meaning; for a common icon, use a built-in glyph.
+ * @public
+ */
 export const Icon = forwardRef<HTMLSpanElement, IconProps>(
   ({ size = 'md', label, 'aria-label': ariaLabel, className, children, ...props }, ref) => {
     if (label !== undefined) {

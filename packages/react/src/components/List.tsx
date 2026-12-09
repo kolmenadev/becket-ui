@@ -11,7 +11,10 @@ export type ListProps = ComponentPropsWithoutRef<'ul'> & {
   marker?: 'disc' | 'decimal' | 'none';
 };
 
-/** @public */
+/**
+ * A bulleted, numbered or unmarked list (List + ListItem); for rows and columns, use Table.
+ * @public
+ */
 export const List = forwardRef<HTMLUListElement & HTMLOListElement, ListProps>(
   ({ as: Component = 'ul', spacing = 'sm', marker, className, ...props }, ref) => (
     <Component

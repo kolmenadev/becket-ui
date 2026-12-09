@@ -22,7 +22,10 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
   fullWidth?: boolean;
 };
 
-/** @public */
+/**
+ * A labelled one-line input with helper and error text; to lay out the parts yourself, use Field.
+ * @public
+ */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
   (
     {

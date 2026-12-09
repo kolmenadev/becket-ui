@@ -30,7 +30,10 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * A short label on an item, such as a category or keyword; for a count or status, use Badge.
+ * @public
+ */
 export const Tag = forwardRef<HTMLSpanElement, TagProps>(
   (
     {

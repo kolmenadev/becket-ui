@@ -18,7 +18,10 @@ export type LinkProps = ComponentPropsWithoutRef<'a'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * Navigates, in running text or on its own; for a call to action that navigates, use `Button as="a"`.
+ * @public
+ */
 export const Link = forwardRef<HTMLAnchorElement, LinkProps>(
   ({ variant, visual, visited = false, as: Comp = 'a', className, ...props }, ref) => {
     if (visual !== undefined) {

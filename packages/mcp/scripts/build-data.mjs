@@ -85,7 +85,10 @@ for (const entry of byFile.values()) {
   const camel = primary[0].toLowerCase() + primary.slice(1);
   const recipe = recipes[camel] ? camel : recipes[`${camel}Recipe`] ? `${camel}Recipe` : null;
 
-  const summaryAt = source.search(new RegExp(`export const ${primary}\\b`));
+  // A family file has no export by its name, so its summary is on its first export (Glyphs: GlyphProps).
+  const summaryAt = [new RegExp(`export (?:const|function) ${primary}\\b`), /^export /m]
+    .map((pattern) => source.search(pattern))
+    .find((at) => at >= 0);
   const beforeSummary = source.slice(0, summaryAt).trimEnd();
   components.push({
     name: primary,
@@ -99,11 +102,13 @@ for (const entry of byFile.values()) {
     // The story meta's runtime tag (.cursor-config/becket.mdc, Runtime tiers); scripts/check-story-tags.mjs keeps it present and valid.
     runtime: storiesSource.match(/'runtime:(none|optional|enhanced|required)'/)?.[1] ?? null,
     summary:
-      summaryAt >= 0 && beforeSummary.endsWith('*/')
+      summaryAt !== undefined && beforeSummary.endsWith('*/')
         ? beforeSummary
             .slice(beforeSummary.lastIndexOf('/**'))
             .replace(/^\/\*\*|\*\/$/g, '')
             .replace(/^\s*\* ?/gm, '')
+            // A tag line (`@public`) says nothing to an agent; a block of tags alone gives no summary.
+            .replace(/^\s*@\w+.*$\n?/gm, '')
             .trim() || null
         : null,
     recipe,
