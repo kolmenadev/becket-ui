@@ -27,6 +27,26 @@ export type BecketThemeColors = {
   success?: BecketColorValue;
   /** Informational status, as in Badge and Tag `info`. */
   info?: BecketColorValue;
+  /** Outline that shows where a control is: input, select, checkbox, radio, switch track. 3:1 on the canvases. */
+  borderControl?: BecketColorValue;
+  /** Focus ring around a focused control. 3:1 on the canvases. */
+  focusRing?: BecketColorValue;
+  /** Checked or selected mark: Checkbox, Radio, Switch track, Tabs underline. 3:1 on the canvases. */
+  indicator?: BecketColorValue;
+  /** Card fill raised above the canvas. */
+  surfaceRaised?: BecketColorValue;
+  /** Hovered row, menu item or outline Button. */
+  surfaceHover?: BecketColorValue;
+  /** Neutral Button, Tag and Badge fill. */
+  fillNeutral?: BecketColorValue;
+  /** Neutral Button fill on hover. */
+  fillNeutralHover?: BecketColorValue;
+  /** Label on `fillNeutral` and `fillNeutralHover`. */
+  textOnNeutral?: BecketColorValue;
+  /** Label on the primary, secondary and tertiary fills. */
+  textOnBrand?: BecketColorValue;
+  /** Dimmed layer behind a Dialog or Drawer; alpha is kept. */
+  backdrop?: BecketColorValue;
   neutral?: Partial<
     Record<'50' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900', string>
   >;
@@ -148,6 +168,16 @@ export type BecketColorToken =
   | 'warning'
   | 'success'
   | 'info'
+  | 'borderControl'
+  | 'focusRing'
+  | 'indicator'
+  | 'textOnIndicator'
+  | 'surfaceRaised'
+  | 'surfaceHover'
+  | 'fillNeutral'
+  | 'fillNeutralHover'
+  | 'textOnNeutral'
+  | 'textOnBrand'
   | 'white'
   | `neutral.${'50' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900'}`;
 

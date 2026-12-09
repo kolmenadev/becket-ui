@@ -67,14 +67,12 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
 
   // Fit everything against the canvases the user will actually see, pinned ones included.
   const canvases = resolveBecketColors({ colors: { ...colors, ...pinned } });
-  const dark = [canvases.dark.background, canvases.dark.surface];
   const light = [canvases.light.background, canvases.light.surface];
 
   const fill = ({ token, seed, label }) => {
     const fitted = fitLightness({
       color: seed,
-      // Filled controls put neutral.900 labels on the brand color.
-      against: [canvases.dark['neutral.900']],
+      against: [canvases.dark.textOnBrand],
       minimum: textTarget,
       direction: 'lighter',
     });
@@ -99,7 +97,7 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
   });
 
   // The gradient Heading ends on tertiary over the light background (3:1 for large text), while
-  // tertiary is also a fill under neutral.900 labels, so it can only move down to where both hold.
+  // tertiary is also a fill under textOnBrand labels, so it can only move down to where both hold.
   const tertiary = parseColor(colors.tertiary);
   const headingFit = fitLightness({
     color: tertiary,
@@ -110,7 +108,7 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
   if (
     headingFit &&
     headingFit.L !== tertiary.L &&
-    contrastRatio(headingFit, canvases.dark['neutral.900']) >= textTarget
+    contrastRatio(headingFit, canvases.dark.textOnBrand) >= textTarget
   ) {
     colors.tertiary = formatOklch(headingFit);
     note(
@@ -119,23 +117,24 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     );
   }
 
-  const onCanvas = ({ token, seed, label }) => {
+  // `goal` is 4.5 for text and 3 for non-text marks (WCAG 1.4.11); the fit aims 0.1 above it, as textTarget does.
+  const onCanvas = ({ token, seed, label, goal = 4.5 }) => {
     const darkFit = fitLightness({
       color: seed,
-      against: dark,
-      minimum: textTarget,
+      against: [canvases.dark.background, canvases.dark.surface],
+      minimum: goal + 0.1,
       direction: 'lighter',
     });
     const lightFit = fitLightness({
       color: seed,
       against: light,
-      minimum: textTarget,
+      minimum: goal + 0.1,
       direction: 'darker',
     });
     if (!darkFit || !lightFit) {
       note(
         token,
-        `${label} can't reach 4.5:1 on your pinned canvas in ${darkFit ? 'light' : 'dark'}; left at the Becket default.`,
+        `${label} can't reach ${goal}:1 on your pinned canvas in ${darkFit ? 'light' : 'dark'}; left at the Becket default.`,
       );
       return null;
     }
@@ -148,8 +147,8 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
       exact.length === 2
         ? `${label} used as is in both themes.`
         : exact.length === 1
-          ? `${label} used as is in ${exact[0]}; a ${exact[0] === 'dark' ? 'darker' : 'lighter'} shade (${describe(exact[0] === 'dark' ? lightFit : darkFit)}) in ${exact[0] === 'dark' ? 'light' : 'dark'} for 4.5:1 on the canvas.`
-          : `${label} shaded per theme (dark ${describe(darkFit)}, light ${describe(lightFit)}) for 4.5:1 on the canvas.`,
+          ? `${label} used as is in ${exact[0]}; a ${exact[0] === 'dark' ? 'darker' : 'lighter'} shade (${describe(exact[0] === 'dark' ? lightFit : darkFit)}) in ${exact[0] === 'dark' ? 'light' : 'dark'} for ${goal}:1 on the canvas.`
+          : `${label} shaded per theme (dark ${describe(darkFit)}, light ${describe(lightFit)}) for ${goal}:1 on the canvas.`,
     );
     return { dark: darkFit, light: lightFit };
   };
@@ -164,6 +163,14 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     seed: secondarySeed,
     label: seeds[1] ? 'Brand color 2' : 'The derived secondary',
   });
+  // The ring and the checked mark follow the brand, as link does; without this a purple brand would keep
+  // Becket's amber ring in light. textOnIndicator needs 3:1 on indicator (contrast.mjs), and the fit gives it:
+  // its ink is white in light, lighter than either canvas, and neutral.900 in dark, no lighter than either
+  // canvas, so a mark at 3.1:1 on both canvases is at least 3.1:1 against its ink.
+  if (onCanvas({ token: 'focusRing', seed: primarySeed, label: 'Brand color 1', goal: 3 })) {
+    colors.indicator = colors.focusRing;
+    note('indicator', 'Same as focusRing, so checked marks and the focus ring match.');
+  }
   if (link) {
     // Hover moves away from the canvas, so it keeps (and gains) contrast.
     colors.linkHover = {
@@ -180,25 +187,40 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     note('linkHover', 'The link color a step lighter on dark and a step darker on light.');
   }
 
-  // Body text only moves when a pinned canvas breaks it; otherwise the neutral ladder already passes.
-  for (const token of ['text', 'muted']) {
+  // These keep their Becket default unless it misses on the canvases or fills this theme makes; the
+  // neutral ladder is unchanged, so usually only a pinned canvas moves them. Dark ink and marks get
+  // lighter to gain contrast, light ones darker.
+  for (const { token, goal, on } of [
+    { token: 'text', goal: 4.5, on: ['background', 'surface'] },
+    { token: 'muted', goal: 4.5, on: ['background', 'surface'] },
+    { token: 'warning', goal: 4.5, on: ['background', 'surface'] },
+    { token: 'success', goal: 4.5, on: ['background', 'surface'] },
+    { token: 'borderControl', goal: 3, on: ['background', 'surface'] },
+    { token: 'textOnNeutral', goal: 4.5, on: ['fillNeutral', 'fillNeutralHover'] },
+  ]) {
     if (pinned[token]) continue;
     const current = resolveBecketColors({ colors: { ...colors, ...pinned } });
-    const darkFit = fitLightness({
-      color: current.dark[token],
-      against: dark,
-      minimum: textTarget,
-      direction: 'lighter',
-    });
-    const lightFit = fitLightness({
-      color: current.light[token],
-      against: light,
-      minimum: textTarget,
-      direction: 'darker',
-    });
+    const [darkFit, lightFit] = [
+      ['dark', 'lighter'],
+      ['light', 'darker'],
+    ].map(([mode, direction]) =>
+      fitLightness({
+        color: current[mode][token],
+        against: on.map((key) => current[mode][key]),
+        minimum: goal + 0.1,
+        direction,
+      }),
+    );
+    if (!darkFit || !lightFit) {
+      note(
+        token,
+        `Can't reach ${goal}:1 on ${on.join(' and ')} in ${darkFit ? 'light' : 'dark'}; left at the Becket default.`,
+      );
+      continue;
+    }
     if (darkFit.L === current.dark[token].L && lightFit.L === current.light[token].L) continue;
     colors[token] = { dark: formatOklch(darkFit), light: formatOklch(lightFit) };
-    note(token, 'Adjusted so it stays at 4.5:1 on your pinned canvas.');
+    note(token, `Adjusted so it stays at ${goal}:1 on ${on.join(' and ')}.`);
   }
 
   // Within 20° of Becket's danger hue (25°).

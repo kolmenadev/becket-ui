@@ -25,7 +25,7 @@ const designOf = (text: string) =>
 describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
-    expect(text).toContain('All 82 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 96 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(
       /```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/,
     );
@@ -35,6 +35,16 @@ describe('set_theme', () => {
     expect(text).toContain("import { defineBecketTheme } from '@becket-ui/tokens/theme';");
     expect(text).toMatch(/- primary: Brand color 1 lightened from L 0\.39/);
     expect(text).toMatch(/- link: Brand color 1 used as is in light/);
+  });
+
+  it('takes the tier 2 color keys and checks them like the rest', () => {
+    const text = setTheme({
+      colors: { borderControl: { dark: 'oklch(0.4 0.01 60)', light: 'oklch(0.6 0.01 60)' } },
+    });
+    expect(text).toContain('--beckui--colors-border-control: oklch(0.4 0.01 60);');
+    expect(text).toMatch(
+      /\| dark \| control border \(input, select, checkbox, radio, switch track\) on background \| \d\.\d+:1 \| 3:1 \| \*\*FAIL\*\* \|/,
+    );
   });
 
   it('enforces the label over the tertiary end of a gradient, and lists the tracked known gaps', () => {
@@ -51,7 +61,7 @@ describe('set_theme', () => {
     const text = setTheme({ colors: { primary: '#0a3d91' } });
     // Re-serialised: #0a3d91 in OKLCH.
     expect(text).toContain('--beckui--colors-primary: oklch(0.3856 0.1483 260.54);');
-    expect(text).toMatch(/\d+ of 82 required pairs below threshold/);
+    expect(text).toMatch(/\d+ of 96 required pairs below threshold/);
     expect(text).toMatch(
       /\| dark \| label on a filled primary control \| 1\.\d+:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );

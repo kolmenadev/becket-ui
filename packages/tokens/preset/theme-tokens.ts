@@ -27,7 +27,6 @@ export const colors = {
   },
   black: { value: 'oklch(20% 0 0)' },
   white: { value: 'oklch(99% 0 0)' },
-  border: { value: '{colors.neutral.200}' },
   /** @deprecated Prefer semantic `text` / `background`. Kept as CSS-var aliases. Removed in 1.0. */
   lightBackground: { value: '{colors.neutral.50}' },
   lightText: { value: '{colors.neutral.900}' },
@@ -65,6 +64,60 @@ export const semanticColors = {
       _light: '{colors.white}',
     },
   },
+  // Decorative dividers and card outlines: no contrast minimum (WCAG 1.4.11 exempts them), so dark
+  // can sit a step from the canvas. Control outlines that identify a control use borderControl.
+  border: {
+    value: {
+      base: '{colors.neutral.700}',
+      _dark: '{colors.neutral.700}',
+      _light: '{colors.neutral.200}',
+    },
+  },
+  borderControl: {
+    value: {
+      base: '{colors.neutral.500}',
+      _dark: '{colors.neutral.500}',
+      _light: '{colors.neutral.600}',
+    },
+  },
+  surfaceRaised: {
+    value: {
+      base: '{colors.neutral.800}',
+      _dark: '{colors.neutral.800}',
+      _light: '{colors.white}',
+    },
+  },
+  surfaceHover: {
+    value: {
+      base: '{colors.neutral.800}',
+      _dark: '{colors.neutral.800}',
+      _light: '{colors.neutral.100}',
+    },
+  },
+  fillNeutral: {
+    value: {
+      base: '{colors.neutral.800}',
+      _dark: '{colors.neutral.800}',
+      _light: '{colors.neutral.200}',
+    },
+  },
+  fillNeutralHover: {
+    value: {
+      base: '{colors.neutral.700}',
+      _dark: '{colors.neutral.700}',
+      _light: '{colors.neutral.300}',
+    },
+  },
+  textOnNeutral: {
+    value: {
+      base: '{colors.neutral.50}',
+      _dark: '{colors.neutral.50}',
+      _light: '{colors.neutral.900}',
+    },
+  },
+  // The same in both themes: the brand fills don't change with the theme, so neither does their ink.
+  textOnBrand: { value: '{colors.neutral.900}' },
+  backdrop: { value: 'oklch(0 0 0 / 0.55)' },
   /**
    * Error text/borders. One red cannot pass 4.5:1 on both canvases — lighter on
    * dark, darker on light. Never alias a brand hue.
@@ -78,22 +131,22 @@ export const semanticColors = {
   },
   /**
    * Status colors, like `danger`: text, icons and filled status chips (which put `background` ink
-   * on them). Each passes 4.5:1 on `background` and 3:1 on `surface` in both themes, so dark
-   * uses a lighter shade and light a darker one.
+   * on them). Each passes 4.5:1 on `background` and `surface` in both themes, so dark uses a
+   * lighter shade and light a darker one.
    * Warning is a lighter orange than combAmber, clear of brand gold.
    */
   warning: {
     value: {
-      base: 'oklch(0.72 0.16 42)',
-      _dark: 'oklch(0.72 0.16 42)',
+      base: 'oklch(0.74 0.16 42)',
+      _dark: 'oklch(0.74 0.16 42)',
       _light: 'oklch(0.52 0.14 42)',
     },
   },
   /** Hue 165, clear of hiveSage at 125. */
   success: {
     value: {
-      base: 'oklch(0.68 0.14 165)',
-      _dark: 'oklch(0.68 0.14 165)',
+      base: 'oklch(0.71 0.14 165)',
+      _dark: 'oklch(0.71 0.14 165)',
       _light: 'oklch(0.50 0.12 165)',
     },
   },

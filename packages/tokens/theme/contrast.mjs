@@ -29,7 +29,15 @@ export const defaultColors = {
     text: '{neutral.50}',
     muted: '{neutral.300}',
     surface: '{neutral.800}',
-    border: '{neutral.200}',
+    border: '{neutral.700}',
+    borderControl: '{neutral.500}',
+    surfaceRaised: '{neutral.800}',
+    surfaceHover: '{neutral.800}',
+    fillNeutral: '{neutral.800}',
+    fillNeutralHover: '{neutral.700}',
+    textOnNeutral: '{neutral.50}',
+    textOnBrand: '{neutral.900}',
+    backdrop: 'oklch(0 0 0 / 0.55)',
     danger: 'oklch(0.76 0.16 25)',
     accent: 'oklch(0.86 0.12 125)',
     link: '{primary}',
@@ -38,8 +46,8 @@ export const defaultColors = {
     textOnIndicator: '{neutral.900}',
     linkHover: 'oklch(0.78 0.13 78)',
     linkVisited: 'oklch(0.72 0.12 125)',
-    warning: 'oklch(0.72 0.16 42)',
-    success: 'oklch(0.68 0.14 165)',
+    warning: 'oklch(0.74 0.16 42)',
+    success: 'oklch(0.71 0.14 165)',
     info: 'oklch(0.72 0.12 250)',
   },
   /** Only what `[data-theme='light']` changes; the rest is inherited from dark. */
@@ -48,6 +56,13 @@ export const defaultColors = {
     text: '{neutral.900}',
     muted: 'oklch(0.53 0.014 62)',
     surface: '{white}',
+    border: '{neutral.200}',
+    borderControl: '{neutral.600}',
+    surfaceRaised: '{white}',
+    surfaceHover: '{neutral.100}',
+    fillNeutral: '{neutral.200}',
+    fillNeutralHover: '{neutral.300}',
+    textOnNeutral: '{neutral.900}',
     danger: 'oklch(0.48 0.20 25)',
     accent: 'oklch(0.38 0.14 125)',
     link: 'oklch(0.54 0.12 70)',
@@ -69,33 +84,40 @@ const canvases = ['background', 'surface'];
 // keep each one tracked instead of frozen: scripts/check-tokens.mjs fails the build once the
 // package reaches `until`, or once the pair passes and should be `required`.
 export const contrastPairs = [
-  ...['text', 'muted', 'link', 'linkHover', 'linkVisited', 'danger', 'accent'].flatMap(
-    (foreground) =>
-      canvases.map((background) => ({
-        foreground,
-        background,
-        minimum: text,
-        level: 'required',
-        use: `${foreground} text on ${background}`,
-      })),
-  ),
-  ...['success', 'warning', 'info'].flatMap((status) => [
-    {
-      foreground: status,
-      background: 'background',
+  ...[
+    'text',
+    'muted',
+    'link',
+    'linkHover',
+    'linkVisited',
+    'danger',
+    'accent',
+    'warning',
+    'success',
+  ].flatMap((foreground) =>
+    canvases.map((background) => ({
+      foreground,
+      background,
       minimum: text,
       level: 'required',
-      use: `${status} text and icons on background`,
-    },
-    {
-      foreground: status,
-      background: 'surface',
-      // Non-text: a status icon or border on a surface-filled notice (WCAG 1.4.11).
-      minimum: 3,
-      level: 'required',
-      use: `${status} icon and border on surface`,
-    },
-  ]),
+      use: `${foreground} text on ${background}`,
+    })),
+  ),
+  {
+    foreground: 'info',
+    background: 'background',
+    minimum: text,
+    level: 'required',
+    use: 'info text and icons on background',
+  },
+  {
+    foreground: 'info',
+    background: 'surface',
+    // Non-text: a status icon or border on a surface-filled notice (WCAG 1.4.11).
+    minimum: 3,
+    level: 'required',
+    use: 'info icon and border on surface',
+  },
   ...['success', 'warning', 'danger', 'info'].map((status) => ({
     foreground: 'background',
     background: status,
@@ -104,14 +126,14 @@ export const contrastPairs = [
     use: `label on a filled ${status} Badge or Tag`,
   })),
   ...['primary', 'primaryHover', 'secondary', 'secondaryHover'].map((background) => ({
-    foreground: 'neutral.900',
+    foreground: 'textOnBrand',
     background,
     minimum: text,
     level: 'required',
     use: `label on a filled ${background} control`,
   })),
   {
-    foreground: 'neutral.900',
+    foreground: 'textOnBrand',
     background: 'tertiary',
     minimum: text,
     level: 'required',
@@ -127,6 +149,27 @@ export const contrastPairs = [
       use: `${foreground} (focus ring, or a checked or selected mark) on ${background}`,
     })),
   ),
+  ...canvases.map((background) => ({
+    foreground: 'borderControl',
+    background,
+    // Non-text: the outline that shows where a control is (WCAG 1.4.11).
+    minimum: 3,
+    level: 'required',
+    use: `control border (input, select, checkbox, radio, switch track) on ${background}`,
+  })),
+  ...[
+    ['text', 'surfaceRaised', 'text on a raised card'],
+    ['muted', 'surfaceRaised', 'secondary text on a raised card'],
+    ['text', 'surfaceHover', 'text on a hovered row, menu item or outline Button'],
+    ['textOnNeutral', 'fillNeutral', 'label on a neutral Tag, Badge or Button'],
+    ['textOnNeutral', 'fillNeutralHover', 'label on a hovered neutral Button'],
+  ].map(([foreground, background, use]) => ({
+    foreground,
+    background,
+    minimum: text,
+    level: 'required',
+    use,
+  })),
   {
     foreground: 'neutral.400',
     foregroundByTheme: { dark: 'neutral.400', light: 'neutral.500' },
@@ -228,16 +271,6 @@ export const contrastPairs = [
     minimum: 3,
     level: 'required',
     use: `gradient Heading end stop on ${background}, large text`,
-  })),
-  ...['success', 'warning'].map((status) => ({
-    foreground: status,
-    background: 'surface',
-    minimum: text,
-    level: 'known-gap',
-    issue: 'MAV-212',
-    until: '0.12.0',
-    note: `${status} text on surface misses 4.5:1 in dark.`,
-    use: `${status} text on surface`,
   })),
   {
     foreground: 'textOnIndicator',
