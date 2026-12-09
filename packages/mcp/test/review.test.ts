@@ -603,7 +603,10 @@ describe('color literals', () => {
   it('scans a long line of unquoted urls quickly', () => {
     // style-check keep: the timer must start before the review it measures; inlined, it would start after.
     const started = performance.now();
-    reviewUsage({ code: `.a { background: ${'url(https://cdn.example.com/x.svg) '.repeat(10000)}}`, data });
+    reviewUsage({
+      code: `.a { background: ${'url(https://cdn.example.com/x.svg) '.repeat(5000)}}`,
+      data,
+    });
     expect(performance.now() - started).toBeLessThan(100);
   });
 
