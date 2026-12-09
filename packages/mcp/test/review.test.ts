@@ -507,11 +507,17 @@ describe('color literals', () => {
           '    url(https://cdn.example.com/noise.png),',
           '    #0b1020;',
           '}',
+          '.logo {',
+          '  background:',
+          '    url("data:image/png;base64,AAAA"),',
+          '    url(data:image/png;base64,BBBB),',
+          '    #123456;',
+          '}',
         ].join('\n'),
         data,
         file: 'app.css',
       }).map(({ line }) => line),
-    ).toEqual([10, 13, 15, 20]);
+    ).toEqual([10, 13, 15, 20, 26]);
   });
 
   it('opens no declaration from prose that ends in a property name', () => {
@@ -550,6 +556,13 @@ describe('color literals', () => {
     // style-check keep: the timer must start before the review it measures; inlined, it would start after.
     const started = performance.now();
     reviewUsage({ code: `const pattern = /${"\\'".repeat(32000)}/; // defineBecketTheme`, data });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('reads a long line of unclosed quotes and url( quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `${"'".repeat(20000)}${'url('.repeat(10000)}\\`, data });
     expect(performance.now() - started).toBeLessThan(100);
   });
 });

@@ -219,12 +219,15 @@ export function reviewUsage({
     // The line's last `;`, `{`, `}` or property name decides: a delimiter closes the declaration, a name
     // opens one, and a line with neither continues the one before it. A name counts only where a
     // declaration starts (the line's start, or after `{` or `;`), so the `https:` in a url() or a
-    // prose line ending in "color:" doesn't replace it.
+    // prose line ending in "color:" doesn't replace it. Strings and url()s are blanked first, so the `;`
+    // in url("data:image/png;base64,…") doesn't close it. Neither needs its closing quote or paren, so
+    // every start matches and the blanking never rescans the line.
     openDeclaration =
-      ([...outsideTheme.matchAll(/(?:^|[;{])\s*([\w-]+\s*:)|[;{}]/g)].at(-1) ?? [
-        '',
-        openDeclaration,
-      ])[1] ?? '';
+      ([
+        ...outsideTheme
+          .replace(/(['"`])(?:\\.?|(?!\1)[^\\])*(?:\1|$)|url\([^)]*(?:\)|$)/g, ' ')
+          .matchAll(/(?:^|[;{])\s*([\w-]+\s*:)|[;{}]/g),
+      ].at(-1) ?? ['', openDeclaration])[1] ?? '';
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
       findings.push({
