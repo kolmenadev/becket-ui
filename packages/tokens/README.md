@@ -21,6 +21,23 @@ import "@becket-ui/tokens/index.css";
 <html data-theme="dark"></html>
 ```
 
+The packages ship no font files. Becket's stacks lead with Inter and JetBrains Mono, and Storybook and
+the design previews render them, so load the faces Becket uses, or text falls back to the system font
+and its widths change:
+
+```bash
+pnpm add @fontsource/inter @fontsource/jetbrains-mono
+```
+
+```ts
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+```
+
+To use your own fonts instead, set `fonts.sans` and `fonts.mono` ([theming](https://github.com/kolmenadev/becket-ui/blob/main/docs/THEMING.md#fonts)).
+
 Apps that only use components do **not** need Panda, Tailwind, or a theme provider.
 
 Rebrand with CSS variables after `index.css`, or `defineBecketTheme()` from

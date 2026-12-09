@@ -161,6 +161,33 @@ Or `defineBecketTheme({ spacing: { unit: '0.2rem' }, fontSizes: { base: '0.9375r
 
 Keep units in `rem` (and the text unit in `em`) so browser font-size settings still work (WCAG 1.4.4). Named layout widths (`sizes.xs`–`8xl`, `prose`) and the 24px minimum target size don't scale on purpose.
 
+## Fonts
+
+`--beckui--fonts-sans` leads with Inter and `--beckui--fonts-mono` with JetBrains Mono, each followed by
+system fallbacks. The packages ship no font files, so an app that loads neither renders the fallback
+(Roboto, Helvetica Neue or Arial, whichever the OS has first), and text widths, wrapping and
+button sizes differ from Storybook.
+
+Load the four faces Becket uses: Inter at 400 (body), 500 (`medium`) and 700 (`bold`), and
+JetBrains Mono at 400 (Code, Kbd, Prose code):
+
+```bash
+pnpm add @fontsource/inter @fontsource/jetbrains-mono
+```
+
+```ts
+// next to @becket-ui/tokens/index.css
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+```
+
+Each file covers every script Inter has, and the browser downloads only the ranges the page uses.
+A brand font replaces the stack instead: `--beckui--fonts-sans: 'Söhne', system-ui, sans-serif;`
+or `defineBecketTheme({ fonts: { sans: "'Söhne', system-ui, sans-serif" } })`. Load its 400, 500
+and 700 weights the same way.
+
 ## Motion
 
 Becket honors the OS setting "Reduce motion" (`prefers-reduced-motion: reduce`) with no setup. `index.css` shortens every animation and transition to 0.01ms, runs animations once, and turns off smooth scrolling. `Spinner` also stops rotating and shows its arc still.

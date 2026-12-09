@@ -131,6 +131,22 @@ if (/--beckui--colors-primary-hover:[^;]*brand-becket-yellow/.test(packedCSS)) {
   throw new Error('Packed tokens CSS primary-hover still references brand-becket-yellow');
 }
 
+// The README's font step: without these faces the example renders the system font, not what
+// Storybook shows.
+const missingFonts = ['Inter', 'JetBrains Mono'].filter(
+  (family) =>
+    !files.some(
+      (f) =>
+        f.endsWith('.css') &&
+        new RegExp(`@font-face\\s*\\{[^}]*font-family:\\s*["']?${family}["']?\\s*;`).test(
+          readFileSync(f, 'utf8'),
+        ),
+    ),
+);
+if (missingFonts.length) {
+  throw new Error(`Next output loads no @font-face for ${missingFonts.join(' or ')}`);
+}
+
 for (const name of ['panda.config.ts', 'panda.config.js', 'panda.config.mjs']) {
   if (existsSync(join(exampleDir, name))) {
     throw new Error(`next-example must not ship ${name} (no-Panda consume path)`);
