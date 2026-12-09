@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { loadData, type Data } from '../src/data';
 import { formatReview, reviewPaths, reviewUsage } from '../src/review';
+import { setTheme } from '../src/theme/setTheme';
 
 const dataDir = join(__dirname, '..', 'dist', 'data');
 let data: Data;
@@ -176,12 +177,123 @@ describe('recipe classes', () => {
       reviewUsage({
         code: [
           '.panel { padding: var(--beckui--spacing-md); }',
+          // A theme override: the literal is the token's new value (MAV-372).
           ':root { --beckui--colors-primary: rgb(0 0 0); }',
         ].join('\n'),
         data,
         file: 'app.css',
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('color literals', () => {
+  it('flags a bare hex and every color function in .css', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.card { color: #333; }',
+          '.card { background: #ffffffcc; }',
+          '.card { border: 1px solid #abc; }',
+          '.card { color:#fade; }',
+          ':root { --brand: #0055ff; }',
+          '.card { color: oklch(0.6 0.1 250); }',
+          '.card { color: oklab(0.6 0.1 0.1); }',
+          '.card { color: lab(50% 40 59); }',
+          '.card { color: lch(50% 40 59); }',
+          '.card { color: hwb(194 0% 0%); }',
+          '.card { color: color(display-p3 1 0 0); }',
+          '.card { color: rgb(0 0 0); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line, rule, severity }) => [line, rule, severity]),
+    ).toEqual(
+      Array.from({ length: 12 }, (_, index) => [index + 1, 'no-color-literals', 'primary']),
+    );
+  });
+
+  it('flags a quoted hex and an oklch() string in JSX', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "<Box style={{ color: '#8a8a8a' }} />",
+          "<Box style={{ color: 'oklch(0.6 0.1 250)' }} />",
+          '<Icon><path fill="#fff" /></Icon>',
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [1, 'no-color-literals'],
+      [2, 'no-color-literals'],
+      [3, 'no-color-literals'],
+    ]);
+  });
+
+  it('passes id selectors, fragments, token variables and color-mix() of tokens', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '#main { }',
+          '#fade { }',
+          '.border:hover #fade { }',
+          '.icon { fill: url(#fade); }',
+          '.card { color: var(--beckui--colors-muted); }',
+          '.card { color: color-mix(in oklch, var(--beckui--colors-primary), var(--beckui--colors-surface)); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }),
+    ).toEqual([]);
+    expect(
+      reviewUsage({
+        code: [
+          '<Link href="#top">Top</Link>',
+          '<Link href="#add">Add</Link>',
+          "<Link href={'#fade'}>Fade</Link>",
+          '<Link href="https://example.com/docs#add">Docs</Link>',
+          '<Text>Order: #4521</Text>',
+          'const swatch = color(value);',
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it('passes the theme set_theme returns, as CSS and as defineBecketTheme code', () => {
+    // The reviewer must not flag what Becket's own theme tool tells the agent to write.
+    expect(
+      [
+        ...setTheme({ input: { brand: ['#5b21b6'] }, data }).matchAll(
+          /```(css|ts)\n([\s\S]*?)```/g,
+        ),
+      ].map(([, language, block]) => [
+        language,
+        reviewUsage({ code: block, data, file: `theme.${language}` }).filter(
+          ({ rule }) => rule === 'no-color-literals',
+        ),
+      ]),
+    ).toEqual([
+      ['css', []],
+      ['ts', []],
+    ]);
+  });
+
+  it('still flags a literal color in your own CSS next to a theme override', () => {
+    expect(
+      reviewUsage({
+        code: ':root { --beckui--colors-primary: oklch(0.6 0.2 290); }\n.hero { color: oklch(0.6 0.2 290); }',
+        data,
+        file: 'app.css',
       }).map(({ line, rule }) => [line, rule]),
     ).toEqual([[2, 'no-color-literals']]);
+  });
+
+  it('checks a 2,000-character line of color properties quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `.a { ${'color: '.repeat(285)}}`, data, file: 'app.css' });
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });
 

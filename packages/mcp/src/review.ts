@@ -79,7 +79,13 @@ const lineRules: {
     rule: 'no-color-literals',
     severity: 'primary',
     css: true,
-    pattern: /['"`]#[0-9a-fA-F]{3,8}['"`]|\b(?:rgb|rgba|hsl|hsla)\(/,
+    // A quoted hex anywhere but a link target (href="#add", url('#fade') name a fragment). A bare hex
+    // only as the value of a color property: after any `:` it would flag "Order: #4521" in text, and
+    // a selector (`.border:hover #fade {`) is told apart by the `{` that follows it. color() counts
+    // only with a color space, so a JS `color(…)` call doesn't. The value of a --beckui--* declaration
+    // is a theme override, which set_theme writes, so it never counts.
+    pattern:
+      /(?<!--beckui--[\w-]+\s*:[^;]*)(?:(?<!\b(?:href|to|id)\s*[:=]\s*\{?\s*|url\(\s*)['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]|(?<![\w-])(?:(?:background|border|outline|text-decoration|column-rule)(?:-[\w-]+)?|color|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|--(?!beckui--)[\w-]+)\s*:[^;{}]*?(?<=[\s(,:])(?<!url\(\s*)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])(?![^;{}]*\{)|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(|\bcolor\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\b)/,
     message: 'Uses a literal color.',
     fix: 'Use tokens: color="muted" on Text, or var(--beckui--colors-<token>) in your own CSS (see get_theme).',
   },
@@ -132,6 +138,9 @@ export function reviewUsage({
   file?: string;
 }): Finding[] {
   const findings: Finding[] = [];
+  // A theme's colors are literals by design (set_theme returns them as defineBecketTheme code).
+  // style-check keep: read once per review; inlined, the whole code would be searched again on every line.
+  const definesTheme = /\bdefineBecketTheme\s*\(/.test(code);
   code.split('\n').forEach((text, index) => {
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
@@ -147,6 +156,7 @@ export function reviewUsage({
     }
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
+      if (definesTheme && rule.rule === 'no-color-literals') continue;
       if (pattern.test(text) && (css || !file?.endsWith('.css')))
         findings.push({ ...rule, file, line: index + 1 });
     }
