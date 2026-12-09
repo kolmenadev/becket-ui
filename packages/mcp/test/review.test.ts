@@ -142,6 +142,49 @@ describe('paths', () => {
   });
 });
 
+describe('recipe classes', () => {
+  it('flags a .beckui--* class name in JSX, a template, a selector and a .css rule', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<div className="beckui--button" />',
+          '<div className={`beckui--card ${x}`} />',
+          "document.querySelector('.beckui--tag');",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule, severity }) => [line, rule, severity]),
+    ).toEqual([
+      [1, 'no-recipe-classes', 'primary'],
+      [2, 'no-recipe-classes', 'primary'],
+      [3, 'no-recipe-classes', 'primary'],
+    ]);
+    expect(
+      reviewUsage({ code: '.beckui--button { outline: none; }', data, file: 'app.css' }).map(
+        ({ rule }) => rule,
+      ),
+    ).toEqual(['no-recipe-classes']);
+  });
+
+  it('passes token variables, used or defined, in an inline style and in .css', () => {
+    expect(
+      reviewUsage({
+        code: "<Box style={{ background: 'var(--beckui--colors-surface)' }} />",
+        data,
+      }),
+    ).toEqual([]);
+    expect(
+      reviewUsage({
+        code: [
+          '.panel { padding: var(--beckui--spacing-md); }',
+          ':root { --beckui--colors-primary: rgb(0 0 0); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[2, 'no-color-literals']]);
+  });
+});
+
 describe('overlays', () => {
   it('flags a modal built from a div with role="dialog" as primary, even with Becket buttons and token colors', () => {
     // `\n\nFix them` right after the one line proves there is no other primary finding and no advisory.
