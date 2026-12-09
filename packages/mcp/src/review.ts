@@ -145,14 +145,21 @@ export function reviewUsage({
   code.split('\n').forEach((text, index) => {
     // A mention in a comment isn't a call: an unclosed one would leave the rest of the code unchecked.
     const themeStart =
-      themeDepth > 0 ? 0 : text.search(/(?<!\/\/.*|^\s*\*.*)\bdefineBecketTheme\s*\(/);
+      themeDepth > 0
+        ? 0
+        : text.search(/(?<!\/\/.*|^\s*\*.*|\/\*(?:(?!\*\/).)*)\bdefineBecketTheme\s*\(/);
     let outsideTheme = text;
     if (themeStart >= 0) {
       outsideTheme = text.slice(0, themeStart);
+      // Strings blanked to spaces of the same length, so a paren in one isn't counted and positions
+      // still line up with `text`. Regex literals aren't: per line they can't be told from division.
+      const counted = text.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (string) =>
+        ' '.repeat(string.length),
+      );
       // Stops where the call's own parens balance, so a wrapping call's `)` isn't counted.
-      for (let at = themeStart; at < text.length; at += 1) {
-        if (text[at] === '(') themeDepth += 1;
-        if (text[at] !== ')') continue;
+      for (let at = themeStart; at < counted.length; at += 1) {
+        if (counted[at] === '(') themeDepth += 1;
+        if (counted[at] !== ')') continue;
         themeDepth -= 1;
         if (themeDepth > 0) continue;
         outsideTheme += ` ${text.slice(at + 1)}`;

@@ -324,6 +324,26 @@ describe('color literals', () => {
     ]);
   });
 
+  it('ignores a block-comment mention and parens inside the call’s strings', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const note = 1; /* see defineBecketTheme( */',
+          "<Box style={{ color: '#f00' }} />",
+          'export const theme = defineBecketTheme({',
+          "  fonts: { sans: 'Inter (variable)), sans-serif' },",
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          '});',
+          "<Box style={{ color: '#0f0' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [2, 'no-color-literals'],
+      [7, 'no-color-literals'],
+    ]);
+  });
+
   it("flags a gradient's to: color but passes a to= fragment link", () => {
     expect(
       reviewUsage({
