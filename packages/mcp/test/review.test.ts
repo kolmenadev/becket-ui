@@ -300,10 +300,19 @@ describe('style values', () => {
           '  gap="7"',
           '/>',
           '<Flex render={() => ( /* compact */ <b>It\'s</b> )} gap="7" />',
+          '<Stack render={(x) => { if (!x) return null; else return <b>Don\'t</b>; }} gap="7" />',
+          '<Stack render={function* () { yield <b>It\'s</b>; }} gap="7" />',
         ].join('\n'),
         data,
       }).map(({ line, message }) => `${line} ${message.split(' has')[0]}`),
-    ).toEqual(['5 Stack gap="7"', '13 Flex gap="7"', '19 Stack gap="7"', '21 Flex gap="7"']);
+    ).toEqual([
+      '5 Stack gap="7"',
+      '13 Flex gap="7"',
+      '19 Stack gap="7"',
+      '21 Flex gap="7"',
+      '22 Stack gap="7"',
+      '23 Stack gap="7"',
+    ]);
   });
 
   it('stops quickly on a file of unclosed tags and says where', () => {

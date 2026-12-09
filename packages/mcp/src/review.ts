@@ -181,7 +181,8 @@ export function reviewUsage({
     let own = '';
     let quote = '';
     let comment = '';
-    // The last few characters of code seen, without whitespace, comments or string contents.
+    // The last few characters of code seen, without comments or string contents, and with each run
+    // of whitespace as one space so `else return` stays two words.
     let recent = '';
     let end = tag.index + tag[0].length;
     for (; end < code.length && end - tag.index < 4000 && budget > 0; end += 1) {
@@ -213,18 +214,19 @@ export function reviewUsage({
         contexts.pop();
         if (code[end - 1] !== '/') contexts.push('text');
       } else if (context === 'tag' && char === '<' && contexts.length === 1) break;
-      // In JavaScript, `<` opens JSX only where an expression starts: after `(`, `=>`, `?`, `return`…,
+      // In JavaScript, `<` opens JSX only where an expression starts: after `(`, `=>`, `?`, `return`, `yield`…,
       // whatever whitespace or comments come between. So the comparison in `count < 1` and the
       // generic in `useState<string>()` don't.
       else if (
         context === 'js' &&
         char === '<' &&
         /[A-Za-z>]/.test(code[end + 1] ?? '') &&
-        /(?:[(,=:?&|{[}>]|(?:^|[^\w$])return)$/.test(recent)
+        /(?:[(,=:?&|{[}>]|(?:^|[^\w$])(?:return|yield|await|case)) ?$/.test(recent)
       ) {
         contexts.push('tag');
       }
-      if (wasCode && !comment && !quote && !/\s/.test(char)) recent = `${recent}${char}`.slice(-8);
+      if (wasCode && !comment && !quote)
+        recent = `${recent}${/\s/.test(char) ? (recent.endsWith(' ') ? '' : ' ') : char}`.slice(-8);
       own += contexts.length > 1 || quote || comment ? '_' : char;
     }
     if (budget <= 0) {
