@@ -1162,6 +1162,12 @@ class Markers(unittest.TestCase):
         )
         self.assertIn("120: row 120\n121: row 121\n122: row 122\n123: row 123\n124: row 124", spans)
         self.assertIn("5: row 5 alpha", spans, "the names still fill what the span leaves")
+        self.assertNotIn("93: row 93 gamma", spans, "the last windows past the 80 lines are cut")
+        self.assertIn(
+            "3: row 3\n4: row 4\n```",
+            quote("Invalid. contrast.mjs:900000-999999 and contrast.mjs:3-4 hold it."),
+            "a span past the file's end takes none of the 60 lines",
+        )
 
     def test_only_bere_s_walkthrough_says_a_commit_was_reviewed(self):
         self.assertNotIn("no new commits", self.review("someone-else", {"head_sha": "this PR's head"})[0])
