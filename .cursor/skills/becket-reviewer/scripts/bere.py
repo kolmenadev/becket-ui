@@ -734,8 +734,13 @@ def harden_config(cfg, *, explicit, repo_dir, base):
 def repo_file(repo_dir, *, base, rel):
     if not repo_dir or not rel:
         return None
-    root = Path(repo_dir).resolve()
-    target = (root / rel).resolve()
+    # Python 3.12 and earlier raise RuntimeError on a symlink loop, even when not strict; a path that can't be
+    # resolved is read as no file, like one outside the checkout.
+    try:
+        root = Path(repo_dir).resolve()
+        target = (root / rel).resolve()
+    except (OSError, RuntimeError):
+        return None
     if root != target and root not in target.parents:
         return None
     if base:
@@ -4736,9 +4741,9 @@ def s_19_1(ws):
         # style-check keep: read for every file name in it; inlined, the two texts would be joined each time.
         named_in = (t.get("reply") or {}).get("body", "") + "\n" + t["body"].split("<details>")[0]
         spans = {}
-        # Six digits at most: the reply is data, and int() refuses a run past 4,300 digits if intake's cap on a
-        # reply (1,500 characters) ever grows.
-        for token in re.findall(r"[\w.@-]+(?:/[\w.@-]+)*\.\w+(?::\d{1,6}(?:-\d{1,6})?)?", named_in):
+        # Six digits at most, and a longer run is no span at all rather than a cut one: the reply is data, and
+        # int() refuses a run past 4,300 digits if intake's cap on a reply (1,500 characters) ever grows.
+        for token in re.findall(r"[\w.@-]+(?:/[\w.@-]+)*\.\w+(?::\d{1,6}(?:-\d{1,6})?(?!\d))?", named_in):
             name, _, span = token.partition(":")
             matches = [p for p in files if p == name or p.endswith("/" + name)] or [
                 p for p in tracked if p == name or p.endswith("/" + name)
@@ -4753,9 +4758,14 @@ def s_19_1(ws):
                 pointed = set()
                 for span in file_spans:
                     start, _, end = span.partition("-")
-                    # A span past the file's end points at nothing, so it takes none of the 60 lines.
-                    if start and int(start) <= len(source_lines) and len(pointed) < 60:
-                        pointed |= set(range(int(start), min(int(end or start), int(start) + 59 - len(pointed)) + 1))
+                    # A span past the file's end points at nothing, and lines an earlier span showed count once,
+                    # so neither takes any of the 60 lines.
+                    if start and int(start) <= len(source_lines):
+                        pointed |= set(
+                            sorted(set(range(int(start), min(int(end or start), int(start) + 59) + 1)) - pointed)[
+                                : 60 - len(pointed)
+                            ]
+                        )
                 around = sorted(
                     {
                         n
