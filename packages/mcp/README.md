@@ -22,7 +22,7 @@ It ships with the same version number as `@becket-ui/react`: `@becket-ui/mcp@lat
 | `get_component_example` | Usage examples (the component's Storybook stories), all or one by name                                                                                                                                                                                           |
 | `get_theme`             | Tokens with dark and light values: colors, spacing, radii, sizes, font-sizes, shadows                                                                                                                                                                            |
 | `get_guidelines`        | The app-code guide, whole or one section (`component`, `tokens`, `accessibility`, `example`, `checklist`, …)                                                                                                                                                     |
-| `review_usage`          | Checks pasted code or files and folders (`paths`) for raw layout, text and controls, literal colors, pixel spacing, recipe classes, Chakra imports and unknown exports, each with the Becket fix, file and line, and a severity                                  |
+| `review_usage`          | Checks pasted code or files and folders (`paths`) for raw layout, text and controls, hand-built modals, literal colors, pixel spacing, recipe classes, Chakra imports and unknown exports, each with the Becket fix, file and line, and a severity               |
 | `doctor`                | Checks a whole app folder: Becket installed, its version equal to the server's, React 19, `@becket-ui/tokens/index.css` imported once, `data-theme` set, no Chakra UI. Each failure says how to fix it                                                           |
 | `suggest_theme`         | Reads a logo (PNG, JPEG, SVG) or brand manual (PDF) from a path, https URL or base64 and suggests brand tokens, with a step-by-step script for the agent                                                                                                         |
 | `set_theme`             | Turns brand colors and tokens into theme CSS and `defineBecketTheme()` code, plus a `DESIGN.md` so design tools such as Impeccable check the app against Becket's values. Becket UI is designed toward WCAG 2.2 AA; conformance not yet verified. Writes nothing |
@@ -96,6 +96,6 @@ in parentheses counts as an acknowledged gap.
 directory (`.tsx`, `.jsx`, `.ts`, `.css`; `node_modules`, `dist`, `build`, `.git`, `.next` and
 `coverage` are skipped, symlinks are not followed, up to 500 files of 1 MB each). A path outside the
 working directory is refused. Each finding is `primary` (the check fails) or `advisory` (worth a
-look, never a failure: inline flex/grid, raw text styles, a raw divider, pixel spacing). The text
-lists primary findings, then advisories; the structured result holds the counts and every finding
-with its file, line, rule and severity.
+look, never a failure: inline flex/grid, raw text styles, a raw divider, pixel spacing,
+`position: fixed`). The text lists primary findings, then advisories; the structured result holds
+the counts and every finding with its file, line, rule and severity.
