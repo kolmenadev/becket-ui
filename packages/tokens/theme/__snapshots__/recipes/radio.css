@@ -51,17 +51,6 @@
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] :is(.beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *) {
-  border-color: var(--beckui--colors-indicator);
-  background-color: var(--beckui--colors-indicator);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] :is(.beckui--radio__control:is(:invalid, [data-invalid], [aria-invalid=true]) + *) {
-  border-color: var(--beckui--colors-danger);
-}
-
-@layer recipes.slots > @layer base
 .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
   border-color: var(--beckui--colors-indicator);
   background-color: var(--beckui--colors-indicator);
@@ -84,20 +73,14 @@
 .beckui--radio__indicator {
   border-width: 2px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-400);
+  border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-full);
   background-position: center;
   flex-shrink: 0;
   box-sizing: border-box;
-  background-color: var(--beckui--colors-neutral-800);
+  background-color: var(--beckui--colors-surface-raised);
   background-repeat: no-repeat;
   pointer-events: none;
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--radio__indicator {
-  border-color: var(--beckui--colors-neutral-500);
-  background-color: var(--beckui--colors-white);
 }
 
 @layer recipes.slots > @layer base
@@ -125,7 +108,7 @@
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
-[data-theme='light'] :is(.beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *), .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
+.beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
   border-color: Highlight;
   display: inline-flex;
   align-items: center;

@@ -18,38 +18,23 @@
 
 @layer recipes.slots > @layer base
 .beckui--table__thead {
-  border-color: var(--beckui--colors-neutral-600);
+  border-color: var(--beckui--colors-border);
   border-bottom-width: 1px;
   border-bottom-style: solid;
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--table__thead {
-  border-color: var(--beckui--colors-border);
-}
-
-@layer recipes.slots > @layer base
 .beckui--table__tfoot {
-  border-color: var(--beckui--colors-neutral-600);
+  border-color: var(--beckui--colors-border);
   border-top-width: 1px;
   border-top-style: solid;
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--table__tfoot {
-  border-color: var(--beckui--colors-border);
-}
-
-@layer recipes.slots > @layer base
 .beckui--table__tr {
-  border-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-border);
   border-bottom-width: 1px;
   border-bottom-style: solid;
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--table__tr {
-  border-color: var(--beckui--colors-neutral-200);
 }
 
 @layer recipes.slots > @layer base

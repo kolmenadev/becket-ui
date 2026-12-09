@@ -29,9 +29,8 @@ export const toast: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
     item: {
       pointerEvents: 'auto',
-      boxShadow: 'elevated',
+      boxShadow: 'overlay',
       borderRadius: 'md',
-      _light: { boxShadow: 'lg' },
       _motionSafe: {
         animation: 'toastIn 0.2s ease-out',
       },

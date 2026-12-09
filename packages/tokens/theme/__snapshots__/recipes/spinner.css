@@ -2,7 +2,7 @@
 .beckui--spinner {
   border-width: 2px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-600);
+  border-color: var(--beckui--colors-border);
   border-radius: var(--beckui--radii-full);
   display: inline-block;
   box-sizing: border-box;
@@ -12,12 +12,6 @@
   animation-duration: 0.7s;
   animation-timing-function: var(--beckui--easings-linear);
   animation-iteration-count: infinite;
-  border-top-color: var(--beckui--colors-indicator);
-}
-
-@layer recipes > @layer base
-[data-theme='light'] .beckui--spinner {
-  border-color: var(--beckui--colors-neutral-300);
   border-top-color: var(--beckui--colors-indicator);
 }
 

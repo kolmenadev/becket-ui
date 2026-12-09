@@ -11,7 +11,7 @@
   list-style: none;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-500);
+  border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-md);
   cursor: pointer;
   font-family: var(--beckui--fonts-sans);
@@ -21,11 +21,6 @@
   color: var(--beckui--colors-text);
   min-width: 24px;
   min-height: 24px;
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--menu__trigger {
-  border-color: var(--beckui--colors-neutral-400);
 }
 
 @layer recipes.slots > @layer base
@@ -50,20 +45,14 @@
   padding: var(--beckui--spacing-1);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-border);
   border-radius: var(--beckui--radii-md);
   position: absolute;
   z-index: 20;
   background-color: var(--beckui--colors-surface);
-  box-shadow: var(--beckui--shadows-elevated);
+  box-shadow: var(--beckui--shadows-raised);
   margin-top: var(--beckui--spacing-1);
   min-width: var(--beckui--sizes-34);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--menu__content {
-  border-color: var(--beckui--colors-border);
-  box-shadow: var(--beckui--shadows-md);
 }
 
 @layer recipes.slots > @layer base
@@ -86,11 +75,6 @@
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--menu__item:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-100);
-}
-
-@layer recipes.slots > @layer base
 .beckui--menu__item:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
   opacity: 0.6;
   cursor: not-allowed;
@@ -98,7 +82,7 @@
 
 @layer recipes.slots > @layer base
 .beckui--menu__item:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-700);
+  background-color: var(--beckui--colors-surface-hover);
 }
 
 @layer recipes.slots > @layer base

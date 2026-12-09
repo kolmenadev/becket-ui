@@ -1,6 +1,6 @@
 @layer recipes > @layer base
 .beckui--tooltip {
-  background: var(--beckui--colors-surface);
+  background: var(--beckui--colors-surface-hover);
   padding-inline: var(--beckui--spacing-2);
   padding-block: var(--beckui--spacing-1);
   border-radius: var(--beckui--radii-md);
@@ -17,11 +17,5 @@
   white-space: normal;
   text-align: start;
   max-width: var(--beckui--sizes-55);
-}
-
-@layer recipes > @layer base
-[data-theme='light'] .beckui--tooltip {
-  background: var(--beckui--colors-neutral-100);
-  border-color: var(--beckui--colors-neutral-300);
 }
 

@@ -84,7 +84,7 @@
   background-clip: border-box;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  color: var(--beckui-label-color, var(--beckui--colors-neutral-900));
+  color: var(--beckui-label-color, var(--beckui--colors-text-on-brand));
 }
 
 @layer recipes > @layer compound_variants

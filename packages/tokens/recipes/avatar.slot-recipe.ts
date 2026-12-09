@@ -13,9 +13,7 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       flexShrink: 0,
       overflow: 'hidden',
       borderRadius: 'full',
-      // surface is white in light theme, which disappears on the canvas.
-      bg: 'surface',
-      _light: { bg: 'neutral.200' },
+      bg: 'fillNeutral',
       color: 'text',
       // Initials scale with the circle at 2:5, a Fibonacci ratio.
       fontSize: 'calc(var(--beckui-avatar-size) * 2 / 5)',

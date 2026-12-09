@@ -13,12 +13,9 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderWidth: '0',
       backgroundColor: 'surface',
       color: 'text',
-      boxShadow: 'elevated',
-      _light: {
-        boxShadow: 'lg',
-      },
+      boxShadow: 'overlay',
       '&::backdrop': {
-        backgroundColor: 'oklch(0% 0 0 / 0.55)',
+        backgroundColor: 'backdrop',
       },
     },
     header: {

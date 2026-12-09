@@ -14,7 +14,7 @@ export const tooltip: ReturnType<typeof defineRecipe> = defineRecipe({
     borderWidth: '1px',
     borderStyle: 'solid',
     borderColor: 'border',
-    bg: 'surface',
+    bg: 'surfaceHover',
     color: 'text',
     fontSize: 'xs',
     fontWeight: 'medium',
@@ -22,10 +22,6 @@ export const tooltip: ReturnType<typeof defineRecipe> = defineRecipe({
     boxShadow: 'md',
     whiteSpace: 'normal',
     textAlign: 'start',
-    _light: {
-      bg: 'neutral.100',
-      borderColor: 'neutral.300',
-    },
   },
   variants: {
     placement: {

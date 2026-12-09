@@ -40,12 +40,12 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       // Hover is scoped to plain page links: Panda 2 sorts selectors, so a later override on the
       // current or unavailable link can't be relied on to win.
       '&[href]:not([aria-current="page"])': {
-        _hover: { backgroundColor: 'neutral.800', _light: { backgroundColor: 'neutral.100' } },
+        _hover: { backgroundColor: 'surfaceHover' },
       },
-      // Brand fill takes neutral.900 ink: cream on yellow fails AA.
+      // Brand fill takes `textOnBrand` ink: cream on yellow fails AA.
       '&[aria-current="page"]': {
         backgroundColor: 'primary',
-        color: 'neutral.900',
+        color: 'textOnBrand',
         _hover: { backgroundColor: 'primaryHover' },
         // The fill disappears in forced colors. An inset outline and an underline don't.
         _highContrast: {

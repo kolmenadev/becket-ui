@@ -22,21 +22,18 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     thead: {
       borderBottomWidth: '1px',
       borderBottomStyle: 'solid',
-      borderColor: 'neutral.600',
-      _light: { borderColor: 'border' },
+      borderColor: 'border',
     },
     tbody: {},
     tfoot: {
       borderTopWidth: '1px',
       borderTopStyle: 'solid',
-      borderColor: 'neutral.600',
-      _light: { borderColor: 'border' },
+      borderColor: 'border',
     },
     tr: {
       borderBottomWidth: '1px',
       borderBottomStyle: 'solid',
-      borderColor: 'neutral.700',
-      _light: { borderColor: 'neutral.200' },
+      borderColor: 'border',
     },
     th: {
       textAlign: 'start',

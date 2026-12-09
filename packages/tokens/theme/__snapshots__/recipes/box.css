@@ -42,13 +42,8 @@
 
 @layer recipes > @layer variants
 .beckui--box--background_subtle {
-  background: var(--beckui--colors-neutral-800);
+  background: var(--beckui--colors-surface-subtle);
   color: var(--beckui--colors-text);
-}
-
-@layer recipes > @layer variants
-[data-theme='light'] .beckui--box--background_subtle {
-  background: var(--beckui--colors-neutral-50);
 }
 
 @layer recipes > @layer variants

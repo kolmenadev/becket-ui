@@ -237,6 +237,7 @@ const colorUsage = {
   'colors.border': 'Decorative border: dividers and card outlines.',
   'colors.borderControl': 'Control outline: input, select, checkbox, radio, switch track.',
   'colors.surfaceRaised': 'Card fill raised above the canvas.',
+  'colors.surfaceSubtle': 'Quiet panel fill: Box and Card subtle.',
   'colors.surfaceHover': 'Hovered row, menu item or outline Button.',
   'colors.fillNeutral': 'Neutral Button, Tag and Badge fill.',
   'colors.fillNeutralHover': 'Neutral Button fill on hover.',

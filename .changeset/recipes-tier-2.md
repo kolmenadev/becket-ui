@@ -1,0 +1,16 @@
+---
+"@becket-ui/tokens": minor
+---
+
+Components: Badge, Button, Card, Checkbox, Combobox, FileUpload, Menu, Radio, Select, Spinner,
+Switch, Tag, Textarea, TextField. Recipes now color through semantic tokens alone, so a `data-theme`
+region nested in the other theme gets its own colors: a Card inside a dark region on a light page is
+dark (MAV-198). New tokens: `surfaceSubtle` (Box and Card `subtle`) and the shadows `raised` (Card,
+Menu, Combobox) and `overlay` (Dialog, Drawer, Toast). Visible in light: input, select, checkbox,
+radio and drop-zone borders move to `borderControl` (`neutral.600`) and reach 3:1; neutral Badge,
+Tag and Button take `fillNeutral` with `textOnNeutral` (`neutral.200` with `neutral.900`). Visible
+in both themes: the Switch off track is filled and outlined with `borderControl`, so the thumb is at
+least 4.7:1 on it, and a checked Switch has an `indicator` border. Visible in dark: `surfaceHover`
+goes from `neutral.800` to `neutral.700`, so a hovered outline Button and menu item stand out from
+`surface`; checkbox and radio borders go from `neutral.400` to `borderControl` (`neutral.500`).
+Closes the Switch and input-border known gaps in `checkBecketThemeContrast()` (MAV-363).

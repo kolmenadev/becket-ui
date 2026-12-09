@@ -18,17 +18,13 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       p: 'md',
       borderWidth: '1px',
       borderStyle: 'solid',
-      borderColor: 'neutral.700',
+      borderColor: 'border',
       borderRadius: 'lg',
       backgroundColor: 'surface',
       color: 'text',
-      boxShadow: 'elevated',
-      _light: {
-        borderColor: 'border',
-        boxShadow: 'lg',
-      },
+      boxShadow: 'overlay',
       '&::backdrop': {
-        backgroundColor: 'oklch(0% 0 0 / 0.55)',
+        backgroundColor: 'backdrop',
       },
     },
     header: {

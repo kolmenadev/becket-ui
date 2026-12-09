@@ -59,12 +59,6 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
               lineHeight: '1',
             },
           },
-          _light: {
-            backgroundColor: 'indicator',
-            borderColor: 'indicator',
-            // Light's selector outranks a media query, so the same cue has to be restated here.
-            _highContrast: checkedHighContrast,
-          },
         },
       },
       _focusVisible: {
@@ -81,17 +75,13 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       boxSizing: 'border-box',
       borderWidth: '2px',
       borderStyle: 'solid',
-      borderColor: 'neutral.400',
+      borderColor: 'borderControl',
       borderRadius: 'sm',
-      backgroundColor: 'neutral.800',
+      backgroundColor: 'surfaceRaised',
       backgroundRepeat: 'no-repeat',
       backgroundPosition: 'center',
       backgroundSize: '80%',
       pointerEvents: 'none',
-      _light: {
-        backgroundColor: 'white',
-        borderColor: 'neutral.500',
-      },
     },
     text: {
       display: 'flex',

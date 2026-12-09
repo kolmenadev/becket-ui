@@ -20,7 +20,7 @@ export const skipLink: ReturnType<typeof defineRecipe> = defineRecipe({
       paddingInline: 'md',
       paddingBlock: 'sm',
       bg: 'primary',
-      color: 'neutral.900',
+      color: 'textOnBrand',
       fontWeight: 'bold',
       borderRadius: 'md',
       textDecoration: 'none',

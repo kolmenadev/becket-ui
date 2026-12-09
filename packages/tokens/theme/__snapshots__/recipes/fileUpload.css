@@ -4,7 +4,7 @@
   gap: var(--beckui--spacing-sm);
   border-width: 1px;
   border-style: dashed;
-  border-color: var(--beckui--colors-neutral-500);
+  border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-md);
   transition: border-color 0.15s ease, background-color 0.15s ease;
   display: flex;
@@ -28,25 +28,14 @@
 @layer recipes.slots > @layer base
 .beckui--fileUpload__dropzone[data-dragging] {
   border-style: solid;
-  border-color: var(--beckui--colors-primary);
-  background-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-indicator);
+  background-color: var(--beckui--colors-surface-hover);
   color: var(--beckui--colors-text);
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--fileUpload__dropzone[data-dragging] {
-  border-color: var(--beckui--colors-link);
-  background-color: var(--beckui--colors-neutral-100);
-}
-
-@layer recipes.slots > @layer base
-.beckui--fileUpload__dropzone[data-invalid], [data-theme='light'] .beckui--fileUpload__dropzone[data-invalid] {
+.beckui--fileUpload__dropzone[data-invalid] {
   border-color: var(--beckui--colors-danger);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--fileUpload__dropzone {
-  border-color: var(--beckui--colors-neutral-400);
 }
 
 @layer recipes.slots > @layer base
@@ -80,11 +69,6 @@
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-100);
-}
-
-@layer recipes.slots > @layer base
 input:disabled + .beckui--fileUpload__trigger {
   cursor: not-allowed;
 }
@@ -103,7 +87,7 @@ input:focus-visible + .beckui--fileUpload__trigger {
 
 @layer recipes.slots > @layer base
 .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-800);
+  background-color: var(--beckui--colors-surface-hover);
 }
 
 @layer recipes.slots > @layer base
@@ -129,7 +113,7 @@ input:focus-visible + .beckui--fileUpload__trigger {
   gap: var(--beckui--spacing-sm);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-border);
   border-radius: var(--beckui--radii-md);
   display: flex;
   align-items: center;
@@ -137,11 +121,6 @@ input:focus-visible + .beckui--fileUpload__trigger {
   color: var(--beckui--colors-text);
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-sm);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--fileUpload__file {
-  border-color: var(--beckui--colors-border);
 }
 
 @layer recipes.slots > @layer base

@@ -35,6 +35,8 @@ export type BecketThemeColors = {
   indicator?: BecketColorValue;
   /** Card fill raised above the canvas. */
   surfaceRaised?: BecketColorValue;
+  /** Quiet panel fill: Box `subtle`, Card `subtle`. */
+  surfaceSubtle?: BecketColorValue;
   /** Hovered row, menu item or outline Button. */
   surfaceHover?: BecketColorValue;
   /** Neutral Button, Tag and Badge fill. */
@@ -173,6 +175,7 @@ export type BecketColorToken =
   | 'indicator'
   | 'textOnIndicator'
   | 'surfaceRaised'
+  | 'surfaceSubtle'
   | 'surfaceHover'
   | 'fillNeutral'
   | 'fillNeutralHover'

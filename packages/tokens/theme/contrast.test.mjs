@@ -124,23 +124,19 @@ test('every tier 2 pair is required, and no primary vs canvas pair is left', () 
 });
 
 test('FileUpload drag state: the border is at least 3:1 on its fill in both themes, as index.css ships it', () => {
-  // The border tells a drop target apart while dragging (WCAG 1.4.11). Each theme sets its own
-  // border and fill, so the tokens are read from the built rules, not restated here.
+  // The border tells a drop target apart while dragging (WCAG 1.4.11). One rule names the tokens and
+  // each theme sets their values, so the names are read from the built rule, not restated here.
   // style-check keep: resolved once; inlined, every theme and property would resolve all colors again.
   const colors = resolveBecketColors();
-  const dragging = '.beckui--fileUpload__dropzone[data-dragging] {';
-  for (const [mode, selector] of [
-    ['dark', dragging],
-    ['light', `[data-theme='light'] ${dragging}`],
-  ]) {
-    const [border, fill] = ['border-color', 'background-color'].map((property) => {
-      const name = block(selector).match(
-        new RegExp(`${property}: var\\(--beckui--colors-([\\w-]+)\\)`),
-      )?.[1];
-      assert.ok(name, `${selector} sets no ${property} token`);
-      return colors[mode][name.replace(/-(\d+)$/, '.$1')];
-    });
-    const ratio = contrastRatio(border, fill);
+  const selector = '.beckui--fileUpload__dropzone[data-dragging] {';
+  // style-check keep: read once for both themes; inlined, the rule would be parsed again per theme.
+  const [border, fill] = ['border-color', 'background-color'].map((property) => {
+    const name = block(selector).match(new RegExp(`${property}: var\\(--beckui--colors-([\\w-]+)\\)`))?.[1];
+    assert.ok(name, `${selector} sets no ${property} token`);
+    return name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+  });
+  for (const mode of ['dark', 'light']) {
+    const ratio = contrastRatio(colors[mode][border], colors[mode][fill]);
     assert.ok(ratio >= 3, `${mode}: the drag border is ${ratio.toFixed(2)}:1 on its fill`);
   }
 });
@@ -237,15 +233,8 @@ test('every pair names tokens the resolver knows, in each theme', () => {
 
 test('MAV-76 pairs: each is reported once in dark and once in light, at its minimum, tracked when it fails', () => {
   for (const [use, minimum] of [
-    ['unchecked checkbox and radio border on surface', 3],
-    ['input and select border on surface', 3],
-    ['switch off-track on surface', 3],
-    ['switch off-track on background', 3],
-    ['switch thumb on its off-track', 3],
-    ['label on a neutral Tag, Badge or Button in dark', 4.5],
-    ['label on a neutral Button in light', 4.5],
+    ['switch thumb on its off track', 3],
     ['neutral Button, Tag and Badge fill on surface', 3],
-    ['Tooltip text on its fill', 4.5],
     ['Avatar initials on their fill', 4.5],
     ['muted link against body text', 3],
     ['gradient Heading end stop on background, large text', 3],
@@ -280,17 +269,6 @@ test('MAV-166: every Heading gradient stop reaches its minimum in both themes as
     assert.equal(row.level, 'required', `${row.use} ${row.theme}`);
     assert.ok(row.passes, `${row.use} ${row.theme}: ${row.ratio} needs ${row.minimum}`);
   }
-});
-
-test('a pair with tokens per theme measures each theme with its own tokens', () => {
-  const [dark, light] = ['dark', 'light'].map((theme) =>
-    report.results.find(
-      (row) =>
-        row.use === 'unchecked checkbox and radio border on surface' && row.theme === theme,
-    ),
-  );
-  assert.equal(dark.foregroundColor, formatOklch(defaults.dark['neutral.400']));
-  assert.equal(light.foregroundColor, formatOklch(defaults.light['neutral.500']));
 });
 
 test('Select chevron: no hex literal, and the built CSS paints it with the muted token', () => {

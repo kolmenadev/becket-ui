@@ -21,13 +21,10 @@ export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       minHeight: '24px',
       borderWidth: '1px',
       borderStyle: 'solid',
-      borderColor: 'neutral.500',
+      borderColor: 'borderControl',
       borderRadius: 'md',
       backgroundColor: 'surface',
       color: 'text',
-      _light: {
-        borderColor: 'neutral.400',
-      },
       _focusVisible: {
         outline: '2px solid transparent',
         outlineOffset: '2px',
@@ -44,14 +41,10 @@ export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       p: '1',
       borderWidth: '1px',
       borderStyle: 'solid',
-      borderColor: 'neutral.700',
+      borderColor: 'border',
       borderRadius: 'md',
       backgroundColor: 'surface',
-      boxShadow: 'elevated',
-      _light: {
-        borderColor: 'border',
-        boxShadow: 'md',
-      },
+      boxShadow: 'raised',
     },
     item: {
       display: 'block',
@@ -68,10 +61,7 @@ export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       minHeight: '24px',
       borderRadius: 'sm',
       cursor: 'pointer',
-      _hover: { backgroundColor: 'neutral.700' },
-      _light: {
-        _hover: { backgroundColor: 'neutral.100' },
-      },
+      _hover: { backgroundColor: 'surfaceHover' },
       _focusVisible: {
         outline: '2px solid transparent',
         outlineOffset: '2px',

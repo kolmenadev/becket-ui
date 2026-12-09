@@ -1078,16 +1078,30 @@
     }
   },
   {
+    "panda": "colors.surfaceSubtle",
+    "css": "--beckui--colors-surface-subtle",
+    "figma": "colors/surfaceSubtle",
+    "artifact": "surfaceSubtle",
+    "type": "color",
+    "dark": "oklch(0.35 0.015 60)",
+    "light": "oklch(0.96 0.012 78)",
+    "source": {
+      "base": "{colors.neutral.800}",
+      "_dark": "{colors.neutral.800}",
+      "_light": "{colors.neutral.50}"
+    }
+  },
+  {
     "panda": "colors.surfaceHover",
     "css": "--beckui--colors-surface-hover",
     "figma": "colors/surfaceHover",
     "artifact": "surfaceHover",
     "type": "color",
-    "dark": "oklch(0.35 0.015 60)",
+    "dark": "oklch(0.45 0.014 60)",
     "light": "oklch(0.94 0.012 78)",
     "source": {
-      "base": "{colors.neutral.800}",
-      "_dark": "{colors.neutral.800}",
+      "base": "{colors.neutral.700}",
+      "_dark": "{colors.neutral.700}",
       "_light": "{colors.neutral.100}"
     }
   },
@@ -1305,6 +1319,34 @@
       "base": "{colors.neutral.900}",
       "_dark": "{colors.neutral.900}",
       "_light": "{colors.white}"
+    }
+  },
+  {
+    "panda": "shadows.raised",
+    "css": "--beckui--shadows-raised",
+    "figma": "shadows/raised",
+    "artifact": "shadow-raised",
+    "type": "shadow",
+    "dark": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)",
+    "light": "0 3px 6px 0 oklch(0% 0 0 / 0.12)",
+    "source": {
+      "base": "{shadows.elevated}",
+      "_dark": "{shadows.elevated}",
+      "_light": "{shadows.md}"
+    }
+  },
+  {
+    "panda": "shadows.overlay",
+    "css": "--beckui--shadows-overlay",
+    "figma": "shadows/overlay",
+    "artifact": "shadow-overlay",
+    "type": "shadow",
+    "dark": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)",
+    "light": "0 8px 16px 0 oklch(0% 0 0 / 0.16)",
+    "source": {
+      "base": "{shadows.elevated}",
+      "_dark": "{shadows.elevated}",
+      "_light": "{shadows.lg}"
     }
   },
   {

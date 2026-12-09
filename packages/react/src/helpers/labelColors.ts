@@ -43,17 +43,17 @@ export type LabelVisual = LabelVariant;
 const variantDefaults: Record<LabelVariant, LabelCustomColors> = {
   primary: {
     background: 'var(--beckui--colors-primary)',
-    color: 'var(--beckui--colors-neutral-900)',
+    color: 'var(--beckui--colors-text-on-brand)',
     border: 'transparent',
   },
   secondary: {
     background: 'var(--beckui--colors-secondary)',
-    color: 'var(--beckui--colors-neutral-900)',
+    color: 'var(--beckui--colors-text-on-brand)',
     border: 'transparent',
   },
   neutral: {
-    background: 'var(--beckui--colors-neutral-800)',
-    color: 'var(--beckui--colors-neutral-50)',
+    background: 'var(--beckui--colors-fill-neutral)',
+    color: 'var(--beckui--colors-text-on-neutral)',
     border: 'transparent',
   },
   outline: {

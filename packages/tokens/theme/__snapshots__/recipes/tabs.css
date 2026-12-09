@@ -8,15 +8,10 @@
 @layer recipes.slots > @layer base
 .beckui--tabs__list {
   gap: var(--beckui--spacing-1);
-  border-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-border);
   display: flex;
   border-bottom-width: 1px;
   border-bottom-style: solid;
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--tabs__list {
-  border-color: var(--beckui--colors-border);
 }
 
 @layer recipes.slots > @layer base

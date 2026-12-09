@@ -40,6 +40,7 @@ const colorThemed = [
   'focusRing',
   'indicator',
   'surfaceRaised',
+  'surfaceSubtle',
   'surfaceHover',
   'fillNeutral',
   'fillNeutralHover',
