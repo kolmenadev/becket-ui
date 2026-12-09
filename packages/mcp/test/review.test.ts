@@ -604,10 +604,12 @@ describe('color literals', () => {
     // style-check keep: the timer must start before the review it measures; inlined, it would start after.
     const started = performance.now();
     reviewUsage({
-      code: `.a { background: ${'url(https://cdn.example.com/x.svg) '.repeat(5000)}}`,
+      code: `.a { background: ${'url(https://cdn.example.com/x.svg) '.repeat(10000)}}`,
       data,
     });
-    expect(performance.now() - started).toBeLessThan(100);
+    // A linear walk takes about 70 ms here and four or five times that on a CI runner; a look-back over the
+    // whole line before each `//` took about 1.7 s here, so 500 ms tells them apart on both.
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('scans an unclosed quote before a run of backslashes in a theme call quickly', () => {
