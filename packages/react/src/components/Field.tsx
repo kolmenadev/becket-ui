@@ -77,6 +77,7 @@ export type FieldProps = ComponentPropsWithoutRef<'div'> & {
 };
 
 /**
+ * Composes a label, control, helper and error text linked for screen readers; for a standard input, use TextField.
  * `FieldHelper` and `FieldError` as direct children are linked in server HTML; deeper nesting links after hydration.
  * @public
  */

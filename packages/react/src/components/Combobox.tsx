@@ -74,9 +74,9 @@ export type ComboboxProps = Omit<
   };
 
 /**
- * A text input with a list of options to pick from (ARIA 1.2 combobox, list autocomplete with
- * manual selection). Typing filters the list or searches a server; a hidden input submits the
- * chosen option's `value` under `name`.
+ * A text input with a list of options to pick from (ARIA 1.2 combobox, list autocomplete with manual selection).
+ * Typing filters the list or searches a server; a hidden input submits the chosen option's `value`
+ * under `name`.
  * @public
  */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(

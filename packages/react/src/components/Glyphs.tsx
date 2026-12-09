@@ -1,7 +1,10 @@
 import { forwardRef, type ReactNode } from 'react';
 import { Icon, type IconProps } from './Icon';
 
-/** @public */
+/**
+ * Built-in icons (CheckIcon, CloseIcon, SearchIcon, …), decorative unless given `label`; for your own SVG, use Icon.
+ * @public
+ */
 export type GlyphProps = Omit<IconProps, 'children'>;
 
 // Every glyph shares one 24px grid and stroke so they sit together without tuning.

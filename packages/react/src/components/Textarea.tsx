@@ -21,7 +21,10 @@ export type TextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 's
   fullWidth?: boolean;
 };
 
-/** @public */
+/**
+ * A labelled multi-line input; for one line, use TextField.
+ * @public
+ */
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   (
     {

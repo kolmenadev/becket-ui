@@ -12,8 +12,9 @@ export type StepsProps = ComponentPropsWithoutRef<'ol'> & {
 };
 
 /**
- * A display-only list of the steps in a process, and where the user is in it. Each `Step` sets its
- * own `status`; nothing here is clickable or keeps state. Renders without client JS.
+ * A display-only list of the steps in a process, and where the user is in it.
+ * Each `Step` sets its own `status`; nothing here is clickable or keeps state. Renders without
+ * client JS.
  * @public
  */
 export const Steps = forwardRef<HTMLOListElement, StepsProps>(

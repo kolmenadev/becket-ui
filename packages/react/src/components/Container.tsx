@@ -13,7 +13,10 @@ export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * Centers page content and caps its width, usually `as="main"`; for a padded block inside the page, use Box.
+ * @public
+ */
 export const Container = forwardRef<HTMLDivElement, ContainerProps>(
   ({ size = 'lg', padding = 'md', as: Component = 'div', className, ...props }, ref) => (
     <Component

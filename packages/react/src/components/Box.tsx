@@ -13,7 +13,10 @@ export type BoxProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * A plain block with token padding, background and radius; for grouped content with a header, use Card.
+ * @public
+ */
 export const Box = forwardRef<HTMLDivElement, BoxProps>(
   (
     { padding = 'none', background = 'none', radius = 'none', as: Component = 'div', className, ...props },

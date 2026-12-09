@@ -14,7 +14,10 @@ export type TableProps = ComponentPropsWithoutRef<'table'> & {
   size?: 'sm' | 'md';
 };
 
-/** @public */
+/**
+ * Rows and columns of data in a native table with a caption and headers; for a single column of items, use List.
+ * @public
+ */
 export const Table = forwardRef<HTMLTableElement, TableProps>(
   ({ size = 'md', className, ...props }, ref) => {
     return (

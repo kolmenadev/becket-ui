@@ -10,7 +10,10 @@ export type CenterProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * Centers its child on both axes (`inline` for an icon in text); to center a page column, use Container.
+ * @public
+ */
 export const Center = forwardRef<HTMLDivElement, CenterProps>(
   ({ inline = false, as: Component = 'div', className, ...props }, ref) => (
     <Component ref={ref} {...props} className={mergeClassName(centerRecipe({ inline }), className)} />
