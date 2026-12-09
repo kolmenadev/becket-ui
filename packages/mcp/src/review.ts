@@ -153,9 +153,17 @@ export function reviewUsage({
   const themeCall = /\bdefineBecketTheme\s*\(/y;
   code.split('\n').forEach((text, index) => {
     let outsideTheme = text;
+    // The same text with comments and strings blanked too, for finding where a declaration ends: a `;` in
+    // /* brand; */ is no delimiter. A line the walk below skips has neither comments nor a theme call.
+    let boundary = text;
     // A line that can't open, continue or comment out a call skips the scan below, which a 40,000-line
-    // file would feel.
-    if (themeDepth > 0 || isInBlockComment || /defineBecketTheme|\/\*/.test(text)) {
+    // file would feel. In CSS `//` is no comment (url(https://…)), so only code lines walk for it.
+    if (
+      themeDepth > 0 ||
+      isInBlockComment ||
+      /defineBecketTheme|\/\*/.test(text) ||
+      (!file?.endsWith('.css') && text.includes('//'))
+    ) {
       // Strings and comments blanked to spaces of the same length, so a paren or a defineBecketTheme(
       // mention in one isn't read as code, and positions still line up with `text`. One walk forward,
       // leftmost first, so the `//` in 'https://…' stays a string and the apostrophe in /* brand's */
@@ -181,7 +189,7 @@ export function reviewUsage({
             counted += ' '.repeat(at + 1 - quoteAt);
             quoteAt = -1;
           }
-        } else if (text.startsWith('//', at)) {
+        } else if (!file?.endsWith('.css') && text.startsWith('//', at)) {
           counted += ' '.repeat(text.length - at);
           break;
         } else if (text.startsWith('/*', at)) {
@@ -200,15 +208,18 @@ export function reviewUsage({
       // Each call ends where its own parens balance, so a wrapping call's `)` stays outside, and the
       // search resumes there for the next call on the line.
       outsideTheme = '';
+      boundary = '';
       for (let at = 0; at < text.length; at += 1) {
         if (themeDepth === 0) {
           themeCall.lastIndex = at;
           if (!themeCall.test(counted)) {
             outsideTheme += text[at];
+            boundary += counted[at];
             continue;
           }
           at = themeCall.lastIndex - 1;
           outsideTheme += ' ';
+          boundary += ' ';
         }
         if (counted[at] === '(') themeDepth += 1;
         if (counted[at] === ')') themeDepth -= 1;
@@ -219,13 +230,15 @@ export function reviewUsage({
     // The line's last `;`, `{`, `}` or property name decides: a delimiter closes the declaration, a name
     // opens one, and a line with neither continues the one before it. A name counts only where a
     // declaration starts (the line's start, or after `{` or `;`), so the `https:` in a url() or a
-    // prose line ending in "color:" doesn't replace it. Strings and url()s are blanked first, so the `;`
-    // in url("data:image/png;base64,…") doesn't close it. Neither needs its closing quote or paren, so
-    // every start matches and the blanking never rescans the line.
+    // prose line ending in "color:" doesn't replace it. Comments, strings and url()s are blanked first, so
+    // the `;` in /* brand; */ or url("data:image/png;base64,…") doesn't close it. Strings go before url()s,
+    // so a `)` quoted in url("a)b;c.png") doesn't end the url early. Neither needs its closing quote or
+    // paren, so every start matches and the blanking never rescans the line.
     openDeclaration =
       ([
-        ...outsideTheme
-          .replace(/(['"`])(?:\\.?|(?!\1)[^\\])*(?:\1|$)|url\([^)]*(?:\)|$)/g, ' ')
+        ...boundary
+          .replace(/(['"`])(?:\\.?|(?!\1)[^\\])*(?:\1|$)/g, ' ')
+          .replace(/url\([^)]*(?:\)|$)/g, ' ')
           .matchAll(/(?:^|[;{])\s*([\w-]+\s*:)|[;{}]/g),
       ].at(-1) ?? ['', openDeclaration])[1] ?? '';
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.

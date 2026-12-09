@@ -520,6 +520,44 @@ describe('color literals', () => {
     ).toEqual([10, 13, 15, 20, 26]);
   });
 
+  it('keeps a declaration open across a quoted ) in a url() and a ; in a comment', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.a {',
+          '  background:',
+          '    url("https://cdn.example.com/a)b;z.png"),',
+          '    #fff;',
+          '}',
+          ':root {',
+          '  --beckui--colors-primary:',
+          '    /* brand; */',
+          '    rgb(1 2 3);',
+          '}',
+          '.b {',
+          '  color:',
+          '    /* x; */',
+          '    #fff;',
+          '  background: url(https://cdn.example.com/b.png) /* grain */,',
+          '    #000;',
+          '}',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      })
+        .filter(({ rule }) => rule === 'no-color-literals')
+        .map(({ line }) => line),
+    ).toEqual([4, 14, 16]);
+    expect(
+      reviewUsage({
+        code: "const card = {\n  color:\n    // brand; see MAV-1\n    '#fff',\n};",
+        data,
+      })
+        .filter(({ rule }) => rule === 'no-color-literals')
+        .map(({ line }) => line),
+    ).toEqual([4]);
+  });
+
   it('opens no declaration from prose that ends in a property name', () => {
     expect(
       reviewUsage({
