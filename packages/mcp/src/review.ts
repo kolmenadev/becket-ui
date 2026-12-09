@@ -157,13 +157,8 @@ export function reviewUsage({
     // /* brand; */ is no delimiter. A line the walk below skips has neither comments nor a theme call.
     let boundary = text;
     // A line that can't open, continue or comment out a call skips the scan below, which a 40,000-line
-    // file would feel. In CSS `//` is no comment (url(https://…)), so only code lines walk for it.
-    if (
-      themeDepth > 0 ||
-      isInBlockComment ||
-      /defineBecketTheme|\/\*/.test(text) ||
-      (!file?.endsWith('.css') && text.includes('//'))
-    ) {
+    // file would feel.
+    if (themeDepth > 0 || isInBlockComment || /defineBecketTheme|\/\*|\/\//.test(text)) {
       // Strings and comments blanked to spaces of the same length, so a paren or a defineBecketTheme(
       // mention in one isn't read as code, and positions still line up with `text`. One walk forward,
       // leftmost first, so the `//` in 'https://…' stays a string and the apostrophe in /* brand's */
@@ -189,7 +184,13 @@ export function reviewUsage({
             counted += ' '.repeat(at + 1 - quoteAt);
             quoteAt = -1;
           }
-        } else if (!file?.endsWith('.css') && text.startsWith('//', at)) {
+        } else if (
+          text.startsWith('//', at) &&
+          // CSS has no `//` comment, and SCSS or code without a file name can hold an unquoted
+          // url(https://…) or url(//…): a `//` after a scheme's `:` or a url( is part of the address.
+          !file?.endsWith('.css') &&
+          !/(?::|url\(\s*)$/i.test(text.slice(0, at))
+        ) {
           counted += ' '.repeat(text.length - at);
           break;
         } else if (text.startsWith('/*', at)) {

@@ -556,6 +556,23 @@ describe('color literals', () => {
         .filter(({ rule }) => rule === 'no-color-literals')
         .map(({ line }) => line),
     ).toEqual([4]);
+    // An unquoted url() is no comment wherever the code comes from: no file name, or SCSS, where `//` is one.
+    for (const file of [undefined, 'app.scss']) {
+      expect(
+        reviewUsage({
+          code: [
+            '.icon { background: url(https://cdn.example.com/x.svg); }',
+            '.logo { background: url(//cdn.example.com/y.svg); }',
+            '#fade,',
+            '#add {',
+            '  color: var(--beckui--colors-text);',
+            '}',
+          ].join('\n'),
+          data,
+          file,
+        }).filter(({ rule }) => rule === 'no-color-literals'),
+      ).toEqual([]);
+    }
   });
 
   it('opens no declaration from prose that ends in a property name', () => {
