@@ -384,6 +384,20 @@ describe('color literals', () => {
     ).toEqual([]);
   });
 
+  it('passes a relative color from a token but flags one from a literal', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.a { background: oklch(from var(--beckui--colors-primary) l c h / 50%); }',
+          '.b { color: rgb( from var( --beckui--colors-text ) r g b / 0.6); }',
+          '.c { background: oklch(from #f00 l c h / 50%); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line }) => line),
+    ).toEqual([3]);
+  });
+
   it('flags a bare hex in every *-color property and in a filter or mask', () => {
     expect(
       reviewUsage({
