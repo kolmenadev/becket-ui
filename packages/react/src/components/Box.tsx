@@ -2,13 +2,14 @@ import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'rea
 import { box as boxRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
+import type { Radius } from '../helpers/radius';
 
 /** @public */
 export type BoxProps = ComponentPropsWithoutRef<'div'> & {
   padding?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /** Token surfaces only; text color follows the theme. */
   background?: 'none' | 'background' | 'surface' | 'subtle';
-  radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  radius?: Radius;
   as?: ElementType;
 };
 

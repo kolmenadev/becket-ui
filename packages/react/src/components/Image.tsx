@@ -2,13 +2,14 @@ import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { image as imageRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeClassName } from '../helpers/mergeClassName';
+import type { Radius } from '../helpers/radius';
 
 /** @public */
 export type ImageProps = Omit<ComponentPropsWithoutRef<'img'>, 'alt'> & {
   /** Required. Describe the image, or pass "" when it's purely decorative. */
   alt: string;
   fit?: 'cover' | 'contain';
-  radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  radius?: Radius;
 };
 
 /**

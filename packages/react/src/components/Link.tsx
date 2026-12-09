@@ -6,7 +6,7 @@ import { mergeClassName } from '../helpers/mergeClassName';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
 /** @public */
-type LinkVariant = 'default' | 'muted';
+export type LinkVariant = 'default' | 'muted';
 
 /** @public */
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {

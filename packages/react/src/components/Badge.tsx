@@ -9,10 +9,7 @@ import {
   type LabelVisual,
 } from '../helpers/labelColors';
 import { mergeClassName } from '../helpers/mergeClassName';
-
-// style-check keep: public API, the prop type is named in the published .d.ts
-/** @public */
-type BadgeRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+import type { Radius } from '../helpers/radius';
 
 /** @public */
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
@@ -21,10 +18,10 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
   /** @deprecated Use `variant`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
   visual?: LabelVariant;
-  radius?: BadgeRadius;
+  radius?: Radius;
   /** @deprecated Use `radius`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
-  borderRadius?: BadgeRadius;
+  borderRadius?: Radius;
   gradient?: boolean;
   /** @deprecated Use `gradient`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
