@@ -497,6 +497,13 @@ describe('color literals', () => {
     reviewUsage({ code: `.a { ${'color: '.repeat(285)}}`, data, file: 'app.css' });
     expect(performance.now() - started).toBeLessThan(100);
   });
+
+  it('scans an unclosed quote before a run of backslashes in a theme call quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `defineBecketTheme(' ${'\\'.repeat(40)}`, data });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
 });
 
 describe('overlays', () => {

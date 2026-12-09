@@ -167,7 +167,9 @@ export function reviewUsage({
           : ' '.repeat(closeAt + 2) + counted.slice(closeAt + 2);
       }
       counted = counted.replace(
-        /(['"`])(?:\\.|(?!\1).)*\1|\/\*.*?(\*\/|$)|\/\/.*$/g,
+        // A backslash matches only as an escape: if `.` could take it too, an unclosed quote before a
+        // run of backslashes would backtrack exponentially.
+        /(['"`])(?:\\.|(?!\1)[^\\])*\1|\/\*.*?(\*\/|$)|\/\/.*$/g,
         (blanked, _quote, close) => {
           // A /* with no */ on its line opens a comment that the next lines continue.
           if (blanked.startsWith('/*') && !close) isInBlockComment = true;
