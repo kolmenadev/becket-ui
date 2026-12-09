@@ -1154,6 +1154,14 @@ class Markers(unittest.TestCase):
         again = {"databaseId": 41, "body": "Fixed now.", "author": {"login": "someone", "__typename": "User"}}
         self.assertEqual(threads([argued, still]), [(False, None)] * 2, "open, and that reply was already weighed")
         self.assertEqual(threads([argued, still, again]), [(False, {"comment_id": 41, "body": "Fixed now."})] * 2)
+        pasted = dict(still, authorAssociation="NONE", author={"login": "someone-else", "__typename": "User"})
+        self.assertEqual(
+            threads([argued, pasted]),
+            [(False, {"comment_id": 31, "body": "Invalid: x"})] * 2,
+            "an outsider's pasted marker doesn't hide the author's reply",
+        )
+        out = self.review("mkolmena", {"head_sha": "this PR's head"}, latest=[argued, pasted])[0]
+        self.assertIn("FOLLOW-UP ONLY", out, "and the follow-up still runs for it")
 
     def test_intake_keeps_each_bere_login_s_standing_block(self):
         reviews = [

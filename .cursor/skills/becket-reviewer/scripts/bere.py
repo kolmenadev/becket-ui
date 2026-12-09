@@ -935,7 +935,8 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted):
                             )
                         ),
                         # Bere's "still applies" names the reply it answered: that one isn't weighed again, a later
-                        # reply or a fix is.
+                        # reply or a fix is. Only Bere's own comments carry it: an outsider is outside `others` too,
+                        # and a marker they paste must not hide the author's reply.
                         "reply": {
                             "comment_id": others[-1].get("databaseId"),
                             "body": str(others[-1].get("body"))[:1500],
@@ -945,7 +946,9 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted):
                         not in {
                             n
                             for x in replies
-                            if x not in others
+                            if (x.get("author") or {}).get("login", "")
+                            + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
+                            in logins
                             for n in re.findall(r"<!-- bere:followup-open:(\d+) -->", str(x.get("body")))
                         }
                         else None,
