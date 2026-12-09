@@ -75,6 +75,8 @@ language: `gap`, `align`, `justify`, `variant`, `size`, `radius`, `invalid`, `co
 - **Spacing:** semantic `gap="xs|sm|md|lg|xl"` (or the Fibonacci steps `1 2 3 5 8 13 21 34`). Never
   pixel numbers, and never Panda's in-between keys (`4`, `6`, `10`, `12`): they exist but are off
   the scale.
+- **Style props accept only the values that `@becket-ui/tokens/index.css` ships;** any other value
+  typechecks, renders nothing and logs nothing. `review_usage` flags it.
 - **Sizes and ratios:** use the component's `size` prop rather than a width, since its steps are
   already on the scale. For fixed media, use the Fibonacci ratios (`AspectRatio ratio="3:2|8:5|13:8"`,
   or a portrait flip such as `"5:8"`), and `"16:9"` only for video. Don't bring in sizes or ratios

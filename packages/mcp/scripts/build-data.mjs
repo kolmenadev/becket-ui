@@ -270,6 +270,20 @@ writeFileSync(
   ) + '\n',
 );
 copyFileSync(join(reactDir, 'guides', 'building-with-becket.md'), join(out, 'guidelines.md'));
+// The style-prop values index.css ships a class for (MAV-359). review_usage flags any other literal,
+// because the types still accept it until rc.1 (MAV-194).
+writeFileSync(
+  join(out, 'style-values.json'),
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(await import('@becket-ui/tokens/preset')).filter(([name]) =>
+        ['gapValues', 'offScaleGapValues', 'textFontSizeValues', 'textColorValues'].includes(name),
+      ),
+    ),
+    null,
+    2,
+  ) + '\n',
+);
 
 console.log(
   `mcp data: ${components.length} component files, ${components.reduce((n, c) => n + c.exports.length, 0)} component exports, @becket-ui/react ${pkg.version}`,

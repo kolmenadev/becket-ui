@@ -163,6 +163,130 @@ export function reviewUsage({
       }
     }
   }
+  // A style-prop value with no class in index.css typechecks (the types end in `string & {}` until
+  // rc.1, MAV-194) and renders nothing. Whole tags are matched, not lines, so props on their own
+  // lines count. Only literal values are read: responsive objects and variables are out of scope.
+  // A walk covers a tag's attributes, not its children, so normal code walks each character once,
+  // or twice inside JSX passed as a prop. A file of unclosed tags would walk 4,000 per tag, so the
+  // file gets four per character, and the rule says where it stopped.
+  let budget = code.length * 4 + 100_000;
+  for (const tag of code.matchAll(/<(Stack|HStack|VStack|Flex|Grid|SimpleGrid|Text)\b/g)) {
+    // Walks to the `>` that closes this tag. `contexts` follows where the walk is: `tag` (attributes,
+    // where quotes open strings), `js` (inside braces: strings and comments), `text` (the children of
+    // JSX inside a prop, where an apostrophe is only text) and `close` (a closing tag). So `=>`,
+    // `count < 1`, `// the user's choice`, nested handlers and `{<b>Don't</b>}` don't end the tag.
+    // `own` keeps the tag's own text, with strings, comments and everything nested turned to `_`, so
+    // a nested tag's props aren't read as this tag's. The walk stops after 4,000 characters.
+    const contexts = ['tag'];
+    let own = '';
+    let quote = '';
+    let comment = '';
+    // The last few characters of code seen, without comments or string contents, and with each run
+    // of whitespace as one space so `else return` stays two words.
+    let recent = '';
+    let end = tag.index + tag[0].length;
+    for (; end < code.length && end - tag.index < 4000 && budget > 0; end += 1) {
+      budget -= 1;
+      const char = code[end];
+      const context = contexts.at(-1);
+      // The character that closes a comment or a string isn't code, so this is read before the branches change them.
+      // style-check keep: evaluation order; read before the branches below change `comment` and `quote`.
+      const wasCode = !comment && !quote;
+      if (comment) {
+        if (comment === 'line' ? char === '\n' : char === '/' && code[end - 1] === '*')
+          comment = '';
+      } else if (quote) {
+        if (char === quote) quote = '';
+      } else if (context === 'text') {
+        if (char === '{') contexts.push('js');
+        else if (char === '<') contexts.push(code[end + 1] === '/' ? 'close' : 'tag');
+      } else if (context === 'close') {
+        // The closing tag ends the element, and with it the text it held.
+        if (char === '>') contexts.length -= 2;
+      } else if (char === '/' && (code[end + 1] === '/' || code[end + 1] === '*')) {
+        comment = code[end + 1] === '/' ? 'line' : 'block';
+      } else if (char === '"' || char === "'" || (context === 'js' && char === '`')) quote = char;
+      else if (char === '{') contexts.push('js');
+      else if (char === '}' && context === 'js') contexts.pop();
+      else if (context === 'tag' && char === '>') {
+        if (contexts.length === 1) break;
+        // A nested element: self-closing ends it, otherwise its children follow.
+        contexts.pop();
+        if (code[end - 1] !== '/') contexts.push('text');
+      } else if (context === 'tag' && char === '<' && contexts.length === 1) break;
+      // In JavaScript, `<` opens JSX only where an expression starts: after `(`, `=>`, `?`, `return`, `yield`…,
+      // whatever whitespace or comments come between. So the comparison in `count < 1` and the
+      // generic in `useState<string>()` don't.
+      else if (
+        context === 'js' &&
+        char === '<' &&
+        /[A-Za-z>]/.test(code[end + 1] ?? '') &&
+        /(?:[(,=:?&|{[}>]|(?:^|[^\w$])(?:return|yield|await|case)) ?$/.test(recent)
+      ) {
+        contexts.push('tag');
+      }
+      if (wasCode && !comment && !quote)
+        recent = `${recent}${/\s/.test(char) ? (recent.endsWith(' ') ? '' : ' ') : char}`.slice(-8);
+      own += contexts.length > 1 || quote || comment ? '_' : char;
+    }
+    if (budget <= 0) {
+      findings.push({
+        file,
+        line: code.slice(0, tag.index).split('\n').length,
+        rule: 'style-values-skipped',
+        severity: 'advisory',
+        message:
+          'Style values were not checked from this line on: the file has too many unclosed tags.',
+        fix: 'Review the source file, not generated or minified output.',
+      });
+      break;
+    }
+    if (code[end] !== '>') continue;
+    for (const attribute of own.matchAll(/\s(gap|fontSize|color)=/g)) {
+      const [, prop] = attribute;
+      // Text takes fontSize and color; the layout components take gap.
+      if ((prop === 'gap') === (tag[1] === 'Text')) continue;
+      const list = new Map([
+        ['gap', { values: data.styleValues.gapValues, cssVar: 'spacing' }],
+        ['fontSize', { values: data.styleValues.textFontSizeValues, cssVar: 'font-sizes' }],
+        ['color', { values: data.styleValues.textColorValues, cssVar: 'colors' }],
+      ]).get(prop);
+      // The literal right after the `=`: a quoted string, or a string or number in braces. Anything
+      // else (a responsive object, a variable) leaves it undefined.
+      const value = Object.assign(
+        /"([^"]*)"|'([^']*)'|\{\s*(?:"([^"]*)"|'([^']*)'|(-?[\d.]+))\s*\}/y,
+        { lastIndex: tag.index + tag[0].length + attribute.index + attribute[0].length },
+      )
+        .exec(code)
+        ?.slice(1)
+        .find((literal) => literal !== undefined);
+      if (value === undefined || !list || list.values.includes(value)) continue;
+      // +1 steps past the whitespace before the prop, so a prop on its own line gets that line.
+      const before = code.slice(0, tag.index + tag[0].length + attribute.index + 1).split('\n');
+      if (/TODO\s*\(MAV-\d+\)/.test(code.split('\n')[before.length - 1])) continue;
+      // Only a short token-like value is echoed; anything else is document text that must not reach the agent.
+      const shown = `${prop}="${/^[\w.#%-]{1,24}$/.test(value) ? value : '<unrecognised value>'}"`;
+      findings.push(
+        prop === 'gap' && data.styleValues.offScaleGapValues.includes(value)
+          ? {
+              file,
+              line: before.length,
+              rule: 'style-value-off-scale',
+              severity: 'advisory',
+              message: `${tag[1]} ${shown} is off Becket's spacing scale and is removed in rc.1 (MAV-194).`,
+              fix: `Replace ${shown} with gap="3" or gap="5".`,
+            }
+          : {
+              file,
+              line: before.length,
+              rule: 'style-value-missing',
+              severity: 'primary',
+              message: `${tag[1]} ${shown} has no class in @becket-ui/tokens/index.css, so it renders nothing.`,
+              fix: `Replace ${shown} with one of ${list.values.join(', ')}. For any other value, use className or style with var(--beckui--${list.cssVar}-<token>).`,
+            },
+      );
+    }
+  }
   return findings.toSorted((a, b) => a.line - b.line);
 }
 
@@ -245,7 +369,7 @@ export function formatReview(findings: Finding[]): string {
       ? ''
       : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
   if (primary.length === 0) {
-    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, theme, imports).${advisories}`;
+    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, colors, spacing, style values, theme, imports).${advisories}`;
   }
   return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with "TODO (MAV-…)" is treated as an acknowledged gap.`;
 }
