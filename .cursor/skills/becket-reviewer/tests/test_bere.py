@@ -882,6 +882,9 @@ class Markers(unittest.TestCase):
         guides=None,
         head_cfg=None,
         head_files=None,
+        comment="",
+        outdated=False,
+        links=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -890,6 +893,9 @@ class Markers(unittest.TestCase):
             {path: "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {}))), **(guides or {})},
             dict({path: "b\n"}, **({".bere.json": json.dumps(head_cfg)} if head_cfg else {}), **(head_files or {})),
         )
+        for link, target in (links or {}).items():
+            (repo / link).symlink_to(target)
+            subprocess.run(["git", "-C", str(repo), "add", link], check=True)
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
         ).stdout.strip()
@@ -974,7 +980,7 @@ class Markers(unittest.TestCase):
                     {
                         "id": f"T{i:d}",
                         "isResolved": False,
-                        "isOutdated": False,
+                        "isOutdated": outdated,
                         "path": "docs/a.md",
                         "line": 1,
                         "originalLine": 1,
@@ -982,7 +988,7 @@ class Markers(unittest.TestCase):
                             "nodes": [
                                 {
                                     "databaseId": i,
-                                    "body": f"<!-- bere:finding:abcdef12345{i:d} -->",
+                                    "body": f"{comment}<!-- bere:finding:abcdef12345{i:d} -->",
                                     "author": {"login": login, "__typename": kind},
                                 }
                             ]
@@ -1096,6 +1102,66 @@ class Markers(unittest.TestCase):
         for name in ("not found", "outside"):
             self.assertNotIn("the thread points to", quoted[name], name)
             self.assertNotIn("Changes to `", quoted[name], name)
+
+    def test_each_named_file_is_quoted_once_and_only_from_the_checkout(self):
+        def quote(reply, **kw):
+            out, ws = self.review(
+                "mkolmena",
+                {},
+                latest=[{"databaseId": 20, "body": reply, "author": {"login": "someone", "__typename": "User"}}]
+                if reply
+                else [],
+                guides=dict(
+                    {
+                        "theme/contrast.mjs": "\n".join(f"row {n:d}" for n in range(1, 30)) + "\n",
+                        ".cursor-config/becket.mdc": "# Rules\n\nThe old rule.\n",
+                    },
+                    **kw.pop("guides", {}),
+                ),
+                head_files={".cursor-config/becket.mdc": "# Rules\n\nThe rule names the indicator.\n"},
+                **kw,
+            )
+            run("run", "19.1", "--ws", str(ws))
+            return (ws / "followup/input.md").read_text()
+
+        twice = quote("Fixed in `becket.mdc`, see .cursor-config/becket.mdc and becket.mdc:1-3.")
+        self.assertEqual(
+            twice.count("Changes to `.cursor-config/becket.mdc`"), twice.count("Earlier comment:"), "one per thread"
+        )
+        self.assertEqual(
+            twice.count("Lines of `.cursor-config/becket.mdc`"), twice.count("Earlier comment:"), "one per thread"
+        )
+        self.assertIn(
+            "Lines of `theme/contrast.mjs` the thread points to:",
+            quote(None, comment="**Missing pair**\n\ncontrast.mjs:3-4 holds it.\n\n", outdated=True),
+            "the comment's files count when nobody replied",
+        )
+        outside = Path(tempfile.mkdtemp(prefix="bere-outside-", dir=ROOT.name)) / "secret.txt"
+        outside.write_text("not in the checkout\n")
+        self.assertNotIn(
+            "not in the checkout",
+            quote("Invalid. proof.txt:1 shows it.", links={"proof.txt": str(outside)}),
+            "a tracked symlink that leaves the checkout",
+        )
+        # Twelve windows of seven lines before the span: 84 lines, more than the 80 a quote holds.
+        rows = [
+            f"row {n:d}"
+            + next(
+                (
+                    f" {w}"
+                    for w, at in (("alpha", 5), ("beta", 37), ("gamma", 69))
+                    if 0 <= n - at < 32 and (n - at) % 8 == 0
+                ),
+                "",
+            )
+            for n in range(1, 131)
+        ]
+        spans = quote(
+            "Invalid. contrast.mjs:120-124 holds it, past `alpha`, `beta` and `gamma`.",
+            guides={"theme/contrast.mjs": "\n".join(rows) + "\n"},
+        )
+        self.assertIn("120: row 120\n121: row 121\n122: row 122\n123: row 123\n124: row 124", spans)
+        self.assertIn("5: row 5 alpha", spans, "the names still fill what the span leaves")
 
     def test_only_bere_s_walkthrough_says_a_commit_was_reviewed(self):
         self.assertNotIn("no new commits", self.review("someone-else", {"head_sha": "this PR's head"})[0])
