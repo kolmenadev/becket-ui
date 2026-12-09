@@ -164,7 +164,9 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     label: seeds[1] ? 'Brand color 2' : 'The derived secondary',
   });
   // The ring and the checked mark follow the brand, as link does; without this a purple brand would keep
-  // Becket's amber ring in light.
+  // Becket's amber ring in light. textOnIndicator needs 3:1 on indicator (contrast.mjs), and the fit gives it:
+  // its ink is white in light, lighter than either canvas, and neutral.900 in dark, no lighter than either
+  // canvas, so a mark at 3.1:1 on both canvases is at least 3.1:1 against its ink.
   if (onCanvas({ token: 'focusRing', seed: primarySeed, label: 'Brand color 1', goal: 3 })) {
     colors.indicator = colors.focusRing;
     note('indicator', 'Same as focusRing, so checked marks and the focus ring match.');
