@@ -303,6 +303,8 @@ def build_guides(repo_dir, ctx, *, base=None, replies=()):
     # that section word for word (step 19.2). The groups above quote the checklist's summary of CODING-STYLE, which
     # leaves out reasons the guide accepts (MAV-361), so the section a reply names is quoted from the guide itself, in
     # a group no review prompt reads. `h` is then the reply after `§`, and the first heading it starts with is the one.
+    # The text after `§` is read in a lookahead, so a second citation in the same reply is found on its own, and a
+    # file name in backticks or bold (`docs/CODING-STYLE.md` §) counts like a bare one.
     cited = sorted(
         {
             (f, "§" + m.group(1))
@@ -312,7 +314,7 @@ def build_guides(repo_dir, ctx, *, base=None, replies=()):
             for m in re.finditer(
                 r"(?<![\w-])"
                 + re.escape(f.rsplit("/", 1)[-1].rsplit(".", 1)[0])
-                + r"(?:\.mdc?)?\s*§\s*[\"'`“]?(?:\d+\.\s*)?([^\n]+)",
+                + r"(?:\.mdc?)?[`*]*\s*§\s*[\"'`“]?(?:\d+\.\s*)?(?=([^\n]+))",
                 " ".join(reply.split()),
                 re.I,
             )

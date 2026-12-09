@@ -1029,8 +1029,10 @@ class Markers(unittest.TestCase):
             "section": "Invalid. CODING-STYLE § Avoid hasty abstraction accepts it: work repeated on every pass.",
             "no section": "Invalid. CODING-STYLE § Something the guide never says.",
             "no citation": "Invalid. The guide accepts work repeated in a loop.",
+            "two": "Invalid. CODING-STYLE § Avoid hasty abstraction and\nCODING-STYLE § Prefer inversion of control.",
+            "backticks": "Invalid. `docs/CODING-STYLE.md` § Avoid hasty abstraction accepts it.",
         }
-        quoted = {}
+        quoted, code = {}, {}
         for name, body in replies.items():
             out, ws = self.review(
                 "mkolmena",
@@ -1040,6 +1042,7 @@ class Markers(unittest.TestCase):
             )
             run("run", "19.1", "--ws", str(ws))
             quoted[name] = (ws / "followup/input.md").read_text()
+            code[name] = (ws / "context/guides/code.md").read_text()
             self.assertNotIn("Something the guide", json.dumps(json.loads((ws / "pr.json").read_text())), name)
         self.assertIn("### From `docs/CODING-STYLE.md` § Avoid hasty abstraction\n", quoted["section"])
         self.assertIn("work repeated on every pass of a loop or callback", quoted["section"])
@@ -1047,7 +1050,13 @@ class Markers(unittest.TestCase):
         self.assertNotIn("Lift the branching", quoted["section"])
         for name in ("no section", "no citation"):
             self.assertNotIn("work repeated on every pass of a loop or callback", quoted[name], name)
-        self.assertNotIn("Avoid hasty abstraction", (ws / "context/guides/code.md").read_text())
+        for heading in ("Avoid hasty abstraction", "Prefer inversion of control"):
+            self.assertIn(f"### From `docs/CODING-STYLE.md` § {heading}\n", quoted["two"], "each citation on its own")
+        self.assertIn("### From `docs/CODING-STYLE.md` § Avoid hasty abstraction\n", quoted["backticks"])
+        for name, text in code.items():
+            self.assertNotIn(
+                "Avoid hasty abstraction", text, f"a cited section stays out of the review's guides: {name}"
+            )
 
     def test_only_bere_s_walkthrough_says_a_commit_was_reviewed(self):
         self.assertNotIn("no new commits", self.review("someone-else", {"head_sha": "this PR's head"})[0])
