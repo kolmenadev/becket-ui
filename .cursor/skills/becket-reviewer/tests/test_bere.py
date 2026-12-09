@@ -879,13 +879,14 @@ class Markers(unittest.TestCase):
         more_pages=False,
         reactions=None,
         path="docs/a.md",
+        guides=None,
         head_cfg=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
             tmp,
-            {path: "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {})))},
+            {path: "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {}))), **(guides or {})},
             dict({path: "b\n"}, **({".bere.json": json.dumps(head_cfg)} if head_cfg else {})),
         )
         head = subprocess.run(
@@ -1016,6 +1017,49 @@ class Markers(unittest.TestCase):
             env=env,
             check=True,
         ).stdout, tmp / "ws"
+
+    def test_the_guide_section_a_reply_cites_is_quoted_from_the_guide_itself(self):
+        # MAV-361: the checklist's summary of CODING-STYLE left out "work repeated on every pass of a loop", so a
+        # reply quoting it was judged against text that didn't say it, and the verdict was `unclear`.
+        style = (
+            "# Coding\n\n## Avoid hasty abstraction\n\nKeep a name only when inlining would change what the code "
+            "does: work repeated on every pass of a loop or callback.\n\n### Related reads\n\nAHA.\n\n"
+            "## Prefer inversion of control\n\nLift the branching.\n"
+        )
+        replies = {
+            "section": "Invalid. CODING-STYLE § Avoid hasty abstraction accepts it: work repeated on every pass.",
+            "no section": "Invalid. CODING-STYLE § Something the guide never says.",
+            "no citation": "Invalid. The guide accepts work repeated in a loop.",
+            "two": "Invalid. CODING-STYLE § Avoid hasty abstraction and\nCODING-STYLE § Prefer inversion of control.",
+            "backticks": "Invalid. `docs/CODING-STYLE.md` § Avoid hasty abstraction accepts it.",
+            "bold": "Invalid. CODING-STYLE § **Avoid hasty abstraction** accepts it.",
+        }
+        quoted, code = {}, {}
+        for name, body in replies.items():
+            out, ws = self.review(
+                "mkolmena",
+                {},
+                latest=[{"databaseId": 20, "body": body, "author": {"login": "someone", "__typename": "User"}}],
+                guides={"docs/CODING-STYLE.md": style},
+            )
+            run("run", "19.1", "--ws", str(ws))
+            quoted[name] = (ws / "followup/input.md").read_text()
+            code[name] = (ws / "context/guides/code.md").read_text()
+            self.assertNotIn("Something the guide", json.dumps(json.loads((ws / "pr.json").read_text())), name)
+        self.assertIn("### From `docs/CODING-STYLE.md` § Avoid hasty abstraction\n", quoted["section"])
+        self.assertIn("work repeated on every pass of a loop or callback", quoted["section"])
+        self.assertIn("AHA.", quoted["section"], "the section keeps its sub-sections")
+        self.assertNotIn("Lift the branching", quoted["section"])
+        for name in ("no section", "no citation"):
+            self.assertNotIn("work repeated on every pass of a loop or callback", quoted[name], name)
+        for heading in ("Avoid hasty abstraction", "Prefer inversion of control"):
+            self.assertIn(f"### From `docs/CODING-STYLE.md` § {heading}\n", quoted["two"], "each citation on its own")
+        for name in ("backticks", "bold"):
+            self.assertIn("### From `docs/CODING-STYLE.md` § Avoid hasty abstraction\n", quoted[name], name)
+        for name, text in code.items():
+            self.assertNotIn(
+                "Avoid hasty abstraction", text, f"a cited section stays out of the review's guides: {name}"
+            )
 
     def test_only_bere_s_walkthrough_says_a_commit_was_reviewed(self):
         self.assertNotIn("no new commits", self.review("someone-else", {"head_sha": "this PR's head"})[0])
@@ -3240,7 +3284,7 @@ class FollowUp(unittest.TestCase):
 
         ws = followup_ws(
             candidates=[candidate("T01", 31), candidate("T02", 32), candidate("T03", None), candidate("T04", 34)]
-            + [candidate("T05", 35)],
+            + [candidate("T05", 35), candidate("T06", None)],
             verdicts=[
                 {"id": "T01", "verdict": "justified", "evidence": "The link is generated."},
                 {
@@ -3253,13 +3297,22 @@ class FollowUp(unittest.TestCase):
                 {"id": "T03", "verdict": "addressed", "evidence": "Gone."},
                 {"id": "T04", "verdict": "not_addressed", "confidence": "certain", "evidence": "Still there."},
                 {"id": "T05", "verdict": "unclear", "evidence": "Cannot tell."},
+                {"id": "T06", "verdict": "unclear", "evidence": "Cannot tell."},
             ],
             cfg={"follow_up": {"enabled": True, "resolve": True, "batch": 8}},
         )
         run("run", "19.3", "--ws", str(ws))
-        acts = {a["thread_id"]: a["resolve"] for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
+        acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
         self.assertEqual(
-            acts, {"PT01": True, "PT02": False, "PT03": False, "PT04": False}, "unclear gets no action at all"
+            {t: a["resolve"] for t, a in acts.items()},
+            {"PT01": True, "PT02": False, "PT03": False, "PT04": False, "PT05": False},
+            "unclear never resolves, and with nobody's reply to answer it gets no action",
+        )
+        self.assertEqual(
+            acts["PT05"]["body"],
+            "🐝 I can't settle this from what I can see: Cannot tell. A maintainer can decide and resolve it."
+            "\n\n<!-- bere:followup-open:35 -->",
+            "an author who answered always gets an answer (MAV-361)",
         )
 
     def test_a_point_bere_is_not_certain_of_is_held_back_as_a_lesson_not_posted(self):
@@ -3290,7 +3343,15 @@ class FollowUp(unittest.TestCase):
         )
         run("run", "19.3", "--ws", str(ws))
         acts = {a["thread_id"]: a for a in json.loads((ws / "out/followup.json").read_text())["actions"]}
-        self.assertEqual([t for t in sorted(acts) if acts[t].get("body")], ["PT04"], "only the certain point is said")
+        self.assertEqual(
+            {t: acts[t]["body"].split("\n")[0] for t in sorted(acts) if acts[t].get("body")},
+            {
+                "PT03": "🐝 I can't settle this from what I can see: Looks unchanged. A maintainer can decide and "
+                "resolve it.",
+                "PT04": "🐝 This still applies: Line 3 still 404s.",
+            },
+            "only the certain point is said as a fact; a doubt on a thread the author answered is said as a doubt",
+        )
         lessons = json.loads((ws / "followup/lessons.json").read_text())
         self.assertEqual(
             [(x["thread"], x["held_back"]) for x in lessons],
@@ -3367,7 +3428,13 @@ class FollowUp(unittest.TestCase):
         ws = followup_ws(candidates=candidates, verdicts=verdicts)
         run("run", "19.3", "--ws", str(ws))
         acts = json.loads((ws / "out/followup.json").read_text())["actions"]
-        self.assertEqual([a for a in acts if a.get("body")], [], "no reply, so the thread keeps blocking")
+        # The final marker would end the thread's follow-up and drop the finding from the merge gate; the open one
+        # keeps it blocking.
+        self.assertEqual(
+            {a["body"].rsplit("\n", 1)[-1] for a in acts if a.get("body")},
+            {"<!-- bere:followup-open:31 -->"},
+            "no thanks, so the thread keeps blocking",
+        )
 
     def test_a_proven_point_that_uses_the_word_unverified_is_still_said_and_a_blind_spot_is_not(self):
         def candidate(i):
