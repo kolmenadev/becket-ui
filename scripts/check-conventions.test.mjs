@@ -45,9 +45,14 @@ function findDeprecatedUses({ conventions, apiReport, sources }) {
     // The API report lists deprecated exports but not deprecated prop values, so the device words
     // are written out here. MAV-288 removes them, and this list, in rc.1.
     ...Object.entries({ mobile: 'base', tablet: 'md', desktop: 'lg', largeDesktop: 'xl' })
-      // A quoted value (`below="desktop"`) or a key in a responsive object (`{ base: 1, tablet: 2 }`);
-      // a device word in the prose is neither.
-      .filter(([word]) => new RegExp(`["']${word}["']|[{,]\\s*${word}\\s*:`).test(line))
+      // Hide's `below` and `from` take a breakpoint, and so does a key in a responsive object
+      // (`{ base: 1, tablet: 2 }`). Elsewhere a device word is prose or a free string
+      // (`<Radio value="mobile">`).
+      .filter(([word]) =>
+        new RegExp(
+          `\\b(?:below|from)\\s*=\\s*\\{?\\s*["']${word}["']|[{,]\\s*["']?${word}["']?\\s*:`,
+        ).test(line),
+      )
       .map(
         ([word, breakpoint]) =>
           `conventions.md:${index + 1}: the breakpoint "${word}" is deprecated. Use "${breakpoint}".`,
@@ -77,12 +82,13 @@ test('a deprecated prop prints its line and its replacement', () => {
     findDeprecatedUses({
       ...repo,
       conventions:
-        'Intro\n`Button visual = "primary"`, `<Hide asContents>` and `Tag borderRadius="md"`',
+        'Intro\n`Button visual = "primary"`, `<Hide asContents>` and `Tag borderRadius="md"`\n`<Heading withGradient>`',
     }),
     [
       'conventions.md:2: the visual prop is deprecated. Use variant.',
       'conventions.md:2: the borderRadius prop is deprecated. Use radius.',
       'conventions.md:2: the asContents prop is deprecated. Use contents.',
+      'conventions.md:3: the withGradient prop is deprecated. Use gradient.',
     ],
   );
 });
@@ -113,12 +119,15 @@ test('a device-word breakpoint, quoted or as a responsive key, prints the token 
         "`Hide from='tablet'`",
         '`SimpleGrid columns={{ base: 1, largeDesktop: 4 }}`',
         'On a tablet: two columns. On mobile, one.',
+        '`<Radio value=\'mobile\' label="Phone" />`',
+        "`Hide from={'tablet'}`",
       ].join('\n'),
     }),
     [
       'conventions.md:1: the breakpoint "desktop" is deprecated. Use "lg".',
       'conventions.md:2: the breakpoint "tablet" is deprecated. Use "md".',
       'conventions.md:3: the breakpoint "largeDesktop" is deprecated. Use "xl".',
+      'conventions.md:6: the breakpoint "tablet" is deprecated. Use "md".',
     ],
   );
 });

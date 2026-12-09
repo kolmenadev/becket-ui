@@ -226,6 +226,29 @@ export const A = () => <Button variant="primary">Go</Button>;
 `,
   },
   {
+    name: 'withGradient on Button, Tag, Badge and Heading',
+    before: `import { Badge, Button, Heading, Tag } from '@becket-ui/react';
+export const A = () => (
+  <>
+    <Button withGradient>Save</Button>
+    <Tag withGradient={isNew}>New</Tag>
+    <Badge withGradient gradient>Beta</Badge>
+    <Heading withGradient>Title</Heading>
+  </>
+);
+`,
+    after: `import { Badge, Button, Heading, Tag } from '@becket-ui/react';
+export const A = () => (
+  <>
+    <Button gradient>Save</Button>
+    <Tag gradient={isNew}>New</Tag>
+    <Badge gradient>Beta</Badge>
+    <Heading gradient>Title</Heading>
+  </>
+);
+`,
+  },
+  {
     name: 'components from other libraries',
     before: `import { Button } from 'other-ui';
 export const A = () => <Button visual="primary" />;

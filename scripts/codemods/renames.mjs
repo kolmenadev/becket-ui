@@ -1,9 +1,10 @@
 // style-check keep: inlined, the table would be rebuilt for every JSX element; exported so
 // scripts/check-conventions.test.mjs checks the Claude Design guide against the same renames.
 export const attributeRenames = {
-  Button: { visual: 'variant', borderRadius: 'radius' },
-  Tag: { visual: 'variant', borderRadius: 'radius' },
-  Badge: { visual: 'variant', borderRadius: 'radius' },
+  Button: { visual: 'variant', borderRadius: 'radius', withGradient: 'gradient' },
+  Tag: { visual: 'variant', borderRadius: 'radius', withGradient: 'gradient' },
+  Badge: { visual: 'variant', borderRadius: 'radius', withGradient: 'gradient' },
+  Heading: { withGradient: 'gradient' },
   Card: { visual: 'variant' },
   Link: { visual: 'variant' },
   Hide: { asContents: 'contents' },
