@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.18.4"
+VERSION = "0.19.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -190,7 +190,13 @@ DEFAULTS = {
         "margin_tokens": 1000,
         "rules_inline_tokens": 1500,
     },
-    "follow_up": {"enabled": True, "resolve": False, "batch": 8, "thanks": True},
+    "follow_up": {
+        "enabled": True,
+        "resolve": False,
+        "batch": 8,
+        "thanks": True,
+        "trusted_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
+    },
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
     "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling"],
     # `tooling` asks when the PR changes one of these: CodeRabbit's linters and security tools are stronger than
@@ -799,7 +805,7 @@ def require_poster(ws):
 
 
 # style-check keep: two callers (cmd_intake, cmd_send), each past 250 lines with this inlined
-def fetch_threads(repo, number, *, logins):
+def fetch_threads(repo, number, *, logins, pr_author, trusted):
     o, r = repo.split("/", 1)
     out, cur = [], None
     for _ in range(5):
@@ -814,7 +820,7 @@ def fetch_threads(repo, number, *, logins):
                 "isResolved "
                 "isOutdated path line originalLine comments(first:1){nodes{databaseId "
                 "body author{login __typename}}} latest:comments(last:100){pageInfo{hasPreviousPage startCursor} "
-                "nodes{databaseId body author{login __typename}}}}}}}}",
+                "nodes{databaseId body authorAssociation author{login __typename}}}}}}}}",
                 "-f",
                 f"o={o}",
                 "-f",
@@ -851,7 +857,7 @@ def fetch_threads(repo, number, *, logins):
                             "-f",
                             "query=query($id:ID!,$c:String){node(id:$id){... on PullRequestReviewThread{"
                             "comments(last:100,before:$c){pageInfo{hasPreviousPage startCursor} "
-                            "nodes{databaseId body author{login __typename}}}}}}",
+                            "nodes{databaseId body authorAssociation author{login __typename}}}}}}",
                             "-f",
                             "id={}".format(t["id"]),
                         ]
@@ -867,14 +873,20 @@ def fetch_threads(repo, number, *, logins):
                     replies, more = (older.get("nodes") or []) + replies, older.get("pageInfo") or {}
                 # The author's last word, so a reasoned "Invalid" is weighed, and a fix gets its reaction there.
                 # Bere's own replies come from a Bere login and carry its marker. The author often signs in as the
-                # login Bere posts as locally, so a reply from it without the marker is the author's.
+                # login Bere posts as locally, so a reply from it without the marker is the author's. Anyone can
+                # reply on a public repo, and this reply reaches the model and can get a finding resolved, so any
+                # other login counts only as the PR author or a trusted association (MAV-360).
                 others = [
                     x
                     for x in replies
-                    if "<!-- bere:" not in str(x.get("body"))
-                    or (x.get("author") or {}).get("login", "")
-                    + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
-                    not in logins
+                    if (
+                        "<!-- bere:" not in str(x.get("body"))
+                        if (x.get("author") or {}).get("login", "")
+                        + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
+                        in logins
+                        else (pr_author and (x.get("author") or {}).get("login") == pr_author)
+                        or x.get("authorAssociation") in trusted
+                    )
                 ]
                 out.append(
                     {
@@ -923,7 +935,8 @@ def fetch_threads(repo, number, *, logins):
                             )
                         ),
                         # Bere's "still applies" names the reply it answered: that one isn't weighed again, a later
-                        # reply or a fix is.
+                        # reply or a fix is. Only Bere's own comments carry it: an outsider is outside `others` too,
+                        # and a marker they paste must not hide the author's reply.
                         "reply": {
                             "comment_id": others[-1].get("databaseId"),
                             "body": str(others[-1].get("body"))[:1500],
@@ -933,7 +946,9 @@ def fetch_threads(repo, number, *, logins):
                         not in {
                             n
                             for x in replies
-                            if x not in others
+                            if (x.get("author") or {}).get("login", "")
+                            + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
+                            in logins
                             for n in re.findall(r"<!-- bere:followup-open:(\d+) -->", str(x.get("body")))
                         }
                         else None,
@@ -1402,7 +1417,13 @@ def cmd_intake(args):
     standing = []
     pr["coderabbit_review_at"] = ""
     if pr.get("source") == "gh":
-        review_threads = fetch_threads(pr["repo"], pr["number"], logins=bere_logins)
+        review_threads = fetch_threads(
+            pr["repo"],
+            pr["number"],
+            logins=bere_logins,
+            pr_author=pr.get("author", ""),
+            trusted=set(cfg["follow_up"].get("trusted_associations") or []),
+        )
         pr["threads_complete"] = review_threads is not None
         review_threads = review_threads or []
         # GitHub counts each reviewer's last approve, request or dismissal. A Bere login whose last one requested
@@ -1567,6 +1588,13 @@ def cmd_intake(args):
     ctx.mkdir(exist_ok=True)
     own = []
     for c in threads if isinstance(threads, list) else []:
+        # These comments reach the review model next to the hunk they sit on, so an outsider's text stays out, as in
+        # fetch_threads (MAV-360). CodeRabbit's accounts stay in: step 16.2 reads them to drop a point it already made.
+        if not (
+            (c.get("user") or {}).get("login") in bere_logins | {"coderabbitai[bot]", "coderabbitai", pr.get("author")}
+            or c.get("author_association") in (cfg["follow_up"].get("trusted_associations") or [])
+        ):
+            continue
         body = c.get("body", "") or ""
         m = RE_MARK_FIND.search(body)
         own.append(
@@ -7097,7 +7125,11 @@ def cmd_send(args):
         # An unreadable thread list leaves no thread to answer, so every follow-up is refused below.
         live = (
             fetch_threads(
-                pr["repo"], pr["number"], logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+                pr["repo"],
+                pr["number"],
+                logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
+                pr_author=pr.get("author", ""),
+                trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
             )
             or []
         )
