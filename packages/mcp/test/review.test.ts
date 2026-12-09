@@ -384,6 +384,25 @@ describe('color literals', () => {
     ).toEqual([]);
   });
 
+  it('flags a bare hex in every *-color property and in a filter or mask', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.a { stop-color: #fff; }',
+          '.b { flood-color: #000; }',
+          '.c { scrollbar-color: #333 #eee; }',
+          '.d { -webkit-tap-highlight-color: #0000; }',
+          '.e { -webkit-text-fill-color: #333; }',
+          '.f { filter: drop-shadow(0 0 2px #000); }',
+          '.g { mask: linear-gradient(#000, transparent); }',
+          '.h { filter: url(#fade); mask: url(#add); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line }) => line),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
   it('ends a theme override at its block, so a literal in the next rule counts', () => {
     expect(
       reviewUsage({
