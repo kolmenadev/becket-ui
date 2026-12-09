@@ -1,6 +1,6 @@
 // A token value or a recipe style changes the compiled CSS but not a class name, so DOM snapshots can't see it
 // (MAV-75). One snapshot per theme block and per recipe makes each visual-language change a small, reviewable diff.
-// After an intended change, rewrite them: UPDATE_SNAPSHOTS=1 pnpm --filter @becket-ui/tokens test
+// After an intended change, rewrite them: UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -80,7 +80,7 @@ test('has a snapshot for every theme block and recipe, and none for anything gon
       .filter((file) => file.endsWith('.css'))
       .toSorted(),
     [...files.keys()].toSorted(),
-    'Run UPDATE_SNAPSHOTS=1 pnpm --filter @becket-ui/tokens test and review the new or removed snapshot files.',
+    'Run UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots and review the new or removed snapshot files.',
   );
 });
 
@@ -89,7 +89,7 @@ for (const [file, text] of files) {
     assert.equal(
       text,
       readFileSync(join(snapshots, file), 'utf8'),
-      `${file} changed. If that is intended, run UPDATE_SNAPSHOTS=1 pnpm --filter @becket-ui/tokens test and commit the diff.`,
+      `${file} changed. If that is intended, run UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots and commit the diff.`,
     );
   });
 }

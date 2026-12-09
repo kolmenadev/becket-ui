@@ -49,6 +49,8 @@ jobs:
       - run: pnpm --filter @becket-ui/react test
       - run: pnpm --filter @becket-ui/react test:browser --exclude src/stories.a11y.browser.test.tsx
       - run: pnpm --filter @becket-ui/tokens test
+      # The compiled token values and every recipe's CSS, against theme/__snapshots__ (MAV-377). After the build: it reads index.css.
+      - run: pnpm test:token-snapshots
       - run: pnpm --filter @becket-ui/mcp test
       - run: pnpm test:style-check
       - run: python3 -I .cursor/skills/becket-reviewer/tests/test_bere.py
