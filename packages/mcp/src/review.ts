@@ -103,11 +103,13 @@ const lineRules: {
     // Becket's Dialog and Drawer take role="alertdialog", so role counts only on another tag opened on
     // the same line; a role on a line of its own is read as one of their props. A hand-built modal
     // with its role on its own line is still caught by aria-modal, which Dialog and Drawer never take.
+    // A bare role="dialog" stays primary although a non-modal popup uses it too: no aria-modal says
+    // nothing about modality (Dialog and Drawer dropped it, MAV-354), so the fix names the TODO for that case.
     pattern:
       /<(?!(?:Dialog|Drawer)\b)[A-Za-z][\w.]*[^<]{0,400}?\srole\s*=\s*\{?\s*['"`](?:alert)?dialog['"`]|(?:^|\s)aria-modal\b|<dialog(?![\w-])/,
     message:
       'Builds a modal by hand (role="dialog", role="alertdialog", aria-modal or a raw <dialog>).',
-    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer.',
+    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer. A non-modal popup (a date picker panel) has no Becket component yet: keep it and add "TODO (MAV-98)" on the line.',
   },
   {
     rule: 'no-custom-overlay',

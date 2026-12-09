@@ -161,7 +161,7 @@ describe('overlays', () => {
         }),
       ),
     ).toMatch(
-      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer\.\n\nFix them/,
+      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer\. A non-modal popup .* add "TODO \(MAV-98\)" on the line\.\n\nFix them/,
     );
   });
 
@@ -261,6 +261,7 @@ describe('overlays', () => {
         code: [
           '<div role="dialog" aria-modal="true"> {/* TODO (MAV-123): move to Dialog */}',
           "<Box style={{ position: 'fixed' }} /> {/* TODO (MAV-123): sticky bar */}",
+          '<div role="dialog" aria-label="Choose a date"> {/* TODO (MAV-98): Popover */}',
         ].join('\n'),
         data,
       }),
