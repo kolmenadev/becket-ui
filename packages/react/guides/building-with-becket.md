@@ -108,7 +108,7 @@ When two Becket components could fit, pick by what the user sees happen.
 | ---------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | An action on this page (save, open a dialog)               | `Button`                                                | runs without leaving the page                                                   |
 | Another page, from text or a list                          | `Link href`                                             | navigates and reads as part of the text                                         |
-| A call to action that goes to another page ("Get started") | `Button as="a" href`                                    | looks like a button but navigates like a link, so it opens in a new tab         |
+| A call to action that goes to another page ("Get started") | `Button as="a" href`                                    | looks like a button but is a link, so the user can open it in a new tab         |
 | Another view inside one page                               | `Tabs`                                                  | changes the panel without changing the URL                                      |
 | Where the page sits in a hierarchy                         | `Breadcrumb` + `BreadcrumbItem` (`current` on the last) | links each level above the current page                                         |
 | The pages of a long list                                   | `Pagination page pageCount href`                        | links previous, next and the pages around the current one                       |
