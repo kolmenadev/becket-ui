@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -4641,6 +4641,12 @@ def s_19_1(ws):
     files, hunks = {f["path"]: f for f in ws.files()}, ws.hunks()
     inc = bool(ws.pr.get("incremental"))
     repo = "" if ws.pr.get("checkout_note") else (ws.pr.get("repo_dir") or "")
+    # style-check keep: listed once; inlined, git would run again for every file name in every reply.
+    tracked = (
+        subprocess.run(["git", "-C", repo, "ls-files"], capture_output=True, text=True).stdout.split("\n")
+        if repo
+        else []
+    )
     parts = []
     for t in threads:
         # Code under a comment has changed when GitHub marks the thread outdated, or when the file is among
@@ -4719,6 +4725,48 @@ def s_19_1(ws):
                     *cited.values(),
                     "",
                 ]
+            # A reply often rests on another file: the fix landed in a guide, or the proof is a pair in a contrast
+            # table (MAV-378). Each other repository file that the reply or the comment names is quoted: first the
+            # lines they point to (`path:12-20`, or up to four places a backticked name sits in the file), then the
+            # file's changes. A bare name counts when exactly one file has it, the changed files first, and only
+            # files of the diff or the checkout match, so a path outside it adds nothing. The reply comes first and
+            # the comment stops at its details, so the reply's files win the one cap the quotes share per thread.
+            # style-check keep: read for every file name in it; inlined, the two texts would be joined each time.
+            named_in = t["reply"]["body"] + "\n" + t["body"].split("<details>")[0]
+            room = 6000
+            for token in dict.fromkeys(re.findall(r"[\w.@-]+(?:/[\w.@-]+)*\.\w+(?::\d+(?:-\d+)?)?", named_in)):
+                name, _, span = token.partition(":")
+                matches = [p for p in files if p == name or p.endswith("/" + name)] or [
+                    p for p in tracked if p == name or p.endswith("/" + name)
+                ]
+                if len(matches) != 1 or matches[0] == t["path"]:
+                    continue
+                if repo and (Path(repo) / matches[0]).is_file() and room > 0:
+                    source_lines = (Path(repo) / matches[0]).read_text(encoding="utf-8", errors="replace").split("\n")
+                    start, _, end = span.partition("-")
+                    shown = set(range(int(start), min(int(end or start), int(start) + 59) + 1)) if start else set()
+                    for ident in re.findall(r"`([^`\s][^`\n]{1,78})`", named_in):
+                        for hit in [i for i, x in enumerate(source_lines, 1) if ident in x][:4]:
+                            shown |= set(range(hit - 3, hit + 4))
+                    body = "\n".join(
+                        f"{n:d}: {source_lines[n - 1]}" for n in sorted(shown)[:80] if 1 <= n <= len(source_lines)
+                    )
+                    if body:
+                        sec += [f"Lines of `{matches[0]}` the thread points to:", "", "```", body[:room], "```", ""]
+                        room -= len(body)
+                if matches[0] in files and room > 0:
+                    body = "\n\n".join(fmt_hunk(h) for h in hunks.get(files[matches[0]]["fid"], []))
+                    sec += [
+                        "Changes to `{}` {}:".format(
+                            matches[0], "since that review" if inc else "in this pull request"
+                        ),
+                        "",
+                        "```",
+                        body[:room],
+                        "```",
+                        "",
+                    ]
+                    room -= len(body)
         f = files.get(t["path"])
         if inc and f:
             txt = "\n\n".join(fmt_hunk(h) for h in hunks.get(f["fid"], []))

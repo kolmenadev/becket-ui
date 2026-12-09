@@ -881,13 +881,14 @@ class Markers(unittest.TestCase):
         path="docs/a.md",
         guides=None,
         head_cfg=None,
+        head_files=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
         repo, base, diff = git_repo(
             tmp,
             {path: "a\n", ".bere.json": json.dumps(dict({"post_as": ["mkolmena"]}, **(cfg or {}))), **(guides or {})},
-            dict({path: "b\n"}, **({".bere.json": json.dumps(head_cfg)} if head_cfg else {})),
+            dict({path: "b\n"}, **({".bere.json": json.dumps(head_cfg)} if head_cfg else {}), **(head_files or {})),
         )
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
@@ -1060,6 +1061,41 @@ class Markers(unittest.TestCase):
             self.assertNotIn(
                 "Avoid hasty abstraction", text, f"a cited section stays out of the review's guides: {name}"
             )
+
+    def test_a_file_the_reply_names_is_quoted_for_the_follow_up(self):
+        # MAV-378: on #245 the fix landed in becket.mdc and the proof sat in contrast.mjs. The follow-up saw only the
+        # thread's own file, so it judged both threads `unclear`.
+        replies = {
+            "changed": "Fixed in `.cursor-config/becket.mdc`: the rule now names the indicator.",
+            "lines": "Invalid. contrast.mjs:3-4 holds the pair.",
+            "identifier": "Invalid. The `textOnIndicator` pair in contrast.mjs checks 3:1.",
+            "not found": "Invalid. The `noSuchPair` pair in contrast.mjs checks it.",
+            "outside": "Invalid. See /etc/hosts, ../outside.mjs:1 and missing.mjs:1.",
+        }
+        quoted = {}
+        for name, body in replies.items():
+            out, ws = self.review(
+                "mkolmena",
+                {},
+                latest=[{"databaseId": 20, "body": body, "author": {"login": "someone", "__typename": "User"}}],
+                guides={
+                    "theme/contrast.mjs": "\n".join(f"row {n:d}" for n in range(1, 30))
+                    + "\n  textOnIndicator: ['ink', 'indicator', 3],\n",
+                    ".cursor-config/becket.mdc": "# Rules\n\nThe old rule.\n",
+                },
+                head_files={".cursor-config/becket.mdc": "# Rules\n\nThe rule names the indicator.\n"},
+            )
+            run("run", "19.1", "--ws", str(ws))
+            quoted[name] = (ws / "followup/input.md").read_text()
+        self.assertIn("Changes to `.cursor-config/becket.mdc` in this pull request:", quoted["changed"])
+        self.assertIn("3: The rule names the indicator.", quoted["changed"])
+        self.assertIn("Lines of `theme/contrast.mjs` the thread points to:", quoted["lines"])
+        self.assertIn("3: row 3\n4: row 4\n```", quoted["lines"], "only the lines the reply names")
+        self.assertIn("30:   textOnIndicator: ['ink', 'indicator', 3],", quoted["identifier"])
+        self.assertNotIn("24: row 24", quoted["identifier"], "three lines either side of the name")
+        for name in ("not found", "outside"):
+            self.assertNotIn("the thread points to", quoted[name], name)
+            self.assertNotIn("Changes to `", quoted[name], name)
 
     def test_only_bere_s_walkthrough_says_a_commit_was_reviewed(self):
         self.assertNotIn("no new commits", self.review("someone-else", {"head_sha": "this PR's head"})[0])
