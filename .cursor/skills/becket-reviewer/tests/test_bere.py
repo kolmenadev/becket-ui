@@ -1174,11 +1174,9 @@ class Markers(unittest.TestCase):
             quote("Invalid. contrast.mjs:1-50 and contrast.mjs:1-60 hold it.", guides=long),
             "lines an earlier span showed don't count twice",
         )
-        self.assertNotIn(
-            "13: row 13",
-            quote("Invalid. contrast.mjs:12-1234567 holds it.", guides=long),
-            "a seven-digit end is no end, not a cut one",
-        )
+        cut = quote("Invalid. contrast.mjs:12-1234567 holds it.", guides=long)
+        self.assertIn("```\n12: row 12\n```", cut, "a seven-digit end is no end: the span is its first line")
+        self.assertNotIn("13: row 13", cut, "a seven-digit end is no end, not a cut one")
         self.assertIn(
             "Lines of `theme/contrast.mjs`",
             quote("Invalid. loop.txt:1 and contrast.mjs:3-4 hold it.", links={"loop.txt": "loop.txt"}),
