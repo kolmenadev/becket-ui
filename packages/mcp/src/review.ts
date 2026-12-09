@@ -217,10 +217,14 @@ export function reviewUsage({
     // style-check keep: evaluation order; read with the declaration open before the line, which the next statement replaces.
     const continued = `${openDeclaration} ${outsideTheme}`;
     // The line's last `;`, `{`, `}` or property name decides: a delimiter closes the declaration, a name
-    // opens one, and a line with neither continues the one before it.
-    openDeclaration = (
-      [...outsideTheme.matchAll(/(?<![\w-])[\w-]+\s*:|[;{}]/g)].at(-1)?.[0] ?? openDeclaration
-    ).replace(/^[;{}]$/, '');
+    // opens one, and a line with neither continues the one before it. A name counts only where a
+    // declaration starts (the line's start, or after `{` or `;`), so the `https:` in a url() or a
+    // prose line ending in "color:" doesn't replace it.
+    openDeclaration =
+      ([...outsideTheme.matchAll(/(?:^|[;{])\s*([\w-]+\s*:)|[;{}]/g)].at(-1) ?? [
+        '',
+        openDeclaration,
+      ])[1] ?? '';
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
       findings.push({

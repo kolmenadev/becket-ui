@@ -502,11 +502,25 @@ describe('color literals', () => {
           '  --beckui--colors-accent: rgb(1 2 3); outline-color:',
           '    #abc;',
           '}',
+          '.noise {',
+          '  background:',
+          '    url(https://cdn.example.com/noise.png),',
+          '    #0b1020;',
+          '}',
         ].join('\n'),
         data,
         file: 'app.css',
       }).map(({ line }) => line),
-    ).toEqual([10, 13, 15]);
+    ).toEqual([10, 13, 15, 20]);
+  });
+
+  it('opens no declaration from prose that ends in a property name', () => {
+    expect(
+      reviewUsage({
+        code: '<Text>\n  Pick a border color:\n  #4521 tracks it.\n</Text>',
+        data,
+      }).filter(({ rule }) => rule === 'no-color-literals'),
+    ).toEqual([]);
   });
 
   it("flags a gradient's to: color but passes a to= fragment link", () => {
