@@ -344,6 +344,25 @@ describe('color literals', () => {
     ]);
   });
 
+  it('ignores parens in comments inside the call', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'export const theme = defineBecketTheme({',
+          '  // 1) brand primary',
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          '  // note (draft',
+          '  /* from Figma (v2',
+          '   * see the brand manual)) */',
+          "  fonts: { sans: 'Inter' }, // https://rsms.me/inter (",
+          '});',
+          "<Box style={{ color: '#f00' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[9, 'no-color-literals']]);
+  });
+
   it("flags a gradient's to: color but passes a to= fragment link", () => {
     expect(
       reviewUsage({

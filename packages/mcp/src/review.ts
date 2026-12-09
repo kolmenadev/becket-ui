@@ -151,11 +151,12 @@ export function reviewUsage({
     let outsideTheme = text;
     if (themeStart >= 0) {
       outsideTheme = text.slice(0, themeStart);
-      // Strings blanked to spaces of the same length, so a paren in one isn't counted and positions
-      // still line up with `text`. Regex literals aren't: per line they can't be told from division.
-      const counted = text.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (string) =>
-        ' '.repeat(string.length),
-      );
+      // Strings, then comments, blanked to spaces of the same length, so a paren in one isn't counted
+      // and positions still line up with `text`. Strings go first, so the `//` in 'https://…' stays.
+      // Regex literals aren't blanked: per line they can't be told from division.
+      const counted = text
+        .replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (string) => ' '.repeat(string.length))
+        .replace(/\/\*.*?(?:\*\/|$)|\/\/.*$|^\s*\*.*$/g, (comment) => ' '.repeat(comment.length));
       // Stops where the call's own parens balance, so a wrapping call's `)` isn't counted.
       for (let at = themeStart; at < counted.length; at += 1) {
         if (counted[at] === '(') themeDepth += 1;
