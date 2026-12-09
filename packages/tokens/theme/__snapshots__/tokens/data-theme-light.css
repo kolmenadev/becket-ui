@@ -4,6 +4,13 @@
   --beckui--colors-text: var(--beckui--colors-neutral-900);
   --beckui--colors-muted: oklch(0.53 0.014 62);
   --beckui--colors-surface: var(--beckui--colors-white);
+  --beckui--colors-border: var(--beckui--colors-neutral-200);
+  --beckui--colors-border-control: var(--beckui--colors-neutral-600);
+  --beckui--colors-surface-raised: var(--beckui--colors-white);
+  --beckui--colors-surface-hover: var(--beckui--colors-neutral-100);
+  --beckui--colors-fill-neutral: var(--beckui--colors-neutral-200);
+  --beckui--colors-fill-neutral-hover: var(--beckui--colors-neutral-300);
+  --beckui--colors-text-on-neutral: var(--beckui--colors-neutral-900);
   --beckui--colors-danger: oklch(0.48 0.20 25);
   --beckui--colors-warning: oklch(0.52 0.14 42);
   --beckui--colors-success: oklch(0.50 0.12 165);

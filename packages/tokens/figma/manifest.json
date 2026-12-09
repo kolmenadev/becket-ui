@@ -200,16 +200,6 @@
     "source": "oklch(99% 0 0)"
   },
   {
-    "panda": "colors.border",
-    "css": "--beckui--colors-border",
-    "figma": "colors/border",
-    "artifact": "border",
-    "type": "color",
-    "dark": "oklch(0.89 0.012 75)",
-    "light": "oklch(0.89 0.012 75)",
-    "source": "{colors.neutral.200}"
-  },
-  {
     "panda": "colors.lightBackground",
     "css": "--beckui--colors-light-background",
     "figma": null,
@@ -1046,6 +1036,124 @@
     }
   },
   {
+    "panda": "colors.border",
+    "css": "--beckui--colors-border",
+    "figma": "colors/border",
+    "artifact": "border",
+    "type": "color",
+    "dark": "oklch(0.45 0.014 60)",
+    "light": "oklch(0.89 0.012 75)",
+    "source": {
+      "base": "{colors.neutral.700}",
+      "_dark": "{colors.neutral.700}",
+      "_light": "{colors.neutral.200}"
+    }
+  },
+  {
+    "panda": "colors.borderControl",
+    "css": "--beckui--colors-border-control",
+    "figma": "colors/borderControl",
+    "artifact": "borderControl",
+    "type": "color",
+    "dark": "oklch(0.65 0.012 65)",
+    "light": "oklch(0.55 0.014 62)",
+    "source": {
+      "base": "{colors.neutral.500}",
+      "_dark": "{colors.neutral.500}",
+      "_light": "{colors.neutral.600}"
+    }
+  },
+  {
+    "panda": "colors.surfaceRaised",
+    "css": "--beckui--colors-surface-raised",
+    "figma": "colors/surfaceRaised",
+    "artifact": "surfaceRaised",
+    "type": "color",
+    "dark": "oklch(0.35 0.015 60)",
+    "light": "oklch(0.99 0 0)",
+    "source": {
+      "base": "{colors.neutral.800}",
+      "_dark": "{colors.neutral.800}",
+      "_light": "{colors.white}"
+    }
+  },
+  {
+    "panda": "colors.surfaceHover",
+    "css": "--beckui--colors-surface-hover",
+    "figma": "colors/surfaceHover",
+    "artifact": "surfaceHover",
+    "type": "color",
+    "dark": "oklch(0.35 0.015 60)",
+    "light": "oklch(0.94 0.012 78)",
+    "source": {
+      "base": "{colors.neutral.800}",
+      "_dark": "{colors.neutral.800}",
+      "_light": "{colors.neutral.100}"
+    }
+  },
+  {
+    "panda": "colors.fillNeutral",
+    "css": "--beckui--colors-fill-neutral",
+    "figma": "colors/fillNeutral",
+    "artifact": "fillNeutral",
+    "type": "color",
+    "dark": "oklch(0.35 0.015 60)",
+    "light": "oklch(0.89 0.012 75)",
+    "source": {
+      "base": "{colors.neutral.800}",
+      "_dark": "{colors.neutral.800}",
+      "_light": "{colors.neutral.200}"
+    }
+  },
+  {
+    "panda": "colors.fillNeutralHover",
+    "css": "--beckui--colors-fill-neutral-hover",
+    "figma": "colors/fillNeutralHover",
+    "artifact": "fillNeutralHover",
+    "type": "color",
+    "dark": "oklch(0.45 0.014 60)",
+    "light": "oklch(0.84 0.012 72)",
+    "source": {
+      "base": "{colors.neutral.700}",
+      "_dark": "{colors.neutral.700}",
+      "_light": "{colors.neutral.300}"
+    }
+  },
+  {
+    "panda": "colors.textOnNeutral",
+    "css": "--beckui--colors-text-on-neutral",
+    "figma": "colors/textOnNeutral",
+    "artifact": "textOnNeutral",
+    "type": "color",
+    "dark": "oklch(0.96 0.012 78)",
+    "light": "oklch(0.22 0.015 60)",
+    "source": {
+      "base": "{colors.neutral.50}",
+      "_dark": "{colors.neutral.50}",
+      "_light": "{colors.neutral.900}"
+    }
+  },
+  {
+    "panda": "colors.textOnBrand",
+    "css": "--beckui--colors-text-on-brand",
+    "figma": "colors/textOnBrand",
+    "artifact": "textOnBrand",
+    "type": "color",
+    "dark": "oklch(0.22 0.015 60)",
+    "light": "oklch(0.22 0.015 60)",
+    "source": "{colors.neutral.900}"
+  },
+  {
+    "panda": "colors.backdrop",
+    "css": "--beckui--colors-backdrop",
+    "figma": "colors/backdrop",
+    "artifact": "backdrop",
+    "type": "color",
+    "dark": "oklch(0 0 0)",
+    "light": "oklch(0 0 0)",
+    "source": "oklch(0 0 0 / 0.55)"
+  },
+  {
     "panda": "colors.danger",
     "css": "--beckui--colors-danger",
     "figma": "colors/danger",
@@ -1065,11 +1173,11 @@
     "figma": "colors/warning",
     "artifact": "warning",
     "type": "color",
-    "dark": "oklch(0.72 0.16 42)",
+    "dark": "oklch(0.74 0.16 42)",
     "light": "oklch(0.52 0.14 42)",
     "source": {
-      "base": "oklch(0.72 0.16 42)",
-      "_dark": "oklch(0.72 0.16 42)",
+      "base": "oklch(0.74 0.16 42)",
+      "_dark": "oklch(0.74 0.16 42)",
       "_light": "oklch(0.52 0.14 42)"
     }
   },
@@ -1079,11 +1187,11 @@
     "figma": "colors/success",
     "artifact": "success",
     "type": "color",
-    "dark": "oklch(0.68 0.14 165)",
+    "dark": "oklch(0.71 0.14 165)",
     "light": "oklch(0.5 0.12 165)",
     "source": {
-      "base": "oklch(0.68 0.14 165)",
-      "_dark": "oklch(0.68 0.14 165)",
+      "base": "oklch(0.71 0.14 165)",
+      "_dark": "oklch(0.71 0.14 165)",
       "_light": "oklch(0.50 0.12 165)"
     }
   },

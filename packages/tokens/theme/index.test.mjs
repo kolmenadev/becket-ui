@@ -209,6 +209,31 @@ test('defineBecketTheme maps surface and link colors so a rebrand reaches light 
   assert.match(css, /\[data-theme='light'\] \{[\s\S]*--beckui--colors-surface: oklch\(1 0 0\);/);
 });
 
+test('defineBecketTheme takes every tier 2 color key, and a backdrop keeps its alpha', () => {
+  for (const key of [
+    'borderControl',
+    'focusRing',
+    'indicator',
+    'surfaceRaised',
+    'surfaceHover',
+    'fillNeutral',
+    'fillNeutralHover',
+    'textOnNeutral',
+    'textOnBrand',
+  ]) {
+    assert.ok(becketPublicColorKeys.includes(key), key);
+    assert.match(
+      defineBecketTheme({ colors: { [key]: { dark: 'oklch(0.7 0.1 250)', light: 'oklch(0.4 0.1 250)' } } }),
+      new RegExp(`\\[data-theme='light'\\] \\{[\\s\\S]*--beckui--colors-${key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)}: oklch\\(0\\.4 0\\.1 250\\);`),
+      key,
+    );
+  }
+  assert.match(
+    defineBecketTheme({ colors: { backdrop: 'oklch(0 0 0 / 0.4)' } }),
+    /--beckui--colors-backdrop: oklch\(0 0 0 \/ 0\.4\);/,
+  );
+});
+
 test('defineBecketTheme accepts lengths and rejects anything else, naming the path', () => {
   for (const [path, config, declaration] of [
     ['radii.md', { radii: { md: '4px' } }, '--beckui--radii-md: 4px;'],

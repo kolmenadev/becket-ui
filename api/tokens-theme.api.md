@@ -30,6 +30,16 @@ export type BecketColorToken =
 | 'warning'
 | 'success'
 | 'info'
+| 'borderControl'
+| 'focusRing'
+| 'indicator'
+| 'textOnIndicator'
+| 'surfaceRaised'
+| 'surfaceHover'
+| 'fillNeutral'
+| 'fillNeutralHover'
+| 'textOnNeutral'
+| 'textOnBrand'
 | 'white'
 | `neutral.${'50' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900'}`;
 
@@ -114,6 +124,16 @@ export type BecketThemeColors = {
     warning?: BecketColorValue;
     success?: BecketColorValue;
     info?: BecketColorValue;
+    borderControl?: BecketColorValue;
+    focusRing?: BecketColorValue;
+    indicator?: BecketColorValue;
+    surfaceRaised?: BecketColorValue;
+    surfaceHover?: BecketColorValue;
+    fillNeutral?: BecketColorValue;
+    fillNeutralHover?: BecketColorValue;
+    textOnNeutral?: BecketColorValue;
+    textOnBrand?: BecketColorValue;
+    backdrop?: BecketColorValue;
     neutral?: Partial<
     Record<'50' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900', string>
     >;

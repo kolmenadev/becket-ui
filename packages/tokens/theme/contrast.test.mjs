@@ -84,6 +84,45 @@ for (const result of report.results.filter((each) => each.level === 'required'))
   });
 }
 
+test('every tier 2 pair is required, and no primary vs canvas pair is left', () => {
+  for (const [foreground, background] of [
+    ['borderControl', 'background'],
+    ['borderControl', 'surface'],
+    ['focusRing', 'background'],
+    ['focusRing', 'surface'],
+    ['indicator', 'background'],
+    ['indicator', 'surface'],
+    ['text', 'surfaceRaised'],
+    ['muted', 'surfaceRaised'],
+    ['text', 'surfaceHover'],
+    ['textOnNeutral', 'fillNeutral'],
+    ['textOnNeutral', 'fillNeutralHover'],
+    ['textOnBrand', 'primary'],
+    ['textOnBrand', 'primaryHover'],
+    ['textOnBrand', 'secondary'],
+    ['warning', 'background'],
+    ['warning', 'surface'],
+    ['success', 'background'],
+    ['success', 'surface'],
+  ]) {
+    assert.ok(
+      contrastPairs.some(
+        (pair) =>
+          pair.foreground === foreground &&
+          pair.background === background &&
+          pair.level === 'required' &&
+          // Ink on a canvas is text (4.5:1); borders, rings and marks are non-text (3:1).
+          pair.minimum === (/^(borderControl|focusRing|indicator)$/.test(foreground) ? 3 : 4.5),
+      ),
+      `${foreground} on ${background}`,
+    );
+  }
+  assert.deepEqual(
+    contrastPairs.filter((pair) => pair.foreground === 'primary' && ['background', 'surface'].includes(pair.background)),
+    [],
+  );
+});
+
 test('FileUpload drag state: the border is at least 3:1 on its fill in both themes, as index.css ships it', () => {
   // The border tells a drop target apart while dragging (WCAG 1.4.11). Each theme sets its own
   // border and fill, so the tokens are read from the built rules, not restated here.

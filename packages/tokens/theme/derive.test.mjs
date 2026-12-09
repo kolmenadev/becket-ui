@@ -103,3 +103,42 @@ test('a red brand gets a note about danger', () => {
   const { notes } = deriveBecketTheme({ brand: ['#d0021b'] });
   assert.ok(notes.some((note) => note.token === 'danger'));
 });
+
+test('a violet brand gets a violet focus ring and checked mark, and every tier 2 pair passes in both themes', () => {
+  const { theme, contrast } = deriveBecketTheme({ brand: ['#7c3aed'] });
+  for (const value of [
+    theme.colors.focusRing.dark,
+    theme.colors.focusRing.light,
+    theme.colors.indicator.light,
+  ]) {
+    assert.ok(Math.abs(parseColor(value).h - parseColor('#7c3aed').h) < 0.5, value);
+  }
+  assert.deepEqual(
+    contrast.results
+      .filter((result) =>
+        /\b(borderControl|focusRing|indicator|surfaceRaised|surfaceHover|fillNeutral|fillNeutralHover|textOnNeutral|textOnBrand|warning|success)\b/.test(
+          `${result.foreground} ${result.background}`,
+        ),
+      )
+      .filter((result) => result.level !== 'required' || !result.passes)
+      .map((result) => `${result.theme} ${result.use}: ${result.ratio}`),
+    [],
+  );
+});
+
+test('a pinned canvas that breaks the control border moves it, and says so', () => {
+  const { theme, contrast, notes } = deriveBecketTheme({
+    brand: ['#0a3d91'],
+    pinned: { surface: { dark: 'oklch(0.55 0.01 60)', light: 'oklch(0.99 0 0)' } },
+  });
+  assert.match(
+    notes.find((note) => note.token === 'borderControl').reason,
+    /3:1 on background and surface/,
+  );
+  assert.ok(parseColor(theme.colors.borderControl.dark).L > 0.65, theme.colors.borderControl.dark);
+  assert.ok(
+    contrast.results
+      .filter((result) => result.foreground === 'borderControl')
+      .every((result) => result.passes),
+  );
+});
