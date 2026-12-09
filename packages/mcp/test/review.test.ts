@@ -1,10 +1,18 @@
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { loadData, type Data } from '../src/data';
 import { formatReview, reviewPaths, reviewUsage } from '../src/review';
+import { setTheme } from '../src/theme/setTheme';
 
 const dataDir = join(__dirname, '..', 'dist', 'data');
 let data: Data;
@@ -176,12 +184,460 @@ describe('recipe classes', () => {
       reviewUsage({
         code: [
           '.panel { padding: var(--beckui--spacing-md); }',
+          // A theme override: the literal is the token's new value (MAV-372).
           ':root { --beckui--colors-primary: rgb(0 0 0); }',
         ].join('\n'),
         data,
         file: 'app.css',
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('color literals', () => {
+  it('flags a bare hex and every color function in .css', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.card { color: #333; }',
+          '.card { background: #ffffffcc; }',
+          '.card { border: 1px solid #abc; }',
+          '.card { color:#fade; }',
+          ':root { --brand: #0055ff; }',
+          '.card { color: oklch(0.6 0.1 250); }',
+          '.card { color: oklab(0.6 0.1 0.1); }',
+          '.card { color: lab(50% 40 59); }',
+          '.card { color: lch(50% 40 59); }',
+          '.card { color: hwb(194 0% 0%); }',
+          '.card { color: color(display-p3 1 0 0); }',
+          '.card { color: rgb(0 0 0); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line, rule, severity }) => [line, rule, severity]),
+    ).toEqual(
+      Array.from({ length: 12 }, (_, index) => [index + 1, 'no-color-literals', 'primary']),
+    );
+  });
+
+  it('flags a quoted hex and an oklch() string in JSX', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "<Box style={{ color: '#8a8a8a' }} />",
+          "<Box style={{ color: 'oklch(0.6 0.1 250)' }} />",
+          '<Icon><path fill="#fff" /></Icon>',
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [1, 'no-color-literals'],
+      [2, 'no-color-literals'],
+      [3, 'no-color-literals'],
+    ]);
+  });
+
+  it('passes id selectors, fragments, token variables and color-mix() of tokens', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '#main { }',
+          '#fade { }',
+          '.border:hover #fade { }',
+          '.icon { fill: url(#fade); }',
+          '.card { color: var(--beckui--colors-muted); }',
+          '.card { color: color-mix(in oklch, var(--beckui--colors-primary), var(--beckui--colors-surface)); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }),
+    ).toEqual([]);
+    expect(
+      reviewUsage({
+        code: [
+          '<Link href="#top">Top</Link>',
+          '<Link href="#add">Add</Link>',
+          "<Link href={'#fade'}>Fade</Link>",
+          '<Link href="https://example.com/docs#add">Docs</Link>',
+          '<Text>Order: #4521</Text>',
+          'const swatch = color(value);',
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it('passes the theme set_theme returns, as CSS and as defineBecketTheme code', () => {
+    // The reviewer must not flag what Becket's own theme tool tells the agent to write.
+    expect(
+      [
+        ...setTheme({ input: { brand: ['#5b21b6'] }, data }).matchAll(
+          /```(css|ts)\n([\s\S]*?)```/g,
+        ),
+      ].map(([, language, block]) => [
+        language,
+        reviewUsage({ code: block, data, file: `theme.${language}` }).filter(
+          ({ rule }) => rule === 'no-color-literals',
+        ),
+      ]),
+    ).toEqual([
+      ['css', []],
+      ['ts', []],
+    ]);
+  });
+
+  it('still flags a literal color in your own CSS next to a theme override', () => {
+    expect(
+      reviewUsage({
+        code: ':root { --beckui--colors-primary: oklch(0.6 0.2 290); }\n.hero { color: oklch(0.6 0.2 290); }',
+        data,
+        file: 'app.css',
       }).map(({ line, rule }) => [line, rule]),
     ).toEqual([[2, 'no-color-literals']]);
+  });
+
+  it('flags a literal color outside the defineBecketTheme call in the same code', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "import { defineBecketTheme } from '@becket-ui/tokens/theme';",
+          '// Generated with defineBecketTheme(), see the theme docs.',
+          'export const theme = defineBecketTheme({',
+          "  colors: { primary: { dark: 'oklch(0.6 0.2 290)', light: '#5b21b6' } },",
+          '});',
+          "<Box style={{ color: '#f00' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[6, 'no-color-literals']]);
+  });
+
+  it('exempts each defineBecketTheme call, wrapped or not, and nothing past it', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "export default withBrand(defineBecketTheme({ colors: { primary: '#5b21b6' } }));",
+          'export const dark = defineBecketTheme({',
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          "}); const accent = '#f00';",
+          '// Pass your palette to defineBecketTheme( here.',
+          "<Box style={{ color: '#f00' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [4, 'no-color-literals'],
+      [6, 'no-color-literals'],
+    ]);
+  });
+
+  it('ignores a block-comment mention and parens inside the call’s strings', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const note = 1; /* see defineBecketTheme( */',
+          "<Box style={{ color: '#f00' }} />",
+          'export const theme = defineBecketTheme({',
+          "  fonts: { sans: 'Inter (variable)), sans-serif' },",
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          '});',
+          "<Box style={{ color: '#0f0' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [2, 'no-color-literals'],
+      [7, 'no-color-literals'],
+    ]);
+  });
+
+  it('reads an apostrophe in a comment as prose, not a string', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const theme = defineBecketTheme({',
+          "  colors: { /* brand's (v2 */ primary: 'oklch(0.5 0.1 200)',",
+          '  /* draft palette,',
+          "  isn't final */ accent: 'oklch(0.6 0.2 290)' },",
+          '});',
+          "const accent = '#f00';",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[6, 'no-color-literals']]);
+  });
+
+  it('carries a block comment across lines and counts a code line that starts with *', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const theme = defineBecketTheme({',
+          '  /* palette',
+          '     (',
+          '  */',
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          '});',
+          "const accent = '#f00';",
+          'const other = defineBecketTheme({',
+          '  /* from Figma (v2',
+          '     see the token sheet (draft)) */',
+          "  colors: { primary: 'oklch(0.5 0.1 30)' },",
+          '  ratio: 2',
+          '    * (1 +',
+          "  1), accent: 'oklch(0.7 0.1 90)' });",
+          "<Box style={{ color: '#0f0' }} />",
+          '/* defineBecketTheme(',
+          '   is named here only */',
+          "<Box style={{ color: '#00f' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [7, 'no-color-literals'],
+      [15, 'no-color-literals'],
+      [18, 'no-color-literals'],
+    ]);
+  });
+
+  it('ignores parens in comments inside the call', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'export const theme = defineBecketTheme({',
+          '  // 1) brand primary',
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          '  // note (draft',
+          '  /* from Figma (v2',
+          '   * see the brand manual)) */',
+          "  fonts: { sans: 'Inter' }, // https://rsms.me/inter (",
+          '});',
+          "<Box style={{ color: '#f00' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[9, 'no-color-literals']]);
+  });
+
+  it('reads a string mention as text and exempts each call on a shared line', () => {
+    expect(
+      reviewUsage({
+        code: [
+          `const hint = "defineBecketTheme("; const accent = '#f00';`,
+          "const a = defineBecketTheme({ colors: { primary: 'oklch(0.6 0.2 290)' } }), b = defineBecketTheme({ colors: { primary: 'oklch(0.5 0.1 30)' } }); const c = '#0f0';",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [1, 'no-color-literals'],
+      [2, 'no-color-literals'],
+    ]);
+    expect(
+      reviewUsage({
+        code: "const a = defineBecketTheme({ colors: { primary: 'oklch(0.6 0.2 290)' } }), b = defineBecketTheme({ colors: { primary: 'oklch(0.5 0.1 30)' } });",
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it('passes a relative color from a token but flags one from a literal', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.a { background: oklch(from var(--beckui--colors-primary) l c h / 50%); }',
+          '.b { color: rgb( from var( --beckui--colors-text ) r g b / 0.6); }',
+          '.c { background: oklch(from #f00 l c h / 50%); }',
+          '.d { background: oklch(from var(--beckui--colors-primary) 0.6 0.2 25); }',
+          '.e { background: oklch(from var(--beckui--colors-primary) l c 140); }',
+          '.f { color: rgb(from var(--beckui--colors-text) 255 0 0); }',
+          '.g { background: hsl(from var(--beckui--colors-primary) h s l); }',
+          '.h { background: oklch(from var(--beckui--colors-primary) l l l); }',
+          '.i { color: rgb(from var(--beckui--colors-text) b g r); }',
+          '.j { background: oklch(from var(--beckui--colors-primary) l c h / calc(alpha * 0.5)); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line }) => line),
+    ).toEqual([3, 4, 5, 6, 8, 9]);
+  });
+
+  it('flags a bare hex in every *-color property and in a filter or mask', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.a { stop-color: #fff; }',
+          '.b { flood-color: #000; }',
+          '.c { scrollbar-color: #333 #eee; }',
+          '.d { -webkit-tap-highlight-color: #0000; }',
+          '.e { -webkit-text-fill-color: #333; }',
+          '.f { filter: drop-shadow(0 0 2px #000); }',
+          '.g { mask: linear-gradient(#000, transparent); }',
+          '.h { filter: url(#fade); mask: url(#add); }',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line }) => line),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('ends a theme override at its block, so a literal in the next rule counts', () => {
+    expect(
+      reviewUsage({
+        code: ':root { --beckui--colors-primary: #123 } .hero { color: rgb(1 2 3) }',
+        data,
+        file: 'app.css',
+      }).map(({ rule }) => rule),
+    ).toEqual(['no-color-literals']);
+  });
+
+  it('reads a value on the lines after its property name, up to the next ; { or }', () => {
+    expect(
+      reviewUsage({
+        code: [
+          ':root {',
+          '  --beckui--colors-primary:',
+          '    rgb(1 2 3);',
+          '  --beckui--shadows-md:',
+          '    0 1px rgb(0 0 0 / 10%),',
+          '    0 2px rgb(0 0 0 / 20%);',
+          '}',
+          '.hero {',
+          '  color:',
+          '    #fff;',
+          '  box-shadow:',
+          '    0 1px var(--beckui--colors-border),',
+          '    0 2px #000;',
+          '  --beckui--colors-accent: rgb(1 2 3); outline-color:',
+          '    #abc;',
+          '}',
+          '.noise {',
+          '  background:',
+          '    url(https://cdn.example.com/noise.png),',
+          '    #0b1020;',
+          '}',
+          '.logo {',
+          '  background:',
+          '    url("data:image/png;base64,AAAA"),',
+          '    url(data:image/png;base64,BBBB),',
+          '    #123456;',
+          '}',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      }).map(({ line }) => line),
+    ).toEqual([10, 13, 15, 20, 26]);
+  });
+
+  it('keeps a declaration open across a quoted ) in a url() and a ; in a comment', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '.a {',
+          '  background:',
+          '    url("https://cdn.example.com/a)b;z.png"),',
+          '    #fff;',
+          '}',
+          ':root {',
+          '  --beckui--colors-primary:',
+          '    /* brand; */',
+          '    rgb(1 2 3);',
+          '}',
+          '.b {',
+          '  color:',
+          '    /* x; */',
+          '    #fff;',
+          '  background: url(https://cdn.example.com/b.png) /* grain */,',
+          '    #000;',
+          '}',
+        ].join('\n'),
+        data,
+        file: 'app.css',
+      })
+        .filter(({ rule }) => rule === 'no-color-literals')
+        .map(({ line }) => line),
+    ).toEqual([4, 14, 16]);
+    expect(
+      reviewUsage({
+        code: "const card = {\n  color:\n    // brand; see MAV-1\n    '#fff',\n};",
+        data,
+      })
+        .filter(({ rule }) => rule === 'no-color-literals')
+        .map(({ line }) => line),
+    ).toEqual([4]);
+    // An unquoted url() is no comment wherever the code comes from: no file name, or SCSS, where `//` is one.
+    for (const file of [undefined, 'app.scss']) {
+      expect(
+        reviewUsage({
+          code: [
+            '.icon { background: url(https://cdn.example.com/x.svg); }',
+            '.logo { background: url(//cdn.example.com/y.svg); }',
+            '#fade,',
+            '#add {',
+            '  color: var(--beckui--colors-text);',
+            '}',
+          ].join('\n'),
+          data,
+          file,
+        }).filter(({ rule }) => rule === 'no-color-literals'),
+      ).toEqual([]);
+    }
+  });
+
+  it('opens no declaration from prose that ends in a property name', () => {
+    expect(
+      reviewUsage({
+        code: '<Text>\n  Pick a border color:\n  #4521 tracks it.\n</Text>',
+        data,
+      }).filter(({ rule }) => rule === 'no-color-literals'),
+    ).toEqual([]);
+  });
+
+  it("flags a gradient's to: color but passes a to= fragment link", () => {
+    expect(
+      reviewUsage({
+        code: "const stops = { from: '#ff0000', to: '#0000ff' };\n<Link to=\"#add\">Add</Link>",
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[1, 'no-color-literals']]);
+  });
+
+  it('checks a 2,000-character line of color properties quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `.a { ${'color: '.repeat(285)}}`, data, file: 'app.css' });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('scans a long line of unquoted urls quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({
+      code: `.a { background: ${'url(https://cdn.example.com/x.svg) '.repeat(10000)}}`,
+      data,
+    });
+    // A linear walk takes about 70 ms here and four or five times that on a CI runner; a look-back over the
+    // whole line before each `//` took about 1.7 s here, so 500 ms tells them apart on both.
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('scans an unclosed quote before a run of backslashes in a theme call quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `defineBecketTheme(' ${'\\'.repeat(40)}`, data });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('scans a long line of escaped quotes that mentions a theme call quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `const pattern = /${"\\'".repeat(32000)}/; // defineBecketTheme`, data });
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('reads a long line of unclosed quotes and url( quickly', () => {
+    // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+    const started = performance.now();
+    reviewUsage({ code: `${"'".repeat(20000)}${'url('.repeat(10000)}\\`, data });
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });
 
@@ -204,7 +660,7 @@ describe('overlays', () => {
         }),
       ),
     ).toMatch(
-      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer\. A non-modal popup .* add "TODO \(MAV-98\)" on the line\.\n\nFix them/,
+      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer, and get_guidelines\("choosing"\) to pick between them\. A non-modal popup .* add "TODO \(MAV-98\)" on the line\.\n\nFix them/,
     );
   });
 
@@ -305,6 +761,114 @@ describe('overlays', () => {
           '<div role="dialog" aria-modal="true"> {/* TODO (MAV-123): move to Dialog */}',
           "<Box style={{ position: 'fixed' }} /> {/* TODO (MAV-123): sticky bar */}",
           '<div role="dialog" aria-label="Choose a date"> {/* TODO (MAV-98): Popover */}',
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('hand-built widgets', () => {
+  it('flags each widget role on a raw element and names the Becket component in the fix', () => {
+    // style-check keep: read three times below, for the lines, the fixes and the formatted text.
+    const findings = reviewUsage({
+      code: [
+        '<ul role="menu">',
+        '  <li role="menuitem" onClick={edit}>Edit</li>',
+        '<div role="menuitemcheckbox" aria-checked="true">',
+        '<Box as="button" aria-haspopup="menu">',
+        '<Box as="button" aria-haspopup = {true}>',
+        '<Box',
+        '  as="button"',
+        '  aria-haspopup',
+        '>',
+        '<div role="tablist">',
+        '  <Box as="button" role={\'tab\'} aria-selected>',
+        '<section role="tabpanel">',
+        '<span role="tooltip" id="hint">Copy link</span>',
+        '<div role="combobox" aria-expanded>',
+        '<ul role="listbox">',
+        '  <li role="option">Mexico</li>',
+      ].join('\n'),
+      data,
+    });
+    expect(findings.map(({ line, rule, severity }) => [line, rule, severity])).toEqual([
+      [1, 'no-custom-menu', 'primary'],
+      [2, 'no-custom-menu', 'primary'],
+      [3, 'no-custom-menu', 'primary'],
+      [4, 'no-custom-menu', 'primary'],
+      [5, 'no-custom-menu', 'primary'],
+      [8, 'no-custom-menu', 'primary'],
+      [10, 'no-custom-tabs', 'primary'],
+      [11, 'no-custom-tabs', 'primary'],
+      [12, 'no-custom-tabs', 'primary'],
+      [13, 'no-custom-tooltip', 'primary'],
+      [14, 'no-custom-listbox', 'primary'],
+      [15, 'no-custom-listbox', 'primary'],
+      [16, 'no-custom-listbox', 'primary'],
+    ]);
+    expect([...new Set(findings.map(({ rule, fix }) => `${rule}: ${fix}`))]).toEqual([
+      expect.stringMatching(
+        /^no-custom-menu: Use <Menu label="…"> with a <MenuItem>.*get_component_example for Menu.*get_guidelines\("choosing"\)/,
+      ),
+      expect.stringMatching(
+        /^no-custom-tabs: Use <Tabs> with <TabList>.*get_component_example for Tabs.*get_guidelines\("choosing"\)/,
+      ),
+      expect.stringMatching(
+        /^no-custom-tooltip: Use <Tooltip content="…">.*get_component_example for Tooltip.*get_guidelines\("choosing"\)/,
+      ),
+      expect.stringMatching(
+        /^no-custom-listbox: Use <Select> for a short list, or <Combobox> for a long or searchable one\..*get_guidelines\("choosing"\)/,
+      ),
+    ]);
+    expect(formatReview(findings)).toMatch(
+      /^13 issue\(s\):\n- line 1 \[no-custom-menu\] Builds a menu by hand/,
+    );
+  });
+
+  it('passes a role in a selector string, aria-haspopup="false" or "dialog", and roles no widget rule covers', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const items = root.querySelectorAll(\'[role="menuitem"]\');',
+          "screen.getByRole('tab', { name: 'Billing' });",
+          '<Box as="button" aria-haspopup="false">',
+          '<Box as="button" aria-haspopup="listbox">',
+          '<Box as="button" aria-haspopup = "listbox">',
+          '<Box as="button" aria-haspopup ={false}>',
+          '<Box role="status">',
+          '<Box as="nav" role="navigation">',
+          '<Box role="tabular">',
+        ].join('\n'),
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it("passes Becket's Menu, Tabs, Tooltip, Select and Combobox as their stories use them", () => {
+    for (const name of ['Menu', 'Tabs', 'Tooltip', 'Select', 'Combobox']) {
+      expect(
+        reviewUsage({
+          code: readFileSync(
+            join(__dirname, `../../react/src/components/${name}.stories.tsx`),
+            'utf8',
+          ),
+          data,
+        })
+          .filter(({ rule }) => rule.startsWith('no-custom-'))
+          .map(({ line, rule }) => `${name}.stories.tsx:${line} ${rule}`),
+      ).toEqual([]);
+    }
+  });
+
+  it('skips a widget line that names a ticket in a TODO', () => {
+    expect(
+      reviewUsage({
+        code: [
+          '<ul role="menu"> {/* TODO (MAV-123): move to Menu */}',
+          '<div role="tablist"> {/* TODO (MAV-123): move to Tabs */}',
+          '<span role="tooltip"> {/* TODO (MAV-123) */}',
+          '<ul role="listbox"> {/* TODO (MAV-123) */}',
         ].join('\n'),
         data,
       }),

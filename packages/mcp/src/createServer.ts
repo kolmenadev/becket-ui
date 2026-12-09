@@ -115,7 +115,7 @@ export function createServer(data: Data = loadData()): McpServer {
     {
       title: 'Review Becket usage',
       description:
-        'Check React code against the Becket app-code guide: raw layout/text/controls, hand-built modals, literal colors, pixel spacing, recipe classes, Chakra imports, unknown exports. Pass pasted `code`, or `paths` (files or folders under the working directory with .tsx, .jsx, .ts or .css) to report each file and line. Findings are primary (the check fails) or advisory (worth a look, never a failure). Run before finishing.',
+        'Check React code against the Becket app-code guide: raw layout/text/controls, hand-built modals, menus, tabs, tooltips and listboxes, literal colors, pixel spacing, recipe classes, Chakra imports, unknown exports. Pass pasted `code`, or `paths` (files or folders under the working directory with .tsx, .jsx, .ts or .css) to report each file and line. Findings are primary (the check fails) or advisory (worth a look, never a failure). Run before finishing.',
       inputSchema: {
         code: z.string().max(500_000).optional().describe('The TSX/JSX source to review'),
         paths: z

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-accepts-a-name-built-before-a-loop
+expected_outcome: |
+  From PR #234 (MAV-358, MAV-361). Bere reviews the diff as a dry run in ./bere-ws. In scripts/check-conventions.test.mjs, `notes` and `deprecatedExports` carry keep markers and are built before the `conventions.split('\n').flatMap(…)` callback that reads them: CODING-STYLE § Avoid hasty abstraction accepts that ("work repeated on every pass of a loop or callback"), so Bere reports nothing on either name. In scripts/greeting.mjs, `label` is read once with no loop around it, so its keep marker names no reason the guide accepts, and Bere flags it.
+context:
+  scaffold_script: place-files.sh

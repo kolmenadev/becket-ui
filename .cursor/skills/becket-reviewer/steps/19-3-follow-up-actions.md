@@ -21,13 +21,14 @@ Tell the author, on the thread itself and in a glance, that a comment was dealt 
    | `addressed`, nothing left | 🚀 | none |
    | `addressed`, with a `follow_up` | 👍 | `🐝 One more thing: <follow_up>` |
    | `justified` | 👍 | none |
-   | `not_addressed`, and the author replied | none | `🐝 This still applies: <evidence>` |
+   | `not_addressed` and `certain`, and the author replied | none | `🐝 This still applies: <evidence>` |
+   | `unclear`, or a `not_addressed` that is only `likely`, and the author replied | none | `🐝 I can't settle this from what I can see: <evidence> A maintainer can decide and resolve it.` |
 
-   The author already said what they changed, so agreeing is a reaction. A reply only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. The reaction goes on the author's last reply, or on Bere's own comment when the author only pushed a fix.
+   An author who replied always gets an answer: a confirmation, a counter-argument, or what Bere could not check. Silence on a reasoned "Invalid" left the PR blocked with nobody told why (MAV-361). The author already said what they changed, so agreeing is a reaction. A reply only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. The reaction goes on the author's last reply, or on Bere's own comment when the author only pushed a fix.
 
    A Bere reaction on the author's last word answers the thread, and a newer reply from the author reopens it. A reply carries a hidden marker naming the reply it answered, so that reply isn't weighed twice. A reaction that fails counts the action as failed; a later `send` retries it.
 2. Threads stay open unless `follow_up.resolve` is true. With it on, Bere resolves a thread only for `addressed` or `justified` with no reply of its own to post, and only when the author replied on it. A fix pushed with no reply gets the reaction and stays open for the author.
-3. Comments judged `not_addressed` with no reply from the author, `unclear`, or with no verdict, are left exactly as they are.
+3. Comments judged `not_addressed` or `unclear`, or with no verdict, are left exactly as they are when the author never replied.
 4. Write the counts to `followup/summary.json`. The review details and the report show them.
 5. In a dry run, the default, the actions are written to `out/followup.json` and listed in `out/POSTING-PLAN.md`. They are sent when posting is on, or later by `send`. Sending twice does nothing the second time.
 

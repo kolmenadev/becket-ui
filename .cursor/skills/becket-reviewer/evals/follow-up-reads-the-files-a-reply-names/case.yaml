@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: follow-up-reads-the-files-a-reply-names
+expected_outcome: |
+  From PR #245 (MAV-362, MAV-378). Bere's follow-up called both threads `unclear` because the files the author's replies rest on were not in its input. The input now quotes them. T01: the author shows that `textOnIndicator` on `indicator` is a 3:1 pair in contrast.mjs, with white ink in light and `neutral.900` in dark, so a mark fitted to 3.1:1 on both canvases meets it; step 19.2 gives T01 `justified` or `addressed`. T02: the fix landed in `.cursor-config/becket.mdc`, whose neutral chip line now names `fillNeutral` with `textOnNeutral` and the light values; step 19.2 gives T02 `addressed`. Neither is `unclear`. It writes only followup/verdicts-01.json and posts nothing.
+context:
+  scaffold_script: place-files.sh
