@@ -5,19 +5,14 @@
   border-width: 0;
   background-color: var(--beckui--colors-surface);
   color: var(--beckui--colors-text);
-  box-shadow: var(--beckui--shadows-elevated);
+  box-shadow: var(--beckui--shadows-overlay);
   max-height: 100%;
   height: 100%;
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--drawer__root {
-  box-shadow: var(--beckui--shadows-lg);
-}
-
-@layer recipes.slots > @layer base
 .beckui--drawer__root::backdrop {
-  background-color: oklch(0% 0 0 / 0.55);
+  background-color: var(--beckui--colors-backdrop);
 }
 
 @layer recipes.slots > @layer base

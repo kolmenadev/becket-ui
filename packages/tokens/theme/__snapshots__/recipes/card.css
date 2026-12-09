@@ -88,32 +88,19 @@
 
 @layer recipes.slots > @layer variants
 .beckui--card__root--variant_subtle {
-  background: var(--beckui--colors-neutral-800);
+  background: var(--beckui--colors-surface-subtle);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-700);
-}
-
-@layer recipes.slots > @layer variants
-[data-theme='light'] .beckui--card__root--variant_subtle {
-  background: var(--beckui--colors-neutral-50);
   border-color: var(--beckui--colors-border);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--card__root--variant_elevated {
-  background: var(--beckui--colors-neutral-800);
+  background: var(--beckui--colors-surface-raised);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-700);
-  box-shadow: var(--beckui--shadows-elevated);
-}
-
-@layer recipes.slots > @layer variants
-[data-theme='light'] .beckui--card__root--variant_elevated {
-  background: var(--beckui--colors-white);
   border-color: var(--beckui--colors-border);
-  box-shadow: var(--beckui--shadows-md);
+  box-shadow: var(--beckui--shadows-raised);
 }
 
 @layer recipes.slots > @layer variants

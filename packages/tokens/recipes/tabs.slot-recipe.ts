@@ -15,8 +15,7 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       gap: '1',
       borderBottomWidth: '1px',
       borderBottomStyle: 'solid',
-      borderColor: 'neutral.700',
-      _light: { borderColor: 'border' },
+      borderColor: 'border',
     },
     tab: {
       appearance: 'none',

@@ -25,7 +25,7 @@ const designOf = (text: string) =>
 describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
-    expect(text).toContain('All 96 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 94 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(
       /```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/,
     );
@@ -61,7 +61,7 @@ describe('set_theme', () => {
     const text = setTheme({ colors: { primary: '#0a3d91' } });
     // Re-serialised: #0a3d91 in OKLCH.
     expect(text).toContain('--beckui--colors-primary: oklch(0.3856 0.1483 260.54);');
-    expect(text).toMatch(/\d+ of 96 required pairs below threshold/);
+    expect(text).toMatch(/\d+ of 94 required pairs below threshold/);
     expect(text).toMatch(
       /\| dark \| label on a filled primary control \| 1\.\d+:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );

@@ -29,7 +29,7 @@
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] :is(.beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *), .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
+.beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
   border-color: var(--beckui--colors-indicator);
   background-color: var(--beckui--colors-indicator);
 }
@@ -62,21 +62,15 @@
 .beckui--checkbox__indicator {
   border-width: 2px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-400);
+  border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-sm);
   background-position: center;
   flex-shrink: 0;
   box-sizing: border-box;
-  background-color: var(--beckui--colors-neutral-800);
+  background-color: var(--beckui--colors-surface-raised);
   background-repeat: no-repeat;
   background-size: 80%;
   pointer-events: none;
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--checkbox__indicator {
-  border-color: var(--beckui--colors-neutral-500);
-  background-color: var(--beckui--colors-white);
 }
 
 @layer recipes.slots > @layer base
@@ -104,7 +98,7 @@
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
-[data-theme='light'] :is(.beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *), .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
+.beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
   border-color: Highlight;
   display: inline-flex;
   align-items: center;

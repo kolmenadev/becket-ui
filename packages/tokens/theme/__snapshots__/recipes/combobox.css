@@ -53,22 +53,16 @@
   inset-inline: var(--beckui--spacing-0);
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-border);
   border-radius: var(--beckui--radii-md);
   position: absolute;
   z-index: 20;
   background-color: var(--beckui--colors-surface);
-  box-shadow: var(--beckui--shadows-elevated);
+  box-shadow: var(--beckui--shadows-raised);
   overflow-y: auto;
   top: 100%;
   margin-top: var(--beckui--spacing-1);
   max-height: var(--beckui--sizes-55);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--combobox__popup {
-  border-color: var(--beckui--colors-border);
-  box-shadow: var(--beckui--shadows-md);
 }
 
 @layer recipes.slots > @layer base
@@ -118,13 +112,8 @@
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--combobox__option:is([aria-selected=true], [data-selected]), [data-theme='light'] .beckui--combobox__option:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-100);
-}
-
-@layer recipes.slots > @layer base
 .beckui--combobox__option:is([aria-selected=true], [data-selected]) {
-  background-color: var(--beckui--colors-neutral-700);
+  background-color: var(--beckui--colors-surface-hover);
   outline-width: 2px;
   outline-style: solid;
   outline-color: var(--beckui--colors-focus-ring);
@@ -139,7 +128,7 @@
 
 @layer recipes.slots > @layer base
 .beckui--combobox__option:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-700);
+  background-color: var(--beckui--colors-surface-hover);
 }
 
 @layer recipes.slots > @layer base

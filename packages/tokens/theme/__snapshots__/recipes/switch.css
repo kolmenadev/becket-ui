@@ -26,19 +26,18 @@
 
 @layer recipes.slots > @layer base
 .beckui--switch__track {
-  background: var(--beckui--colors-neutral-600);
+  background: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-full);
-  transition: background 0.15s ease;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--beckui--colors-border-control);
+  transition: background 0.15s ease, border-color 0.15s ease;
   position: relative;
   display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
   width: calc(var(--beckui-switch-height) * 8 / 5);
   height: var(--beckui-switch-height);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--switch__track {
-  background: var(--beckui--colors-neutral-300);
 }
 
 @layer recipes.slots > @layer base
@@ -46,7 +45,7 @@
   background: var(--beckui--colors-text-on-indicator);
   border-radius: var(--beckui--radii-full);
   transition: transform 0.15s ease;
-  inset-inline-start: calc(var(--beckui-switch-height) * 3 / 16);
+  inset-inline-start: calc(var(--beckui-switch-height) * 3 / 16 - 1px);
   position: absolute;
   box-shadow: var(--beckui--shadows-sm);
   width: calc(var(--beckui-switch-height) * 5 / 8);
@@ -86,6 +85,7 @@
 @layer recipes.slots > @layer variants
 .beckui--switch__track--checked_true {
   background: var(--beckui--colors-indicator);
+  border-color: var(--beckui--colors-indicator);
 }
 
 @layer recipes.slots > @layer variants

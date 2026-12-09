@@ -92,26 +92,17 @@ export const card: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         root: {
           borderWidth: '1px',
           borderStyle: 'solid',
-          borderColor: 'neutral.700',
-          bg: 'neutral.800',
-          _light: {
-            borderColor: 'border',
-            bg: 'neutral.50',
-          },
+          borderColor: 'border',
+          bg: 'surfaceSubtle',
         },
       },
       elevated: {
         root: {
           borderWidth: '1px',
           borderStyle: 'solid',
-          borderColor: 'neutral.700',
-          bg: 'neutral.800',
-          boxShadow: 'elevated',
-          _light: {
-            borderColor: 'border',
-            bg: 'white',
-            boxShadow: 'md',
-          },
+          borderColor: 'border',
+          bg: 'surfaceRaised',
+          boxShadow: 'raised',
         },
       },
     },

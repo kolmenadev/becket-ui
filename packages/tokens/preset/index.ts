@@ -57,6 +57,7 @@ import {
   lineHeights,
   radii,
   semanticColors,
+  semanticShadows,
   shadows,
   sizes,
   spacing,
@@ -104,6 +105,7 @@ export const becketPreset: Preset = definePreset({
       },
       semanticTokens: {
         colors: semanticColors,
+        shadows: semanticShadows,
       },
       keyframes,
       breakpoints,

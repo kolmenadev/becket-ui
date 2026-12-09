@@ -19,7 +19,7 @@ export const box: ReturnType<typeof defineRecipe> = defineRecipe({
       none: {},
       background: { bg: 'background', color: 'text' },
       surface: { bg: 'surface', color: 'text' },
-      subtle: { bg: 'neutral.800', color: 'text', _light: { bg: 'neutral.50' } },
+      subtle: { bg: 'surfaceSubtle', color: 'text' },
     },
     radius: {
       none: {},

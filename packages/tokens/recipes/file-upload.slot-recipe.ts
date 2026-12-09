@@ -30,7 +30,7 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       p: 'lg',
       borderWidth: '1px',
       borderStyle: 'dashed',
-      borderColor: 'neutral.500',
+      borderColor: 'borderControl',
       borderRadius: 'md',
       backgroundColor: 'surface',
       color: 'muted',
@@ -38,20 +38,17 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       fontSize: 'sm',
       textAlign: 'center',
       transition: 'border-color 0.15s ease, background-color 0.15s ease',
-      _light: { borderColor: 'neutral.400' },
       _dragging: {
         borderStyle: 'solid',
-        borderColor: 'primary',
-        backgroundColor: 'neutral.700',
+        // `indicator` is the 3:1 mark of each theme: `primary` alone is about 1.9:1 on the light drag
+        // fill (WCAG 1.4.11).
+        borderColor: 'indicator',
+        backgroundColor: 'surfaceHover',
         // `muted` falls under 4.5:1 on the light drag fill.
         color: 'text',
-        // `primary` is about 1.9:1 on the light drag fill; `link` is the same hue darkened for
-        // text, about 4.3:1 there, so the drag state clears 3:1 (WCAG 1.4.11).
-        _light: { borderColor: 'link', backgroundColor: 'neutral.100' },
       },
       '&[data-invalid]': {
         borderColor: 'danger',
-        _light: { borderColor: 'danger' },
       },
       '&[data-disabled]': { opacity: 0.6 },
     },
@@ -70,8 +67,7 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       fontWeight: 'bold',
       fontSize: 'sm',
       cursor: 'pointer',
-      _hover: { backgroundColor: 'neutral.800' },
-      _light: { _hover: { backgroundColor: 'neutral.100' } },
+      _hover: { backgroundColor: 'surfaceHover' },
       'input:focus-visible + &': {
         outline: '2px solid transparent',
         outlineOffset: '2px',
@@ -102,13 +98,12 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       py: '1',
       borderWidth: '1px',
       borderStyle: 'solid',
-      borderColor: 'neutral.700',
+      borderColor: 'border',
       borderRadius: 'md',
       backgroundColor: 'surface',
       color: 'text',
       fontFamily: 'sans',
       fontSize: 'sm',
-      _light: { borderColor: 'border' },
     },
     fileName: {
       flex: '1',

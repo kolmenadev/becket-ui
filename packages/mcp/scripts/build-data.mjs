@@ -187,6 +187,7 @@ writeFileSync(
           'focus-ring',
           'indicator',
           'surface-raised',
+          'surface-subtle',
           'surface-hover',
           'fill-neutral',
           'fill-neutral-hover',
@@ -261,7 +262,7 @@ writeFileSync(
           'text-xl',
           'text-2xl',
         ],
-        shadows: ['sm', 'md', 'lg', 'elevated'],
+        shadows: ['sm', 'md', 'lg', 'elevated', 'raised', 'overlay'],
         fonts: ['sans', 'mono'],
       }).map(([group, keys]) => [
         group,

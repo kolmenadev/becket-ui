@@ -7,6 +7,7 @@
   --beckui--colors-border: var(--beckui--colors-neutral-200);
   --beckui--colors-border-control: var(--beckui--colors-neutral-600);
   --beckui--colors-surface-raised: var(--beckui--colors-white);
+  --beckui--colors-surface-subtle: var(--beckui--colors-neutral-50);
   --beckui--colors-surface-hover: var(--beckui--colors-neutral-100);
   --beckui--colors-fill-neutral: var(--beckui--colors-neutral-200);
   --beckui--colors-fill-neutral-hover: var(--beckui--colors-neutral-300);
@@ -22,5 +23,7 @@
   --beckui--colors-focus-ring: oklch(0.54 0.12 70);
   --beckui--colors-indicator: oklch(0.54 0.12 70);
   --beckui--colors-text-on-indicator: var(--beckui--colors-white);
+  --beckui--shadows-raised: var(--beckui--shadows-md);
+  --beckui--shadows-overlay: var(--beckui--shadows-lg);
 }
 

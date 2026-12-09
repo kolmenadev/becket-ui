@@ -87,10 +87,18 @@ export const semanticColors = {
       _light: '{colors.white}',
     },
   },
-  surfaceHover: {
+  surfaceSubtle: {
     value: {
       base: '{colors.neutral.800}',
       _dark: '{colors.neutral.800}',
+      _light: '{colors.neutral.50}',
+    },
+  },
+  // Dark is a step above `surface`, so a hovered item on a menu or popover still shows.
+  surfaceHover: {
+    value: {
+      base: '{colors.neutral.700}',
+      _dark: '{colors.neutral.700}',
       _light: '{colors.neutral.100}',
     },
   },
@@ -335,6 +343,16 @@ export const shadows = {
   },
   outline: {
     value: '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}',
+  },
+};
+
+// Black shadows wash out on dark surfaces, so dark takes `elevated` and light the lighter steps.
+export const semanticShadows = {
+  raised: {
+    value: { base: '{shadows.elevated}', _dark: '{shadows.elevated}', _light: '{shadows.md}' },
+  },
+  overlay: {
+    value: { base: '{shadows.elevated}', _dark: '{shadows.elevated}', _light: '{shadows.lg}' },
   },
 };
 

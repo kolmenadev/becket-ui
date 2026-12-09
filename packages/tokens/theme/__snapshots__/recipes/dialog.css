@@ -6,12 +6,12 @@
   overflow: auto;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-700);
+  border-color: var(--beckui--colors-border);
   border-radius: var(--beckui--radii-lg);
   position: fixed;
   background-color: var(--beckui--colors-surface);
   color: var(--beckui--colors-text);
-  box-shadow: var(--beckui--shadows-elevated);
+  box-shadow: var(--beckui--shadows-overlay);
   height: fit-content;
   width: calc(100% - var(--beckui--spacing-8));
   max-width: var(--beckui--sizes-md);
@@ -19,14 +19,8 @@
 }
 
 @layer recipes.slots > @layer base
-[data-theme='light'] .beckui--dialog__root {
-  border-color: var(--beckui--colors-border);
-  box-shadow: var(--beckui--shadows-lg);
-}
-
-@layer recipes.slots > @layer base
 .beckui--dialog__root::backdrop {
-  background-color: oklch(0% 0 0 / 0.55);
+  background-color: var(--beckui--colors-backdrop);
 }
 
 @layer recipes.slots > @layer base

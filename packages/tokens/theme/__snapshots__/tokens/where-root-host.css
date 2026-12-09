@@ -532,7 +532,8 @@
   --beckui--colors-border: var(--beckui--colors-neutral-700);
   --beckui--colors-border-control: var(--beckui--colors-neutral-500);
   --beckui--colors-surface-raised: var(--beckui--colors-neutral-800);
-  --beckui--colors-surface-hover: var(--beckui--colors-neutral-800);
+  --beckui--colors-surface-subtle: var(--beckui--colors-neutral-800);
+  --beckui--colors-surface-hover: var(--beckui--colors-neutral-700);
   --beckui--colors-fill-neutral: var(--beckui--colors-neutral-800);
   --beckui--colors-fill-neutral-hover: var(--beckui--colors-neutral-700);
   --beckui--colors-text-on-neutral: var(--beckui--colors-neutral-50);
@@ -549,6 +550,8 @@
   --beckui--colors-focus-ring: var(--beckui--colors-primary);
   --beckui--colors-indicator: var(--beckui--colors-primary);
   --beckui--colors-text-on-indicator: var(--beckui--colors-neutral-900);
+  --beckui--shadows-raised: var(--beckui--shadows-elevated);
+  --beckui--shadows-overlay: var(--beckui--shadows-elevated);
 }
 
 @layer tokens

@@ -59,14 +59,10 @@ export const combobox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       p: '1',
       borderWidth: '1px',
       borderStyle: 'solid',
-      borderColor: 'neutral.700',
+      borderColor: 'border',
       borderRadius: 'md',
       backgroundColor: 'surface',
-      boxShadow: 'elevated',
-      _light: {
-        borderColor: 'border',
-        boxShadow: 'md',
-      },
+      boxShadow: 'raised',
     },
     listbox: {
       display: 'flex',
@@ -100,20 +96,16 @@ export const combobox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontSize: 'sm',
       cursor: 'pointer',
       userSelect: 'none',
-      _hover: { backgroundColor: 'neutral.700' },
+      _hover: { backgroundColor: 'surfaceHover' },
       // The active option. The outline is what hover lacks, so the option Enter chooses stands out
       // from the one under the pointer; focusRing reaches 3:1 on this fill in both themes. Forced
       // colors drop the fill and repaint the outline in a system color.
       _selected: {
-        backgroundColor: 'neutral.700',
+        backgroundColor: 'surfaceHover',
         outlineWidth: '2px',
         outlineStyle: 'solid',
         outlineColor: 'focusRing',
         outlineOffset: '-2px',
-      },
-      _light: {
-        _hover: { backgroundColor: 'neutral.100' },
-        _selected: { backgroundColor: 'neutral.100' },
       },
       _disabled: { opacity: 0.6, cursor: 'not-allowed' },
     },

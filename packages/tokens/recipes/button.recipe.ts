@@ -29,26 +29,19 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     variant: {
       primary: {
         backgroundColor: 'primary',
-        color: 'neutral.900',
+        color: 'textOnBrand',
         _hover: { backgroundColor: 'primaryHover' },
       },
       secondary: {
         backgroundColor: 'secondary',
-        color: 'neutral.900',
+        color: 'textOnBrand',
         _hover: { backgroundColor: 'secondaryHover' },
       },
       neutral: {
-        backgroundColor: 'neutral.800',
-        color: 'neutral.50',
+        backgroundColor: 'fillNeutral',
+        color: 'textOnNeutral',
         _hover: {
-          backgroundColor: 'neutral.700',
-        },
-        _light: {
-          backgroundColor: 'neutral.200',
-          color: 'neutral.900',
-          _hover: {
-            backgroundColor: 'neutral.300',
-          },
+          backgroundColor: 'fillNeutralHover',
         },
       },
       outline: {
@@ -57,10 +50,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         borderColor: 'accent',
         color: 'accent',
         backgroundColor: 'transparent',
-        _hover: { backgroundColor: 'neutral.800' },
-        _light: {
-          _hover: { backgroundColor: 'neutral.100' },
-        },
+        _hover: { backgroundColor: 'surfaceHover' },
       },
     },
     size: buttonSizeStyles,
@@ -87,7 +77,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       gradient: true,
       css: {
         ...filledGradient('{gradients.primary}'),
-        color: 'neutral.900',
+        color: 'textOnBrand',
         _hover: {
           backgroundImage: '{gradients.primaryHover}',
         },
@@ -98,7 +88,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       gradient: true,
       css: {
         ...filledGradient('{gradients.secondary}'),
-        color: 'neutral.900',
+        color: 'textOnBrand',
       },
     },
     {
@@ -106,7 +96,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       gradient: true,
       css: {
         ...filledGradient('{gradients.neutral}'),
-        color: 'neutral.900',
+        color: 'textOnBrand',
       },
     },
     {

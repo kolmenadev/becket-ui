@@ -35,6 +35,7 @@ export type BecketColorToken =
 | 'indicator'
 | 'textOnIndicator'
 | 'surfaceRaised'
+| 'surfaceSubtle'
 | 'surfaceHover'
 | 'fillNeutral'
 | 'fillNeutralHover'
@@ -128,6 +129,7 @@ export type BecketThemeColors = {
     focusRing?: BecketColorValue;
     indicator?: BecketColorValue;
     surfaceRaised?: BecketColorValue;
+    surfaceSubtle?: BecketColorValue;
     surfaceHover?: BecketColorValue;
     fillNeutral?: BecketColorValue;
     fillNeutralHover?: BecketColorValue;

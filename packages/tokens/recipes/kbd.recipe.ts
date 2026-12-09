@@ -13,9 +13,8 @@ export const kbd: ReturnType<typeof defineRecipe> = defineRecipe({
     borderWidth: '1px',
     borderBottomWidth: '2px',
     borderStyle: 'solid',
-    borderColor: 'neutral.700',
+    borderColor: 'border',
     borderRadius: 'sm',
     whiteSpace: 'nowrap',
-    _light: { borderColor: 'border' },
   },
 });

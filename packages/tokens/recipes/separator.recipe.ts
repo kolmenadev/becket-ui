@@ -6,8 +6,7 @@ export const separator: ReturnType<typeof defineRecipe> = defineRecipe({
   base: {
     border: 'none',
     margin: 0,
-    backgroundColor: 'neutral.700',
-    _light: { backgroundColor: 'border' },
+    backgroundColor: 'border',
     flexShrink: 0,
   },
   variants: {

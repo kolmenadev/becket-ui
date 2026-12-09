@@ -2,7 +2,7 @@
 .beckui--textarea {
   border-width: 1px;
   border-style: solid;
-  border-color: var(--beckui--colors-neutral-500);
+  border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-md);
   outline: var(--beckui--borders-none);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -14,19 +14,6 @@
   line-height: var(--beckui--line-heights-normal);
   width: 100%;
   min-height: 24px;
-}
-
-@layer recipes > @layer base
-[data-theme='light'] .beckui--textarea {
-  border-color: var(--beckui--colors-neutral-400);
-}
-
-@layer recipes > @layer base
-[data-theme='light'] .beckui--textarea:is(:focus-visible, [data-focus-visible]) {
-  border-color: var(--beckui--colors-focus-ring);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes > @layer base

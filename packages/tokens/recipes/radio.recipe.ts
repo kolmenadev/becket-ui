@@ -61,13 +61,6 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
               lineHeight: '1',
             },
           },
-          // Same specificity as `_light` on indicator — restate so light does not
-          // keep the idle gray ring / white fill. Light also outranks a media query.
-          _light: {
-            backgroundColor: 'indicator',
-            borderColor: 'indicator',
-            _highContrast: checkedHighContrast,
-          },
         },
       },
       _focusVisible: {
@@ -81,7 +74,6 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _invalid: {
         '& + *': {
           borderColor: 'danger',
-          _light: { borderColor: 'danger' },
         },
       },
     },
@@ -90,16 +82,12 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       boxSizing: 'border-box',
       borderWidth: '2px',
       borderStyle: 'solid',
-      borderColor: 'neutral.400',
+      borderColor: 'borderControl',
       borderRadius: 'full',
-      backgroundColor: 'neutral.800',
+      backgroundColor: 'surfaceRaised',
       backgroundRepeat: 'no-repeat',
       backgroundPosition: 'center',
       pointerEvents: 'none',
-      _light: {
-        backgroundColor: 'white',
-        borderColor: 'neutral.500',
-      },
     },
     text: {
       display: 'flex',

@@ -58,7 +58,7 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
       gradient: true,
       css: {
         ...filledGradient('var(--beckui-label-gradient, {gradients.primary})'),
-        color: 'var(--beckui-label-color, {colors.neutral.900})',
+        color: 'var(--beckui-label-color, {colors.textOnBrand})',
       },
     },
     {

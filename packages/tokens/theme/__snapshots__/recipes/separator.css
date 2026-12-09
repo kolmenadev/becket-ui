@@ -2,13 +2,8 @@
 .beckui--separator {
   border: var(--beckui--borders-none);
   margin: var(--beckui--spacing-0);
-  background-color: var(--beckui--colors-neutral-700);
-  flex-shrink: 0;
-}
-
-@layer recipes > @layer base
-[data-theme='light'] .beckui--separator {
   background-color: var(--beckui--colors-border);
+  flex-shrink: 0;
 }
 
 @layer recipes > @layer variants

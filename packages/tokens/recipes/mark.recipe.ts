@@ -5,8 +5,7 @@ export const mark: ReturnType<typeof defineRecipe> = defineRecipe({
   description: 'Highlighted text',
   base: {
     bg: 'primary',
-    // Dark ink on brand yellow reads in both themes.
-    color: 'neutral.900',
+    color: 'textOnBrand',
     borderRadius: 'sm',
     paddingInline: 'text-1',
   },

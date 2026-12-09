@@ -34,8 +34,7 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderRadius: 'full',
       borderWidth: '2px',
       borderStyle: 'solid',
-      borderColor: 'neutral.700',
-      _light: { borderColor: 'border' },
+      borderColor: 'border',
       fontWeight: 'medium',
       fontVariantNumeric: 'tabular-nums',
       // The step's number, unless a glyph (the completed check) fills the marker.
@@ -49,14 +48,12 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         fontWeight: 'bold',
         borderColor: 'indicator',
         _highContrast: { borderColor: 'Highlight' },
-        _light: { borderColor: 'indicator', _highContrast: { borderColor: 'Highlight' } },
       },
-      // Brand fill takes neutral.900 ink: cream on yellow fails AA.
+      // Brand fill takes `textOnBrand` ink: cream on yellow fails AA.
       '[data-status="complete"] > &': {
         backgroundColor: 'primary',
         borderColor: 'primary',
-        color: 'neutral.900',
-        _light: { borderColor: 'primary' },
+        color: 'textOnBrand',
       },
     },
     content: { display: 'flex', flexDirection: 'column', gap: '1', minWidth: 0 },
@@ -78,14 +75,10 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             marginTop: 'calc(var(--beckui-steps-marker) / 2)',
             borderTopWidth: '2px',
             borderTopStyle: 'solid',
-            // Same pairing as the marker's ring: `border` is a light neutral in both themes.
-            borderColor: 'neutral.700',
-            _light: { borderColor: 'border' },
+            borderColor: 'border',
           },
-          // Its own light rule, so it outranks the one above by specificity, not source order.
           '& > li[data-status="complete"]:not(:last-child)::after': {
             borderColor: 'primary',
-            _light: { borderColor: 'primary' },
           },
         },
       },
@@ -101,12 +94,10 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             insetInlineStart: 'calc(var(--beckui-steps-marker) / 2 - 1px)',
             borderInlineStartWidth: '2px',
             borderInlineStartStyle: 'solid',
-            borderColor: 'neutral.700',
-            _light: { borderColor: 'border' },
+            borderColor: 'border',
           },
           '& > li[data-status="complete"]:not(:last-child)::after': {
             borderColor: 'primary',
-            _light: { borderColor: 'primary' },
           },
         },
       },

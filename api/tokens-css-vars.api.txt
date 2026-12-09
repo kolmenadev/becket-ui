@@ -284,6 +284,7 @@
 --beckui--colors-surface
 --beckui--colors-surface-hover
 --beckui--colors-surface-raised
+--beckui--colors-surface-subtle
 --beckui--colors-taupe-100
 --beckui--colors-taupe-200
 --beckui--colors-taupe-300
@@ -429,6 +430,8 @@
 --beckui--shadows-lg
 --beckui--shadows-md
 --beckui--shadows-outline
+--beckui--shadows-overlay
+--beckui--shadows-raised
 --beckui--shadows-sm
 --beckui--shadows-xl
 --beckui--shadows-xs

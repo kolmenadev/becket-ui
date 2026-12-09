@@ -45,16 +45,20 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       display: 'inline-flex',
       alignItems: 'center',
       borderRadius: 'full',
-      bg: 'neutral.600',
-      transition: 'background 0.15s ease',
-      _light: {
-        bg: 'neutral.300',
-      },
+      // `borderControl` is 3:1 on the canvases and the thumb is at least 4.7:1 on it in both themes; the
+      // old pale fill measured 1.45:1 in light (MAV-212, FND-05). The border keeps the outline in forced colors.
+      boxSizing: 'border-box',
+      borderWidth: '1px',
+      borderStyle: 'solid',
+      borderColor: 'borderControl',
+      bg: 'borderControl',
+      transition: 'background 0.15s ease, border-color 0.15s ease',
     },
     thumb: {
       width: 'calc(var(--beckui-switch-height) * 5 / 8)',
       height: 'calc(var(--beckui-switch-height) * 5 / 8)',
-      insetInlineStart: 'calc(var(--beckui-switch-height) * 3 / 16)',
+      // Less the track border, so the inset from the outer edge stays 3/16 at both ends.
+      insetInlineStart: 'calc(var(--beckui-switch-height) * 3 / 16 - 1px)',
       position: 'absolute',
       borderRadius: 'full',
       bg: 'textOnIndicator',
@@ -74,6 +78,7 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       true: {
         track: {
           bg: 'indicator',
+          borderColor: 'indicator',
         },
         // Track width minus thumb minus both insets: (8/5 - 5/8 - 3/8) of the height.
         // translateX is physical, so --becket-dir (theme-base.css) flips it in RTL (MAV-218).

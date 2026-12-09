@@ -30,12 +30,7 @@
 .beckui--toast__item {
   border-radius: var(--beckui--radii-md);
   pointer-events: auto;
-  box-shadow: var(--beckui--shadows-elevated);
-}
-
-@layer recipes.slots > @layer base
-[data-theme='light'] .beckui--toast__item {
-  box-shadow: var(--beckui--shadows-lg);
+  box-shadow: var(--beckui--shadows-overlay);
 }
 
 @layer recipes.slots > @layer base > @media (prefers-reduced-motion: no-preference)

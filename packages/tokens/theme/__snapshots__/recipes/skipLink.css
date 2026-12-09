@@ -25,7 +25,7 @@
   z-index: 1000;
   clip: auto;
   white-space: normal;
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
   font-weight: var(--beckui--font-weights-bold);
   outline-offset: 2px;
   box-shadow: var(--beckui--shadows-outline);

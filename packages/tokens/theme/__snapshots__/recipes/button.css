@@ -32,7 +32,7 @@
 @layer recipes > @layer variants
 .beckui--button--variant_primary {
   background-color: var(--beckui--colors-primary);
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes > @layer variants
@@ -43,7 +43,7 @@
 @layer recipes > @layer variants
 .beckui--button--variant_secondary {
   background-color: var(--beckui--colors-secondary);
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes > @layer variants
@@ -53,24 +53,13 @@
 
 @layer recipes > @layer variants
 .beckui--button--variant_neutral {
-  background-color: var(--beckui--colors-neutral-800);
-  color: var(--beckui--colors-neutral-50);
-}
-
-@layer recipes > @layer variants
-[data-theme='light'] .beckui--button--variant_neutral {
-  background-color: var(--beckui--colors-neutral-200);
-  color: var(--beckui--colors-neutral-900);
-}
-
-@layer recipes > @layer variants
-[data-theme='light'] .beckui--button--variant_neutral:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-300);
+  background-color: var(--beckui--colors-fill-neutral);
+  color: var(--beckui--colors-text-on-neutral);
 }
 
 @layer recipes > @layer variants
 .beckui--button--variant_neutral:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-700);
+  background-color: var(--beckui--colors-fill-neutral-hover);
 }
 
 @layer recipes > @layer variants
@@ -83,13 +72,8 @@
 }
 
 @layer recipes > @layer variants
-[data-theme='light'] .beckui--button--variant_outline:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-100);
-}
-
-@layer recipes > @layer variants
 .beckui--button--variant_outline:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-neutral-800);
+  background-color: var(--beckui--colors-surface-hover);
 }
 
 @layer recipes > @layer variants
@@ -153,7 +137,7 @@
   background-clip: border-box;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes > @layer compound_variants
@@ -173,7 +157,7 @@
   background-clip: border-box;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes > @layer compound_variants
@@ -188,7 +172,7 @@
   background-clip: border-box;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes > @layer compound_variants

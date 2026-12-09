@@ -8,7 +8,7 @@ export const controlChrome = {
   backgroundColor: 'surface',
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: 'neutral.500',
+  borderColor: 'borderControl',
   borderRadius: 'md',
   outline: 'none',
   // WCAG 2.5.8: a literal, so density can't lower it.
@@ -26,15 +26,6 @@ export const controlChrome = {
   _disabled: {
     opacity: 0.6,
     cursor: 'not-allowed',
-  },
-  _light: {
-    borderColor: 'neutral.400',
-    _focusVisible: {
-      borderColor: 'focusRing',
-      outline: '2px solid transparent',
-      outlineOffset: '2px',
-      boxShadow: 'outline',
-    },
   },
 };
 
