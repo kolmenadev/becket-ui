@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -734,8 +734,13 @@ def harden_config(cfg, *, explicit, repo_dir, base):
 def repo_file(repo_dir, *, base, rel):
     if not repo_dir or not rel:
         return None
-    root = Path(repo_dir).resolve()
-    target = (root / rel).resolve()
+    # Python 3.12 and earlier raise RuntimeError on a symlink loop, even when not strict; a path that can't be
+    # resolved is read as no file, like one outside the checkout.
+    try:
+        root = Path(repo_dir).resolve()
+        target = (root / rel).resolve()
+    except (OSError, RuntimeError):
+        return None
     if root != target and root not in target.parents:
         return None
     if base:
@@ -4641,6 +4646,12 @@ def s_19_1(ws):
     files, hunks = {f["path"]: f for f in ws.files()}, ws.hunks()
     inc = bool(ws.pr.get("incremental"))
     repo = "" if ws.pr.get("checkout_note") else (ws.pr.get("repo_dir") or "")
+    # style-check keep: listed once; inlined, git would run again for every file name in every reply.
+    tracked = (
+        subprocess.run(["git", "-C", repo, "ls-files"], capture_output=True, text=True).stdout.split("\n")
+        if repo
+        else []
+    )
     parts = []
     for t in threads:
         # Code under a comment has changed when GitHub marks the thread outdated, or when the file is among
@@ -4719,6 +4730,70 @@ def s_19_1(ws):
                     *cited.values(),
                     "",
                 ]
+        # A reply often rests on another file: the fix landed in a guide, or the proof is a pair in a contrast
+        # table (MAV-378). Each other repository file that the reply or the comment names is quoted once, however
+        # often it is named: first the lines they point to (every `path:12-20`, up to 60 lines, then up to four
+        # places a backticked name sits in the file, within 80 lines in all), then the file's changes. A bare
+        # name counts when exactly one file has it, the changed files first. Only files of the diff or the
+        # checkout match, and a tracked symlink that resolves outside the checkout is not read, so a path outside
+        # it adds nothing. The comment counts with no reply too. The reply comes first and the comment stops at
+        # its details, so the reply's files win the one cap the quotes share per thread.
+        # style-check keep: read for every file name in it; inlined, the two texts would be joined each time.
+        named_in = (t.get("reply") or {}).get("body", "") + "\n" + t["body"].split("<details>")[0]
+        spans = {}
+        # Six digits at most, and a longer run is no span at all rather than a cut one: the reply is data, and
+        # int() refuses a run past 4,300 digits if intake's cap on a reply (1,500 characters) ever grows.
+        for token in re.findall(r"[\w.@-]+(?:/[\w.@-]+)*\.\w+(?::\d{1,6}(?:-\d{1,6})?(?!\d))?", named_in):
+            name, _, span = token.partition(":")
+            matches = [p for p in files if p == name or p.endswith("/" + name)] or [
+                p for p in tracked if p == name or p.endswith("/" + name)
+            ]
+            if len(matches) == 1 and matches[0] != t["path"]:
+                spans.setdefault(matches[0], []).append(span)
+        room = 6000
+        for path, file_spans in spans.items():
+            text = repo_file(repo, base=None, rel=path) if room > 0 else None
+            if text is not None:
+                source_lines = text.split("\n")
+                pointed = set()
+                for span in file_spans:
+                    start, _, end = span.partition("-")
+                    # A span past the file's end points at nothing, and lines an earlier span showed count once,
+                    # so neither takes any of the 60 lines.
+                    if start and int(start) <= len(source_lines):
+                        pointed |= set(
+                            sorted(set(range(int(start), min(int(end or start), int(start) + 59) + 1)) - pointed)[
+                                : 60 - len(pointed)
+                            ]
+                        )
+                around = sorted(
+                    {
+                        n
+                        for ident in re.findall(r"`([^`\s][^`\n]{1,78})`", named_in)
+                        for hit in [i for i, x in enumerate(source_lines, 1) if ident in x][:4]
+                        for n in range(hit - 3, hit + 4)
+                    }
+                    - pointed
+                )
+                body = "\n".join(
+                    f"{n:d}: {source_lines[n - 1]}"
+                    for n in sorted(pointed | set(around[: 80 - len(pointed)]))
+                    if 1 <= n <= len(source_lines)
+                )
+                if body:
+                    sec += [f"Lines of `{path}` the thread points to:", "", "```", body[:room], "```", ""]
+                    room -= len(body)
+            if path in files and room > 0:
+                body = "\n\n".join(fmt_hunk(h) for h in hunks.get(files[path]["fid"], []))
+                sec += [
+                    "Changes to `{}` {}:".format(path, "since that review" if inc else "in this pull request"),
+                    "",
+                    "```",
+                    body[:room],
+                    "```",
+                    "",
+                ]
+                room -= len(body)
         f = files.get(t["path"])
         if inc and f:
             txt = "\n\n".join(fmt_hunk(h) for h in hunks.get(f["fid"], []))
