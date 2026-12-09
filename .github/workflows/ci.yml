@@ -55,6 +55,7 @@ jobs:
       - run: pipx run ruff==0.17.6 format --check
       - run: pipx run ruff==0.17.6 check
       - run: pnpm test:api-report
+      - run: pnpm test:api-freeze-list
       - run: pnpm test:wcag-claims
       - run: pnpm test:package-readmes
       - run: pnpm test:conventions
