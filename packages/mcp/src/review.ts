@@ -79,7 +79,16 @@ const lineRules: {
     rule: 'no-color-literals',
     severity: 'primary',
     css: true,
-    pattern: /['"`]#[0-9a-fA-F]{3,8}['"`]|\b(?:rgb|rgba|hsl|hsla)\(/,
+    // A quoted hex anywhere but a link target (href="#add", to="#add", url('#fade') name a fragment;
+    // `to:` stays a color, as in a gradient's { from, to }). A bare hex
+    // only as the value of a color property: after any `:` it would flag "Order: #4521" in text, and
+    // a selector (`.border:hover #fade {`) is told apart by the `{` that follows it. color() counts
+    // only with a color space, so a JS `color(…)` call doesn't. A relative color from a token
+    // that keeps its channels (`oklch(from var(--beckui--…) l c h / 50%)`) is the token with an alpha,
+    // like color-mix() of one; a literal channel (`… l c 140`) makes a new color, so it counts. The value of a --beckui--* declaration
+    // is a theme override, which set_theme writes, so it never counts.
+    pattern:
+      /(?<!--beckui--[\w-]+\s*:[^;}]*)(?:(?<!(?:\b(?:href|id)\s*[:=]|\bto\s*=)\s*\{?\s*|url\(\s*)['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]|(?<![\w-])(?:(?:background|border|outline|text-decoration|column-rule)(?:-[\w-]+)?|(?:[\w-]+-)?color|fill|stroke|box-shadow|text-shadow|filter|mask|--(?!beckui--)[\w-]+)\s*:[^;{}]*?(?<=[\s(,:])(?<!url\(\s*)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])(?![^;{}]*\{)|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\((?!\s*from\s+var\(\s*--beckui--[\w-]+\s*\)\s+(?:l\s+c\s+h|l\s+a\s+b|r\s+g\s+b|h\s+s\s+l|h\s+w\s+b)\s*(?:\/(?:[^()]|\([^()]*\))*)?\))|\bcolor\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\b)/,
     message: 'Uses a literal color.',
     fix: 'Use tokens: color="muted" on Text, or var(--beckui--colors-<token>) in your own CSS (see get_theme).',
   },
@@ -132,7 +141,109 @@ export function reviewUsage({
   file?: string;
 }): Finding[] {
   const findings: Finding[] = [];
+  // Parens still open in a defineBecketTheme( call. A theme's colors are literals by design (set_theme
+  // returns them as defineBecketTheme code), so no-color-literals reads only what's outside the call.
+  let themeDepth = 0;
+  // A /* … */ comment still open from an earlier line, so its lines' parens and mentions aren't code.
+  let isInBlockComment = false;
+  // The property name of a declaration still open from an earlier line: Prettier puts a long value on
+  // the lines after its name, and the override exemption and the bare-hex check both read the name.
+  let openDeclaration = '';
+  // style-check keep: sticky, tested at each position of each line; inlined, it would be rebuilt per character.
+  const themeCall = /\bdefineBecketTheme\s*\(/y;
   code.split('\n').forEach((text, index) => {
+    let outsideTheme = text;
+    // The same text with comments and strings blanked too, for finding where a declaration ends: a `;` in
+    // /* brand; */ is no delimiter. A line the walk below skips has neither comments nor a theme call.
+    let boundary = text;
+    // A line that can't open, continue or comment out a call skips the scan below, which a 40,000-line
+    // file would feel.
+    if (themeDepth > 0 || isInBlockComment || /defineBecketTheme|\/\*|\/\//.test(text)) {
+      // Strings and comments blanked to spaces of the same length, so a paren or a defineBecketTheme(
+      // mention in one isn't read as code, and positions still line up with `text`. One walk forward,
+      // leftmost first, so the `//` in 'https://…' stays a string and the apostrophe in /* brand's */
+      // stays a comment. A /* with no */ on its line opens a comment that the next lines continue.
+      // Regex literals aren't blanked: per line they can't be told from division.
+      let counted = '';
+      let quoteAt = -1;
+      // A quote with no match on its line is code, and the walk goes back to just after it. No later
+      // quote of the same kind can close either, so each kind goes back once and a line costs a few
+      // passes at most, however many quotes it has.
+      let unclosed = '';
+      for (let at = 0; at < text.length; at += 1) {
+        if (isInBlockComment) {
+          if (text.startsWith('*/', at)) {
+            counted += ' ';
+            at += 1;
+            isInBlockComment = false;
+          }
+          counted += ' ';
+        } else if (quoteAt >= 0) {
+          if (text[at] === '\\') at += 1;
+          else if (text[at] === text[quoteAt]) {
+            counted += ' '.repeat(at + 1 - quoteAt);
+            quoteAt = -1;
+          }
+        } else if (
+          text.startsWith('//', at) &&
+          // CSS has no `//` comment, and SCSS or code without a file name can hold an unquoted
+          // url(https://…) or url(//…): a `//` after a scheme's `:` or a url( is part of the address.
+          // The look-back is a few characters, not the whole line, so a minified line of URLs stays linear.
+          !file?.endsWith('.css') &&
+          text[at - 1] !== ':' &&
+          !/url\(\s{0,8}$/i.test(text.slice(Math.max(0, at - 12), at))
+        ) {
+          counted += ' '.repeat(text.length - at);
+          break;
+        } else if (text.startsWith('/*', at)) {
+          counted += '  ';
+          at += 1;
+          isInBlockComment = true;
+        } else if (`'"\``.includes(text[at]) && !unclosed.includes(text[at])) quoteAt = at;
+        else counted += text[at];
+        if (quoteAt >= 0 && at >= text.length - 1) {
+          unclosed += text[quoteAt];
+          counted += text[quoteAt];
+          at = quoteAt;
+          quoteAt = -1;
+        }
+      }
+      // Each call ends where its own parens balance, so a wrapping call's `)` stays outside, and the
+      // search resumes there for the next call on the line.
+      outsideTheme = '';
+      boundary = '';
+      for (let at = 0; at < text.length; at += 1) {
+        if (themeDepth === 0) {
+          themeCall.lastIndex = at;
+          if (!themeCall.test(counted)) {
+            outsideTheme += text[at];
+            boundary += counted[at];
+            continue;
+          }
+          at = themeCall.lastIndex - 1;
+          outsideTheme += ' ';
+          boundary += ' ';
+        }
+        if (counted[at] === '(') themeDepth += 1;
+        if (counted[at] === ')') themeDepth -= 1;
+      }
+    }
+    // style-check keep: evaluation order; read with the declaration open before the line, which the next statement replaces.
+    const continued = `${openDeclaration} ${outsideTheme}`;
+    // The line's last `;`, `{`, `}` or property name decides: a delimiter closes the declaration, a name
+    // opens one, and a line with neither continues the one before it. A name counts only where a
+    // declaration starts (the line's start, or after `{` or `;`), so the `https:` in a url() or a
+    // prose line ending in "color:" doesn't replace it. Comments, strings and url()s are blanked first, so
+    // the `;` in /* brand; */ or url("data:image/png;base64,…") doesn't close it. Strings go before url()s,
+    // so a `)` quoted in url("a)b;c.png") doesn't end the url early. Neither needs its closing quote or
+    // paren, so every start matches and the blanking never rescans the line.
+    openDeclaration =
+      ([
+        ...boundary
+          .replace(/(['"`])(?:\\.?|(?!\1)[^\\])*(?:\1|$)/g, ' ')
+          .replace(/url\([^)]*(?:\)|$)/g, ' ')
+          .matchAll(/(?:^|[;{])\s*([\w-]+\s*:)|[;{}]/g),
+      ].at(-1) ?? ['', openDeclaration])[1] ?? '';
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
       findings.push({
@@ -147,7 +258,10 @@ export function reviewUsage({
     }
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
-      if (pattern.test(text) && (css || !file?.endsWith('.css')))
+      if (
+        pattern.test(rule.rule === 'no-color-literals' ? continued : text) &&
+        (css || !file?.endsWith('.css'))
+      )
         findings.push({ ...rule, file, line: index + 1 });
     }
   });
