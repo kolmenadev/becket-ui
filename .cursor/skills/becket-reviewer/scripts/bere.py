@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.18.4"
+VERSION = "0.19.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -296,10 +296,29 @@ def scripted_rules(checklist):
 
 
 # style-check keep: one caller (cmd_intake), but inlined it would push intake past 420 lines
-def build_guides(repo_dir, ctx, *, base=None):
+def build_guides(repo_dir, ctx, *, base=None, replies=()):
     (ctx / "guides").mkdir(parents=True, exist_ok=True)
     found, missing, cache = set(), set(), {}
-    for name, _pats, src, common in GUIDE_GROUPS:
+    # An author's "Invalid" that cites a guide section (`CODING-STYLE § Avoid hasty abstraction`) is weighed against
+    # that section word for word (step 19.2). The groups above quote the checklist's summary of CODING-STYLE, which
+    # leaves out reasons the guide accepts (MAV-361), so the section a reply names is quoted from the guide itself, in
+    # a group no review prompt reads. `h` is then the reply after `§`, and the first heading it starts with is the one.
+    cited = sorted(
+        {
+            (f, "§" + m.group(1))
+            for f in {"docs/CODING-STYLE.md", "CONTRIBUTING.md"}
+            | {f for _n, _p, src, _c in GUIDE_GROUPS for f, _h in src}
+            for reply in replies
+            for m in re.finditer(
+                r"(?<![\w-])"
+                + re.escape(f.rsplit("/", 1)[-1].rsplit(".", 1)[0])
+                + r"(?:\.mdc?)?\s*§\s*[\"'`“]?(?:\d+\.\s*)?([^\n]+)",
+                " ".join(reply.split()),
+                re.I,
+            )
+        }
+    )
+    for name, _pats, src, common in [*GUIDE_GROUPS, ("cited", [], cited, False)]:
         parts = []
         for f, h in src + ([(CHECKLIST, "docs/CODING-STYLE.md")] if common else []):
             if f not in cache and base:  # a guide the PR adds or rewrites is not yet the standard
@@ -317,7 +336,7 @@ def build_guides(repo_dir, ctx, *, base=None):
             else:
                 # The section under the first heading that starts with `h` (case and a leading number ignored), down
                 # to the next heading of the same or a higher level.
-                lines, fence, start, end, level = cache[f].split("\n"), False, None, None, 0
+                lines, fence, start, end, level, heading = cache[f].split("\n"), False, None, None, 0, h
                 for i, line in enumerate(lines):
                     if line.startswith("```"):
                         fence = not fence
@@ -327,13 +346,19 @@ def build_guides(repo_dir, ctx, *, base=None):
                     if start is not None and len(m.group(1)) <= level:
                         end = i
                         break
-                    if start is None and re.sub(r"^\d+\.\s*", "", m.group(2)).lower().startswith(
-                        re.sub(r"^\d+\.\s*", "", h.lower())
+                    title = re.sub(r"^\d+\.\s*", "", m.group(2)).lower()
+                    if start is None and (
+                        re.match(re.escape(title) + r"(?!\w)", h[1:].lower())
+                        if h.startswith("§")
+                        else title.startswith(re.sub(r"^\d+\.\s*", "", h.lower()))
                     ):
                         start, level = i, len(m.group(1))
+                        # Prompts keep the short name the table gives; a citation is shown under the real heading.
+                        heading = m.group(2) if h.startswith("§") else h
                 body = "\n".join(lines[start:end]).strip() if start is not None else ""
             if not body:
-                missing.add(f"{f} § {h}")
+                if not str(h).startswith("§"):  # a reply that names no real section only goes unquoted
+                    missing.add(f"{f} § {h}")
                 continue
             # Quoted headings sit below the prompt's own `##` sections, so a guide never looks like a new part of it.
             top = min([len(m.group(1)) for m in (RE_HEADING.match(x) for x in body.split("\n")) if m] or [4])
@@ -341,7 +366,7 @@ def build_guides(repo_dir, ctx, *, base=None):
                 ("#" * min(6, len(m.group(1)) - top + 4) + " " + m.group(2)) if m else x
                 for x, m in ((x, RE_HEADING.match(x)) for x in body.split("\n"))
             )
-            parts.append("### From `{}`{}\n\n{}".format(f, (" § " + h) if h else "", body))
+            parts.append("### From `{}`{}\n\n{}".format(f, (" § " + heading) if h else "", body))
         write_text(ctx / "guides" / (name + ".md"), "\n\n".join(parts).strip() + "\n")
     if CHECKLIST in cache and cache[CHECKLIST]:
         write_text(ctx / "scripted-rules.md", "\n".join(scripted_rules(cache[CHECKLIST])) + "\n")
@@ -1600,7 +1625,9 @@ def cmd_intake(args):
             write_text(ctx / "learnings.md", txt)
     write_text(ctx / "rules-src.md", rules.strip())
     guides_base = known_base(repo_dir, pr) if is_git else None
-    guides_found, guides_missing = build_guides(repo_dir, ctx, base=guides_base)
+    guides_found, guides_missing = build_guides(
+        repo_dir, ctx, base=guides_base, replies=[t["reply"]["body"] for t in review_threads if t.get("reply")]
+    )
     pr["guides_from"] = ("base commit " + guides_base[:12]) if guides_base else ("the checkout" if repo_dir else "")
     pr["guides_found"], pr["guides_missing"] = guides_found, guides_missing
     pr["rules_sources"] = guides_found + rules_src
@@ -4043,9 +4070,10 @@ def s_20_2(ws):
         f = by_path[g["file"]]
         title = re.split(r"(?<=[.!?])\s", g["message"])[0].rstrip(".")[:100]
         comment = (
-            "{}\n\nRule: {}. Fix it, or, if the guide accepts a reason (for a name: three or more uses, recursion, "
-            "public API, or inlining would change behaviour), keep it with `// style-check keep: <reason>` "
-            "on the line above.".format(g["message"], g["rule"] or "Becket guides")
+            "{}\n\nRule: {}. Fix it, or, if the guide accepts a reason (for a name: it's used three or more times, a "
+            "function calls itself, it's part of a public API, or inlining would change what the code does: work "
+            "repeated on every pass of a loop or callback, evaluation order, or TypeScript's narrowing), keep it with "
+            "`// style-check keep: <reason>` on the line above.".format(g["message"], g["rule"] or "Becket guides")
         )
         n += 1
         fs.append(
@@ -5354,6 +5382,13 @@ def s_19_3(ws):
             if c.get("reply_id") and sure
             else (None, None),
         }.get(vd, (None, None))
+        # An author who answered always gets an answer (MAV-361): a reasoned "Invalid" that Bere can neither confirm
+        # nor counter used to leave the thread silent and the PR blocked with nobody told why. The reply says what
+        # Bere couldn't check, and its open marker lets the author's next reply be weighed.
+        if c.get("reply_id") and not body and not reaction:
+            body = "🐝 I can't settle this from what I can see: {} A maintainer can decide and resolve it.".format(
+                c["evidence"] or "the code shown doesn't decide it either way."
+            )
         # Sometimes (a third of the threads, picked by the thread id so a rerun picks the same) a confirmed thread
         # the author answered gets a short friendly reply too. GitHub reactions have no 🫰 💛 🧡, so the emoji go in the
         # text.
