@@ -140,15 +140,25 @@ export function reviewUsage({
 }): Finding[] {
   const findings: Finding[] = [];
   // Parens still open in a defineBecketTheme( call. A theme's colors are literals by design (set_theme
-  // returns them as defineBecketTheme code), so only the lines of that call skip no-color-literals.
+  // returns them as defineBecketTheme code), so no-color-literals reads only what's outside the call.
   let themeDepth = 0;
   code.split('\n').forEach((text, index) => {
-    const themeStart = themeDepth > 0 ? 0 : text.search(/\bdefineBecketTheme\s*\(/);
-    if (themeStart >= 0)
-      for (const char of text.slice(themeStart)) {
-        if (char === '(') themeDepth += 1;
-        else if (char === ')') themeDepth -= 1;
+    // A mention in a comment isn't a call: an unclosed one would leave the rest of the code unchecked.
+    const themeStart =
+      themeDepth > 0 ? 0 : text.search(/(?<!\/\/.*|^\s*\*.*)\bdefineBecketTheme\s*\(/);
+    let outsideTheme = text;
+    if (themeStart >= 0) {
+      outsideTheme = text.slice(0, themeStart);
+      // Stops where the call's own parens balance, so a wrapping call's `)` isn't counted.
+      for (let at = themeStart; at < text.length; at += 1) {
+        if (text[at] === '(') themeDepth += 1;
+        if (text[at] !== ')') continue;
+        themeDepth -= 1;
+        if (themeDepth > 0) continue;
+        outsideTheme += ` ${text.slice(at + 1)}`;
+        break;
       }
+    }
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
       findings.push({
@@ -163,8 +173,10 @@ export function reviewUsage({
     }
     if (/TODO\s*\(MAV-\d+\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
-      if (themeStart >= 0 && rule.rule === 'no-color-literals') continue;
-      if (pattern.test(text) && (css || !file?.endsWith('.css')))
+      if (
+        pattern.test(rule.rule === 'no-color-literals' ? outsideTheme : text) &&
+        (css || !file?.endsWith('.css'))
+      )
         findings.push({ ...rule, file, line: index + 1 });
     }
   });

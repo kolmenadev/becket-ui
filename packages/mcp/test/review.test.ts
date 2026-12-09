@@ -305,6 +305,25 @@ describe('color literals', () => {
     ).toEqual([[6, 'no-color-literals']]);
   });
 
+  it('exempts each defineBecketTheme call, wrapped or not, and nothing past it', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "export default withBrand(defineBecketTheme({ colors: { primary: '#5b21b6' } }));",
+          'export const dark = defineBecketTheme({',
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          "}); const accent = '#f00';",
+          '// Pass your palette to defineBecketTheme( here.',
+          "<Box style={{ color: '#f00' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [4, 'no-color-literals'],
+      [6, 'no-color-literals'],
+    ]);
+  });
+
   it("flags a gradient's to: color but passes a to= fragment link", () => {
     expect(
       reviewUsage({
