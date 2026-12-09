@@ -88,7 +88,7 @@ const lineRules: {
     // like color-mix() of one; a literal channel (`… l c 140`) makes a new color, so it counts. The value of a --beckui--* declaration
     // is a theme override, which set_theme writes, so it never counts.
     pattern:
-      /(?<!--beckui--[\w-]+\s*:[^;}]*)(?:(?<!(?:\b(?:href|id)\s*[:=]|\bto\s*=)\s*\{?\s*|url\(\s*)['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]|(?<![\w-])(?:(?:background|border|outline|text-decoration|column-rule)(?:-[\w-]+)?|(?:[\w-]+-)?color|fill|stroke|box-shadow|text-shadow|filter|mask|--(?!beckui--)[\w-]+)\s*:[^;{}]*?(?<=[\s(,:])(?<!url\(\s*)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])(?![^;{}]*\{)|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\((?!\s*from\s+var\(\s*--beckui--[\w-]+\s*\)(?:\s+[lchabrgsw]\b){3}\s*(?:\/[^)]*)?\))|\bcolor\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\b)/,
+      /(?<!--beckui--[\w-]+\s*:[^;}]*)(?:(?<!(?:\b(?:href|id)\s*[:=]|\bto\s*=)\s*\{?\s*|url\(\s*)['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]|(?<![\w-])(?:(?:background|border|outline|text-decoration|column-rule)(?:-[\w-]+)?|(?:[\w-]+-)?color|fill|stroke|box-shadow|text-shadow|filter|mask|--(?!beckui--)[\w-]+)\s*:[^;{}]*?(?<=[\s(,:])(?<!url\(\s*)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])(?![^;{}]*\{)|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\((?!\s*from\s+var\(\s*--beckui--[\w-]+\s*\)\s+(?:l\s+c\s+h|l\s+a\s+b|r\s+g\s+b|h\s+s\s+l|h\s+w\s+b)\s*(?:\/(?:[^()]|\([^()]*\))*)?\))|\bcolor\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\b)/,
     message: 'Uses a literal color.',
     fix: 'Use tokens: color="muted" on Text, or var(--beckui--colors-<token>) in your own CSS (see get_theme).',
   },

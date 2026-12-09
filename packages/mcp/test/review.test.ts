@@ -395,11 +395,14 @@ describe('color literals', () => {
           '.e { background: oklch(from var(--beckui--colors-primary) l c 140); }',
           '.f { color: rgb(from var(--beckui--colors-text) 255 0 0); }',
           '.g { background: hsl(from var(--beckui--colors-primary) h s l); }',
+          '.h { background: oklch(from var(--beckui--colors-primary) l l l); }',
+          '.i { color: rgb(from var(--beckui--colors-text) b g r); }',
+          '.j { background: oklch(from var(--beckui--colors-primary) l c h / calc(alpha * 0.5)); }',
         ].join('\n'),
         data,
         file: 'app.css',
       }).map(({ line }) => line),
-    ).toEqual([3, 4, 5, 6]);
+    ).toEqual([3, 4, 5, 6, 8, 9]);
   });
 
   it('flags a bare hex in every *-color property and in a filter or mask', () => {
