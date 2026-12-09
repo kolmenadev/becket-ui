@@ -181,11 +181,16 @@ export function reviewUsage({
     let own = '';
     let quote = '';
     let comment = '';
+    // The last few characters of code seen, without whitespace, comments or string contents.
+    let recent = '';
     let end = tag.index + tag[0].length;
     for (; end < code.length && end - tag.index < 4000 && budget > 0; end += 1) {
       budget -= 1;
       const char = code[end];
       const context = contexts.at(-1);
+      // The character that closes a comment or a string isn't code, so this is read before the branches change them.
+      // style-check keep: evaluation order; read before the branches below change `comment` and `quote`.
+      const wasCode = !comment && !quote;
       if (comment) {
         if (comment === 'line' ? char === '\n' : char === '/' && code[end - 1] === '*')
           comment = '';
@@ -208,18 +213,18 @@ export function reviewUsage({
         contexts.pop();
         if (code[end - 1] !== '/') contexts.push('text');
       } else if (context === 'tag' && char === '<' && contexts.length === 1) break;
-      // In JavaScript, `<` opens JSX only where an expression starts: after `(`, `=>`, `?`, `return`…
-      // on this line or an earlier one. So the comparison in `count < 1` and the generic in
-      // `useState<string>()` don't.
-      else if (context === 'js' && char === '<' && /[A-Za-z>]/.test(code[end + 1] ?? '')) {
-        let previous = end - 1;
-        while (previous > 0 && /\s/.test(code[previous])) previous -= 1;
-        if (
-          /[(,=:?&|{[}>]/.test(code[previous]) ||
-          /\breturn$/.test(code.slice(Math.max(0, previous - 6), previous + 1))
-        )
-          contexts.push('tag');
+      // In JavaScript, `<` opens JSX only where an expression starts: after `(`, `=>`, `?`, `return`…,
+      // whatever whitespace or comments come between. So the comparison in `count < 1` and the
+      // generic in `useState<string>()` don't.
+      else if (
+        context === 'js' &&
+        char === '<' &&
+        /[A-Za-z>]/.test(code[end + 1] ?? '') &&
+        /(?:[(,=:?&|{[}>]|(?:^|[^\w$])return)$/.test(recent)
+      ) {
+        contexts.push('tag');
       }
+      if (wasCode && !comment && !quote && !/\s/.test(char)) recent = `${recent}${char}`.slice(-8);
       own += contexts.length > 1 || quote || comment ? '_' : char;
     }
     if (budget <= 0) {

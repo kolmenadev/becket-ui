@@ -275,7 +275,7 @@ describe('style values', () => {
     ]);
   });
 
-  it('opens JSX after an expression start on an earlier line, as Prettier formats nested elements', () => {
+  it('opens JSX after an expression start on an earlier line or past a comment, as formatted code has it', () => {
     expect(
       reviewUsage({
         code: [
@@ -293,10 +293,17 @@ describe('style values', () => {
           '  }}',
           '  gap="7"',
           '/>',
+          '<Stack',
+          '  actions={ // shown on wide screens',
+          "    <b>Don't</b>",
+          '  }',
+          '  gap="7"',
+          '/>',
+          '<Flex render={() => ( /* compact */ <b>It\'s</b> )} gap="7" />',
         ].join('\n'),
         data,
       }).map(({ line, message }) => `${line} ${message.split(' has')[0]}`),
-    ).toEqual(['5 Stack gap="7"', '13 Flex gap="7"']);
+    ).toEqual(['5 Stack gap="7"', '13 Flex gap="7"', '19 Stack gap="7"', '21 Flex gap="7"']);
   });
 
   it('stops quickly on a file of unclosed tags and says where', () => {
