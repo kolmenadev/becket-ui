@@ -289,6 +289,31 @@ describe('color literals', () => {
     ).toEqual([[2, 'no-color-literals']]);
   });
 
+  it('flags a literal color outside the defineBecketTheme call in the same code', () => {
+    expect(
+      reviewUsage({
+        code: [
+          "import { defineBecketTheme } from '@becket-ui/tokens/theme';",
+          '// Generated with defineBecketTheme(), see the theme docs.',
+          'export const theme = defineBecketTheme({',
+          "  colors: { primary: { dark: 'oklch(0.6 0.2 290)', light: '#5b21b6' } },",
+          '});',
+          "<Box style={{ color: '#f00' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[6, 'no-color-literals']]);
+  });
+
+  it("flags a gradient's to: color but passes a to= fragment link", () => {
+    expect(
+      reviewUsage({
+        code: "const stops = { from: '#ff0000', to: '#0000ff' };\n<Link to=\"#add\">Add</Link>",
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[1, 'no-color-literals']]);
+  });
+
   it('checks a 2,000-character line of color properties quickly', () => {
     // style-check keep: the timer must start before the review it measures; inlined, it would start after.
     const started = performance.now();
