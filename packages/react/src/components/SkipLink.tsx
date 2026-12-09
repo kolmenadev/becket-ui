@@ -12,8 +12,9 @@ export type SkipLinkProps = ComponentPropsWithoutRef<'a'>;
 declare const process: { env: { NODE_ENV?: string } };
 
 /**
- * First focusable element on the page: lets keyboard users jump past the
- * navigation. Hidden until focused. Point `href` at the main landmark's id; the target needs `tabIndex={-1}` so focus can move into it.
+ * First focusable element on the page: lets keyboard users jump past the navigation.
+ * Hidden until focused. Point `href` at the main landmark's id; the target needs `tabIndex={-1}` so
+ * focus can move into it.
  * @public
  */
 export const SkipLink = forwardRef<HTMLAnchorElement, SkipLinkProps>(

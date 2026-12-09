@@ -11,7 +11,10 @@ export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 
     as?: T;
   };
 
-/** @public */
+/**
+ * Body text in a `p` or `span`; for a section title, use Heading.
+ * @public
+ */
 export const Text = forwardRef<HTMLElement, TextProps>(
   ({ as, children, css: cssProp, className, ...rest }, ref) => {
     // A union of elements rejects one prop spread: each element's event handlers are invariant.

@@ -53,7 +53,10 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   children?: ReactNode;
 };
 
-/** @public */
+/**
+ * A modal panel from the start or end edge for longer content, such as filters or details; for a short question, use Dialog.
+ * @public
+ */
 export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
   (
     {

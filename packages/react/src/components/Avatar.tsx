@@ -16,8 +16,8 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
 };
 
 /**
- * Photo or initials in a circle. Renders without JS; client JS only swaps to
- * the initials when the photo fails to load.
+ * Photo or initials in a circle.
+ * Renders without JS; client JS only swaps to the initials when the photo fails to load.
  * @public
  */
 export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(

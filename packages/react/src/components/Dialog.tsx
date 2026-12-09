@@ -55,7 +55,10 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   children?: ReactNode;
 };
 
-/** @public */
+/**
+ * A centered modal for a short question or task; for longer content from the edge of the screen, use Drawer.
+ * @public
+ */
 export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
   (
     {

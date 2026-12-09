@@ -54,7 +54,7 @@ export type ToastProviderProps = {
 const ToastContext = createContext<ToastAPI | null>(null);
 
 /**
- * Shows toasts from `useToast()`. Render it once, around the app.
+ * Wrap the app once so `useToast().show()` can show brief messages that disappear; for a message that must stay, use Alert.
  * @public
  */
 export function ToastProvider({

@@ -29,8 +29,8 @@ export type PaginationProps = Omit<ComponentPropsWithoutRef<'nav'>, 'children'> 
 };
 
 /**
- * Links to the pages of a paged list: previous, first, the pages around the current one, last, and
- * next. Gaps show as an ellipsis. Renders without client JS.
+ * Links to the pages of a paged list: previous, first, the pages around the current one, last, and next.
+ * Gaps show as an ellipsis. Renders without client JS.
  * @public
  */
 export const Pagination = forwardRef<HTMLElement, PaginationProps>(

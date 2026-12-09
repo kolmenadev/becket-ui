@@ -23,7 +23,10 @@ export type StackProps = ComponentPropsWithoutRef<'div'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * Lays children out in a row (HStack) or column (VStack) with a token gap; for wrapping or grow, use Flex.
+ * @public
+ */
 export const Stack = forwardRef<HTMLDivElement, StackProps>(
   (
     {

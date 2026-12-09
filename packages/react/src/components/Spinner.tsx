@@ -11,7 +11,10 @@ export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & 
   label?: ReactNode;
 };
 
-/** @public */
+/**
+ * Shows that something is loading; screen readers hear "Loading" unless you pass `label`. To report the result, use Alert or a toast.
+ * @public
+ */
 export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(
   ({ size = 'md', label = 'Loading', className, ...props }, ref) => {
     return (

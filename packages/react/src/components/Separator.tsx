@@ -10,7 +10,10 @@ export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
   decorative?: boolean;
 };
 
-/** @public */
+/**
+ * A line between sections or items (`orientation="vertical"` inside a row); for space alone, use a layout gap.
+ * @public
+ */
 export const Separator = forwardRef<HTMLHRElement, SeparatorProps>(
   ({ orientation = 'horizontal', decorative = false, className, ...props }, ref) => {
     return (

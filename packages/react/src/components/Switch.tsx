@@ -21,7 +21,10 @@ export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChang
   label?: ReactNode;
 };
 
-/** @public */
+/**
+ * Turns a setting on or off and applies it at once; for a choice submitted with a form, use Checkbox.
+ * @public
+ */
 export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
   (
     {

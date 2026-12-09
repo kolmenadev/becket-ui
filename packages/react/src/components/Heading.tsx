@@ -14,7 +14,10 @@ export type HeadingProps = React.ComponentPropsWithoutRef<'h2'> & {
   as?: ElementType;
 };
 
-/** @public */
+/**
+ * A section title; `as` sets the level (`h2` by default) and `size` only the font size, so pick them separately; for body text, use Text.
+ * @public
+ */
 export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(
   (
     {

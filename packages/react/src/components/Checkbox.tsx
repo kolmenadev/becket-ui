@@ -11,7 +11,10 @@ export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' |
   size?: 'sm' | 'md';
 };
 
-/** @public */
+/**
+ * Toggles one option, or picks several from a list; for a setting that applies at once, use Switch.
+ * @public
+ */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ id, label, description, disabled, className, size = 'md', ...props }, ref) => {
     // style-check keep: a hook can't run conditionally, so the generated id is made on every render and id wins after.
