@@ -6,16 +6,14 @@ import { button } from '@becket-ui/tokens/recipes';
 
 import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
+import type { Radius } from '../helpers/radius';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
 /** @public */
-type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 // style-check keep: public API, the prop type is named in the published .d.ts
 /** @public */
-type ButtonSize = 'sm' | 'md';
-// style-check keep: public API, the prop type is named in the published .d.ts
-/** @public */
-type ButtonRadius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
+export type ButtonSize = 'sm' | 'md';
 
 /** @public */
 type ButtonOwnProps = {
@@ -24,10 +22,10 @@ type ButtonOwnProps = {
   // style-check keep: public API alias, removed in MAV-288
   visual?: ButtonVariant;
   size?: ButtonSize;
-  radius?: ButtonRadius;
+  radius?: Radius;
   /** @deprecated Use `radius`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288
-  borderRadius?: ButtonRadius;
+  borderRadius?: Radius;
   gradient?: boolean;
   /** @deprecated Use `gradient`. Removed in 1.0. */
   // style-check keep: public API alias, removed in MAV-288

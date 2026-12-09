@@ -1,5 +1,5 @@
 export { Button } from './components/Button';
-export type { ButtonProps } from './components/Button';
+export type { ButtonProps, ButtonSize, ButtonVariant } from './components/Button';
 export { Heading } from './components/Heading';
 export type { HeadingProps } from './components/Heading';
 export { Text } from './components/Text';
@@ -31,7 +31,7 @@ export type { TextFieldProps } from './components/TextField';
 export { Checkbox } from './components/Checkbox';
 export type { CheckboxProps } from './components/Checkbox';
 export { Radio, RadioGroup } from './components/Radio';
-export type { RadioProps, RadioGroupProps } from './components/Radio';
+export type { RadioProps, RadioGroupProps, RadioSize } from './components/Radio';
 export { Select } from './components/Select';
 export type { SelectProps } from './components/Select';
 export { FileUpload } from './components/FileUpload';
@@ -48,7 +48,7 @@ export {
   CardTitle,
   CardDescription,
 } from './components/Card';
-export type { CardProps } from './components/Card';
+export type { CardProps, CardVariant } from './components/Card';
 export { SimpleGrid } from './components/SimpleGrid';
 export type { SimpleGridProps } from './components/SimpleGrid';
 export { Container } from './components/Container';
@@ -128,7 +128,7 @@ export {
 } from './components/Glyphs';
 export type { GlyphProps } from './components/Glyphs';
 export { Link } from './components/Link';
-export type { LinkProps } from './components/Link';
+export type { LinkProps, LinkVariant } from './components/Link';
 export { Prose } from './components/Prose';
 export { List, ListItem } from './components/List';
 export type { ListProps, ListItemProps } from './components/List';
@@ -166,6 +166,7 @@ export type { ProseProps } from './components/Prose';
 export { Separator } from './components/Separator';
 export type { SeparatorProps } from './components/Separator';
 export type { LabelCustomColors, LabelVariant, LabelVisual } from './helpers/labelColors';
+export type { Radius } from './helpers/radius';
 export type {
   Breakpoint,
   BreakpointAlias,

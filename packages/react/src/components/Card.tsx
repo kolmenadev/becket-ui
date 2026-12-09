@@ -5,7 +5,7 @@ import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 /** @public */
-type CardVariant = 'outline' | 'subtle' | 'elevated';
+export type CardVariant = 'outline' | 'subtle' | 'elevated';
 
 /** @public */
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
