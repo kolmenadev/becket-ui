@@ -363,6 +363,37 @@ describe('color literals', () => {
     ).toEqual([[9, 'no-color-literals']]);
   });
 
+  it('reads a string mention as text and exempts each call on a shared line', () => {
+    expect(
+      reviewUsage({
+        code: [
+          `const hint = "defineBecketTheme("; const accent = '#f00';`,
+          "const a = defineBecketTheme({ colors: { primary: 'oklch(0.6 0.2 290)' } }), b = defineBecketTheme({ colors: { primary: 'oklch(0.5 0.1 30)' } }); const c = '#0f0';",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [1, 'no-color-literals'],
+      [2, 'no-color-literals'],
+    ]);
+    expect(
+      reviewUsage({
+        code: "const a = defineBecketTheme({ colors: { primary: 'oklch(0.6 0.2 290)' } }), b = defineBecketTheme({ colors: { primary: 'oklch(0.5 0.1 30)' } });",
+        data,
+      }),
+    ).toEqual([]);
+  });
+
+  it('ends a theme override at its block, so a literal in the next rule counts', () => {
+    expect(
+      reviewUsage({
+        code: ':root { --beckui--colors-primary: #123 } .hero { color: rgb(1 2 3) }',
+        data,
+        file: 'app.css',
+      }).map(({ rule }) => rule),
+    ).toEqual(['no-color-literals']);
+  });
+
   it("flags a gradient's to: color but passes a to= fragment link", () => {
     expect(
       reviewUsage({

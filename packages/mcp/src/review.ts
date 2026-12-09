@@ -86,7 +86,7 @@ const lineRules: {
     // only with a color space, so a JS `color(…)` call doesn't. The value of a --beckui--* declaration
     // is a theme override, which set_theme writes, so it never counts.
     pattern:
-      /(?<!--beckui--[\w-]+\s*:[^;]*)(?:(?<!(?:\b(?:href|id)\s*[:=]|\bto\s*=)\s*\{?\s*|url\(\s*)['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]|(?<![\w-])(?:(?:background|border|outline|text-decoration|column-rule)(?:-[\w-]+)?|color|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|--(?!beckui--)[\w-]+)\s*:[^;{}]*?(?<=[\s(,:])(?<!url\(\s*)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])(?![^;{}]*\{)|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(|\bcolor\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\b)/,
+      /(?<!--beckui--[\w-]+\s*:[^;}]*)(?:(?<!(?:\b(?:href|id)\s*[:=]|\bto\s*=)\s*\{?\s*|url\(\s*)['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]|(?<![\w-])(?:(?:background|border|outline|text-decoration|column-rule)(?:-[\w-]+)?|color|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|--(?!beckui--)[\w-]+)\s*:[^;{}]*?(?<=[\s(,:])(?<!url\(\s*)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])(?![^;{}]*\{)|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(|\bcolor\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\b)/,
     message: 'Uses a literal color.',
     fix: 'Use tokens: color="muted" on Text, or var(--beckui--colors-<token>) in your own CSS (see get_theme).',
   },
@@ -142,29 +142,33 @@ export function reviewUsage({
   // Parens still open in a defineBecketTheme( call. A theme's colors are literals by design (set_theme
   // returns them as defineBecketTheme code), so no-color-literals reads only what's outside the call.
   let themeDepth = 0;
+  // style-check keep: sticky, tested at each position of each line; inlined, it would be rebuilt per character.
+  const themeCall = /\bdefineBecketTheme\s*\(/y;
   code.split('\n').forEach((text, index) => {
-    // A mention in a comment isn't a call: an unclosed one would leave the rest of the code unchecked.
-    const themeStart =
-      themeDepth > 0
-        ? 0
-        : text.search(/(?<!\/\/.*|^\s*\*.*|\/\*(?:(?!\*\/).)*)\bdefineBecketTheme\s*\(/);
     let outsideTheme = text;
-    if (themeStart >= 0) {
-      outsideTheme = text.slice(0, themeStart);
-      // Strings, then comments, blanked to spaces of the same length, so a paren in one isn't counted
-      // and positions still line up with `text`. Strings go first, so the `//` in 'https://…' stays.
-      // Regex literals aren't blanked: per line they can't be told from division.
+    // A line outside a call that never names it skips the scan below, which a 40,000-line file would feel.
+    if (themeDepth > 0 || text.includes('defineBecketTheme')) {
+      // Strings, then comments, blanked to spaces of the same length, so a paren or a defineBecketTheme(
+      // mention in one isn't read as code, and positions still line up with `text`. Strings go first, so
+      // the `//` in 'https://…' stays. Regex literals aren't blanked: per line they can't be told from division.
       const counted = text
         .replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (string) => ' '.repeat(string.length))
         .replace(/\/\*.*?(?:\*\/|$)|\/\/.*$|^\s*\*.*$/g, (comment) => ' '.repeat(comment.length));
-      // Stops where the call's own parens balance, so a wrapping call's `)` isn't counted.
-      for (let at = themeStart; at < counted.length; at += 1) {
+      // Each call ends where its own parens balance, so a wrapping call's `)` stays outside, and the
+      // search resumes there for the next call on the line.
+      outsideTheme = '';
+      for (let at = 0; at < text.length; at += 1) {
+        if (themeDepth === 0) {
+          themeCall.lastIndex = at;
+          if (!themeCall.test(counted)) {
+            outsideTheme += text[at];
+            continue;
+          }
+          at = themeCall.lastIndex - 1;
+          outsideTheme += ' ';
+        }
         if (counted[at] === '(') themeDepth += 1;
-        if (counted[at] !== ')') continue;
-        themeDepth -= 1;
-        if (themeDepth > 0) continue;
-        outsideTheme += ` ${text.slice(at + 1)}`;
-        break;
+        if (counted[at] === ')') themeDepth -= 1;
       }
     }
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
