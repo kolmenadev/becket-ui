@@ -35,7 +35,8 @@ const lineRules: {
     rule: 'no-recipe-classes',
     severity: 'primary',
     css: true,
-    pattern: /beckui--[\w-]+/,
+    // Not after `-`: `var(--beckui--colors-muted)` is a token variable, which the other fixes recommend.
+    pattern: /(?<![\w-])beckui--[\w-]+/,
     message: 'Uses a generated .beckui--* class name.',
     fix: 'Use the component and its props; recipe classes are not API.',
   },
