@@ -344,6 +344,38 @@ describe('color literals', () => {
     ]);
   });
 
+  it('carries a block comment across lines and counts a code line that starts with *', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const theme = defineBecketTheme({',
+          '  /* palette',
+          '     (',
+          '  */',
+          "  colors: { primary: 'oklch(0.6 0.2 290)' },",
+          '});',
+          "const accent = '#f00';",
+          'const other = defineBecketTheme({',
+          '  /* from Figma (v2',
+          '     see the token sheet (draft)) */',
+          "  colors: { primary: 'oklch(0.5 0.1 30)' },",
+          '  ratio: 2',
+          '    * (1 +',
+          "  1), accent: 'oklch(0.7 0.1 90)' });",
+          "<Box style={{ color: '#0f0' }} />",
+          '/* defineBecketTheme(',
+          '   is named here only */',
+          "<Box style={{ color: '#00f' }} />",
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [7, 'no-color-literals'],
+      [15, 'no-color-literals'],
+      [18, 'no-color-literals'],
+    ]);
+  });
+
   it('ignores parens in comments inside the call', () => {
     expect(
       reviewUsage({

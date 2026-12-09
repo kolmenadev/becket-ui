@@ -144,18 +144,33 @@ export function reviewUsage({
   // Parens still open in a defineBecketTheme( call. A theme's colors are literals by design (set_theme
   // returns them as defineBecketTheme code), so no-color-literals reads only what's outside the call.
   let themeDepth = 0;
+  // A /* … */ comment still open from an earlier line, so its lines' parens and mentions aren't code.
+  let isInBlockComment = false;
   // style-check keep: sticky, tested at each position of each line; inlined, it would be rebuilt per character.
   const themeCall = /\bdefineBecketTheme\s*\(/y;
   code.split('\n').forEach((text, index) => {
     let outsideTheme = text;
-    // A line outside a call that never names it skips the scan below, which a 40,000-line file would feel.
-    if (themeDepth > 0 || text.includes('defineBecketTheme')) {
+    // A line that can't open, continue or comment out a call skips the scan below, which a 40,000-line
+    // file would feel.
+    if (themeDepth > 0 || isInBlockComment || /defineBecketTheme|\/\*/.test(text)) {
       // Strings, then comments, blanked to spaces of the same length, so a paren or a defineBecketTheme(
       // mention in one isn't read as code, and positions still line up with `text`. Strings go first, so
       // the `//` in 'https://…' stays. Regex literals aren't blanked: per line they can't be told from division.
-      const counted = text
-        .replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (string) => ' '.repeat(string.length))
-        .replace(/\/\*.*?(?:\*\/|$)|\/\/.*$|^\s*\*.*$/g, (comment) => ' '.repeat(comment.length));
+      let counted = text.replace(/(['"`])(?:\\.|(?!\1).)*\1/g, (string) =>
+        ' '.repeat(string.length),
+      );
+      if (isInBlockComment) {
+        const closeAt = counted.indexOf('*/');
+        isInBlockComment = closeAt < 0;
+        counted = isInBlockComment
+          ? ' '.repeat(counted.length)
+          : ' '.repeat(closeAt + 2) + counted.slice(closeAt + 2);
+      }
+      counted = counted.replace(/\/\*.*?(\*\/|$)|\/\/.*$/g, (comment, close) => {
+        // A /* with no */ on its line opens a comment that the next lines continue.
+        if (comment.startsWith('/*') && !close) isInBlockComment = true;
+        return ' '.repeat(comment.length);
+      });
       // Each call ends where its own parens balance, so a wrapping call's `)` stays outside, and the
       // search resumes there for the next call on the line.
       outsideTheme = '';
