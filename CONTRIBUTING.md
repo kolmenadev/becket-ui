@@ -162,6 +162,21 @@ behavior stays a manual pass.
 violations fail, and each story's `violations` and `incomplete` results go to
 `packages/react/axe-results/<browser>/axe-results-<theme>.json`.
 
+`pnpm --filter @becket-ui/react test:visual:update` and `pnpm --filter @becket-ui/react test:visual`
+are the pixel tier: every story, dark and light, screenshotted by the chrome-headless-shell build
+that `buildId` pins in `vitest.visual.config.ts`, and compared with `pixelmatch` at `threshold: 0`.
+References live outside git: `test:visual:update` writes them to the ignored
+`packages/react/.visual-references`, and `test:visual` compares the working tree against them. Run
+the update on the commit you compare against, then the compare on your change. Each story that
+differs fails and leaves a `-diff-` PNG under `packages/react/.vitest/attachments/`. The `Visual`
+workflow runs both on one commit when a PR changes the visual config or test, so a story that
+renders differently twice fails it: fix the cause (font load, caret, animation, `Date`, random ids,
+scrollbars), never skip the story or loosen the threshold.
+
+To bump Chrome, change only `buildId`, in its own PR. The `Visual` job's self-compare proves the new
+build renders the same twice; once the base-vs-head comparison lands (MAV-147), the pixel change
+against `main` is reviewed like any visual change.
+
 Packed Next.js consumer (`apps/next-example`, not in the pnpm workspace):
 
 ```bash
