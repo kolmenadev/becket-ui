@@ -187,6 +187,9 @@ describe('set_theme', () => {
     );
     // A new theme shouldn't reach for a token 1.0 removes (MAV-364).
     expect(design).not.toMatch(/light-background|light-text/);
+    expect(data.theme.shadows.find(({ token }) => token === 'outline')?.deprecated).toBeTruthy();
+    expect(design).not.toMatch(/^ {2}outline:|^- outline:/m);
+    expect(design).toMatch(/^- raised:/m);
   });
 
   it.each<SetThemeInput>([
