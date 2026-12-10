@@ -127,8 +127,8 @@
 --beckui--colors-indigo-900
 --beckui--colors-indigo-950
 --beckui--colors-info
---beckui--colors-light-background
---beckui--colors-light-text
+--beckui--colors-light-background  @deprecated Use `background`, whose light value is the same. Removed in 1.0.
+--beckui--colors-light-text  @deprecated Use `text`, whose light value is the same. Removed in 1.0.
 --beckui--colors-lime-100
 --beckui--colors-lime-200
 --beckui--colors-lime-300
@@ -429,7 +429,7 @@
 --beckui--shadows-inset-xs
 --beckui--shadows-lg
 --beckui--shadows-md
---beckui--shadows-outline
+--beckui--shadows-outline  @deprecated Build the focus ring from the `focusRing` color (THEMING.md). Removed in 1.0.
 --beckui--shadows-overlay
 --beckui--shadows-raised
 --beckui--shadows-sm

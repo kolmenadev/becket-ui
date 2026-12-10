@@ -110,6 +110,26 @@ test('a patch changeset does not acknowledge a removal', () => {
   assert.match(result.stderr, /removed API without a minor\/major changeset for @becket-ui\/react/);
 });
 
+test('deprecating a CSS variable passes without a changeset, removing one does not', () => {
+  const deprecated = checkFixture({
+    base: { 'tokens-css-vars.api.txt': 'same\n--beckui--shadows-outline\n' },
+    head: {
+      'tokens-css-vars.api.txt':
+        'same\n--beckui--shadows-outline  @deprecated Use `focusRing`. Removed in 1.0.\n',
+    },
+  });
+  assert.equal(deprecated.status, 0, deprecated.stderr);
+  const removed = checkFixture({
+    base: { 'tokens-css-vars.api.txt': 'same\n--beckui--shadows-outline  @deprecated Gone.\n' },
+    head: { 'tokens-css-vars.api.txt': 'same\n' },
+  });
+  assert.equal(removed.status, 1);
+  assert.match(
+    removed.stderr,
+    /removed API without a minor\/major changeset for @becket-ui\/tokens/,
+  );
+});
+
 test('a changeset for the other package does not acknowledge the removal', () => {
   const result = checkFixture({
     base: { 'tokens-css-vars.api.txt': 'same\n--beckui--colors-primary\n' },

@@ -145,6 +145,19 @@ describe('tools', () => {
     expect(theme(data, 'nope')).toContain('Unknown token group');
   });
 
+  it('get_theme lists the tier 2 tokens and marks the deprecated ones with their replacement', () => {
+    expect(theme(data, 'colors')).toMatch(
+      /\| surface-subtle \| `var\(--beckui--colors-surface-subtle\)`/,
+    );
+    expect(theme(data, 'shadows')).toMatch(/\| raised \| /);
+    expect(theme(data, 'colors')).toContain(
+      '| light-background (**deprecated**: Use `background`, whose light value is the same. Removed in 1.0.) |',
+    );
+    expect(theme(data, 'colors')).toContain('| light-text (**deprecated**: Use `text`');
+    expect(theme(data, 'shadows')).toContain('| outline (**deprecated**: Build the focus ring');
+    expect(theme(data, 'colors')).not.toMatch(/\| background \(\*\*deprecated/);
+  });
+
   it('get_guidelines filters by section', () => {
     expect(guidelines(data, 'checklist')).toContain('Before you finish');
     expect(guidelines(data, 'zzz')).toContain('Sections:');

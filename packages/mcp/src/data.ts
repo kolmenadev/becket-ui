@@ -28,7 +28,13 @@ export type Catalog = {
   helpers: { file: string; exports: string[]; types: string[] }[];
 };
 
-export type ThemeToken = { token: string; cssVar: string; value: string; light?: string };
+export type ThemeToken = {
+  token: string;
+  cssVar: string;
+  value: string;
+  light?: string;
+  deprecated?: string;
+};
 export type Theme = Record<string, ThemeToken[]>;
 
 export type StyleValues = {
