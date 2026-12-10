@@ -31,6 +31,9 @@ jobs:
         with:
           path: packages/react/.visual-browsers
           key: visual-chrome-${{ runner.os }}-${{ hashFiles('packages/react/vitest.visual.config.ts') }}
+      # Ubuntu 24.04's AppArmor blocks the user namespaces a downloaded Chrome sandboxes itself with.
+      # Allowing them on this throwaway VM keeps the sandbox on, unlike --no-sandbox.
+      - run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
       # No `pnpm build`: the tokens build on install, as in ci.yml's a11y-browser job.
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @becket-ui/react test:visual:update
