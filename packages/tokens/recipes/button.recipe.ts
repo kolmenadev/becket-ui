@@ -96,7 +96,8 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       gradient: true,
       css: {
         ...filledGradient('{gradients.neutral}'),
-        color: 'textOnBrand',
+        // The neutral gradient is a fixed light gray in both themes, not a brand fill, so its ink is fixed too.
+        color: 'neutral.900',
       },
     },
     {

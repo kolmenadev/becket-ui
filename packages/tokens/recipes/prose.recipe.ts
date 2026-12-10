@@ -15,7 +15,6 @@ const override = (selector: string) => `&${el(selector)}`;
 
 // Kept separate and spread into `base`: next to plain properties like `color`, these computed
 // keys widen the style object to a string index that Panda's style type rejects (MAV-156).
-// Rules and frames use neutral.700 on dark like Separator; the `border` token is too bright there.
 // style-check keep: inlined into `base`, the computed keys widen the style object to a string index Panda's style type rejects (MAV-156).
 const elementRules = {
   // Rhythm uses the em-based `text-*` tokens so the `size` variant scales the whole article.

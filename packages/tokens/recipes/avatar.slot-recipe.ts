@@ -14,7 +14,7 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       overflow: 'hidden',
       borderRadius: 'full',
       bg: 'fillNeutral',
-      color: 'text',
+      color: 'textOnNeutral',
       // Initials scale with the circle at 2:5, a Fibonacci ratio.
       fontSize: 'calc(var(--beckui-avatar-size) * 2 / 5)',
       fontWeight: 'medium',

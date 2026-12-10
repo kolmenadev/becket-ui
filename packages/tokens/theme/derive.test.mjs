@@ -116,7 +116,7 @@ test('a violet brand gets a violet focus ring and checked mark, and every tier 2
   assert.deepEqual(
     contrast.results
       .filter((result) =>
-        /\b(borderControl|focusRing|indicator|surfaceRaised|surfaceHover|fillNeutral|fillNeutralHover|textOnNeutral|textOnBrand|warning|success)\b/.test(
+        /\b(borderControl|focusRing|indicator|surfaceRaised|surfaceSubtle|surfaceHover|fillNeutral|fillNeutralHover|textOnNeutral|textOnBrand|warning|success)\b/.test(
           `${result.foreground} ${result.background}`,
         ),
       )

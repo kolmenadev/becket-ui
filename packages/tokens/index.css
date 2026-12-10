@@ -1316,7 +1316,7 @@
       color: var(--beckui--colors-muted);
     }
     .beckui--tooltip {
-      background: var(--beckui--colors-surface-hover);
+      background: var(--beckui--colors-surface-subtle);
       padding-inline: var(--beckui--spacing-2);
       padding-block: var(--beckui--spacing-1);
       border-radius: var(--beckui--radii-md);
@@ -1865,7 +1865,7 @@
       background-clip: border-box;
       background-repeat: no-repeat;
       background-size: 100% 100%;
-      color: var(--beckui--colors-text-on-brand);
+      color: var(--beckui--colors-neutral-900);
     }
     .beckui--button--compound__gradient_true__variant_outline {
       border-width: 2px;
@@ -2096,7 +2096,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: var(--beckui--colors-text);
+      color: var(--beckui--colors-text-on-neutral);
       font-size: calc(var(--beckui-avatar-size) * 2 / 5);
       font-weight: var(--beckui--font-weights-medium);
       -webkit-user-select: none;
