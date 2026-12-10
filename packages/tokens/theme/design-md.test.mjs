@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { becketPreset } from '../dist/preset.js';
-import { formatOklch, parseColor } from './color.mjs';
+import { formatOklch, parseColor, parseColorAlpha } from './color.mjs';
 import { resolveBecketColors } from './contrast.mjs';
 
 // DESIGN.md copies these values by hand until MAV-381 generates it, so drift fails here instead.
@@ -32,9 +32,19 @@ test('every DESIGN.md color equals its token, a -light key in the light theme', 
       .map(([key, value]) => {
         const [token, mode] = key.endsWith('-light') ? [key.slice(0, -6), 'light'] : [key, 'dark'];
         if (!resolved[mode][token]) return `colors.${key}: no Becket color token "${token}"`;
-        return formatOklch(parseColor(value)) === formatOklch(resolved[mode][token])
+        if (formatOklch(parseColor(value)) !== formatOklch(resolved[mode][token]))
+          return `colors.${key}: DESIGN.md has ${value}, the token is ${formatOklch(resolved[mode][token])}`;
+        // resolveBecketColors keeps L, C and h only, so alpha comes from the preset's own value. A
+        // reference ("{colors.neutral.800}") parses to null: palette colors are opaque.
+        const { tokens, semanticTokens } = becketPreset.theme.extend;
+        const raw = (semanticTokens.colors[token] ?? tokens.colors[token])?.value;
+        const alpha =
+          parseColorAlpha(
+            typeof raw === 'object' ? (mode === 'light' ? raw._light : raw.base) : raw,
+          )?.alpha ?? 1;
+        return parseColorAlpha(value).alpha === alpha
           ? null
-          : `colors.${key}: DESIGN.md has ${value}, the token is ${formatOklch(resolved[mode][token])}`;
+          : `colors.${key}: DESIGN.md has alpha ${parseColorAlpha(value).alpha}, the token has ${alpha}`;
       })
       .filter(Boolean),
     [],

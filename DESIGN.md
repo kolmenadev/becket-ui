@@ -101,7 +101,6 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: "0.5rem 1rem"
-    height: "24px"
   button-outline-hover:
     backgroundColor: "{colors.surfaceHover}"
   button-primary:
@@ -201,8 +200,9 @@ token names you write (`bg="surface"`); a `-light` key is the same token's value
 
 ### Tertiary
 
-- **Comb Amber** (`tertiary`): the far end of every brand gradient (yellow → amber, sage → amber)
-  and the gradient on large headings. It never appears alone as a fill or as text.
+- **Comb Amber** (`tertiary`): the far end of the primary gradient (yellow → amber) and of the
+  gradient on large headings. The secondary gradient runs yellow → sage. Amber never appears alone
+  as a fill or as text.
 
 ### Neutral
 
@@ -333,7 +333,7 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
   main action.
 - **Primary:** a Becket Yellow fill with a Hearth label; the hover lightens the yellow. `gradient`
   swaps the fill for yellow → amber.
-- **Secondary:** a Hive Sage fill with a Hearth label.
+- **Secondary:** a Hive Sage fill with a Hearth label. `gradient` swaps the fill for yellow → sage.
 - **Neutral:** the `fillNeutral` fill with `textOnNeutral` ink, for actions that shouldn't carry
   brand color.
 - **Focus:** a 2px ring in `focusRing` with a 2px canvas gap, shown on keyboard focus only
