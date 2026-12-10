@@ -169,17 +169,20 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
     rounded: [string, string][];
     shadows: [string, string][];
   } = {
-    colors: data.theme.colors.map(({ token }) => {
-      // as: data.theme lists Becket's own color tokens, all of which resolveBecketColors covers.
-      const key = token.replace(/-(\w)/g, (_, letter: string) =>
-        letter.toUpperCase(),
-      ) as BecketColorToken;
-      return {
-        token,
-        dark: formatOklch(resolved.dark[key]),
-        light: formatOklch(resolved.light[key]),
-      };
-    }),
+    // A new theme shouldn't reach for a token 1.0 removes, so the deprecated ones are left out (MAV-364).
+    colors: data.theme.colors
+      .filter(({ deprecated }) => !deprecated)
+      .map(({ token }) => {
+        // as: the rest of data.theme's colors are Becket's own tokens, all of which resolveBecketColors covers.
+        const key = token.replace(/-(\w)/g, (_, letter: string) =>
+          letter.toUpperCase(),
+        ) as BecketColorToken;
+        return {
+          token,
+          dark: formatOklch(resolved.dark[key]),
+          light: formatOklch(resolved.light[key]),
+        };
+      }),
     typography: [],
     spacing: [],
     rounded: [],

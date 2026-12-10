@@ -27,9 +27,15 @@ export const colors = {
   },
   black: { value: 'oklch(20% 0 0)' },
   white: { value: 'oklch(99% 0 0)' },
-  /** @deprecated Prefer semantic `text` / `background`. Kept as CSS-var aliases. Removed in 1.0. */
-  lightBackground: { value: '{colors.neutral.50}' },
-  lightText: { value: '{colors.neutral.900}' },
+  // The `deprecated` note shows in the CSS variable API report and the MCP's get_theme (MAV-364, D19 B).
+  lightBackground: {
+    value: '{colors.neutral.50}',
+    deprecated: 'Use `background`, whose light value is the same. Removed in 1.0.',
+  },
+  lightText: {
+    value: '{colors.neutral.900}',
+    deprecated: 'Use `text`, whose light value is the same. Removed in 1.0.',
+  },
 };
 
 // `_dark` repeats `base` so Panda also emits a [data-theme='dark'] block: a dark region nested in a light page has to reset what the light block set above it.
@@ -341,8 +347,10 @@ export const shadows = {
   elevated: {
     value: '0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)',
   },
+  // The recipes still read it until MAV-185 moves their focus styles onto `focusRing`.
   outline: {
     value: '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}',
+    deprecated: 'Build the focus ring from the `focusRing` color (THEMING.md). Removed in 1.0.',
   },
 };
 

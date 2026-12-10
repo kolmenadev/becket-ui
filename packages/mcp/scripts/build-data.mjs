@@ -161,6 +161,8 @@ const resolve = ({ table, value, depth = 0 }) =>
           (_, unit, suffix, factor) => `${Number((unit * factor).toFixed(4))}${suffix}`,
         );
 
+// style-check keep: imported once; the token map below reads it for every token.
+const presetTheme = (await import('@becket-ui/tokens/preset')).becketPreset.theme.extend;
 writeFileSync(
   join(out, 'theme.json'),
   JSON.stringify(
@@ -194,6 +196,8 @@ writeFileSync(
           'text-on-neutral',
           'text-on-brand',
           'backdrop',
+          'light-background',
+          'light-text',
         ],
         spacing: [
           'unit',
@@ -262,7 +266,7 @@ writeFileSync(
           'text-xl',
           'text-2xl',
         ],
-        shadows: ['sm', 'md', 'lg', 'elevated', 'raised', 'overlay'],
+        shadows: ['sm', 'md', 'lg', 'elevated', 'raised', 'overlay', 'outline'],
         fonts: ['sans', 'mono'],
       }).map(([group, keys]) => [
         group,
@@ -272,11 +276,20 @@ writeFileSync(
           .map((name) => {
             const dark = resolve({ table: base, value: base[name] });
             const lightValue = resolve({ table: light, value: light[name] });
+            // style-check keep: read twice below, for the token and for the semantic token of that name.
+            const [groupKey, tokenKey] = [group, name.replace(`--beckui--${group}-`, '')].map(
+              (part) => part.replace(/-(\w)/g, (_, char) => char.toUpperCase()),
+            );
+            // The preset's `deprecated` note, so agents see the replacement before 1.0 removes it (MAV-364).
+            const deprecated =
+              presetTheme.tokens[groupKey]?.[tokenKey]?.deprecated ??
+              presetTheme.semanticTokens[groupKey]?.[tokenKey]?.deprecated;
             return {
               token: name.replace(`--beckui--${group}-`, ''),
               cssVar: `var(${name})`,
               value: dark,
               ...(lightValue !== dark ? { light: lightValue } : {}),
+              ...(deprecated ? { deprecated } : {}),
             };
           }),
       ]),

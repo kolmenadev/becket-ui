@@ -111,6 +111,27 @@ if (!classifyDir) {
   }
   generated['tokens-recipes.api.json'] = `${JSON.stringify(summary, null, 2)}\n`;
 
+  // style-check keep: calls itself for nested token groups.
+  const findDeprecations = (node, path) => {
+    if (!node || typeof node !== 'object') return [];
+    if (!('value' in node)) {
+      return Object.entries(node).flatMap(([key, child]) =>
+        findDeprecations(child, [...path, key]),
+      );
+    }
+    if (!node.deprecated) return [];
+    return [
+      [
+        `--beckui--${path.map((part) => part.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)).join('-')}`,
+        node.deprecated,
+      ],
+    ];
+  };
+  // A token's Panda `deprecated` note rides on its variable, so a coming removal shows in review (MAV-364).
+  // style-check keep: built once; inlined, every variable below would walk the tokens again.
+  const deprecations = new Map(
+    [extend.tokens, extend.semanticTokens].flatMap((tokens) => findDeprecations(tokens, [])),
+  );
   generated['tokens-css-vars.api.txt'] = `${[
     ...new Set(
       [
@@ -121,6 +142,9 @@ if (!classifyDir) {
     ),
   ]
     .toSorted()
+    .map((name) =>
+      deprecations.has(name) ? `${name}  @deprecated ${deprecations.get(name)}` : name,
+    )
     .join('\n')}\n`;
 }
 
@@ -250,9 +274,13 @@ for (const pair of pairs) {
                 : values.some((value) => !after[recipeName][variantName]?.includes(value)),
             ),
         )
-      : // A removed `--beckui-*` line gains one more `-`, so it starts with `---` and no space.
-        // The file header is `--- a/api/...`.
-        text.split('\n').some((line) => line.startsWith('-') && !line.startsWith('--- '))
+      : pair.fileName.endsWith('.txt')
+        ? // A deprecation note changes a variable's line, not the variable, so names are compared.
+          !new Set(pair.before.split('\n').map((line) => line.split(' ')[0])).isSubsetOf(
+            new Set(pair.after.split('\n').map((line) => line.split(' ')[0])),
+          )
+        : // A removed report line starts with `-`; the file header is `--- a/api/...`.
+          text.split('\n').some((line) => line.startsWith('-') && !line.startsWith('--- '))
   ) {
     removed.add(pair.packageName);
     removedDiffs.push(text);
