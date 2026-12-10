@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import { check, checker, git, makeRepo, removeRepo, root, write } from './harness.mjs';
@@ -73,14 +73,25 @@ describe('scope', () => {
     );
   });
 
-  it('--staged checks files whose names have a space or a quote', () => {
-    const repo = repoWith({ 'src/a.ts': clean });
-    write(repo, { 'src/my file.ts': twoGets, 'src/say "hi".ts': twoGets });
+  it('--staged checks filenames with spaces and non-ASCII characters', () => {
+    const repo = repoWith();
+    write(repo, { 'src/café au lait.ts': twoGets, 'src/my file.ts': twoGets });
     git(repo, 'add', '-A');
     const { findings } = check({ repo, args: ['--staged'] });
     assert.deepEqual(
       findings.map((line) => line.split('  ')[0]),
-      ['src/my file.ts:1', 'src/my file.ts:4', 'src/say "hi".ts:1', 'src/say "hi".ts:4'],
+      ['src/café au lait.ts:1', 'src/café au lait.ts:4', 'src/my file.ts:1', 'src/my file.ts:4'],
+    );
+  });
+
+  it('--staged checks filenames with double quotes', { skip: process.platform === 'win32' }, () => {
+    const repo = repoWith();
+    write(repo, { 'src/say "hi".ts': twoGets });
+    git(repo, 'add', '-A');
+    const { findings } = check({ repo, args: ['--staged'] });
+    assert.deepEqual(
+      findings.map((line) => line.split('  ')[0]),
+      ['src/say "hi".ts:1', 'src/say "hi".ts:4'],
     );
   });
 
@@ -110,11 +121,11 @@ describe('scope', () => {
 });
 
 describe('keep marker', () => {
-  it('keeps a finding with a reason, lists it, and exits 0', () => {
+  it('keeps a finding with a reason on a CRLF line, lists it, and exits 0', () => {
     const { status, findings, kept } = check({
       repo: repoWith({
         'src/a.ts':
-          '// style-check keep: the platform API names it\nexport function getA() {\n  return 1;\n}\n',
+          '// style-check keep: the platform API names it\r\nexport function getA() {\r\n  return 1;\r\n}\r\n',
       }),
     });
     assert.deepEqual(findings, []);
@@ -210,10 +221,22 @@ describe('hook checkout', () => {
       input: JSON.stringify({ cwd, tool_input: { command } }),
     });
 
-  it('follows cd', () => {
+  it('follows an unquoted relative cd path', () => {
     const target = staged();
     assert.equal(
-      hook({ cwd: repoWith(), command: `cd ${target} && git commit -m x`, target }).status,
+      hook({
+        cwd: repoWith(),
+        command: `cd ${join('..', basename(target))} && git commit -m x`,
+        target,
+      }).status,
+      2,
+    );
+  });
+
+  it('follows a quoted cd path with a space', () => {
+    const target = staged('style check ');
+    assert.equal(
+      hook({ cwd: repoWith(), command: `cd "${target}" && git commit -m x`, target }).status,
       2,
     );
   });
@@ -228,10 +251,12 @@ describe('hook checkout', () => {
 
   it('resolves -C from the cd before it, as git does', () => {
     const target = staged();
-    const [parent, name] = [join(target, '..'), target.split('/').at(-1)];
     assert.equal(
-      hook({ cwd: repoWith(), command: `cd ${parent} && git -C ${name} commit -m x`, target })
-        .status,
+      hook({
+        cwd: repoWith(),
+        command: `cd "${dirname(target)}" && git -C ${basename(target)} commit -m x`,
+        target,
+      }).status,
       2,
     );
   });
@@ -240,7 +265,7 @@ describe('hook checkout', () => {
     const target = staged();
     const result = hook({
       cwd: repoWith(),
-      command: `cd ${target} && git commit -m "Document git -C /tmp and cd /tmp && make"`,
+      command: `cd "${target}" && git commit -m "Document git -C /tmp and cd /tmp && make"`,
       target,
     });
     assert.equal(result.status, 2);
@@ -252,7 +277,7 @@ describe('hook checkout', () => {
     // The checkout's own copy is the entry script and the engine it imports.
     cpSync(join(root, 'packages/cli/src'), join(target, 'packages/cli/src'), { recursive: true });
     const [shebang, ...rest] = readFileSync(join(root, 'packages/cli/src/cli.mjs'), 'utf8').split(
-      '\n',
+      /\r?\n/,
     );
     write(target, {
       '.cursor/skills/becket-guides/scripts/style-check.mjs': readFileSync(checker, 'utf8'),

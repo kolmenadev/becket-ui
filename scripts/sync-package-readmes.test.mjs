@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { packageReadme } from './sync-package-readmes.mjs';
 
-const script = fileURLToPath(new URL('./sync-package-readmes.mjs', import.meta.url));
 const rootReadme = new URL('../README.md', import.meta.url);
 
 test('names the package on the first line and drops the centered logo', () => {
@@ -36,8 +36,11 @@ test('leaves absolute links alone', () => {
   );
 });
 
-test('the tokens page has its own intro and no component import', () => {
-  const out = packageReadme({ readme: readFileSync(rootReadme, 'utf8'), name: '@becket-ui/tokens' });
+test('the tokens page has its own intro and no component import with CRLF input', () => {
+  const out = packageReadme({
+    readme: readFileSync(rootReadme, 'utf8').replace(/\r?\n/g, '\r\n'),
+    name: '@becket-ui/tokens',
+  });
   assert.match(out, /Design tokens, compiled CSS/);
   assert.match(out, /pnpm add @becket-ui\/tokens\n/);
   assert.doesNotMatch(out, />React components|Chakra-shaped|import \{ Button/);
@@ -49,14 +52,22 @@ test('the react page keeps the component intro', () => {
   assert.match(out, /import \{ Button \} from "@becket-ui\/react"/);
 });
 
-test('--check exits 1 on drift and 0 after a sync', () => {
-  const original = readFileSync(rootReadme, 'utf8');
-  try {
-    execFileSync('node', [script]);
-    assert.equal(spawnSync('node', [script, '--check']).status, 0);
-    writeFileSync(rootReadme, `${original}\nA drifting line.\n`);
-    assert.equal(spawnSync('node', [script, '--check']).status, 1);
-  } finally {
-    writeFileSync(rootReadme, original);
+test('--check accepts CRLF after a sync and rejects content drift', (test) => {
+  const repo = mkdtempSync(join(tmpdir(), 'becket-readmes-'));
+  test.after(() => rmSync(repo, { recursive: true, force: true }));
+  for (const path of ['scripts', 'packages/react', 'packages/tokens']) {
+    mkdirSync(join(repo, path), { recursive: true });
   }
+  const copiedScript = join(repo, 'scripts', 'sync-package-readmes.mjs');
+  const source = join(repo, 'README.md');
+  copyFileSync(new URL('./sync-package-readmes.mjs', import.meta.url), copiedScript);
+  copyFileSync(rootReadme, source);
+  execFileSync(process.execPath, [copiedScript]);
+  for (const name of ['react', 'tokens']) {
+    const readme = join(repo, 'packages', name, 'README.md');
+    writeFileSync(readme, readFileSync(readme, 'utf8').replaceAll('\n', '\r\n'));
+  }
+  assert.equal(spawnSync(process.execPath, [copiedScript, '--check']).status, 0);
+  writeFileSync(source, `${readFileSync(source, 'utf8')}\nA drifting line.\n`);
+  assert.equal(spawnSync(process.execPath, [copiedScript, '--check']).status, 1);
 });
