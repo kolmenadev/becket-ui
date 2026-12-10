@@ -36,7 +36,7 @@ function checkTokensWith(edit) {
 }
 
 // The gap cases add one that fails in both themes (no canvas text reaches 21:1), on top of the
-// default theme's own MAV-212 gaps.
+// default theme's own known gaps (MAV-72, MAV-201).
 function withSyntheticGap(fields) {
   return {
     file: 'theme/contrast.mjs',
@@ -45,11 +45,11 @@ function withSyntheticGap(fields) {
   };
 }
 
-test('the default theme passes, and its known gaps are the tracked MAV-212 rows', () => {
+test('the default theme passes, and its known gaps name the tickets that close them by 0.13.0', () => {
   const run = checkTokensWith();
   assert.equal(run.status, 0, run.stderr);
   for (const row of run.stdout.match(/^.* known gap$/gm) ?? [])
-    assert.match(row, /known-gap MAV-212 until 0\.12\.0/);
+    assert.match(row, /known-gap MAV-(72|201) until 0\.13\.0/);
   // Every pair is checked in dark and light; counted from the table so a new pair doesn't break this.
   assert.match(
     run.stdout,

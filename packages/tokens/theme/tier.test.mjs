@@ -6,9 +6,18 @@ import { test } from 'node:test';
 // by changing tokens alone. A primitive in a recipe is either a hard-coded dark value or a light-only
 // block, and both break `[data-theme]` nesting (MAV-198).
 // An entry covers one finding by file and value, so editing a recipe above it doesn't break the test.
-const allowed = [];
+// style-check keep: the list a contributor edits; the filter and the stale-entry check both read it.
+const allowed = [
+  {
+    file: 'button.recipe.ts',
+    value: 'neutral.900',
+    reason:
+      'The neutral gradient is a fixed light gray in both themes, so its label ink is fixed too.',
+  },
+];
 
 test('recipe colors reference semantic tokens, not neutral, white, black or brand primitives', () => {
+  // style-check keep: inlined, the recipes would be read and scanned a second time for the stale-entry check.
   const findings = readdirSync(new URL('../recipes/', import.meta.url))
     .filter((name) => name.endsWith('.ts'))
     .flatMap((file) =>
@@ -23,11 +32,12 @@ test('recipe colors reference semantic tokens, not neutral, white, black or bran
           [
             // Prettier moves a long value to the line after its key, so the key is read with that line.
             ...(/:\s*$/.test(text) ? `${text} ${lines[index + 1] ?? ''}` : text).matchAll(
-              /\b(color|bg|background|backgroundColor|borderColor|border(?:Top|Bottom|Inline|Block|Left|Right)?(?:Start|End)?Color|outlineColor|fill|stroke|accentColor|caretColor|textDecorationColor)['"]?\s*:\s*(['"`])([^'"`]*)\2/g,
+              /\b(color|bg|background|backgroundColor|border(?:Top|Bottom|Inline|Block|Left|Right)?(?:Start|End)?(?:Color)?|outline(?:Color)?|boxShadow|fill|stroke|accentColor|caretColor|textDecorationColor)['"]?\s*:\s*(['"`])([^'"`]*)\2/g,
             ),
           ]
+            // A token path (`neutral.700`, `{colors.white}`) or its CSS variable (`var(--beckui--colors-neutral-700)`).
             .filter(([, , , value]) =>
-              /(?:^|[\s{(,])(?:colors\.)?(?:neutral\.\d+|white|black|brand\.\w+)(?=$|[\s}),])/.test(
+              /(?:^|[\s{(,])(?:colors\.)?(?:neutral\.\d+|white|black|brand\.\w+)(?=$|[\s}),])|--beckui--colors-(?:neutral-\d|white\b|black\b|brand-)/.test(
                 value,
               ),
             )

@@ -13,8 +13,9 @@ export const tooltip: ReturnType<typeof defineRecipe> = defineRecipe({
     borderRadius: 'md',
     borderWidth: '1px',
     borderStyle: 'solid',
+    // `surfaceSubtle`, not `surfaceHover`: in dark, `surfaceHover` is the `border` color and hid the edge.
     borderColor: 'border',
-    bg: 'surfaceHover',
+    bg: 'surfaceSubtle',
     color: 'text',
     fontSize: 'xs',
     fontWeight: 'medium',

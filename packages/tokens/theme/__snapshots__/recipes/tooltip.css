@@ -1,6 +1,6 @@
 @layer recipes > @layer base
 .beckui--tooltip {
-  background: var(--beckui--colors-surface-hover);
+  background: var(--beckui--colors-surface-subtle);
   padding-inline: var(--beckui--spacing-2);
   padding-block: var(--beckui--spacing-1);
   border-radius: var(--beckui--radii-md);

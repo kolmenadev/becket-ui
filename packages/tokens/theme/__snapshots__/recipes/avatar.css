@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--beckui--colors-text);
+  color: var(--beckui--colors-text-on-neutral);
   font-size: calc(var(--beckui-avatar-size) * 2 / 5);
   font-weight: var(--beckui--font-weights-medium);
   -webkit-user-select: none;
