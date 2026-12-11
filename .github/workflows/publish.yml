@@ -170,7 +170,14 @@ jobs:
           name: canary-packs
           path: packs
       # Tokens first: react's peer names the exact tokens snapshot, and mcp comes last as in a release.
+      # A version npm already has is skipped, so re-running after a partial publish finishes the set.
       - run: |
           for package in tokens react mcp; do
-            npm publish packs/becket-ui-"$package"-*.tgz --tag canary
+            tarball=$(echo packs/becket-ui-"$package"-*.tgz)
+            version=${tarball#packs/becket-ui-"$package"-}
+            if [ -n "$(npm view "@becket-ui/$package@${version%.tgz}" version 2>/dev/null)" ]; then
+              echo "@becket-ui/$package@${version%.tgz} is already on npm"
+              continue
+            fi
+            npm publish "$tarball" --tag canary
           done

@@ -228,9 +228,16 @@ jobs:
           name: canary-packs
           path: packs
       # Tokens first: react's peer names the exact tokens snapshot, and mcp comes last as in a release.
+      # A version npm already has is skipped, so re-running after a partial publish finishes the set.
       - run: |
           for package in tokens react mcp; do
-            npm publish packs/becket-ui-"$package"-*.tgz --tag canary
+            tarball=$(echo packs/becket-ui-"$package"-*.tgz)
+            version=${tarball#packs/becket-ui-"$package"-}
+            if [ -n "$(npm view "@becket-ui/$package@${version%.tgz}" version 2>/dev/null)" ]; then
+              echo "@becket-ui/$package@${version%.tgz} is already on npm"
+              continue
+            fi
+            npm publish "$tarball" --tag canary
           done
 ```
 
@@ -259,10 +266,10 @@ It uses the release's trusted publishers and approval, so the checks under "Cut 
 
 1. Actions → Publish → **Run workflow**, on `main`. The `npm-publish` Environment deploys only from `main`, so a run from another branch packs and then can't publish.
 2. `canary-pack` fails unless CI's `check` run on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
-3. `canary-publish` waits for review: approve `npm-publish` as in "Cut a release" step 3. It publishes tokens, then react, then mcp with `npm publish --tag canary`.
+3. `canary-publish` waits for review: approve `npm-publish` as in "Cut a release" step 3. It publishes tokens, then react, then mcp with `npm publish --tag canary`, skipping any of the three npm already has.
 4. Confirm with `npm view @becket-ui/react dist-tags` (and the same for tokens and mcp), then tell the app to install `@becket-ui/react@canary` and `@becket-ui/tokens@canary` together.
 
-Each commit gets its own version. Dispatching the same commit again fails at publish, because npm never takes a version twice; re-run a canary only when it failed before publishing. Auth failures have the same causes and fixes as a release's, above.
+Each commit gets its own version, and npm never takes a version twice. If `canary-publish` fails partway, after tokens is on npm but before mcp, re-run the failed job: it skips what's already published and publishes the rest. Auth failures have the same causes and fixes as a release's, above.
 
 ## Release candidates
 
