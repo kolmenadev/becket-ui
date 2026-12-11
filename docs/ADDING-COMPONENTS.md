@@ -71,7 +71,9 @@ longer exists.
 
 For an overlay, add `"cardMode": "single"` and `"primaryStory": "Open"` for it under `overrides` in
 `.design-sync/config.json`. If agents need a rule for the new component, add it by hand to
-`.design-sync/conventions.md` (manual until MAV-101 generates it from the catalog).
+`.design-sync/conventions.md` (manual until MAV-101 generates it from the catalog). Until the next
+re-sync gives it a card, list it under `skipped` in `.design-sync/sync-state.json` with the reason
+`"pending re-sync"`; CI fails a component that has neither.
 
 ## 8. Changeset
 
