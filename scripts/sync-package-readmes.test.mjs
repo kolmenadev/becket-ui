@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -53,7 +53,9 @@ test('the react page keeps the component intro', () => {
 });
 
 test('--check accepts CRLF after a sync and rejects content drift', (test) => {
-  const repo = mkdtempSync(join(tmpdir(), 'becket-readmes-'));
+  // The real path, because the script only runs when argv[1] matches its own resolved URL, and macOS
+  // reaches the temp folder through a symlink (/tmp, /var).
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'becket-readmes-')));
   test.after(() => rmSync(repo, { recursive: true, force: true }));
   for (const path of ['scripts', 'packages/react', 'packages/tokens']) {
     mkdirSync(join(repo, path), { recursive: true });

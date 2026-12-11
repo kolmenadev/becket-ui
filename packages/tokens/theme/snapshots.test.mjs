@@ -85,7 +85,8 @@ test('has a snapshot for every theme block and recipe, and none for anything gon
   );
 });
 
-function assertSnapshot({ actual, expected, message }) {
+// A default, because newer Node throws ERR_INVALID_ARG_TYPE, not the failed assertion, when message is undefined.
+function assertSnapshot({ actual, expected, message = 'The snapshot differs.' }) {
   assert.equal(actual.replaceAll('\r\n', '\n'), expected.replaceAll('\r\n', '\n'), message);
 }
 
