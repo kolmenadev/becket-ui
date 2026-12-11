@@ -1589,6 +1589,11 @@ class MoreChecks(unittest.TestCase):
         self.assertIn('if [ "$GITHUB_REF" != refs/heads/main ]; then', guard)
         self.assertEqual(guard.count("exit 1"), 2)
         self.assertIn('elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true"', target)
+        # A manual run reviews only the commit the maintainer read and names, and fails loudly on any other head.
+        self.assertIn("sha:\n        description:", trigger)
+        self.assertIn("HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha ||", target)
+        self.assertIn('elif .head.sha != env.HEAD_SHA and env.MANUAL == "true"', target)
+        self.assertIn('if [ -n "$why" ] && [ "$MANUAL" = true ]; then', target)
         # Nothing is uploaded until a step without the key has found nothing shaped like one in the files, after the
         # last step that writes them.
         self.assertLess(review.index("name: Check the review finished"), review.index("id: nokey"))

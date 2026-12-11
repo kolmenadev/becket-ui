@@ -225,6 +225,10 @@ on:
         description: The pull request to review. Read its whole diff first.
         required: true
         type: number
+      sha:
+        description: The full SHA of the head commit whose diff you read. The run stops if the PR's head is another.
+        required: true
+        type: string
 
 permissions: {}
 
@@ -275,25 +279,28 @@ jobs:
 
       # bere-prep.yml's conditions live in a file the PR can edit, so they're checked again here. The head must still
       # be the commit prep ran on: newer commits get their own prep run, which starts their review. A manual run
-      # reviews the head as it is now, a fork's included: no job here runs the PR's code.
+      # reviews the commit the maintainer read and named, a fork's included (no job here runs the PR's code), and
+      # fails if the head is any other: a push after the read would otherwise be reviewed unread, with the key loaded.
       - name: Check the pull request
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr || github.event.workflow_run.pull_requests[0].number }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          if [ "$MANUAL" = true ]; then
-            HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
-          fi
           why=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
             if .state != "open" then "it is \(.state)"
             elif .draft then "it is a draft"
             elif .user.type == "Bot" then "a bot opened it"
             elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true" then "its head is in a fork"
+            elif .head.sha != env.HEAD_SHA and env.MANUAL == "true" then "its head is \(.head.sha), not the commit you read"
             elif .head.sha != env.HEAD_SHA then "it has newer commits, whose own prep run starts their review"
             else "" end')
+          if [ -n "$why" ] && [ "$MANUAL" = true ]; then
+            echo "::error::No review of #$PR at $HEAD_SHA: $why."
+            exit 1
+          fi
           if [ -n "$why" ]; then
             echo "::notice::No review of #$PR: $why."
             echo "review=false" >> "$GITHUB_OUTPUT"
@@ -779,7 +786,7 @@ Every step of the keyed jobs, and why none of them runs PR-controlled code:
 | Job · step | What runs | Why no PR code runs |
 |---|---|---|
 | `target` · Check who started the manual run | a shell `if` and `case` | manual runs only. Its inputs are `GITHUB_REF` and the triggering login, as environment variables; it fails unless the run is on `main` and the login is on the list in this file |
-| `target` · Check the pull request | `gh api` with a `--jq` filter | the default branch's file; its only inputs are the event's PR number and head commit, or the manual run's PR number and that PR's head from the API, passed as environment variables, never written into the script. An automatic run goes on only for a successful `pull_request` run of `bere-prep.yml` itself, from this repository, for exactly one PR; a manual one also for a fork's PR |
+| `target` · Check the pull request | `gh api` with a `--jq` filter | the default branch's file; its only inputs are the PR number and head commit, from the event or from the manual run's inputs, passed as environment variables, never written into the script. An automatic run goes on only for a successful `pull_request` run of `bere-prep.yml` itself, from this repository, for exactly one PR; a manual one also for a fork's PR, and fails unless the head is still the commit the maintainer named |
 | `review` · checkout of the reviewer | actions/checkout of the default branch at `github.sha`, Bere's folder | the default branch, not the PR or its base branch |
 | `review` · checkout of the PR head | actions/checkout of the head commit, moved to `~/bere-pr` | files are written, not run: no LFS, no submodules, no token. It sits outside the folder where the Review step starts Claude Code, so its `.claude`, `CLAUDE.md`, `.mcp.json` and `.npmrc` are never read |
 | `review` · Prepare Bere | `git config --global safe.bareRepository explicit`, `git rev-parse`, `mv`, `cp`, `chmod`, `find`, `sha256sum`, `ln` | they work on the default branch's Bere; the PR tree is only moved. From here on git never opens a folder the PR committed as a bare repository, so it reads no git config the PR wrote |
@@ -921,13 +928,14 @@ Check before relying on it:
   `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the automatic runs, because `bere-prep.yml` would run the fork's code and a fork's
   `workflow_run` names no PR. `main` requires the `bere` status, so a fork PR gets it from a manual run instead:
-  read the fork's whole diff, then Actions → Bere → Run workflow on `main` with the PR number (or
-  `gh workflow run bere.yml -f pr=<n>`). The run stops unless it's on `main` and its starter is on the list in
-  `bere.yml`'s first step. Its review job then waits in the `bere-manual` environment until a required reviewer
+  read the fork's whole diff, then Actions → Bere → Run workflow on `main` with the PR number and the full SHA
+  of the head commit you read (or `gh workflow run bere.yml -f pr=<n> -f sha=<sha>`). The run stops unless it's
+  on `main`, its starter is on the list in `bere.yml`'s first step, and the PR's head is still that commit: a
+  push after your read is never reviewed unread. Its review job then waits in the `bere-manual` environment until a required reviewer
   approves it. Reading the diff is the real gate: the model reads the fork's text with the key loaded, as it
   reads any PR's. The run reviews the head as it is when it starts, checks the fork out only as data, and never
   runs the checker (step 20.1 reports "not run"; CI's own style check still runs on the PR). It posts the review
-  and the `bere` status like an automatic run. A fork's new commits need a new manual run.
+  and the `bere` status like an automatic run. A fork's new commits need a new read and a new manual run.
 - To review a fork locally instead, run Bere from a copy of main, not from the
   fork's checkout (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit

@@ -14,6 +14,10 @@ on:
         description: The pull request to review. Read its whole diff first.
         required: true
         type: number
+      sha:
+        description: The full SHA of the head commit whose diff you read. The run stops if the PR's head is another.
+        required: true
+        type: string
 
 permissions: {}
 
@@ -64,25 +68,28 @@ jobs:
 
       # bere-prep.yml's conditions live in a file the PR can edit, so they're checked again here. The head must still
       # be the commit prep ran on: newer commits get their own prep run, which starts their review. A manual run
-      # reviews the head as it is now, a fork's included: no job here runs the PR's code.
+      # reviews the commit the maintainer read and named, a fork's included (no job here runs the PR's code), and
+      # fails if the head is any other: a push after the read would otherwise be reviewed unread, with the key loaded.
       - name: Check the pull request
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr || github.event.workflow_run.pull_requests[0].number }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          if [ "$MANUAL" = true ]; then
-            HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
-          fi
           why=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
             if .state != "open" then "it is \(.state)"
             elif .draft then "it is a draft"
             elif .user.type == "Bot" then "a bot opened it"
             elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true" then "its head is in a fork"
+            elif .head.sha != env.HEAD_SHA and env.MANUAL == "true" then "its head is \(.head.sha), not the commit you read"
             elif .head.sha != env.HEAD_SHA then "it has newer commits, whose own prep run starts their review"
             else "" end')
+          if [ -n "$why" ] && [ "$MANUAL" = true ]; then
+            echo "::error::No review of #$PR at $HEAD_SHA: $why."
+            exit 1
+          fi
           if [ -n "$why" ]; then
             echo "::notice::No review of #$PR: $why."
             echo "review=false" >> "$GITHUB_OUTPUT"
