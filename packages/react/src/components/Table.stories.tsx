@@ -1,7 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { table as tableRecipe } from '@becket-ui/tokens/recipes';
 import { Stack } from './Stack';
-import { Table, TableCaption, Tbody, Td, Tfoot, Th, Thead, Tr, type TableProps } from './Table';
+import {
+  Table,
+  TableCaption,
+  TableContainer,
+  Tbody,
+  Td,
+  Tfoot,
+  Th,
+  Thead,
+  Tr,
+  type TableProps,
+} from './Table';
 
 const meta: Meta<typeof Table> = {
   tags: ['status:beta', 'runtime:optional'],
@@ -89,6 +100,44 @@ export const Sizes: Story = {
         </Tbody>
       </Table>
     </Stack>
+  ),
+};
+
+export const Overflow: Story = {
+  render: (args: TableProps) => (
+    // sizes-55 is narrower than the six columns can wrap to, so the container scrolls at any viewport.
+    <TableContainer aria-label="Invoices" style={{ maxWidth: 'var(--beckui--sizes-55)' }}>
+      <Table {...args}>
+        <Thead>
+          <Tr>
+            <Th>Invoice</Th>
+            <Th>Customer</Th>
+            <Th>Issued</Th>
+            <Th>Due</Th>
+            <Th>Status</Th>
+            <Th>Amount</Th>
+          </Tr>
+        </Thead>
+        <Tbody>
+          <Tr>
+            <Td>1042</Td>
+            <Td>Northwind</Td>
+            <Td>December</Td>
+            <Td>January</Td>
+            <Td>Overdue</Td>
+            <Td>4,200.00</Td>
+          </Tr>
+          <Tr>
+            <Td>1043</Td>
+            <Td>Contoso</Td>
+            <Td>December</Td>
+            <Td>February</Td>
+            <Td>Paid</Td>
+            <Td>860.00</Td>
+          </Tr>
+        </Tbody>
+      </Table>
+    </TableContainer>
   ),
 };
 

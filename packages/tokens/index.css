@@ -3073,6 +3073,14 @@
       color: var(--beckui--colors-text);
       cursor: pointer;
     }
+    .beckui--table__container {
+      overflow-x: auto;
+    }
+    .beckui--table__container:is(:focus-visible, [data-focus-visible]) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+      box-shadow: var(--beckui--shadows-outline);
+    }
     .beckui--table__root {
       border-collapse: collapse;
       font-family: var(--beckui--fonts-sans);
@@ -3121,6 +3129,8 @@
       gap: var(--beckui--spacing-1);
       border-color: var(--beckui--colors-border);
       display: flex;
+      overflow-x: auto;
+      overflow-y: hidden;
       border-bottom-width: 1px;
       border-bottom-style: solid;
     }
@@ -3140,7 +3150,6 @@
       border-bottom-width: 2px;
       border-bottom-style: solid;
       border-bottom-color: var(--beckui--colors-transparent);
-      margin-bottom: -1px;
     }
     .beckui--tabs__tab[aria-selected="true"] {
       color: var(--beckui--colors-text);
@@ -3154,9 +3163,10 @@
       color: var(--beckui--colors-text);
     }
     .beckui--tabs__tab:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
-      outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
+      outline-width: 2px;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-offset: -4px;
     }
     .beckui--tabs__panel {
       font-family: var(--beckui--fonts-sans);

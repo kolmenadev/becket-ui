@@ -38,7 +38,7 @@ Raw elements with inline styles are the most common mistake. Use this table:
 | `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize` (`multiple`, `maxFiles`)                                                                 |
 | searchable `input` + dropdown list (autocomplete)    | `Combobox label options` (`onSearch` for server results, `suggestions` for a group above them)                             |
 | checkbox / radio / toggle `input`                    | `Checkbox`, `RadioGroup` + `Radio`, `Switch`                                                                               |
-| `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`                                                                                |
+| `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`; wrap a wide table in `TableContainer` (named with `aria-label`) so it scrolls instead of the page                                                                                |
 | panel `div` with border and padding                  | `Card` + `CardHeader` / `CardBody` / `CardFooter`                                                                          |
 | pill `span`                                          | `Tag` (label) or `Badge` (count or status)                                                                                 |
 | colored notice `div` (info, success, warning, danger) | `Alert status title` (`actions`, `onDismiss`)                                                                              |

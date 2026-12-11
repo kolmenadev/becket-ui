@@ -3,8 +3,18 @@ import { defineSlotRecipe } from '@pandacss/dev';
 export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'table',
   description: 'Semantic table slots',
-  slots: ['root', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
+  slots: ['container', 'root', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'],
   base: {
+    // WCAG 1.4.10 lets a wide data table scroll sideways, but only the table: this scrolls, the page
+    // doesn't. Focusable, so keyboard users can scroll it; the ring is the tab panel's.
+    container: {
+      overflowX: 'auto',
+      _focusVisible: {
+        outline: '2px solid transparent',
+        outlineOffset: '2px',
+        boxShadow: 'outline',
+      },
+    },
     root: {
       width: '100%',
       borderCollapse: 'collapse',

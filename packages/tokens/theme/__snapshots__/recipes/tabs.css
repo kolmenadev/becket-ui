@@ -10,6 +10,8 @@
   gap: var(--beckui--spacing-1);
   border-color: var(--beckui--colors-border);
   display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
   border-bottom-width: 1px;
   border-bottom-style: solid;
 }
@@ -31,7 +33,6 @@
   border-bottom-width: 2px;
   border-bottom-style: solid;
   border-bottom-color: var(--beckui--colors-transparent);
-  margin-bottom: -1px;
 }
 
 @layer recipes.slots > @layer base
@@ -53,9 +54,10 @@
 
 @layer recipes.slots > @layer base
 .beckui--tabs__tab:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
+  outline-width: 2px;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-offset: -4px;
 }
 
 @layer recipes.slots > @layer base

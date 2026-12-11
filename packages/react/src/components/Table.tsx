@@ -10,6 +10,19 @@ const TableContext = createContext<'sm' | 'md'>('md');
 const TableHeaderContext = createContext(false);
 
 /** @public */
+export type TableContainerProps = ComponentPropsWithoutRef<'div'> &
+  ({ 'aria-label': string } | { 'aria-labelledby': string });
+
+/**
+ * A named, focusable region that scrolls a wide Table sideways so the page doesn't; wrap the Table in it.
+ * @public
+ */
+export const TableContainer = forwardRef<HTMLDivElement, TableContainerProps>(({ className, ...props }, ref) => (
+  <div ref={ref} role="region" tabIndex={0} {...props} className={mergeClassName(tableRecipe().container, className)} />
+));
+TableContainer.displayName = 'TableContainer';
+
+/** @public */
 export type TableProps = ComponentPropsWithoutRef<'table'> & {
   size?: 'sm' | 'md';
 };

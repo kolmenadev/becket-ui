@@ -13,6 +13,11 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     list: {
       display: 'flex',
       gap: '1',
+      // A long list scrolls instead of the page (WCAG 1.4.10). Hidden, not auto, on the block axis:
+      // nothing should ever scroll the list up and down. A scroller clips at its border, so a tab
+      // can't overlap the line below with a negative margin; the underline sits on top of it.
+      overflowX: 'auto',
+      overflowY: 'hidden',
       borderBottomWidth: '1px',
       borderBottomStyle: 'solid',
       borderColor: 'border',
@@ -32,7 +37,6 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderBottomWidth: '2px',
       borderBottomStyle: 'solid',
       borderBottomColor: 'transparent',
-      mb: '-1px',
       _hover: { color: 'text' },
       '&[aria-selected="true"]': {
         color: 'text',
@@ -44,10 +48,13 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           borderBottomColor: 'Highlight',
         },
       },
+      // Inside the tab, because the scrolling list clips anything outside it: a 2px ring with a 2px
+      // canvas gap to the tab's edge, clear of the underline. An outline, so forced colors keep it.
       _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
+        outlineWidth: '2px',
+        outlineStyle: 'solid',
+        outlineColor: 'focusRing',
+        outlineOffset: '-4px',
       },
       _disabled: {
         opacity: 0.6,
