@@ -121,12 +121,15 @@ describe('Tabs at 320px', () => {
     await userEvent.tab();
     await userEvent.keyboard('{End}');
     await expect.element(page.getByRole('tab', { name: 'Settings' })).toHaveFocus();
+    // scrollWidth rounds down to a whole pixel, so a tab list whose text is a fractional width ends
+    // its scroll range up to 1px short: the last tab can stick out by a sub-pixel and still be in
+    // view. Polling the overflow, not a boolean, also shows how far out it is when it fails.
     await expect
       .poll(() => {
         const tab = page.getByRole('tab', { name: 'Settings' }).element().getBoundingClientRect();
         const bounds = list.getBoundingClientRect();
-        return tab.left >= bounds.left && tab.right <= bounds.right;
+        return Math.max(bounds.left - tab.left, tab.right - bounds.right);
       })
-      .toBe(true);
+      .toBeLessThan(1);
   });
 });
