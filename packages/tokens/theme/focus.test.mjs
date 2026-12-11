@@ -16,7 +16,8 @@ test('every recipe focus rule that draws a ring also sets an outline forced colo
         .slice(css.indexOf('@layer recipes'), css.indexOf('@layer utilities'))
         .matchAll(/([^{}]+)\{([^{}]*)\}/g),
     ]
-      .filter(([, selector]) => /:focus/.test(selector))
+      // A `:not(:focus-visible)` rule styles the resting state (the neutral Button ring), not focus.
+      .filter(([, selector]) => /:focus/.test(selector.replace(/:not\([^)]*\)/g, '')))
       .filter(([, , declarations]) => /box-shadow:|outline:/.test(declarations))
       // `outline: 'none'` in a recipe compiles to the `borders.none` token.
       .filter(([, , declarations]) =>
