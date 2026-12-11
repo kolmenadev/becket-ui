@@ -106,7 +106,6 @@
   "devDependencies": {
     "@pandacss/dev": "^2.3.0",
     "@pandacss/preset-base": "^2.3.0",
-    "@pandacss/preset-panda": "^2.3.0",
     "@typescript/typescript6": "^6.0.2",
     "rollup": "^4.34.8",
     "rollup-plugin-dts": "^6.5.1",

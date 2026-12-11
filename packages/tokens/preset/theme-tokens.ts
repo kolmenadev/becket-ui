@@ -267,6 +267,9 @@ export const spacing = {
   'text-5': { value: 'calc({spacing.text-unit} * 5)' },
   'text-8': { value: 'calc({spacing.text-unit} * 8)' },
   'text-13': { value: 'calc({spacing.text-unit} * 13)' },
+  // Off the scale, for `gap="4"` and `gap="6"`; removed with MAV-194.
+  4: { value: '1rem' },
+  6: { value: '1.5rem' },
 };
 
 /** Fibonacci sizes share the spacing unit, so density overrides resize boxes too. */
@@ -285,6 +288,15 @@ export const sizes = {
   field: { value: '12.5rem' },
   /** Prose line length. Panda 2's default is 60ch; Becket keeps the 65ch measure it shipped with. */
   prose: { value: '65ch' },
+  // Panel widths: Drawer (xs), Toast (sm) and Dialog (md).
+  xs: { value: '20rem' },
+  sm: { value: '24rem' },
+  md: { value: '28rem' },
+  // Container max widths.
+  '3xl': { value: '48rem' },
+  '5xl': { value: '64rem' },
+  '6xl': { value: '72rem' },
+  '7xl': { value: '80rem' },
 };
 
 /** Fibonacci 1, 2, 3, 5 × 0.25rem (4, 8, 12, 20px at a 16px root), in rem so they follow text size. */
@@ -325,6 +337,11 @@ export const fontSizes = {
   'text-lg': { value: '1.25em' },
   'text-xl': { value: '1.5em' },
   'text-2xl': { value: '2em' },
+};
+
+// Badge's uppercase label.
+export const letterSpacings = {
+  wide: { value: '0.025em' },
 };
 
 export const fontWeights = {

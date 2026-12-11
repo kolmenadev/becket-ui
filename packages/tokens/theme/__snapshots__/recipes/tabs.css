@@ -16,8 +16,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--tabs__tab {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding-inline: var(--beckui--spacing-3);
   padding-block: var(--beckui--spacing-2);
   -webkit-appearance: none;
@@ -30,7 +30,7 @@
   min-height: 24px;
   border-bottom-width: 2px;
   border-bottom-style: solid;
-  border-bottom-color: var(--beckui--colors-transparent);
+  border-bottom-color: transparent;
   margin-bottom: -1px;
 }
 
