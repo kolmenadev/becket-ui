@@ -310,7 +310,11 @@ jobs:
 
   review:
     needs: target
-    if: needs.target.outputs.review == 'true'
+    # A re-run of this job alone keeps target's outputs and skips its check of who started it, so the list is checked
+    # here too, before the environment asks for approval. Keep it the same as the case in target's first step.
+    if: >-
+      needs.target.outputs.review == 'true' &&
+      (github.event_name != 'workflow_dispatch' || contains(fromJSON('["mkolmena"]'), github.triggering_actor))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # ANTHROPIC_API_KEY is a secret of these environments, which deploy only from main. A workflow a PR adds or edits
@@ -930,7 +934,8 @@ Check before relying on it:
   `workflow_run` names no PR. `main` requires the `bere` status, so a fork PR gets it from a manual run instead:
   read the fork's whole diff, then Actions → Bere → Run workflow on `main` with the PR number and the full SHA
   of the head commit you read (or `gh workflow run bere.yml -f pr=<n> -f sha=<sha>`). The run stops unless it's
-  on `main`, its starter is on the list in `bere.yml`'s first step, and the PR's head is still that commit: a
+  on `main`, its starter is on the list in `bere.yml`'s first step (repeated in the `review` job's `if`, so a
+  re-run of that job alone checks it too), and the PR's head is still that commit: a
   push after your read is never reviewed unread. Its review job then waits in the `bere-manual` environment until a required reviewer
   approves it. Reading the diff is the real gate: the model reads the fork's text with the key loaded, as it
   reads any PR's. The run reviews the head as it is when it starts, checks the fork out only as data, and never

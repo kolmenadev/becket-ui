@@ -99,7 +99,11 @@ jobs:
 
   review:
     needs: target
-    if: needs.target.outputs.review == 'true'
+    # A re-run of this job alone keeps target's outputs and skips its check of who started it, so the list is checked
+    # here too, before the environment asks for approval. Keep it the same as the case in target's first step.
+    if: >-
+      needs.target.outputs.review == 'true' &&
+      (github.event_name != 'workflow_dispatch' || contains(fromJSON('["mkolmena"]'), github.triggering_actor))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # ANTHROPIC_API_KEY is a secret of these environments, which deploy only from main. A workflow a PR adds or edits

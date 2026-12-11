@@ -1588,6 +1588,13 @@ class MoreChecks(unittest.TestCase):
         self.assertIn("ACTOR: ${{ github.triggering_actor }}", guard)
         self.assertIn('if [ "$GITHUB_REF" != refs/heads/main ]; then', guard)
         self.assertEqual(guard.count("exit 1"), 2)
+        # A re-run of review alone skips target, so review's `if` checks the same list before the environment asks
+        # for approval.
+        self.assertEqual(
+            review.split("contains(fromJSON('")[1].split("')")[0],
+            json.dumps(guard.split('case "$ACTOR" in\n')[1].split(") ;;")[0].strip().split("|"), separators=(",", ":")),
+        )
+        self.assertIn("(github.event_name != 'workflow_dispatch' || contains(", review.split("\n    runs-on:")[0])
         self.assertIn('elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true"', target)
         # A manual run reviews only the commit the maintainer read and names, and fails loudly on any other head.
         self.assertIn("sha:\n        description:", trigger)
