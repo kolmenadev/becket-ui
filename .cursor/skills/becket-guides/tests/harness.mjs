@@ -40,7 +40,8 @@ export function makeRepo(files = {}, prefix = 'style-check-') {
   git(repo, 'config', 'user.email', 'test@example.com');
   git(repo, 'config', 'user.name', 'Style check tests');
   // No hooks: the repo under test must not run this repo's own pre-commit gate.
-  git(repo, 'config', 'core.hooksPath', '/dev/null');
+  mkdirSync(join(repo, '.git', 'empty-hooks'));
+  git(repo, 'config', 'core.hooksPath', '.git/empty-hooks');
   // A global commit.gpgsign would make every commit here prompt or fail.
   git(repo, 'config', 'commit.gpgsign', 'false');
   write(repo, {
@@ -51,6 +52,7 @@ export function makeRepo(files = {}, prefix = 'style-check-') {
   symlinkSync(
     join(root, 'node_modules/@typescript/typescript6'),
     join(repo, 'node_modules/@typescript/typescript6'),
+    process.platform === 'win32' ? 'junction' : 'dir',
   );
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'base');

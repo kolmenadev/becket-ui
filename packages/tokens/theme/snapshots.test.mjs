@@ -3,7 +3,7 @@
 // After an intended change, rewrite them: UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -78,18 +78,32 @@ test('has a snapshot for every theme block and recipe, and none for anything gon
   assert.deepEqual(
     readdirSync(snapshots, { recursive: true })
       .filter((file) => file.endsWith('.css'))
+      .map((file) => file.split(sep).join('/'))
       .toSorted(),
     [...files.keys()].toSorted(),
     'Run UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots and review the new or removed snapshot files.',
   );
 });
 
+// A default, because newer Node throws ERR_INVALID_ARG_TYPE, not the failed assertion, when message is undefined.
+function assertSnapshot({ actual, expected, message = 'The snapshot differs.' }) {
+  assert.equal(actual.replaceAll('\r\n', '\n'), expected.replaceAll('\r\n', '\n'), message);
+}
+
+test('snapshots accept CRLF but still detect CSS changes', () => {
+  const actual = 'a {\n  color: red;\n}\n';
+  assertSnapshot({ actual, expected: 'a {\r\n  color: red;\r\n}\r\n' });
+  assert.throws(() => assertSnapshot({ actual, expected: 'a {\r\n  color: blue;\r\n}\r\n' }), {
+    code: 'ERR_ASSERTION',
+  });
+});
+
 for (const [file, text] of files) {
   test(`${file} is unchanged`, () => {
-    assert.equal(
-      text,
-      readFileSync(join(snapshots, file), 'utf8'),
-      `${file} changed. If that is intended, run UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots and commit the diff.`,
-    );
+    assertSnapshot({
+      actual: text,
+      expected: readFileSync(join(snapshots, file), 'utf8'),
+      message: `${file} changed. If that is intended, run UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots and commit the diff.`,
+    });
   });
 }
