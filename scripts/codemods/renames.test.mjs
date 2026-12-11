@@ -275,3 +275,12 @@ export const A = () => <Button variant="primary" />;
 `,
   );
 });
+
+test('preserves mixed line endings while editing JSX after CRLF', () => {
+  assert.equal(
+    transform(
+      'import { Button } from "@becket-ui/react";\r\n\nconst save = <Button visual="primary" />;\r\n',
+    ),
+    'import { Button } from "@becket-ui/react";\r\n\nconst save = <Button variant="primary" />;\r\n',
+  );
+});

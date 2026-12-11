@@ -1,3 +1,5 @@
+import { EOL } from 'node:os';
+
 // style-check keep: inlined, the table would be rebuilt for every JSX element; exported so
 // scripts/check-conventions.test.mjs checks the Claude Design guide against the same renames.
 export const attributeRenames = {
@@ -138,10 +140,20 @@ export default function transformer(file, api, options = {}) {
     });
   });
 
+  // Recast parses using the host's line endings. Preserve the original text when splicing.
+  let adjustment = 0;
+  // style-check keep: inlining would scan the whole source again for every edit boundary.
+  const lineStarts = [...file.source.matchAll(/\r?\n/g)].map((match) => {
+    adjustment += match[0].length - EOL.length;
+    return { offset: match.index + match[0].length - adjustment, adjustment };
+  });
   return edits
     .toSorted((first, second) => second.start - first.start)
-    .reduce(
-      (source, edit) => source.slice(0, edit.start) + edit.text + source.slice(edit.end),
-      file.source,
-    );
+    .reduce((source, edit) => {
+      const [start, end] = [edit.start, edit.end].map(
+        (offset) =>
+          offset + (lineStarts.findLast((line) => line.offset <= offset)?.adjustment ?? 0),
+      );
+      return source.slice(0, start) + edit.text + source.slice(end);
+    }, file.source);
 }

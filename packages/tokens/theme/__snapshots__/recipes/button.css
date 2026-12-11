@@ -63,6 +63,11 @@
 }
 
 @layer recipes > @layer variants
+.beckui--button--variant_neutral:not(:focus-visible, [data-focus-visible]) {
+  box-shadow: inset 0 0 0 2px var(--beckui--colors-border-control);
+}
+
+@layer recipes > @layer variants
 .beckui--button--variant_outline {
   border-width: 2px;
   border-style: solid;
