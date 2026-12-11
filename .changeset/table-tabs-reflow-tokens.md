@@ -1,5 +1,5 @@
 ---
-"@becket-ui/tokens": patch
+"@becket-ui/tokens": minor
 ---
 
 Components: Table, Tabs. The table `container` slot, and the tab list scrolls instead of the page.
