@@ -95,8 +95,9 @@ or `deprecated`) and one `runtime:` tag (`none`, `optional`, `enhanced` or `requ
 `.cursor-config/becket.mdc`). The docs Storybook turns them into badges: the runtime tier next to
 the component in the sidebar (No JS, No-JS mode, JS-enhanced, Needs JS), and both on the component's
 Docs page, with the import line. `scripts/check-story-tags.mjs` fails CI when a meta lacks either
-tag or its runtime tier doesn't match the component's code, so change the tag in the same PR as the
-component. The Foundations pages are generated from `packages/tokens/figma/manifest.json` by
+tag, names an unknown one, or says `runtime:none` for a component with client code (or a client tier
+for one without). It can't tell `optional`, `enhanced` and `required` apart, so choose between them
+from the tiers in `becket.mdc`, and change the tag in the same PR as the component. The Foundations pages are generated from `packages/tokens/figma/manifest.json` by
 `apps/docs/scripts/build-foundations.mjs`, which runs before `storybook` and `build-storybook`; they
 aren't committed.
 
