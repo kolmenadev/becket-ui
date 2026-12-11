@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url';
 // Relative links break on npm, so every one points at the repo on GitHub.
 // style-check keep: exported for sync-package-readmes.test.mjs.
 export function packageReadme({ readme, name }) {
+  const text = readme.replaceAll('\r\n', '\n');
   // The tokens page has no component to import, so its intro and install example differ.
   return `# ${name}\n\n${(name === '@becket-ui/tokens'
-    ? readme
+    ? text
         .replace('React components, compiled CSS', 'Design tokens, compiled CSS')
         .replace(
           /Chakra-shaped[\s\S]*?start building\.\n\nAimed at[^\n]*\n/,
@@ -16,7 +17,7 @@ export function packageReadme({ readme, name }) {
         )
         .replace('pnpm add @becket-ui/react @becket-ui/tokens', 'pnpm add @becket-ui/tokens')
         .replace('import { Button } from "@becket-ui/react";\n', '')
-    : readme
+    : text
   )
     .replace(/<p align="center">\s*<picture>[\s\S]*?<\/picture>\s*<\/p>\s*/, '')
     .replace(/(!?)\[([^\]]*)\]\(\.\/([^)]*)\)/g, (_, image, text, path) =>
@@ -41,7 +42,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     let current;
     try {
-      current = readFileSync(path, 'utf8');
+      current = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
     } catch {
       // A missing copy is drift too.
     }
