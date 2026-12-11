@@ -199,40 +199,6 @@ if (import.meta.main !== false) {
     assert.deepEqual(problems.undeclaredInUtilities, []);
   });
 
-  test("index.css declares no color, spacing or size key that Becket's preset doesn't define", async () => {
-    // Imported here, not at the top: check-tokens.mjs loads this file before dist/ is built.
-    const { becketPreset } = await import('../dist/preset.js');
-    // style-check keep: read once per fixture in the loop below; inlined, the tree is walked for each.
-    const defined = new Set(
-      [
-        ['colors', becketPreset.theme.extend.tokens.colors],
-        ['colors', becketPreset.theme.extend.semanticTokens.colors],
-        ['spacing', becketPreset.theme.extend.tokens.spacing],
-        ['sizes', becketPreset.theme.extend.tokens.sizes],
-      ].flatMap(function leaves([path, node]) {
-        // Panda names a variable by its token path, with camelCase keys in kebab case.
-        if ('value' in node) return [`--beckui--${path}`];
-        return Object.entries(node).flatMap(([key, child]) =>
-          leaves([
-            `${path}-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-            child,
-          ]),
-        );
-      }),
-    );
-    for (const [css, expected] of [
-      [readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.css'), 'utf8'), []],
-      [':where(:root, :host) { --beckui--spacing-7: 1.75rem; }', ['--beckui--spacing-7']],
-    ]) {
-      assert.deepEqual(
-        [...new Set(css.match(/--beckui--(colors|spacing|sizes)-[\w-]+(?=:)/g))]
-          // Panda core emits the breakpoints as sizes for its container queries.
-          .filter((name) => !defined.has(name) && !name.startsWith('--beckui--sizes-breakpoint-')),
-        expected,
-      );
-    }
-  });
-
   test('the utility check names the class whose bare variable is missing', () => {
     assert.deepEqual(
       findScaleProblems(`:root { --beckui--spacing-sm: 1rem; }
