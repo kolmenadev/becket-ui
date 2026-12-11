@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 import { presets } from './presets.mjs';
 import { rules } from './rules/index.mjs';
@@ -121,9 +121,11 @@ export function check({ repo, mode, base, paths = [], config }) {
       `No TypeScript with the compiler API in ${repo}: install typescript 5 or 6, or @typescript/typescript6 next to TypeScript 7.`,
     );
 
+  // TypeScript passes slash-separated paths to the host, including on Windows.
+  const pathKey = (path) => path.split(sep).join('/');
   const contents = new Map(
     [...scope.keys()].map((file) => [
-      join(repo, file),
+      pathKey(join(repo, file)),
       // --staged checks the index and --base the commits: each reads the file its line numbers
       // came from.
       ['staged', 'base'].includes(mode)
@@ -139,8 +141,8 @@ export function check({ repo, mode, base, paths = [], config }) {
     jsx: ts.JsxEmit.Preserve,
   };
   const host = ts.createCompilerHost(options);
-  host.readFile = (path) => contents.get(path) ?? ts.sys.readFile(path);
-  host.fileExists = (path) => contents.has(path) || existsSync(path);
+  host.readFile = (path) => contents.get(pathKey(path)) ?? ts.sys.readFile(path);
+  host.fileExists = (path) => contents.has(pathKey(path)) || existsSync(path);
   const program = ts.createProgram([...contents.keys()], options, host);
   const enabled = rules.filter(
     (rule) => presets[config.preset].includes(rule.id) && config.rules[rule.id] !== 'off',
@@ -174,7 +176,7 @@ export function check({ repo, mode, base, paths = [], config }) {
       repo,
       lines,
       lineOf,
-      text: source.getFullText().split('\n'),
+      text: source.getFullText().split(/\r?\n/),
       inScope: (node) => lines === null || lines.has(lineOf(node)),
       comments: [...comments.values()]
         .map((range) => ({
@@ -228,8 +230,8 @@ export function check({ repo, mode, base, paths = [], config }) {
       ...finding,
       reason: isKeepable
         ? contents
-            .get(join(repo, finding.file))
-            .split('\n')
+            .get(pathKey(join(repo, finding.file)))
+            .split(/\r?\n/)
             [finding.line - 2]?.match(/^\s*\/\/\s*style-check keep:\s*(\S.*)$/)?.[1]
         : undefined,
     })),
