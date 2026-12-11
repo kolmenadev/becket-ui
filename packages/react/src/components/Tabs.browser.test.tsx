@@ -2,10 +2,15 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import '@becket-ui/tokens/index.css';
+
 import { Button } from './Button';
 import { Tab, TabList, TabPanel, Tabs } from './Tabs';
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await page.viewport(1024, 768);
+});
 
 describe('Tabs', () => {
   it('moves focus and selection the way APG Tabs with automatic activation does', async () => {
@@ -77,5 +82,54 @@ describe('Tabs', () => {
     await expect
       .element(page.getByRole('tab', { name: 'First' }))
       .toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('Tabs at 320px', () => {
+  it('scrolls a long tab list instead of the page, and End brings the last tab into view', async () => {
+    await page.viewport(320, 568);
+    render(
+      <Tabs defaultValue="Overview">
+        <TabList aria-label="Project">
+          {[
+            'Overview',
+            'Activity',
+            'Members',
+            'Billing',
+            'Usage',
+            'Security',
+            'Integrations',
+            'Settings',
+          ].map((name) => (
+            <Tab key={name} value={name}>
+              {name}
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanel value="Overview">Overview panel.</TabPanel>
+      </Tabs>,
+    );
+    const list = page.getByRole('tablist', { name: 'Project' }).element();
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+    expect(list.scrollWidth).toBeGreaterThan(list.clientWidth);
+    // overflow-x: auto would make the block axis scroll too; the list keeps that hidden.
+    expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
+
+    await userEvent.tab();
+    await userEvent.keyboard('{End}');
+    await expect.element(page.getByRole('tab', { name: 'Settings' })).toHaveFocus();
+    // scrollWidth rounds down to a whole pixel, so a tab list whose text is a fractional width ends
+    // its scroll range up to 1px short: the last tab can stick out by a sub-pixel and still be in
+    // view. Polling the overflow, not a boolean, also shows how far out it is when it fails.
+    await expect
+      .poll(() => {
+        const tab = page.getByRole('tab', { name: 'Settings' }).element().getBoundingClientRect();
+        const bounds = list.getBoundingClientRect();
+        return Math.max(bounds.left - tab.left, tab.right - bounds.right);
+      })
+      .toBeLessThan(1);
   });
 });

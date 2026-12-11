@@ -85,6 +85,7 @@ export { Tabs, TabList, Tab, TabPanel } from './components/Tabs';
 export type { TabsProps } from './components/Tabs';
 export {
   Table,
+  TableContainer,
   TableCaption,
   TableHeader,
   TableBody,
@@ -99,7 +100,7 @@ export {
   Th,
   Td,
 } from './components/Table';
-export type { TableProps } from './components/Table';
+export type { TableContainerProps, TableProps } from './components/Table';
 export { Spinner } from './components/Spinner';
 export type { SpinnerProps } from './components/Spinner';
 export { Alert } from './components/Alert';

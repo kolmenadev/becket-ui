@@ -1142,6 +1142,16 @@ export const TableCell: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TdHTMLA
 // @public (undocumented)
 export const TableColumnHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
 
+// @public
+export const TableContainer: ForwardRefExoticComponent<TableContainerProps & RefAttributes<HTMLDivElement>>;
+
+// @public (undocumented)
+export type TableContainerProps = ComponentPropsWithoutRef<'div'> & ({
+    'aria-label': string;
+} | {
+    'aria-labelledby': string;
+});
+
 // @public (undocumented)
 export const TableFooter: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
 
