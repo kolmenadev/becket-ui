@@ -54,7 +54,8 @@ const variantDefaults: Record<LabelVariant, LabelCustomColors> = {
   neutral: {
     background: 'var(--beckui--colors-fill-neutral)',
     color: 'var(--beckui--colors-text-on-neutral)',
-    border: 'transparent',
+    // In dark the fill is the surface color; the border shows where the label is.
+    border: 'var(--beckui--colors-border-control)',
   },
   outline: {
     background: 'transparent',

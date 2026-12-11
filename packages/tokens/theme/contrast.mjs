@@ -151,7 +151,8 @@ export const contrastPairs = [
       use: `${foreground} (focus ring, or a checked or selected mark) on ${background}`,
     })),
   ),
-  ...canvases.map((background) => ({
+  // The raised and subtle surfaces too: Card and Dialog put neutral Buttons on them (MAV-72).
+  ...[...canvases, 'surfaceRaised', 'surfaceSubtle'].map((background) => ({
     foreground: 'borderControl',
     background,
     // Non-text: the outline that shows where a control is (WCAG 1.4.11).
@@ -185,17 +186,6 @@ export const contrastPairs = [
     minimum: 3,
     level: 'required',
     use: 'switch thumb on its off track',
-  },
-  {
-    foreground: 'fillNeutral',
-    background: 'surface',
-    minimum: 3,
-    level: 'known-gap',
-    // MAV-72 (boundary ring) separates the fill from surface; until then the fill equals surface in dark.
-    issue: 'MAV-72',
-    until: '0.13.0',
-    note: 'The neutral Button, Tag and Badge fill is the same color as surface in dark (MAV-72).',
-    use: 'neutral Button, Tag and Badge fill on surface',
   },
   {
     foreground: 'muted',
