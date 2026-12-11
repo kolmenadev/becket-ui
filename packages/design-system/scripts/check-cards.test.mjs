@@ -58,9 +58,15 @@ describe('check-cards CLI', () => {
     assert.match(result.stderr, /^Widget has no Claude Design card/m);
   });
 
-  it('exits 2 with no state file, invalid JSON, or a state without cards', async () => {
-    // JSON.stringify leaves out an undefined key, so the last state has no cards.
-    for (const syncState of [undefined, '{ nope', JSON.stringify({ ...state, cards: undefined })])
+  it('exits 2 with no state file, invalid JSON, a state without cards, or a malformed skipped entry', async () => {
+    // JSON.stringify leaves out an undefined key, so the third state has no cards.
+    for (const syncState of [
+      undefined,
+      '{ nope',
+      JSON.stringify({ ...state, cards: undefined }),
+      JSON.stringify({ ...state, skipped: [null] }),
+      JSON.stringify({ ...state, skipped: [{ name: 'Widget', reason: 1 }] }),
+    ])
       assert.equal((await runIn({ components: ['Button.tsx'], syncState })).status, 2, String(syncState));
   });
 });

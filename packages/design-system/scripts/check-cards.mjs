@@ -33,6 +33,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   }
   if (!state?.version || !state.sha || !Array.isArray(state.cards) || (state.skipped !== undefined && !Array.isArray(state.skipped)))
     unreadable('.design-sync/sync-state.json needs version, sha and a cards list (skipped, if present, is a list)');
+  // A missing reason is a coverage failure that checkCards reports; any other bad shape would crash it.
+  for (const entry of state.skipped ?? [])
+    if (typeof entry?.name !== 'string' || (entry.reason !== undefined && typeof entry.reason !== 'string'))
+      unreadable(`.design-sync/sync-state.json has a skipped entry without a string name and reason: ${JSON.stringify(entry)}`);
 
   let files;
   try {
