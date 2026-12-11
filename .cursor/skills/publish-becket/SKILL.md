@@ -228,13 +228,21 @@ jobs:
           name: canary-packs
           path: packs
       # Tokens first: react's peer names the exact tokens snapshot, and mcp comes last as in a release.
-      # A version npm already has is skipped, so re-running after a partial publish finishes the set.
+      # A re-run skips what an earlier attempt published. Those packages come first in this order, so
+      # they're all checked before anything new goes out.
       - run: |
           for package in tokens react mcp; do
             tarball=$(echo packs/becket-ui-"$package"-*.tgz)
+            [ -f "$tarball" ] || { echo "no packed tarball for $package"; exit 1; }
             version=${tarball#packs/becket-ui-"$package"-}
-            if [ -n "$(npm view "@becket-ui/$package@${version%.tgz}" version 2>/dev/null)" ]; then
-              echo "@becket-ui/$package@${version%.tgz} is already on npm"
+            version=${version%.tgz}
+            if [ -n "$(npm view "@becket-ui/$package@$version" version 2>/dev/null)" ]; then
+              # If a newer canary took the tag since, finishing this one would split `canary` across commits.
+              if [ "$(npm view "@becket-ui/$package" dist-tags.canary)" != "$version" ]; then
+                echo "a newer canary replaced @becket-ui/$package@$version; dispatch a new one instead"
+                exit 1
+              fi
+              echo "@becket-ui/$package@$version is already on npm"
               continue
             fi
             npm publish "$tarball" --tag canary
@@ -262,14 +270,14 @@ If publish fails with `409 Conflict ... Cannot publish over previously staged ve
 
 A canary lets a first-party app try what's on `main` before it ships, a breaking minor included. It publishes `<next>-canary-<sha7>` (for example `0.12.0-canary-c661de1`) under the `canary` dist-tag: `latest` doesn't move, and a prerelease never satisfies a range like `^0.11.0`, so only `@canary` or the exact version installs it. React's `@becket-ui/tokens` peer names the exact tokens canary.
 
-It uses the release's trusted publishers and approval, so the checks under "Cut a release" step 2 apply. Dispatch it only when `.changeset/` holds a pending changeset: with none, the versions don't change and `npm publish` fails on the version that already exists.
+It uses the release's trusted publishers and approval, so the checks under "Cut a release" step 2 apply. Dispatch it only when `.changeset/` holds a pending changeset: with none, `canary-pack` stops at `changeset version --snapshot` ("No unreleased changesets found") and nothing is published.
 
 1. Actions → Publish → **Run workflow**, on `main`. The `npm-publish` Environment deploys only from `main`, so a run from another branch packs and then can't publish.
 2. `canary-pack` fails unless CI's `check` run on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
 3. `canary-publish` waits for review: approve `npm-publish` as in "Cut a release" step 3. It publishes tokens, then react, then mcp with `npm publish --tag canary`, skipping any of the three npm already has.
 4. Confirm with `npm view @becket-ui/react dist-tags` (and the same for tokens and mcp), then tell the app to install `@becket-ui/react@canary` and `@becket-ui/tokens@canary` together.
 
-Each commit gets its own version, and npm never takes a version twice. If `canary-publish` fails partway, after tokens is on npm but before mcp, re-run the failed job: it skips what's already published and publishes the rest. Auth failures have the same causes and fixes as a release's, above.
+Each commit gets its own version, and npm never takes a version twice. If `canary-publish` fails partway, after tokens is on npm but before mcp, re-run the failed job: it skips what's already published and publishes the rest. If another canary went out in between, the re-run stops before publishing anything, because finishing the old one would point `canary` at two commits: dispatch a new canary instead. Auth failures have the same causes and fixes as a release's, above.
 
 ## Release candidates
 
