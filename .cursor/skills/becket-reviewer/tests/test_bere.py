@@ -1572,7 +1572,35 @@ class MoreChecks(unittest.TestCase):
         self.assertLess(step.index("ANTHROPIC_API_KEY:"), step.index("run: |"))
         target, review = jobs.split("\n  review:\n")
         review, send = review.split("\n  send:\n")
-        self.assertIn("environment: bere", review, "the key is a secret of an environment that deploys from main only")
+        self.assertIn(
+            "environment: ${{ needs.target.outputs.manual == 'true' && 'bere-manual' || 'bere' }}",
+            review,
+            "the key is a secret of environments that deploy from main only; a manual run's waits for approval",
+        )
+        # A manual run can be started from any branch, so before anything else `target` stops one that isn't on main
+        # or that someone off the list started (MAV-390). Only that path lets a fork's PR through.
+        self.assertIn("workflow_dispatch:", trigger)
+        guard = target.split("- name: Check who started the manual run\n")[1].split("\n      - ")[0]
+        self.assertLess(
+            target.index("Check who started the manual run"), target.index("- name: Check the pull request")
+        )
+        self.assertIn("if: github.event_name == 'workflow_dispatch'", guard)
+        self.assertIn("ACTOR: ${{ github.triggering_actor }}", guard)
+        self.assertIn('if [ "$GITHUB_REF" != refs/heads/main ]; then', guard)
+        self.assertEqual(guard.count("exit 1"), 2)
+        # A re-run of review alone skips target, so review's `if` checks the same list before the environment asks
+        # for approval.
+        self.assertEqual(
+            review.split("contains(fromJSON('")[1].split("')")[0],
+            json.dumps(guard.split('case "$ACTOR" in\n')[1].split(") ;;")[0].strip().split("|"), separators=(",", ":")),
+        )
+        self.assertIn("(github.event_name != 'workflow_dispatch' || contains(", review.split("\n    runs-on:")[0])
+        self.assertIn('elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true"', target)
+        # A manual run reviews only the commit the maintainer read and names, and fails loudly on any other head.
+        self.assertIn("sha:\n        description:", trigger)
+        self.assertIn("HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha ||", target)
+        self.assertIn('elif .head.sha != env.HEAD_SHA and env.MANUAL == "true"', target)
+        self.assertIn('if [ -n "$why" ] && [ "$MANUAL" = true ]; then', target)
         # Nothing is uploaded until a step without the key has found nothing shaped like one in the files, after the
         # last step that writes them.
         self.assertLess(review.index("name: Check the review finished"), review.index("id: nokey"))
