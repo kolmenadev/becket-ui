@@ -44,6 +44,21 @@ describe('Tag', () => {
     expect(style).not.toMatch(/primary|secondary|tertiary|gradients/);
   });
 
+  it('borders the neutral default in the control border color, unless customColors.border is set', () => {
+    render(
+      <>
+        <Tag>Draft</Tag>
+        <Tag customColors={{ border: 'var(--beckui--colors-text)' }}>Custom</Tag>
+      </>,
+    );
+    expect(screen.getByText('Draft').style.getPropertyValue('--beckui-label-border')).toBe(
+      'var(--beckui--colors-border-control)',
+    );
+    expect(screen.getByText('Custom').style.getPropertyValue('--beckui-label-border')).toBe(
+      'var(--beckui--colors-text)',
+    );
+  });
+
   it('lets customColors override a status visual', () => {
     render(
       <Tag variant="success" customColors={{ color: 'var(--beckui--colors-text)' }}>

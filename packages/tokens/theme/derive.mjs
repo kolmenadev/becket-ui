@@ -195,7 +195,11 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     { token: 'muted', goal: 4.5, on: ['background', 'surface'] },
     { token: 'warning', goal: 4.5, on: ['background', 'surface'] },
     { token: 'success', goal: 4.5, on: ['background', 'surface'] },
-    { token: 'borderControl', goal: 3, on: ['background', 'surface'] },
+    {
+      token: 'borderControl',
+      goal: 3,
+      on: ['background', 'surface', 'surfaceRaised', 'surfaceSubtle'],
+    },
     { token: 'textOnNeutral', goal: 4.5, on: ['fillNeutral', 'fillNeutralHover'] },
   ]) {
     if (pinned[token]) continue;

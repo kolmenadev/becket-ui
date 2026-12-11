@@ -146,7 +146,7 @@ test('the default theme fails only on known gaps tracked by the tickets that clo
   assert.equal(report.passes, true);
   assert.deepEqual(report.failures, []);
   assert.deepEqual(report.advisories, report.knownGaps);
-  for (const gap of report.knownGaps) assert.match(gap.issue, /^MAV-(72|201)$/, gap.use);
+  for (const gap of report.knownGaps) assert.equal(gap.issue, 'MAV-201', gap.use);
 });
 
 test('every known-gap pair names its MAV issue and the version it must be fixed by', () => {
@@ -235,7 +235,6 @@ test('every pair names tokens the resolver knows, in each theme', () => {
 test('MAV-76 pairs: each is reported once in dark and once in light, at its minimum, tracked when it fails', () => {
   for (const [use, minimum] of [
     ['switch thumb on its off track', 3],
-    ['neutral Button, Tag and Badge fill on surface', 3],
     ['label on a neutral Tag, Badge or Button, and Avatar initials', 4.5],
     ['muted link against body text', 3],
     ['gradient Heading end stop on background, large text', 3],
@@ -251,7 +250,7 @@ test('MAV-76 pairs: each is reported once in dark and once in light, at its mini
     }
     if (rows.some((row) => !row.passes)) {
       assert.equal(rows[0].level, 'known-gap', use);
-      assert.match(rows[0].issue, /^MAV-(72|201)$/, use);
+      assert.equal(rows[0].issue, 'MAV-201', use);
       assert.equal(rows[0].until, '0.13.0', use);
     }
   }
