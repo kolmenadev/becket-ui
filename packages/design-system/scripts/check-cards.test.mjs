@@ -59,11 +59,13 @@ describe('check-cards CLI', () => {
   });
 
   it('exits 2 with no state file, invalid JSON, a state without cards, or a malformed skipped entry', async () => {
-    // JSON.stringify leaves out an undefined key, so the third state has no cards.
+    // JSON.stringify leaves out an undefined key, so the third to fifth states each lack one key.
     for (const syncState of [
       undefined,
       '{ nope',
       JSON.stringify({ ...state, cards: undefined }),
+      JSON.stringify({ ...state, version: undefined }),
+      JSON.stringify({ ...state, sha: undefined }),
       JSON.stringify({ ...state, skipped: [null] }),
       JSON.stringify({ ...state, skipped: [{ name: 'Widget', reason: 1 }] }),
     ])
