@@ -324,7 +324,7 @@
       "refersTo": "button-neutral",
       "description": "An action without brand color.",
       "html": "<button class=\"ds-btn-neutral\">Duplicate</button>",
-      "css": ".ds-btn-neutral { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-weight: 700; font-size: 1rem; line-height: 1.5; padding: 0.5rem 1rem; min-width: 24px; min-height: 24px; border-radius: 0.5rem; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; background: var(--beckui--colors-fill-neutral, oklch(0.35 0.015 60)); color: var(--beckui--colors-text-on-neutral, oklch(0.96 0.012 78)); } .ds-btn-neutral:hover { background: var(--beckui--colors-fill-neutral-hover, oklch(0.45 0.014 60)); } .ds-btn-neutral:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+      "css": ".ds-btn-neutral { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-weight: 700; font-size: 1rem; line-height: 1.5; padding: 0.5rem 1rem; min-width: 24px; min-height: 24px; border-radius: 0.5rem; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; background: var(--beckui--colors-fill-neutral, oklch(0.35 0.015 60)); color: var(--beckui--colors-text-on-neutral, oklch(0.96 0.012 78)); box-shadow: inset 0 0 0 2px var(--beckui--colors-border-control, oklch(0.65 0.012 65)); } .ds-btn-neutral:hover { background: var(--beckui--colors-fill-neutral-hover, oklch(0.45 0.014 60)); } .ds-btn-neutral:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
     },
     {
       "name": "Text Field",
@@ -362,7 +362,7 @@
       "kind": "chip",
       "description": "Small bold uppercase label for counts and status.",
       "html": "<span class=\"ds-badge\">New</span>",
-      "css": ".ds-badge { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.025em; text-transform: uppercase; padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--beckui--colors-fill-neutral, oklch(0.35 0.015 60)); color: var(--beckui--colors-text-on-neutral, oklch(0.96 0.012 78)); }"
+      "css": ".ds-badge { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.025em; text-transform: uppercase; padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--beckui--colors-fill-neutral, oklch(0.35 0.015 60)); color: var(--beckui--colors-text-on-neutral, oklch(0.96 0.012 78)); border: 1px solid var(--beckui--colors-border-control, oklch(0.65 0.012 65)); }"
     }
   ],
   "narrative": {

@@ -40,6 +40,12 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       neutral: {
         backgroundColor: 'fillNeutral',
         color: 'textOnNeutral',
+        // In dark the fill is the surface color, so the ring shows where the button is. Inset adds no size;
+        // 2px like the outline variant, so it reads as a button and not as a 1px field border (DESIGN.md).
+        // At rest only: the variants layer outranks the base `_focusVisible`, whose focus ring must win.
+        '&:not(:focus-visible, [data-focus-visible])': {
+          boxShadow: 'inset 0 0 0 2px {colors.borderControl}',
+        },
         _hover: {
           backgroundColor: 'fillNeutralHover',
         },
