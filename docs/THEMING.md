@@ -44,9 +44,9 @@ Prefer writing `themeCss` to a `.css` file (or copying [theme.example.css](../pa
 
 Colors are written back out in OKLCH, the same color within rounding (at most one step of 255 on a channel): `#0a3d91` becomes `oklch(0.3856 0.1483 260.54)`, and an alpha below 1 stays (`#11223380` becomes `oklch(0.2462 0.0398 249.73 / 0.502)`). `var()`, `calc()` and other functions aren't accepted; set those in your own CSS after `index.css`. Empty values are skipped.
 
-Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` on `<html>`; any element can carry its own (see [Theme scope](#theme-scope)). Dark is the default. `background` / `text` / `muted` / `danger` are semantic: one name, two values via `data-theme`. Filled brand controls use `neutral.900` ink so yellow/sage fills stay AA. The violet in the Button **Brand Theme** story is a `defineBecketTheme({ colors: { primary } })` demo (hue 280), not the default primary.
+Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` on `<html>`; any element can carry its own (see [Theme scope](#theme-scope)). Dark is the default. `background` / `text` / `muted` / `danger` are semantic: one name, two values via `data-theme`. Filled brand controls use `textOnBrand` ink (`neutral.900`) so yellow/sage fills stay AA. The violet in the Button **Brand Theme** story is a `defineBecketTheme({ colors: { primary } })` demo (hue 280), not the default primary.
 
-Public names: `primary` / `secondary` / `tertiary` / `primaryHover` / `secondaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
+Public names: `primary` / `secondary` / `tertiary` / `primaryHover` / `secondaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, the [semantic tokens](#semantic-tokens) below, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
 Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass; until 1.0-rc.1 the recipe still reads the old name when you set it:
 
@@ -61,15 +61,46 @@ Tag and Badge set `--beckui-label-bg`, `--beckui-label-border`, `--beckui-label-
 
 Setting `primary` retints hover and gradients, and the focus ring and checked marks on dark. You do not also set `--beckui--colors-brand-becket-yellow`.
 
-Three semantic colors carry the non-text contrast (WCAG 1.4.11), each with a dark and a light value. They aren't `defineBecketTheme` keys; set `--beckui--colors-focus-ring`, `--beckui--colors-indicator` and `--beckui--colors-text-on-indicator` in your own CSS after `index.css`. `checkBecketThemeContrast` reads them as `focusRing`, `indicator` and `textOnIndicator`.
+## Semantic tokens
 
-| Token | Dark | Light | Used by |
+Components color themselves through semantic tokens only, never through a neutral step or a brand color directly. Each token has a dark and a light value, so a [nested `data-theme`](#theme-scope) region recolors every component by changing tokens alone. Set the ones marked as `defineBecketTheme` keys there, with a string or `{ dark, light }`. Set the others as CSS variables after `index.css`: the variable is `--beckui--colors-` plus the name in kebab case (`--beckui--colors-text-on-indicator`).
+
+| Token | Role | Dark | Light | `defineBecketTheme` key |
+| --- | --- | --- | --- | --- |
+| `border` | Decorative dividers and card outlines. No contrast minimum (WCAG 1.4.11 exempts them) | `neutral.700` | `neutral.200` | yes |
+| `borderControl` | The outline that identifies a control: text field, select, textarea, combobox, checkbox, radio, drop zone, Menu trigger, and the Switch off track. At least 3:1 on `background` and `surface` | `neutral.500` | `neutral.600` | yes |
+| `surfaceRaised` | Card fill, and the checkbox and radio box | `neutral.800` | `white` | yes |
+| `surfaceSubtle` | Box and Card `subtle`, and the Tooltip fill | `neutral.800` | `neutral.50` | yes |
+| `surfaceHover` | A hovered menu item, combobox option, outline Button, Pagination link or FileUpload browse button | `neutral.700` | `neutral.100` | yes |
+| `fillNeutral` | Neutral Button, Tag and Badge fill, and the Avatar | `neutral.800` | `neutral.200` | yes |
+| `fillNeutralHover` | A hovered neutral Button | `neutral.700` | `neutral.300` | yes |
+| `textOnNeutral` | Label on `fillNeutral` and `fillNeutralHover`, and Avatar initials | `neutral.50` | `neutral.900` | yes |
+| `textOnBrand` | Label on a `primary` or `secondary` fill: filled Button, Pagination current page, Steps, Mark, Skip link | `neutral.900` | `neutral.900` | yes |
+| `backdrop` | The scrim behind Dialog and Drawer | `oklch(0 0 0 / 0.55)` | `oklch(0 0 0 / 0.55)` | yes |
+| `focusRing` | The 4px focus ring, and the focused text input border | `primary` | `oklch(0.54 0.12 70)` | yes |
+| `indicator` | Checkbox and Radio checked fills, Switch track and checked border, Tabs underline, Steps current ring, Spinner arc | `primary` | `oklch(0.54 0.12 70)` | yes |
+| `textOnIndicator` | Check mark, radio dot and switch thumb on an `indicator` fill | `neutral.900` | `white` | no |
+
+`focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light, and at least 4.7:1 on the `borderControl` off track. `checkBecketThemeContrast` measures every text pair on these surfaces at 4.5:1.
+
+Two shadows follow the theme too. Black shadows wash out on dark surfaces, so dark takes `elevated` and light a lighter step. They aren't `defineBecketTheme` keys: set `--beckui--shadows-raised` or `--beckui--shadows-overlay` after `index.css`.
+
+| Shadow | Used by | Dark | Light |
 | --- | --- | --- | --- |
-| `focusRing` | `primary` | `oklch(0.54 0.12 70)` | The 4px focus ring, and the focused text input border |
-| `indicator` | `primary` | `oklch(0.54 0.12 70)` | Checkbox and Radio checked fills, Switch track, Tabs underline, Steps current ring, Spinner arc |
-| `textOnIndicator` | `neutral.900` | `white` | Check mark, radio dot and switch thumb on an `indicator` fill |
+| `raised` | Card, Menu, Combobox | `elevated` | `md` |
+| `overlay` | Dialog, Drawer, Toast | `elevated` | `lg` |
 
-`focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light. Fills that carry `neutral.900` text (filled Button, Pagination current page) keep `primary`.
+### Deprecations and migration
+
+Each deprecated name still works until 1.0. The CSS variable API report and the MCP's `get_theme` mark them.
+
+| Deprecated | Removed in | Migrate to |
+| --- | --- | --- |
+| `colors.lightBackground` (`--beckui--colors-light-background`) | 1.0 | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
+| `colors.lightText` (`--beckui--colors-light-text`) | 1.0 | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
+| `shadows.outline` (`--beckui--shadows-outline`) | 1.0 | Build the ring from `focusRing`: `box-shadow: 0 0 0 2px var(--beckui--colors-background), 0 0 0 4px var(--beckui--colors-focus-ring)`. Becket's own recipes move off it in MAV-185 |
+
+The dark `border` changed from `neutral.200` to `neutral.700` in 0.12.0. It's for decorative lines, which need no contrast, so dark dividers and card outlines now sit a step from the canvas instead of glowing. If your own CSS used `--beckui--colors-border` to outline a control, switch it to `--beckui--colors-border-control`, which keeps 3:1. To keep the old line, set `border: { dark: '<your color>' }` in `defineBecketTheme`.
 
 ## Checking your theme
 
@@ -94,8 +125,6 @@ Three semantic colors carry the non-text contrast (WCAG 1.4.11), each with a dar
 - Portals such as Tooltip render in `document.body`, outside the region, so they take the page theme.
 - The theme is still plain CSS: no React provider is involved.
 
-Until the recipes drop their remaining light-theme blocks in a later release, these components follow the page theme (`<html>`), not the nearest `data-theme`, wherever those blocks apply: Avatar, Box, Button, Card, Checkbox, Dialog, Drawer, Kbd, Menu, Pagination, Prose, Radio, Select, Separator, Spinner, Steps, Switch, Table, Tabs, TextField, Textarea and Tooltip. Their colors that read the semantic variables flip correctly in a nested region; the rules that don't stay on the page theme.
-
 Do **not** shrink Stack gaps to make only buttons denser. Override `--beckui-button-px-md` (and friends), not `--beckui--spacing-md`. To make everything denser, change `--beckui--spacing-unit`.
 
 ## From brand colors, a logo or a brand manual
@@ -115,22 +144,19 @@ Becket UI is designed toward WCAG 2.2 AA and the ARIA Authoring Practices. Confo
 
 - One to three brand colors, most important first: hex, `rgb()`, `hsl()` or `oklch()`. Only lightness moves; the hue never does. A color that already passes is used exactly.
 - `pinned: { background: { dark: '…', light: '…' } }` keeps colors you must match. They're checked and never shaded (defineBecketTheme writes them in OKLCH, the same color within rounding), and anything on them is shaded to fit.
-- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. A known-gap row, a pair Becket's own default theme misses too, is reported in `knownGaps` but not enforced until the release it's due in (`until`), and names the issue that fixes it. The default theme has eleven failing results across nine pairs (MAV-212, due in 0.12.0), listed below. `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
+- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. A known-gap row, a pair Becket's own default theme misses too, is reported in `knownGaps` but not enforced until the release it's due in (`until`), and names the issue that fixes it. The default theme has three failing results across two pairs, both due in 0.13.0 and listed below: the neutral fill on `surface` (MAV-72) and the muted link against body text (MAV-201). `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
 
-A pair can name different tokens per theme (`foregroundByTheme`, `backgroundByTheme`), such as a border that is `neutral.400` in dark and `neutral.500` in light. Beyond text, these pairs are measured in both themes:
+A pair can name different tokens per theme (`foregroundByTheme`, `backgroundByTheme`). Beyond text, these pairs are measured in both themes:
 
 | Pair | Minimum | Default theme |
 | --- | --- | --- |
-| Unchecked checkbox and radio border on `surface` | 3:1 | passes |
-| Label on a neutral Tag, Badge or Button (dark `neutral.50` on `neutral.800`, light `neutral.900` on `neutral.200`) | 4.5:1 | passes |
-| Tooltip and Avatar text on their fill | 4.5:1 | passes |
+| Control border (`borderControl`) on `background` and `surface` | 3:1 | passes |
+| Switch thumb (`textOnIndicator`) on its `borderControl` off track | 3:1 | passes |
+| Label on a neutral Tag, Badge or Button, and Avatar initials (`textOnNeutral` on `fillNeutral`) | 4.5:1 | passes |
 | Gradient Heading end stop (`tertiary`) on `background`, as large text | 3:1 | passes |
-| Input and select border on `surface` | 3:1 | known gap: light |
-| Switch off-track on `surface` and on `background`, and the thumb on the off-track | 3:1 | known gap: both themes |
+| `success` and `warning` text on `surface` | 4.5:1 | passes |
 | Neutral Button, Tag and Badge fill on `surface` (MAV-72) | 3:1 | known gap: both themes |
-| Muted link against body text, without an underline | 3:1 | known gap: dark |
-| Gradient Heading end stop on `background`, as body text | 4.5:1 | known gap: light |
-| `success` and `warning` text on `surface` | 4.5:1 | known gap: dark |
+| Muted link against body text, without an underline (MAV-201) | 3:1 | known gap: dark |
 
 With an agent, the Becket MCP does this for you: `suggest_theme` reads a logo or brand manual PDF and asks you one decision at a time; `set_theme` returns the CSS. See the [MCP README](../packages/mcp/README.md#brand-themes).
 

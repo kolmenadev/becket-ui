@@ -1,0 +1,432 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T06:01:29+00:00",
+  "title": "Design System: Becket UI",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Becket Yellow",
+        "canonical": "oklch(0.75 0.15 78)",
+        "tonalRamp": [
+          "oklch(0.15 0.058 78)",
+          "oklch(0.27 0.080 78)",
+          "oklch(0.39 0.102 78)",
+          "oklch(0.51 0.124 78)",
+          "oklch(0.63 0.146 78)",
+          "oklch(0.75 0.132 78)",
+          "oklch(0.86 0.111 78)",
+          "oklch(0.95 0.095 78)"
+        ]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Hive Sage",
+        "canonical": "oklch(0.70 0.13 125)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 125)",
+          "oklch(0.27 0.069 125)",
+          "oklch(0.39 0.088 125)",
+          "oklch(0.51 0.108 125)",
+          "oklch(0.63 0.127 125)",
+          "oklch(0.75 0.114 125)",
+          "oklch(0.86 0.096 125)",
+          "oklch(0.95 0.082 125)"
+        ]
+      },
+      "tertiary": {
+        "role": "tertiary",
+        "displayName": "Comb Amber",
+        "canonical": "oklch(0.63 0.16 48)",
+        "tonalRamp": [
+          "oklch(0.15 0.062 48)",
+          "oklch(0.27 0.085 48)",
+          "oklch(0.39 0.109 48)",
+          "oklch(0.51 0.132 48)",
+          "oklch(0.63 0.156 48)",
+          "oklch(0.75 0.140 48)",
+          "oklch(0.86 0.119 48)",
+          "oklch(0.95 0.101 48)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Hearth",
+        "canonical": "oklch(0.22 0.015 60)",
+        "tonalRamp": [
+          "oklch(0.22 0.015 60)",
+          "oklch(0.35 0.015 60)",
+          "oklch(0.45 0.014 60)",
+          "oklch(0.55 0.014 62)",
+          "oklch(0.65 0.012 65)",
+          "oklch(0.75 0.012 70)",
+          "oklch(0.84 0.012 72)",
+          "oklch(0.94 0.012 78)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "canonical": "oklch(0.96 0.012 78)",
+        "tonalRamp": [
+          "oklch(0.22 0.015 60)",
+          "oklch(0.35 0.015 60)",
+          "oklch(0.45 0.014 60)",
+          "oklch(0.55 0.014 62)",
+          "oklch(0.65 0.012 65)",
+          "oklch(0.75 0.012 70)",
+          "oklch(0.84 0.012 72)",
+          "oklch(0.94 0.012 78)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Bench",
+        "canonical": "oklch(0.35 0.015 60)",
+        "tonalRamp": [
+          "oklch(0.22 0.015 60)",
+          "oklch(0.35 0.015 60)",
+          "oklch(0.45 0.014 60)",
+          "oklch(0.55 0.014 62)",
+          "oklch(0.65 0.012 65)",
+          "oklch(0.75 0.012 70)",
+          "oklch(0.84 0.012 72)",
+          "oklch(0.94 0.012 78)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Bench Edge",
+        "canonical": "oklch(0.45 0.014 60)",
+        "tonalRamp": [
+          "oklch(0.22 0.015 60)",
+          "oklch(0.35 0.015 60)",
+          "oklch(0.45 0.014 60)",
+          "oklch(0.55 0.014 62)",
+          "oklch(0.65 0.012 65)",
+          "oklch(0.75 0.012 70)",
+          "oklch(0.84 0.012 72)",
+          "oklch(0.94 0.012 78)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Ash",
+        "canonical": "oklch(0.84 0.012 72)",
+        "tonalRamp": [
+          "oklch(0.22 0.015 60)",
+          "oklch(0.35 0.015 60)",
+          "oklch(0.45 0.014 60)",
+          "oklch(0.55 0.014 62)",
+          "oklch(0.65 0.012 65)",
+          "oklch(0.75 0.012 70)",
+          "oklch(0.84 0.012 72)",
+          "oklch(0.94 0.012 78)"
+        ]
+      },
+      "borderControl": {
+        "role": "neutral",
+        "displayName": "Control Edge",
+        "canonical": "oklch(0.65 0.012 65)",
+        "tonalRamp": [
+          "oklch(0.22 0.015 60)",
+          "oklch(0.35 0.015 60)",
+          "oklch(0.45 0.014 60)",
+          "oklch(0.55 0.014 62)",
+          "oklch(0.65 0.012 65)",
+          "oklch(0.75 0.012 70)",
+          "oklch(0.84 0.012 72)",
+          "oklch(0.94 0.012 78)"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "oklch(0.76 0.16 25)",
+        "tonalRamp": [
+          "oklch(0.15 0.062 25)",
+          "oklch(0.27 0.085 25)",
+          "oklch(0.39 0.109 25)",
+          "oklch(0.51 0.132 25)",
+          "oklch(0.63 0.156 25)",
+          "oklch(0.75 0.140 25)",
+          "oklch(0.86 0.119 25)",
+          "oklch(0.95 0.101 25)"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "oklch(0.74 0.16 42)",
+        "tonalRamp": [
+          "oklch(0.15 0.062 42)",
+          "oklch(0.27 0.085 42)",
+          "oklch(0.39 0.109 42)",
+          "oklch(0.51 0.132 42)",
+          "oklch(0.63 0.156 42)",
+          "oklch(0.75 0.140 42)",
+          "oklch(0.86 0.119 42)",
+          "oklch(0.95 0.101 42)"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "oklch(0.71 0.14 165)",
+        "tonalRamp": [
+          "oklch(0.15 0.054 165)",
+          "oklch(0.27 0.075 165)",
+          "oklch(0.39 0.095 165)",
+          "oklch(0.51 0.116 165)",
+          "oklch(0.63 0.137 165)",
+          "oklch(0.75 0.123 165)",
+          "oklch(0.86 0.104 165)",
+          "oklch(0.95 0.088 165)"
+        ]
+      },
+      "info": {
+        "role": "status",
+        "displayName": "Info",
+        "canonical": "oklch(0.72 0.12 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.046 250)",
+          "oklch(0.27 0.064 250)",
+          "oklch(0.39 0.082 250)",
+          "oklch(0.51 0.099 250)",
+          "oklch(0.63 0.117 250)",
+          "oklch(0.75 0.105 250)",
+          "oklch(0.86 0.089 250)",
+          "oklch(0.95 0.076 250)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Heading 4xl to 6xl, hero lines; may take the yellow to amber gradient."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Heading xl to 3xl, page and section titles; xl is the default heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles and small headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Button labels; badges add uppercase and wide tracking."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Code, keys, install commands, token names."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raised",
+        "value": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)",
+        "purpose": "Elevated cards, menus and combobox lists. Light theme: 0 3px 6px 0 oklch(0% 0 0 / 0.12)."
+      },
+      {
+        "name": "overlay",
+        "value": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)",
+        "purpose": "Dialogs, drawers and toasts. Light theme: 0 8px 16px 0 oklch(0% 0 0 / 0.16)."
+      },
+      {
+        "name": "sm",
+        "value": "0 1px 3px 0 oklch(0% 0 0 / 0.08)",
+        "purpose": "Small lift for app code; components don't use it."
+      },
+      {
+        "name": "md",
+        "value": "0 3px 6px 0 oklch(0% 0 0 / 0.12)",
+        "purpose": "Medium lift for app code."
+      },
+      {
+        "name": "lg",
+        "value": "0 8px 16px 0 oklch(0% 0 0 / 0.16)",
+        "purpose": "Large lift for app code."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px var(--beckui--colors-focus-ring)",
+        "purpose": "Keyboard focus on every control, with a transparent 2px outline for forced colors."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-state",
+        "value": "0.2s (ease default) on background-color, border-color, color, box-shadow",
+        "purpose": "Button state changes; never `all`, so theme switches don't animate."
+      },
+      {
+        "name": "field-state",
+        "value": "0.15s ease on border-color, box-shadow",
+        "purpose": "Field and control focus and hover."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "30rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem"
+      },
+      {
+        "name": "lg",
+        "value": "62rem"
+      },
+      {
+        "name": "xl",
+        "value": "80rem"
+      },
+      {
+        "name": "2xl",
+        "value": "96rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Outline Button (default)",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "The default button: quiet, so a filled button reads as the main action.",
+      "html": "<button class=\"ds-btn-outline\">Cancel</button>",
+      "css": ".ds-btn-outline { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-weight: 700; font-size: 1rem; line-height: 1.5; padding: 0.5rem 1rem; min-width: 24px; min-height: 24px; border-radius: 0.5rem; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; background: transparent; color: var(--beckui--colors-accent, oklch(0.86 0.12 125)); border: 2px solid var(--beckui--colors-accent, oklch(0.86 0.12 125)); } .ds-btn-outline:hover { background: var(--beckui--colors-surface-hover, oklch(0.45 0.014 60)); } .ds-btn-outline:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Becket Yellow fill with a Hearth label, for the main action.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-weight: 700; font-size: 1rem; line-height: 1.5; padding: 0.5rem 1rem; min-width: 24px; min-height: 24px; border-radius: 0.5rem; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; background: var(--beckui--colors-primary, oklch(0.75 0.15 78)); color: var(--beckui--colors-text-on-brand, oklch(0.22 0.015 60)); } .ds-btn-primary:hover { background: color-mix(in oklch, var(--beckui--colors-primary, oklch(0.75 0.15 78)) 88%, white); } .ds-btn-primary:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button, gradient",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The primary fill as the yellow to amber gradient.",
+      "html": "<button class=\"ds-btn-gradient\">Get started</button>",
+      "css": ".ds-btn-gradient { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-weight: 700; font-size: 1rem; line-height: 1.5; padding: 0.5rem 1rem; min-width: 24px; min-height: 24px; border-radius: 0.5rem; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; background: linear-gradient(to right, var(--beckui--colors-primary, oklch(0.75 0.15 78)), var(--beckui--colors-tertiary, oklch(0.63 0.16 48))); color: var(--beckui--colors-text-on-brand, oklch(0.22 0.015 60)); } .ds-btn-gradient:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+    },
+    {
+      "name": "Neutral Button",
+      "kind": "button",
+      "refersTo": "button-neutral",
+      "description": "An action without brand color.",
+      "html": "<button class=\"ds-btn-neutral\">Duplicate</button>",
+      "css": ".ds-btn-neutral { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-weight: 700; font-size: 1rem; line-height: 1.5; padding: 0.5rem 1rem; min-width: 24px; min-height: 24px; border-radius: 0.5rem; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; background: var(--beckui--colors-fill-neutral, oklch(0.35 0.015 60)); color: var(--beckui--colors-text-on-neutral, oklch(0.96 0.012 78)); } .ds-btn-neutral:hover { background: var(--beckui--colors-fill-neutral-hover, oklch(0.45 0.014 60)); } .ds-btn-neutral:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Surface fill, control-edge border, focus ring on keyboard focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Workspace name</span><input class=\"ds-input\" placeholder=\"Acme\"></label>",
+      "css": ".ds-field { display: grid; gap: 0.25rem; font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); color: var(--beckui--colors-text, oklch(0.96 0.012 78)); } .ds-field-label { font-weight: 700; font-size: 0.875rem; } .ds-input { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-size: 1rem; color: var(--beckui--colors-text, oklch(0.96 0.012 78)); background: var(--beckui--colors-surface, oklch(0.35 0.015 60)); border: 1px solid var(--beckui--colors-border-control, oklch(0.65 0.012 65)); border-radius: 0.5rem; padding: 0.5rem 0.75rem; min-height: 24px; transition: border-color 0.15s ease, box-shadow 0.15s ease; } .ds-input::placeholder { color: var(--beckui--colors-muted, oklch(0.84 0.012 72)); } .ds-input:focus-visible { border-color: var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+    },
+    {
+      "name": "Card, subtle",
+      "kind": "card",
+      "refersTo": "card-subtle",
+      "description": "The default card: a tonal step and a 1px border, no shadow.",
+      "html": "<article class=\"ds-card\"><h3 class=\"ds-card-title\">Usage</h3><p class=\"ds-card-desc\">1,204 requests this week.</p></article>",
+      "css": ".ds-card { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); background: var(--beckui--colors-surface-subtle, oklch(0.35 0.015 60)); border: 1px solid var(--beckui--colors-border, oklch(0.45 0.014 60)); border-radius: 0.5rem; padding: 1.25rem; color: var(--beckui--colors-text, oklch(0.96 0.012 78)); max-width: 20rem; } .ds-card-title { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 700; line-height: 1.25; } .ds-card-desc { margin: 0; font-size: 0.875rem; color: var(--beckui--colors-muted, oklch(0.84 0.012 72)); }"
+    },
+    {
+      "name": "Card, elevated",
+      "kind": "card",
+      "refersTo": "card-subtle",
+      "description": "Raised surface with the Raised shadow, for content that floats.",
+      "html": "<article class=\"ds-card-elevated\"><h3 class=\"ds-card-title\">Invite sent</h3><p class=\"ds-card-desc\">Ada will get an email.</p></article>",
+      "css": ".ds-card-elevated { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); background: var(--beckui--colors-surface-raised, oklch(0.35 0.015 60)); border: 1px solid var(--beckui--colors-border, oklch(0.45 0.014 60)); border-radius: 0.5rem; padding: 1.25rem; color: var(--beckui--colors-text, oklch(0.96 0.012 78)); max-width: 20rem; box-shadow: var(--beckui--shadows-raised, 0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)); } .ds-card-title { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 700; line-height: 1.25; } .ds-card-desc { margin: 0; font-size: 0.875rem; color: var(--beckui--colors-muted, oklch(0.84 0.012 72)); }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "description": "A 1px line under the list; the selected tab gets a 2px indicator underline. Static preview of the markup the Tabs component renders: the component adds the arrow-key handling, so build tabs with Tabs, never from this snippet.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\" aria-orientation=\"horizontal\"><button type=\"button\" class=\"ds-tab\" role=\"tab\" id=\"ds-tab-overview\" aria-selected=\"true\" aria-controls=\"ds-panel-overview\" tabindex=\"0\">Overview</button><button type=\"button\" class=\"ds-tab\" role=\"tab\" id=\"ds-tab-members\" aria-selected=\"false\" tabindex=\"-1\">Members</button><button type=\"button\" class=\"ds-tab\" role=\"tab\" id=\"ds-tab-billing\" aria-selected=\"false\" tabindex=\"-1\">Billing</button></div><div class=\"ds-tabpanel\" role=\"tabpanel\" id=\"ds-panel-overview\" aria-labelledby=\"ds-tab-overview\" tabindex=\"0\">Three members, one pending invite.</div>",
+      "css": ".ds-tabs { display: flex; gap: 0.5rem; border-bottom: 1px solid var(--beckui--colors-border, oklch(0.45 0.014 60)); font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); } .ds-tab { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); font-size: 1rem; color: var(--beckui--colors-muted, oklch(0.84 0.012 72)); background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.5rem 0.75rem; cursor: pointer; } .ds-tab[aria-selected=\"true\"] { color: var(--beckui--colors-text, oklch(0.96 0.012 78)); border-bottom-color: var(--beckui--colors-indicator, oklch(0.75 0.15 78)); } .ds-tab:hover { color: var(--beckui--colors-text, oklch(0.96 0.012 78)); } .ds-tab:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; } .ds-tabpanel { padding: 0.75rem 0; font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); color: var(--beckui--colors-text, oklch(0.96 0.012 78)); } .ds-tabpanel:focus-visible { box-shadow: 0 0 0 2px var(--beckui--colors-background, oklch(0.22 0.015 60)), 0 0 0 4px var(--beckui--colors-focus-ring, oklch(0.75 0.15 78)); outline: 2px solid transparent; outline-offset: 2px; }"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "description": "Small bold uppercase label for counts and status.",
+      "html": "<span class=\"ds-badge\">New</span>",
+      "css": ".ds-badge { font-family: var(--beckui--fonts-sans, 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif); display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.025em; text-transform: uppercase; padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--beckui--colors-fill-neutral, oklch(0.35 0.015 60)); color: var(--beckui--colors-text-on-neutral, oklch(0.96 0.012 78)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Warm Workshop",
+    "overview": "Becket is a craftsman's bench at dusk. The room is dark and warm: brown-black neutrals with a hint of amber (hue 60–78 in OKLCH, never a cold gray), lit by honey. Every tool hangs where you expect it, labeled in bold. Nothing is there to impress. A component earns its place by doing its job clearly, and the warmth comes from the materials (the neutrals, the honey, the sage), not from ornament.\n\nDark is the default theme. Light is the same workshop in daylight: cream and paper surfaces, the same warm hue and deeper inks so every pair keeps its contrast. Every value the components use is a semantic token with a dark and a light value. A component never paints with a raw palette color, which is why a subtree can switch theme just by setting `data-theme` on an element.\n\nDensity is moderate and set by tokens. Spacing follows Fibonacci steps (1, 2, 3, 5, 8, 13… times 0.25rem), so gaps grow the way the eye expects instead of in even, flat increments. The system serves a vibecoder who takes every default. Contrast, focus, target size and semantics are right before anyone tunes them.",
+    "keyCharacteristics": [
+      "Warm dark-first neutrals; no cold grays anywhere.",
+      "Honey (Becket Yellow) is the one brand light: fills, links, focus and selected state.",
+      "Flat surfaces on 1px borders; shadows only for things that float.",
+      "Bold labels and clear edges; a visible focus ring on every control.",
+      "One token per decision, with dark and light values; no raw colors in components."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Becket Yellow is the only brand color that marks state: focus, selection, links, the checked indicator. Sage and amber never stand in for it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Neutral Rule",
+        "body": "Every neutral sits on hue 60–78 with chroma about 0.012–0.015. A pure gray (chroma 0) is wrong anywhere except white paper and the black scrim.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic-Only Rule",
+        "body": "Components and app code use semantic tokens (`surface`, `border`, `borderControl`, `focusRing`, `textOnBrand`…), never `neutral.*`, `white`, `black` or `brand.*`. A test in the tokens package enforces this for every recipe.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tested Pair Rule",
+        "body": "Text pairs hold 4.5:1 and UI marks (control borders, focus, indicators) hold 3:1 in both themes. A new pairing gets added to the contrast manifest before it ships.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight Not Face Rule",
+        "body": "Hierarchy comes from size and weight in Inter. Don't add a display face inside the product; Baloo 2 is for brand surfaces only (site hero, social cards, slides).",
+        "section": "typography"
+      },
+      {
+        "name": "The Large-Only Gradient Rule",
+        "body": "Gradient text is for headings `xl` and up. Its end stop holds 3:1, not 4.5:1, so smaller text stays solid.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Rule",
+        "body": "A shadow means \"this is above the page\". A surface that sits in the flow gets a border and a tone, never a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use semantic tokens for every color (`surface`, `border`, `borderControl`, `focusRing`, `indicator`, `textOnBrand`, `textOnNeutral`) and let `data-theme` pick the dark or light value.",
+      "**Do** leave secondary actions on the default outline button, so the filled one reads as the main action.",
+      "**Do** space with the Fibonacci aliases (`gap=\"md\"`, `p=\"lg\"`) instead of pixels.",
+      "**Do** keep every control at least 24px by 24px, with the 2px `focusRing` on `:focus-visible`.",
+      "**Do** float things with `raised` or `overlay` only when they sit above the page.",
+      "**Do** keep muted links underlined inside running text."
+    ],
+    "donts": [
+      "**Don't** paint with raw palette values (`neutral.700`, `white`, `#8a8a8a`) or cold grays in app code or recipes.",
+      "**Don't** put Cream or another light color on a Becket Yellow fill. The label is always Hearth (`textOnBrand`).",
+      "**Don't** use Hive Sage or Comb Amber to show focus, selection or links. That's Becket Yellow's job (The One Light Rule).",
+      "**Don't** put gradient text below heading size `xl`, or put text over the ring band.",
+      "**Don't** add shadows to surfaces that sit in the flow, or glows, bevels or decorative outlines to anything.",
+      "**Don't** use Baloo 2 or the wordmark face inside components. Inter is the only text face in the product."
+    ]
+  }
+}

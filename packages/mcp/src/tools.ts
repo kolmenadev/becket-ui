@@ -101,7 +101,7 @@ export function theme(data: Data, group?: string): string {
   return `Becket tokens. In components, pass token names as props (gap="md", color="muted"). In your own CSS, use the CSS variables. Never hex, rgb() or px.\n\n${groups
     .map(
       ([name, tokens]) =>
-        `## ${name}\n| token | CSS variable | dark (default) | light |\n| --- | --- | --- | --- |\n${tokens.map((token) => `| ${token.token} | \`${token.cssVar}\` | ${token.value} | ${token.light ?? 'same'} |`).join('\n')}`,
+        `## ${name}\n| token | CSS variable | dark (default) | light |\n| --- | --- | --- | --- |\n${tokens.map((token) => `| ${token.token}${token.deprecated ? ` (**deprecated**: ${token.deprecated})` : ''} | \`${token.cssVar}\` | ${token.value} | ${token.light ?? 'same'} |`).join('\n')}`,
     )
     .join('\n\n')}`;
 }

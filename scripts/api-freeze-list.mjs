@@ -232,7 +232,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         theme: read('api/tokens-theme.api.md'),
       },
       recipes: JSON.parse(read('api/tokens-recipes.api.json')),
-      cssVars: read('api/tokens-css-vars.api.txt').split('\n').filter(Boolean),
+      // A line is the variable, then its `@deprecated` note when it has one (MAV-364).
+      cssVars: read('api/tokens-css-vars.api.txt')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => line.split(' ')[0]),
       subpaths: Object.fromEntries(
         ['react', 'tokens'].map((name) => [
           `@becket-ui/${name}`,

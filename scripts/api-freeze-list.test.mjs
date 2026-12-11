@@ -36,6 +36,7 @@ test('every variable in the report appears once in the grouped CSS table', () =>
     )
       .split('\n')
       .filter(Boolean)
+      .map((line) => line.split(' ')[0])
       .toSorted(),
   );
 });
