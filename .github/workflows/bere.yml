@@ -1,5 +1,6 @@
 # Bere: Becket UI's automatic PR reviewer (.cursor/skills/becket-reviewer), the keyed half. It runs when a
-# bere-prep.yml run finishes, always from the default branch, and runs nothing the PR controls.
+# bere-prep.yml run finishes, always from the default branch, and runs nothing the PR controls. A maintainer can also
+# start it for one PR, which is how a fork PR, which never gets a prep run, gets its review and its `bere` status.
 # Setup and the reasons behind each step: .cursor/skills/becket-reviewer/references/ci.md
 name: Bere
 
@@ -7,6 +8,12 @@ on:
   workflow_run:
     workflows: [Bere prep]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The pull request to review. Read its whole diff first.
+        required: true
+        type: number
 
 permissions: {}
 
@@ -15,14 +22,16 @@ jobs:
   target:
     # A finished run of bere-prep.yml for one same-repo pull request. Another workflow a branch names "Bere prep", a
     # push-triggered run and a fork (whose workflow_run lists no pull request) don't count. A head branch with several
-    # PRs is skipped, since the event doesn't say which one the run was for.
+    # PRs is skipped, since the event doesn't say which one the run was for. A manual run always gets here, and its
+    # first step decides whether it goes on.
     if: >-
+      github.event_name == 'workflow_dispatch' || (
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.path == '.github/workflows/bere-prep.yml' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.pull_requests[0] != null &&
-      github.event.workflow_run.pull_requests[1] == null
+      github.event.workflow_run.pull_requests[1] == null)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -31,21 +40,47 @@ jobs:
       review: ${{ steps.check.outputs.review }}
       pr: ${{ steps.check.outputs.pr }}
       head_sha: ${{ steps.check.outputs.head_sha }}
+      manual: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
+      # A manual run can be started by anyone with write access, from any branch. It stops here unless it runs this
+      # file as it is on main and was started (or re-run) by someone on the list, which only a push to main changes.
+      # The key's environment also deploys from main only, and waits for a maintainer's approval (ci.md, section 3).
+      - name: Check who started the manual run
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A manual Bere run runs only from main, not $GITHUB_REF."
+            exit 1
+          fi
+          case "$ACTOR" in
+            mkolmena) ;;
+            *)
+              echo "::error::$ACTOR can't start a manual Bere run."
+              exit 1
+              ;;
+          esac
+
       # bere-prep.yml's conditions live in a file the PR can edit, so they're checked again here. The head must still
-      # be the commit prep ran on: newer commits get their own prep run, which starts their review.
+      # be the commit prep ran on: newer commits get their own prep run, which starts their review. A manual run
+      # reviews the head as it is now, a fork's included: no job here runs the PR's code.
       - name: Check the pull request
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr || github.event.workflow_run.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
+          if [ "$MANUAL" = true ]; then
+            HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)
+          fi
           why=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
             if .state != "open" then "it is \(.state)"
             elif .draft then "it is a draft"
             elif .user.type == "Bot" then "a bot opened it"
-            elif .head.repo.full_name != env.GITHUB_REPOSITORY then "its head is in a fork"
+            elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true" then "its head is in a fork"
             elif .head.sha != env.HEAD_SHA then "it has newer commits, whose own prep run starts their review"
             else "" end')
           if [ -n "$why" ]; then
@@ -60,9 +95,10 @@ jobs:
     if: needs.target.outputs.review == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # ANTHROPIC_API_KEY is a secret of this environment, which deploys only from main. A workflow a PR adds or edits
-    # runs on the PR's ref, so it can't read the key (ci.md, section 3).
-    environment: bere
+    # ANTHROPIC_API_KEY is a secret of these environments, which deploy only from main. A workflow a PR adds or edits
+    # runs on the PR's ref, so it can't read the key. A manual run uses bere-manual, which also waits for a
+    # maintainer's approval (ci.md, section 3).
+    environment: ${{ needs.target.outputs.manual == 'true' && 'bere-manual' || 'bere' }}
     # A new push cancels the review it makes stale. Only this job: send is never cut off mid-post.
     concurrency:
       group: bere-review-${{ needs.target.outputs.pr }}
@@ -132,9 +168,9 @@ jobs:
         run: python3 -I "$BERE" intake --ws "$WS" --pr "$PR" --repo "$GITHUB_REPOSITORY" --repo-dir "$HOME/bere-pr"
 
       # The checker's findings from the prep run, as JSON. Missing, 20.1 says so and the review prompts check the
-      # rules instead.
+      # rules instead. A manual run has no prep run, so it never runs the checker.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: steps.intake.outputs.skip != 'true'
+        if: steps.intake.outputs.skip != 'true' && github.event_name == 'workflow_run'
         continue-on-error: true
         with:
           name: bere-guides
@@ -158,7 +194,7 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "go=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::#$PR has newer commits; their own prep run starts their review."
+            echo "::notice::#$PR has newer commits; their own prep run, or a new manual run, reviews them."
           fi
 
       # The Agent SDK, not claude-code-action: the API key's promotional credit covers Agent SDK and
