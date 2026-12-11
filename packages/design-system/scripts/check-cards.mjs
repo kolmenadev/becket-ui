@@ -17,8 +17,9 @@ export function checkCards({ components, state }) {
   ];
 }
 
-// The tests import checkCards; only a direct run reads the repo and exits.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// The tests import checkCards; only a direct run reads the repo and exits. `node -e` and stdin have no
+// argv[1], and pathToFileURL(undefined) would throw on import.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const unreadable = (message) => {
     console.error(`check-cards: ${message}`);
     process.exit(2);
