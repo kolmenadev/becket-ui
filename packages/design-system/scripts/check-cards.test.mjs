@@ -63,7 +63,7 @@ describe('check-cards CLI', () => {
 
   it('reads a component in its own folder, and ignores a folder without a same-name file', async () => {
     const result = await runIn({
-      components: ['Button.tsx', 'Dialog.tsx', 'Widget/Widget.tsx', 'Widget/logo.svg', 'assets/logo.svg'],
+      components: ['Button.tsx', 'Dialog.tsx', 'Widget/Widget.tsx', 'Widget/logo.svg', 'assets/logo.svg', 'assets/icons.tsx'],
       syncState: JSON.stringify(state),
     });
     assert.equal(result.status, 1);
