@@ -4,11 +4,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
-// The faces Becket's font stacks name; the docs Storybook loads the same files.
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-700.css';
-import '@fontsource/jetbrains-mono/latin-400.css';
+// The faces Becket's font stacks name, from the file apps import; the docs Storybook loads it too.
+import '@becket-ui/tokens/fonts.css';
 
 // Pixel tier (MAV-145): the same stories as the markup tier, rendered by real Chrome with Becket's
 // CSS and fonts. Run with vitest.visual.config.ts.

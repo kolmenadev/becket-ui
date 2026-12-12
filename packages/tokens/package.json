@@ -35,6 +35,8 @@
     "theme/derive.mjs",
     "theme.example.css",
     "index.css",
+    "fonts.css",
+    "fonts",
     "index.mjs",
     "index.d.ts"
   ],
@@ -42,8 +44,9 @@
     "build": "panda codegen && panda cssgen && node scripts/bundle-css.mjs && tsup && node scripts/check-tokens.mjs && node scripts/emit-preset-dts.mjs && node scripts/export-tokens.mjs --manifest figma/manifest.json",
     "prepare": "pnpm build",
     "prepack": "node ../../scripts/assert-built.mjs dist/preset.js styled-system && node scripts/check-tokens.mjs",
-    "test": "tsup && node --test theme/index.test.mjs theme/color.test.mjs theme/contrast.test.mjs theme/derive.test.mjs theme/scale.test.mjs theme/preset-keys.test.mjs theme/static-css.test.mjs theme/logical.test.mjs theme/tier.test.mjs theme/focus.test.mjs theme/forced-colors.test.mjs theme/reduced-motion.test.mjs theme/target-size.test.mjs theme/scope.test.mjs theme/tooltip.test.mjs theme/combobox.test.mjs theme/design-md.test.mjs scripts/export-tokens.test.mjs scripts/check-tokens.test.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "test": "tsup && node --test theme/index.test.mjs theme/color.test.mjs theme/contrast.test.mjs theme/derive.test.mjs theme/scale.test.mjs theme/preset-keys.test.mjs theme/static-css.test.mjs theme/logical.test.mjs theme/tier.test.mjs theme/focus.test.mjs theme/forced-colors.test.mjs theme/reduced-motion.test.mjs theme/target-size.test.mjs theme/scope.test.mjs theme/tooltip.test.mjs theme/combobox.test.mjs theme/design-md.test.mjs theme/fonts.test.mjs scripts/export-tokens.test.mjs scripts/check-tokens.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "fonts:update": "node scripts/copy-fonts.mjs"
   },
   "exports": {
     ".": {
@@ -81,6 +84,7 @@
     },
     "./styles.css": "./styled-system/styles.css",
     "./index.css": "./index.css",
+    "./fonts.css": "./fonts.css",
     "./theme.example.css": "./theme.example.css",
     "./theme": {
       "types": "./theme/index.d.ts",
@@ -104,6 +108,8 @@
     }
   },
   "devDependencies": {
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
     "@pandacss/dev": "2.3.0",
     "@pandacss/preset-base": "2.3.0",
     "@typescript/typescript6": "6.0.2",

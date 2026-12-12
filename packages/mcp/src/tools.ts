@@ -6,8 +6,10 @@ export function installation(data: Data): string {
 
 pnpm add @becket-ui/react @becket-ui/tokens
 
-1. Import the CSS once, at the app entry:
+1. Import the CSS once, at the app entry, with the fonts file next to it:
    import '@becket-ui/tokens/index.css';
+   import '@becket-ui/tokens/fonts.css';
+   fonts.css loads the Inter and JetBrains Mono faces Becket's font stacks name, from files in the package. Without it, text falls back to the system font. To use your own fonts instead, skip it and set fonts.sans and fonts.mono with set_theme.
 2. Put the theme on <html>: <html data-theme="dark"> (dark is the default) or "light".
    Set it at the app root, never inside a screen. There is no provider and no theme wrapper.
 3. Import components from '@becket-ui/react':
@@ -28,7 +30,9 @@ export function listComponents(data: Data): string {
     const group = component.group ?? 'Other';
     byGroup.set(group, [...(byGroup.get(group) ?? []), component]);
   }
-  return `@becket-ui/react ${data.catalog.version}: ${data.catalog.components.length} component files.\nUse get_component_props for exact props and get_component_example for usage.\n\n${[...byGroup.entries()]
+  return `@becket-ui/react ${data.catalog.version}: ${data.catalog.components.length} component files.\nUse get_component_props for exact props and get_component_example for usage.\n\n${[
+    ...byGroup.entries(),
+  ]
     .map(
       ([group, components]) =>
         `## ${group}\n${components
@@ -78,7 +82,15 @@ export function componentProps(data: Data, name: string): string {
     .join('\n\n');
 }
 
-export function componentExample({ data, name, story }: { data: Data; name: string; story?: string }): string {
+export function componentExample({
+  data,
+  name,
+  story,
+}: {
+  data: Data;
+  name: string;
+  story?: string;
+}): string {
   const component = findComponent(data, name);
   if (!component) {
     return `No Becket component named "${name}". Available: ${data.catalog.components.map((component) => component.name).join(', ')}.`;
@@ -87,7 +99,9 @@ export function componentExample({ data, name, story }: { data: Data; name: stri
     return `${component.name} has no examples yet. Read get_component_props for its API.`;
   }
   const chosen = story
-    ? component.examples.filter((example) => example.name.toLowerCase() === story.trim().toLowerCase())
+    ? component.examples.filter(
+        (example) => example.name.toLowerCase() === story.trim().toLowerCase(),
+      )
     : component.examples;
   if (chosen.length === 0) {
     return `No example "${story}" for ${component.name}. Available: ${component.examples.map((example) => example.name).join(', ')}.`;
@@ -96,8 +110,11 @@ export function componentExample({ data, name, story }: { data: Data; name: stri
 }
 
 export function theme(data: Data, group?: string): string {
-  const groups = group ? Object.entries(data.theme).filter(([name]) => name === group) : Object.entries(data.theme);
-  if (groups.length === 0) return `Unknown token group "${group}". Groups: ${Object.keys(data.theme).join(', ')}.`;
+  const groups = group
+    ? Object.entries(data.theme).filter(([name]) => name === group)
+    : Object.entries(data.theme);
+  if (groups.length === 0)
+    return `Unknown token group "${group}". Groups: ${Object.keys(data.theme).join(', ')}.`;
   return `Becket tokens. In components, pass token names as props (gap="md", color="muted"). In your own CSS, use the CSS variables. Never hex, rgb() or px.\n\n${groups
     .map(
       ([name, tokens]) =>
@@ -111,7 +128,12 @@ export function guidelines(data: Data, topic?: string): string {
   if (!topic) return data.guidelines;
   // style-check keep: the filter callback below runs once per section; inlined, the topic would be trimmed and lowercased on each.
   const wanted = topic.trim().toLowerCase();
-  const matches = sections.filter((section) => section.split('\n')[0].toLowerCase().includes(wanted));
+  const matches = sections.filter((section) =>
+    section.split('\n')[0].toLowerCase().includes(wanted),
+  );
   if (matches.length > 0) return matches.join('\n\n');
-  return `No section matches "${topic}". Sections:\n${sections.slice(1).map((section) => `- ${section.split('\n')[0].replace(/^## /, '')}`).join('\n')}`;
+  return `No section matches "${topic}". Sections:\n${sections
+    .slice(1)
+    .map((section) => `- ${section.split('\n')[0].replace(/^## /, '')}`)
+    .join('\n')}`;
 }
