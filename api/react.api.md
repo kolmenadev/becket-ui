@@ -10,7 +10,6 @@ import type { basisValues } from '@becket-ui/tokens/style-values';
 import { ButtonHTMLAttributes } from 'react';
 import { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
-import type { ConditionalValue } from '@becket-ui/tokens/types';
 import { DetailedHTMLProps } from 'react';
 import { DetailsHTMLAttributes } from 'react';
 import { DialogHTMLAttributes } from 'react';
@@ -20,7 +19,6 @@ import { FieldsetHTMLAttributes } from 'react';
 import { ForwardRefExoticComponent } from 'react';
 import type { gapValues } from '@becket-ui/tokens/style-values';
 import type { GradientToken } from '@becket-ui/tokens/types';
-import { grid } from '@becket-ui/tokens/patterns';
 import type { growValues } from '@becket-ui/tokens/style-values';
 import { HTMLAttributes } from 'react';
 import { ImgHTMLAttributes } from 'react';
@@ -659,9 +657,6 @@ export type GridItemProps = ComponentPropsWithoutRef<'div'> & {
 };
 
 // @public (undocumented)
-type GridOptions = NonNullable<Parameters<typeof grid>[0]>;
-
-// @public (undocumented)
 export type GridProps = ComponentPropsWithoutRef<'div'> & {
     columns?: ResponsiveValue<Columns>;
     gap?: GapValue;
@@ -907,7 +902,7 @@ export type RadioSize = 'sm' | 'md';
 export type Radius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 // @public
-export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
+export type ResponsiveValue<T> = T | Array<T | null | undefined> | BreakpointMap<T>;
 
 // @public (undocumented)
 export const SearchIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -946,7 +941,7 @@ export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
 
 // @public
 export const SimpleGrid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-columns?: ResponsiveValue<number> | GridOptions['columns'];
+columns?: ResponsiveValue<number>;
 minChildWidth?: (typeof minChildWidthValues)[number];
 gap?: GapValue;
 rowGap?: GapValue;
@@ -956,7 +951,7 @@ as?: ElementType;
 
 // @public (undocumented)
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
-    columns?: ResponsiveValue<number> | GridOptions['columns'];
+    columns?: ResponsiveValue<number>;
     minChildWidth?: (typeof minChildWidthValues)[number];
     gap?: GapValue;
     rowGap?: GapValue;
@@ -1288,7 +1283,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
-// src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
