@@ -4,7 +4,6 @@ import { forwardRef, useEffect, useRef } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ElementType, ReactElement } from 'react';
 import { button } from '@becket-ui/tokens/recipes';
 
-import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 import type { Radius } from '../helpers/radius';
 
@@ -18,18 +17,9 @@ export type ButtonSize = 'sm' | 'md';
 /** @public */
 type ButtonOwnProps = {
   variant?: ButtonVariant;
-  /** @deprecated Use `variant`. Removed in 1.0. */
-  // style-check keep: public API alias, removed in MAV-288
-  visual?: ButtonVariant;
   size?: ButtonSize;
   radius?: Radius;
-  /** @deprecated Use `radius`. Removed in 1.0. */
-  // style-check keep: public API alias, removed in MAV-288
-  borderRadius?: Radius;
   gradient?: boolean;
-  /** @deprecated Use `gradient`. Removed in 1.0. */
-  // style-check keep: public API alias, removed in MAV-288
-  withGradient?: boolean;
   /** Stretch to the parent width. Default is token `sizes.field` (12.5rem). */
   fullWidth?: boolean;
 };
@@ -55,12 +45,9 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
   (
     {
       variant,
-      visual,
       size = 'md',
       radius,
-      borderRadius,
       gradient,
-      withGradient,
       fullWidth = false,
       as: ButtonComponent = 'button',
       className,
@@ -68,24 +55,6 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
     },
     ref,
   ) => {
-    if (withGradient !== undefined) {
-      warnDeprecated(
-        'Button.withGradient',
-        '`Button` prop `withGradient` is deprecated; use `gradient`. Removed in 1.0.',
-      );
-    }
-    if (visual !== undefined) {
-      warnDeprecated(
-        'Button.visual',
-        '`Button` prop `visual` is deprecated; use `variant`. Removed in 1.0.',
-      );
-    }
-    if (borderRadius !== undefined) {
-      warnDeprecated(
-        'Button.borderRadius',
-        '`Button` prop `borderRadius` is deprecated; use `radius`. Removed in 1.0.',
-      );
-    }
     // as: `href` isn't in the polymorphic props here, and an `href={undefined}` renders an anchor that isn't focusable.
     const isInoperable =
       typeof ButtonComponent === 'string' &&
@@ -114,10 +83,10 @@ export const Button = forwardRef<HTMLElement, ButtonOwnProps & { as?: ElementTyp
         {...props}
         className={mergeClassName(
           button({
-            variant: variant ?? visual ?? 'outline',
+            variant: variant ?? 'outline',
             size,
-            radius: radius ?? borderRadius ?? 'md',
-            gradient: gradient ?? withGradient ?? false,
+            radius: radius ?? 'md',
+            gradient: gradient ?? false,
             fullWidth,
           }),
           className,

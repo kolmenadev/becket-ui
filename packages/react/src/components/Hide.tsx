@@ -1,25 +1,17 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { hide } from '@becket-ui/tokens/recipes';
 
-import { warnDeprecated } from '../helpers/deprecate';
-import {
-  resolveBreakpointAlias,
-  type Breakpoint,
-  type SemanticBreakpoint,
-} from '../helpers/responsive';
+import type { Breakpoint } from '../helpers/responsive';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 /** @public */
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
   /** Hide when viewport is **below** this breakpoint (show from breakpoint up). */
-  below?: Breakpoint | SemanticBreakpoint;
+  below?: Breakpoint;
   /** Hide from this breakpoint **and up** (show only below). */
-  from?: Breakpoint | SemanticBreakpoint;
+  from?: Breakpoint;
   /** When visible, use `display: contents` so the wrapper doesn't affect flex/grid. Set `false` for a real block box. */
   contents?: boolean;
-  /** @deprecated Use `contents`. Removed in 1.0. */
-  // style-check keep: public API alias, removed in MAV-288
-  asContents?: boolean;
   as?: ElementType;
 };
 
@@ -38,7 +30,6 @@ export const Hide = forwardRef<HTMLDivElement, HideProps>(
       below,
       from,
       contents,
-      asContents,
       as: Component = 'div',
       className,
       style,
@@ -51,17 +42,6 @@ export const Hide = forwardRef<HTMLDivElement, HideProps>(
       console.warn('Hide: pass exactly one of `below` or `from`.');
     }
 
-    if (asContents !== undefined) {
-      warnDeprecated(
-        'Hide.asContents',
-        '`Hide` prop `asContents` is deprecated; use `contents`. Removed in 1.0.',
-      );
-    }
-
-    // Only a token breakpoint reaches the recipe: an unknown key resolves to nothing, as before.
-    const belowBp = below ? resolveBreakpointAlias(below) : undefined;
-    const fromBp = from ? resolveBreakpointAlias(from) : undefined;
-
     return (
       <Component
         ref={ref}
@@ -69,17 +49,10 @@ export const Hide = forwardRef<HTMLDivElement, HideProps>(
         style={style}
         className={mergeClassName(
           hide({
-            ...((belowBp === 'sm' ||
-              belowBp === 'md' ||
-              belowBp === 'lg' ||
-              belowBp === 'xl' ||
-              belowBp === '2xl') && { below: belowBp }),
-            ...((fromBp === 'sm' ||
-              fromBp === 'md' ||
-              fromBp === 'lg' ||
-              fromBp === 'xl' ||
-              fromBp === '2xl') && { from: fromBp }),
-            asContents: contents ?? asContents ?? true,
+            // The recipe has no `base` variant: hiding below or from the smallest width means nothing.
+            ...(below && below !== 'base' && { below }),
+            ...(from && from !== 'base' && { from }),
+            asContents: contents ?? true,
           }),
           className,
         )}

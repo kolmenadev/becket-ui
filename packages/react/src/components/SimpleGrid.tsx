@@ -3,7 +3,7 @@ import { css } from '@becket-ui/tokens/css';
 import { grid } from '@becket-ui/tokens/patterns';
 import type { minChildWidthValues } from '@becket-ui/tokens/style-values';
 
-import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
+import { normalizeGapValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
 /** @public */
 type GridOptions = NonNullable<Parameters<typeof grid>[0]>;
@@ -61,7 +61,7 @@ export const SimpleGrid = forwardRef<HTMLDivElement, SimpleGridProps>(
             columns != null
               ? {
                   display: 'grid',
-                  // as: normalizeResponsiveValue returns a loose type; the branches below narrow it to a count, an array or a breakpoint object.
+                  // as: the prop's breakpoint object is wider than the pattern's own union; the branches below narrow it to a count, an array or a breakpoint object.
                   gridTemplateColumns: ((resolved: GridOptions['columns']) => {
                     if (typeof resolved === 'number') return columnCountToTemplate(resolved);
                     if (Array.isArray(resolved))
@@ -74,7 +74,7 @@ export const SimpleGrid = forwardRef<HTMLDivElement, SimpleGridProps>(
                       );
                     }
                     return undefined;
-                  })(normalizeResponsiveValue(columns) as GridOptions['columns']),
+                  })(columns as GridOptions['columns']),
                   gap: resolvedGap,
                   ...(resolvedRowGap != null && { rowGap: resolvedRowGap }),
                   ...(resolvedColumnGap != null && { columnGap: resolvedColumnGap }),

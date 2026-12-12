@@ -100,11 +100,8 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
 export const Badge: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
-visual?: LabelVariant;
 radius?: Radius;
-borderRadius?: Radius;
 gradient?: boolean;
-withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
 } & RefAttributes<HTMLSpanElement>>;
@@ -113,11 +110,8 @@ as?: ElementType;
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
-    visual?: LabelVariant;
     radius?: Radius;
-    borderRadius?: Radius;
     gradient?: boolean;
-    withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
@@ -183,17 +177,11 @@ export type BreadcrumbProps = ComponentPropsWithoutRef<'nav'> & {
 // @public
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
-// @public @deprecated (undocumented)
-export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
-
 // @public
-export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
+export type BreakpointMap<T> = Partial<Record<Breakpoint, T>>;
 
 // @public (undocumented)
 export const breakpointNames: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
-
-// @public @deprecated (undocumented)
-export const BREAKPOINTS: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
 
 // @public
 export const Button: (<T extends ElementType = 'button'>(props: ButtonProps<T> & {
@@ -205,12 +193,9 @@ export const Button: (<T extends ElementType = 'button'>(props: ButtonProps<T> &
 // @public (undocumented)
 type ButtonOwnProps = {
     variant?: ButtonVariant;
-    visual?: ButtonVariant;
     size?: ButtonSize;
     radius?: Radius;
-    borderRadius?: Radius;
     gradient?: boolean;
-    withGradient?: boolean;
     fullWidth?: boolean;
 };
 
@@ -231,7 +216,6 @@ export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg';
 variant?: CardVariant;
-visual?: CardVariant;
 fullWidth?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -263,7 +247,6 @@ children?: ReactNode;
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: CardVariant;
-    visual?: CardVariant;
     fullWidth?: boolean;
     as?: ElementType;
 };
@@ -526,9 +509,6 @@ export type FieldContextValue = {
     describedBy?: string;
 };
 
-// @public @deprecated (undocumented)
-export const FieldControl: ForwardRefExoticComponent<FieldInputProps & RefAttributes<HTMLInputElement>>;
-
 // @public (undocumented)
 export const FieldError: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & RefAttributes<HTMLSpanElement>>;
 
@@ -692,7 +672,6 @@ export type GridProps = ComponentPropsWithoutRef<'div'> & {
 export const Heading: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
 gradient?: boolean;
-withGradient?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
 
@@ -700,25 +679,22 @@ as?: ElementType;
 export type HeadingProps = React.ComponentPropsWithoutRef<'h2'> & {
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
     gradient?: boolean;
-    withGradient?: boolean;
     as?: ElementType;
 };
 
 // @public
 export const Hide: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-below?: Breakpoint | SemanticBreakpoint;
-from?: Breakpoint | SemanticBreakpoint;
+below?: Breakpoint;
+from?: Breakpoint;
 contents?: boolean;
-asContents?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
-    below?: Breakpoint | SemanticBreakpoint;
-    from?: Breakpoint | SemanticBreakpoint;
+    below?: Breakpoint;
+    from?: Breakpoint;
     contents?: boolean;
-    asContents?: boolean;
     as?: ElementType;
 };
 
@@ -728,14 +704,12 @@ export const HStack: ForwardRefExoticComponent<Omit<StackProps, "direction"> & R
 // @public
 export const Icon: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref">, "children"> & {
 size?: 'sm' | 'md' | 'lg' | 'xl';
-label?: string;
 children: ReactNode;
 } & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
 export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
     size?: 'sm' | 'md' | 'lg' | 'xl';
-    label?: string;
     children: ReactNode;
 };
 
@@ -774,13 +748,9 @@ export type LabelCustomColors = {
 // @public
 export type LabelVariant = 'primary' | 'secondary' | 'neutral' | 'outline' | 'success' | 'warning' | 'danger' | 'info';
 
-// @public @deprecated (undocumented)
-export type LabelVisual = LabelVariant;
-
 // @public
 export const Link: ForwardRefExoticComponent<Omit<DetailedHTMLProps<AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, "ref"> & {
 variant?: LinkVariant;
-visual?: LinkVariant;
 visited?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLAnchorElement>>;
@@ -791,7 +761,6 @@ export const LinkIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTML
 // @public (undocumented)
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {
     variant?: LinkVariant;
-    visual?: LinkVariant;
     visited?: boolean;
     as?: ElementType;
 };
@@ -843,12 +812,6 @@ export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggl
 
 // @public (undocumented)
 export const MoonIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
-
-// @internal @deprecated
-export function normalizeGapValue<T>(gap: T): T;
-
-// @internal @deprecated
-export function normalizeResponsiveValue<T>(value: T): T;
 
 // @public
 export type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
@@ -943,9 +906,6 @@ export type RadioSize = 'sm' | 'md';
 // @public
 export type Radius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
-// @internal @deprecated
-export function resolveBreakpointAlias(key: string): string;
-
 // @public
 export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
 
@@ -971,20 +931,6 @@ export type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> 
     invalid?: boolean;
     fullWidth?: boolean;
 };
-
-// @public @deprecated (undocumented)
-export const SEMANTIC_BREAKPOINTS: readonly ["mobile", "tablet", "desktop", "largeDesktop"];
-
-// @public @deprecated (undocumented)
-export const SEMANTIC_TO_BREAKPOINT: {
-    readonly mobile: 'base';
-    readonly tablet: 'md';
-    readonly desktop: 'lg';
-    readonly largeDesktop: 'xl';
-};
-
-// @public @deprecated (undocumented)
-export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop';
 
 // @public
 export const Separator: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHRElement>, HTMLHRElement>, "ref"> & {
@@ -1023,9 +969,6 @@ export const SkipLink: ForwardRefExoticComponent<Omit<DetailedHTMLProps<AnchorHT
 
 // @public (undocumented)
 export type SkipLinkProps = ComponentPropsWithoutRef<'a'>;
-
-// @public @deprecated (undocumented)
-export const SPACING_SCALE: readonly [0, 1, 2, 3, 5, 8, 13, 21, 34];
 
 // @public
 export type SpacingScale = (typeof gapValues)[number] | NumericForm<(typeof gapValues)[number]>;
@@ -1188,11 +1131,8 @@ export type TabsProps = ComponentPropsWithoutRef<'div'> & {
 export const Tag: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
-visual?: LabelVariant;
 radius?: Radius;
-borderRadius?: Radius;
 gradient?: boolean;
-withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
 } & RefAttributes<HTMLSpanElement>>;
@@ -1201,11 +1141,8 @@ as?: ElementType;
 export type TagProps = ComponentPropsWithoutRef<'span'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
-    visual?: LabelVariant;
     radius?: Radius;
-    borderRadius?: Radius;
     gradient?: boolean;
-    withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };

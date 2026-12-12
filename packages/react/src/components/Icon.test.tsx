@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
@@ -6,10 +6,6 @@ import { CloseIcon, SearchIcon } from './Glyphs';
 import { Icon } from './Icon';
 
 describe('Icon', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('is decorative without a label', async () => {
     const { container } = render(
       <button type="button">
@@ -45,26 +41,4 @@ describe('Icon', () => {
     expect(svg?.getAttribute('focusable')).toBe('false');
   });
 
-  it('renders `label` like `aria-label` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <SearchIcon label="Old" />
-        <SearchIcon label="Again" />
-        <SearchIcon aria-label="New" />
-      </>,
-    );
-    const old = screen.getByRole('img', { name: 'Old' });
-    expect(old.className).toBe(screen.getByRole('img', { name: 'New' }).className);
-    expect(old.hasAttribute('aria-hidden')).toBe(false);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
-
-  it('lets a consumer aria-label win over the deprecated label', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<SearchIcon label="Old name" aria-label="Search" />);
-    expect(screen.getByRole('img', { name: 'Search' })).toBeTruthy();
-    expect(screen.queryByRole('img', { name: 'Old name' })).toBeNull();
-  });
 });
