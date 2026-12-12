@@ -278,3 +278,24 @@ test('a tab inside the line counts as one column, only leading tabs expand', () 
     );
   }
 });
+
+for (const [name, before, after] of [
+  ['a space then a tab', ' \t<Dialog>', ' \t<Dialog titleFromChild>'],
+  ['a no-break space then a tab', '\u00a0\t<Dialog>', '\u00a0\t<Dialog titleFromChild>'],
+  ['a tab, a space and a tab', '\t \t<Dialog>', '\t \t<Dialog titleFromChild>'],
+  [
+    'an inline no-break space',
+    'const A = () =>\u00a0<Dialog>',
+    'const A = () =>\u00a0<Dialog titleFromChild>',
+  ],
+]) {
+  test(`${name} before the element keeps the prop after its name`, () => {
+    const { output } = transform(
+      `import { Dialog, DialogTitle } from '@becket-ui/react';\n${before}<DialogTitle>T</DialogTitle></Dialog>;\n`,
+    );
+    assert.equal(
+      output,
+      `import { Dialog, DialogTitle } from '@becket-ui/react';\n${after}<DialogTitle>T</DialogTitle></Dialog>;\n`,
+    );
+  });
+}

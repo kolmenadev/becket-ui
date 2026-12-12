@@ -1,11 +1,15 @@
+import tsx from 'jscodeshift/parser/tsx.js';
+
 export const parser = 'tsx';
 
-// The AST is only read. The attribute goes into the source text on the line where the element's
+// The AST is only read. The attribute goes into the source text at the offset where the element's
 // name ends, because recast would reprint the element.
 // style-check keep: jscodeshift calls every transform as (file, api, options)
 export default function transformer(file, api, options = {}) {
   const j = api.jscodeshift;
-  const root = j(file.source);
+  // Babel directly, not `j(file.source)`: recast parses a copy with indentation tabs expanded and
+  // line endings normalized, so its offsets and columns don't point into the file as written.
+  const root = j(tsx().parse(file.source));
   // Local JSX name → the Becket export it was imported as, so `import { Dialog as D }` still matches.
   const imported = new Map();
   // `import * as B`: `<B.Dialog>` is Becket's Dialog.
@@ -54,7 +58,7 @@ export default function transformer(file, api, options = {}) {
     ) {
       return;
     }
-    const { line, column } = opening.name.loc.end;
+    const { line } = opening.name.loc.end;
     // Spread props may carry the name, so the type check, not the codemod, decides.
     if (opening.attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) {
       api.report(
@@ -79,7 +83,7 @@ export default function transformer(file, api, options = {}) {
           return ancestor === path;
         })
     ) {
-      insertions.push({ line, column });
+      insertions.push(opening.name.end);
       return;
     }
     api.report(
@@ -87,24 +91,11 @@ export default function transformer(file, api, options = {}) {
     );
   });
 
-  if (insertions.length === 0) return file.source;
-  // split('\n') keeps a CRLF file's '\r' at the end of each line, so line endings hold.
+  // Last offset first, so the earlier offsets still point at the same characters.
   return insertions
-    .toSorted((first, second) => second.line - first.line || second.column - first.column)
-    .reduce((lines, { line, column }) => {
-      const text = lines[line - 1];
-      // recast parses a copy whose leading indentation has tabs expanded to 4-column stops (a tab
-      // later in the line stays one column), so its column is walked back to an index in the line.
-      // style-check keep: inlined, the indentation would be matched again for every character.
-      const indent = text.match(/^[ \t]*/)[0].length;
-      let index = 0;
-      for (let expanded = 0; expanded < column && index < text.length; index++) {
-        expanded =
-          index < indent && text[index] === '\t'
-            ? (Math.floor(expanded / 4) + 1) * 4
-            : expanded + 1;
-      }
-      return lines.with(line - 1, `${text.slice(0, index)} titleFromChild${text.slice(index)}`);
-    }, file.source.split('\n'))
-    .join('\n');
+    .toSorted((first, second) => second - first)
+    .reduce(
+      (source, offset) => `${source.slice(0, offset)} titleFromChild${source.slice(offset)}`,
+      file.source,
+    );
 }
