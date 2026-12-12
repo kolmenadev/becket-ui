@@ -48,11 +48,14 @@ step from the recipe to the Claude Design re-sync, in order.
 
 - **Bere** ([becket-reviewer](./.cursor/skills/becket-reviewer/SKILL.md)) reviews every pull request
   from a branch of this repo: the guides above, accessibility (WCAG 2.2 AA, keyboard and ARIA
-  behaviour), the public API, changesets, and the PR size.
+  behaviour), the public API, changesets, and the PR size. A pull request from a fork gets no
+  automatic review: a maintainer reads its diff and starts one by hand (Actions → Bere → Run
+  workflow, with the PR number and the head commit they read), which also gives it the `bere` status
+  `main` requires ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), section 3).
 - **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when
   the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or
   Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit
-  has reviewed. Anyone with write access can add the label too.
+  has reviewed. Anyone with triage access or higher can add the label too; a fork's author can't.
 - Answer each review thread with the verdict and the reason: `Valid` or `Invalid`, then the commit
   or the evidence. Don't resolve it yourself. The reviewer resolves a thread once it has confirmed
   your reply (Bere and CodeRabbit both do, and only after you replied), so a reply that arrives

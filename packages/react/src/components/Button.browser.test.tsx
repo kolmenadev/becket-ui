@@ -5,6 +5,8 @@ import { page } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
+import { Card } from './Card';
+import { Dialog } from './Dialog';
 
 afterEach(cleanup);
 
@@ -37,5 +39,60 @@ describe('Button width', () => {
 
     expect(width).toBeGreaterThanOrEqual(24);
     expect(height).toBeGreaterThanOrEqual(24);
+  });
+});
+
+describe('neutral Button ring', () => {
+  it.each(['dark', 'light'])(
+    'draws a 2px inset ring in borderControl on cards and in a dialog, at the primary Button size (%s)',
+    async (theme) => {
+      // Each neutral sits beside a primary: an open Dialog moves subpixel text widths for every Button in it.
+      render(
+        <div data-theme={theme}>
+          <span data-testid="probe" style={{ color: 'var(--beckui--colors-border-control)' }} />
+          <Card variant="subtle">
+            <Button variant="neutral">Save</Button>
+            <Button variant="primary">Save</Button>
+          </Card>
+          <Card variant="elevated">
+            <Button variant="neutral">Save</Button>
+            <Button variant="primary">Save</Button>
+          </Card>
+          <Dialog open onOpenChange={() => {}} title="Rename">
+            <Button variant="neutral">Save</Button>
+            <Button variant="primary">Save</Button>
+          </Dialog>
+        </div>,
+      );
+
+      const buttons = page.getByRole('button', { name: 'Save' }).elements();
+
+      expect(buttons).toHaveLength(6);
+      for (const index of [0, 2, 4]) {
+        expect(getComputedStyle(buttons[index]).boxShadow).toBe(
+          // The probe resolves the token to the color getComputedStyle writes into box-shadow.
+          `${getComputedStyle(page.getByTestId('probe').element()).color} 0px 0px 0px 2px inset`,
+        );
+        expect(buttons[index].getBoundingClientRect().width).toBe(buttons[index + 1].getBoundingClientRect().width);
+        expect(buttons[index].getBoundingClientRect().height).toBe(buttons[index + 1].getBoundingClientRect().height);
+      }
+    },
+  );
+
+  it('swaps the ring for the focus ring that every variant shows', () => {
+    render(
+      <>
+        <Button variant="neutral" data-focus-visible>
+          Neutral
+        </Button>
+        <Button variant="primary" data-focus-visible>
+          Primary
+        </Button>
+      </>,
+    );
+
+    expect(getComputedStyle(page.getByRole('button', { name: 'Neutral' }).element()).boxShadow).toBe(
+      getComputedStyle(page.getByRole('button', { name: 'Primary' }).element()).boxShadow,
+    );
   });
 });
