@@ -4710,6 +4710,34 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").exists(), cut
             )
 
+    def test_a_failed_ledger_swap_reports_its_own_error_even_when_the_cleanup_fails_too(self):
+        tmp = self.lessons("--prs", "260")[0]
+        ledger = tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"
+        ledger.unlink()
+        # Bere as is, with the swap and the cleanup both made to fail.
+        (tmp / "driver.py").write_text(
+            "import os, runpy, sys\n"
+            "def swap(*a, **k): raise OSError('the swap failed')\n"
+            "def cleanup(*a, **k): raise PermissionError('the cleanup failed')\n"
+            "os.replace, os.unlink = swap, cleanup\n"
+            f"sys.argv = [{str(BERE)!r}] + sys.argv[1:]\n"
+            f"runpy.run_path({str(BERE)!r}, run_name='__main__')\n"
+        )
+        r = subprocess.run(
+            [sys.executable, str(tmp / "driver.py"), "lessons", "--coderabbit", "--repo", "o/r"]
+            + ["--repo-dir", str(tmp / "repo"), "--prs", "260"],
+            env=dict(
+                {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"},
+                PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"],
+            ),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("OSError: the swap failed", r.stderr)
+        self.assertNotIn("the cleanup failed", r.stderr)
+        self.assertFalse(ledger.exists(), "the old ledger stays as it was")
+
     def test_it_is_a_maintainer_command_never_run_in_ci(self):
         r = self.lessons("--prs", "260", env={"GITHUB_ACTIONS": "true"})[1]
         self.assertNotEqual(r.returncode, 0)

@@ -4,6 +4,7 @@
 # PyYAML is used for a YAML config if it is there.
 import argparse
 import base64
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -8362,10 +8363,12 @@ def coderabbit_lessons(args):
                     fh.write(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n")
                 fh.close()
                 os.replace(fh.name, ledger_path)
-            finally:
-                # After a failed write or swap, no partial copy stays beside the ledger.
-                if os.path.exists(fh.name):
+            except BaseException:
+                # After a failed write or swap, no partial copy stays beside the ledger. A cleanup that fails too
+                # must not hide why the write failed, so its own error is dropped and the first one raised.
+                with contextlib.suppress(OSError):
                     os.unlink(fh.name)
+                raise
     print(
         "Ledger {}: {:d} CodeRabbit findings and {:d} reviews added.\n".format(
             ledger_path,
