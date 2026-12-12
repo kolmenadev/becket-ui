@@ -311,8 +311,6 @@ export function checkBecketThemeContrast(theme = {}, { version } = {}) {
     passes: results.every((result) => result.passes || knownGaps.includes(result)),
     failures: results.filter((result) => !result.passes && !knownGaps.includes(result)),
     knownGaps,
-    // style-check keep: public alias of knownGaps until 1.0 (CONTRIBUTING "Deprecations").
-    advisories: knownGaps,
     results,
   };
 }
