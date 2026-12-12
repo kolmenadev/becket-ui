@@ -8,10 +8,6 @@ packages:
 minimumReleaseAge: 10080
 blockExoticSubdeps: true
 strictDepBuilds: true
-# TODO (MAV-394): delete after 2026-12-13, when 4.3.3 is 7 days old. It was locked before the gate,
-# and 4.3.2, the older choice, lacks 4.3.3's cap on sequence keys (a parser DoS hardening).
-minimumReleaseAgeExclude:
-  - js-yaml@4.3.3
 allowBuilds:
   '@parcel/watcher': false
   edgedriver: false
