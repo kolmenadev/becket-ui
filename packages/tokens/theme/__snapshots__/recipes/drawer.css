@@ -52,8 +52,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--drawer__close {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding: var(--beckui--spacing-1);
   border-radius: var(--beckui--radii-sm);
   -webkit-appearance: none;

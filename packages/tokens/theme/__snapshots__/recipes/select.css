@@ -5,13 +5,13 @@
   border-style: solid;
   border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-md);
-  outline: var(--beckui--borders-none);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   background-position: calc(100% - var(--beckui--spacing-3) - var(--beckui-select-arrow)) center, calc(100% - var(--beckui--spacing-3)) center;
   padding-inline-end: var(--beckui--spacing-8);
   font-family: var(--beckui--fonts-sans);
   color: var(--beckui--colors-text);
   background-color: var(--beckui--colors-surface);
+  outline-style: none;
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;

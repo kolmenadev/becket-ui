@@ -32,11 +32,13 @@ export default defineConfig({
         capabilities: {
           'goog:chromeOptions': {
             binary: computeExecutablePath({ browser: Browser.CHROMEHEADLESSSHELL, ...chrome }),
-            // Hinting and scale vary by host; fix them so the same build gives the same pixels.
+            // Hinting and scale vary by host; fix them so the same build gives the same pixels. Partial
+            // re-raster after the menu opened moved corner antialiasing by one level (Menu Open, dark).
             args: [
               '--font-render-hinting=none',
               '--force-device-scale-factor=1',
               '--hide-scrollbars',
+              '--disable-partial-raster',
             ],
           },
           'wdio:chromedriverOptions': {

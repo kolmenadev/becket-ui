@@ -620,6 +620,76 @@
     "source": "65ch"
   },
   {
+    "panda": "sizes.xs",
+    "css": "--beckui--sizes-xs",
+    "figma": "sizes/xs",
+    "artifact": "size-xs",
+    "type": "dimension",
+    "dark": "20rem",
+    "light": "20rem",
+    "source": "20rem"
+  },
+  {
+    "panda": "sizes.sm",
+    "css": "--beckui--sizes-sm",
+    "figma": "sizes/sm",
+    "artifact": "size-sm",
+    "type": "dimension",
+    "dark": "24rem",
+    "light": "24rem",
+    "source": "24rem"
+  },
+  {
+    "panda": "sizes.md",
+    "css": "--beckui--sizes-md",
+    "figma": "sizes/md",
+    "artifact": "size-md",
+    "type": "dimension",
+    "dark": "28rem",
+    "light": "28rem",
+    "source": "28rem"
+  },
+  {
+    "panda": "sizes.3xl",
+    "css": "--beckui--sizes-3xl",
+    "figma": "sizes/3xl",
+    "artifact": "size-3xl",
+    "type": "dimension",
+    "dark": "48rem",
+    "light": "48rem",
+    "source": "48rem"
+  },
+  {
+    "panda": "sizes.5xl",
+    "css": "--beckui--sizes-5xl",
+    "figma": "sizes/5xl",
+    "artifact": "size-5xl",
+    "type": "dimension",
+    "dark": "64rem",
+    "light": "64rem",
+    "source": "64rem"
+  },
+  {
+    "panda": "sizes.6xl",
+    "css": "--beckui--sizes-6xl",
+    "figma": "sizes/6xl",
+    "artifact": "size-6xl",
+    "type": "dimension",
+    "dark": "72rem",
+    "light": "72rem",
+    "source": "72rem"
+  },
+  {
+    "panda": "sizes.7xl",
+    "css": "--beckui--sizes-7xl",
+    "figma": "sizes/7xl",
+    "artifact": "size-7xl",
+    "type": "dimension",
+    "dark": "80rem",
+    "light": "80rem",
+    "source": "80rem"
+  },
+  {
     "panda": "radii.none",
     "css": "--beckui--radii-none",
     "figma": "radii/none",
@@ -898,6 +968,16 @@
     "dark": "700",
     "light": "700",
     "source": "700"
+  },
+  {
+    "panda": "letterSpacings.wide",
+    "css": "--beckui--letter-spacings-wide",
+    "figma": null,
+    "artifact": null,
+    "type": "dimension",
+    "dark": "0.025em",
+    "light": "0.025em",
+    "source": "0.025em"
   },
   {
     "panda": "lineHeights.normal",

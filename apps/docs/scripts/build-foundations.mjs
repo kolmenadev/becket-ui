@@ -7,7 +7,11 @@ export function buildFoundations({ manifest, contrast }) {
   const pages = new Map(
     [
       ['color', 'Color', ['colors', 'gradients']],
-      ['typography', 'Typography', ['fonts', 'fontSizes', 'fontWeights', 'lineHeights']],
+      [
+        'typography',
+        'Typography',
+        ['fonts', 'fontSizes', 'fontWeights', 'letterSpacings', 'lineHeights'],
+      ],
       ['spacing', 'Spacing', ['spacing']],
       ['sizing', 'Sizing', ['sizes', 'breakpoints']],
       ['radii', 'Radii', ['radii']],
