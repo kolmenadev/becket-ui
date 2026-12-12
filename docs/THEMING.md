@@ -239,7 +239,7 @@ Layout and text components take style props whose values have a class in the pre
 
 | Component | Prop | Values | Breakpoint object |
 | --- | --- | --- | --- |
-| Stack, Flex, Grid, SimpleGrid | `gap` | `0 1 2 3 5 8 13 21 34`, as a string or a number, or `xs sm md lg xl 2xl` | yes |
+| Stack, Flex, Grid, SimpleGrid | `gap` (and SimpleGrid `rowGap`, `columnGap`) | `0 1 2 3 5 8 13 21 34`, as a string or a number, or `xs sm md lg xl 2xl` | yes |
 | Stack, Flex | `direction` | `row column row-reverse column-reverse` | yes |
 | Stack, Flex | `align` | `start center end stretch baseline` | no |
 | Stack, Flex | `justify` | `start center end between around evenly` | no |

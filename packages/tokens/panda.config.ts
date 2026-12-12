@@ -26,6 +26,13 @@ export default defineConfig({
   exclude: ['../react/src/**/*.test.{js,ts,jsx,tsx}'],
   prefix: becketPrefix,
   jsxFramework: 'react',
+  // Becket's components take props named like CSS properties (Pagination's `page`, SimpleGrid's
+  // `columns`), and Panda read them as style props wherever a story or component rendered one, so
+  // index.css shipped `page` and `columns` utilities (MAV-177). Every class a Becket component
+  // needs comes from staticCss or a css() call, so Panda reads none of the props of a component
+  // imported by a relative path. `jsxStyleProps: 'minimal'` would also stop it, but it changes the
+  // generated runtime: splitCssProps (Text) and the @becket-ui/tokens/jsx components lose style props.
+  jsxMatchTag: [{ from: /^\.{1,2}\//, ignore: true }],
   // Becket exports its own Box and Container components. Rename Panda's built-in
   // patterns so the extractor doesn't read their props as style props.
   patterns: {
@@ -53,6 +60,10 @@ export default defineConfig({
       {
         properties: {
           gap: [...gapValues],
+          // SimpleGrid's rowGap and columnGap take the gap values too. Until MAV-177 only the one
+          // a story used (rowGap sm) reached index.css, because Panda read story JSX.
+          rowGap: [...gapValues],
+          columnGap: [...gapValues],
           flexDirection: [...directionValues],
           alignItems: [...alignValues],
           justifyContent: [...justifyValues],
