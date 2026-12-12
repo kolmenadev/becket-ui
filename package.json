@@ -13,7 +13,7 @@
     "lint": "turbo run lint",
     "lint:style": "node .cursor/skills/becket-guides/scripts/style-check.mjs",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:package-readmes && pnpm test:codemods && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config",
+    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:package-readmes && pnpm test:design-md && pnpm test:codemods && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config",
     "test:prepare": "node --test scripts/prepare.test.mjs",
     "test:token-snapshots": "node --test packages/tokens/theme/snapshots.test.mjs",
     "test:style-check": "node --test \".cursor/skills/becket-guides/tests/*.test.mjs\"",
@@ -22,6 +22,7 @@
     "test:eslint-config": "node --test scripts/eslint-config.test.mjs",
     "test:wcag-claims": "node --test scripts/assert-no-wcag-claims.test.mjs",
     "test:package-readmes": "node --test scripts/sync-package-readmes.test.mjs",
+    "test:design-md": "node --test scripts/design-md.test.mjs",
     "test:codemods": "node --test scripts/codemods/renames.test.mjs",
     "test:conventions": "node --test scripts/check-conventions.test.mjs",
     "pack:check": "node scripts/pack-check.mjs",
@@ -53,6 +54,7 @@
     "jscodeshift": "^17.4.0",
     "prettier": "^3.9.6",
     "turbo": "2.10.12",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "yaml": "^2.9.1"
   }
 }

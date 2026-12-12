@@ -44,6 +44,8 @@ jobs:
       - run: node scripts/check-story-tags.mjs
       - run: pnpm build
       - run: git diff --exit-code -- packages/tokens/index.css
+      # After the build: it reads packages/tokens/dist/preset.js.
+      - run: node scripts/design-md.mjs --check
       - run: pnpm api:check
       - run: pnpm typecheck
       - run: pnpm --filter @becket-ui/a11y test
@@ -61,6 +63,7 @@ jobs:
       - run: pnpm test:api-freeze-list
       - run: pnpm test:wcag-claims
       - run: pnpm test:package-readmes
+      - run: pnpm test:design-md
       - run: pnpm test:conventions
       - run: pnpm test:size-budget
       - run: pnpm pack:check
