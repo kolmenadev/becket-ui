@@ -44,6 +44,21 @@ describe('Badge', () => {
     expect(style).not.toMatch(/primary|secondary|tertiary|gradients/);
   });
 
+  it('borders the neutral default in the control border color, unless customColors.border is set', () => {
+    render(
+      <>
+        <Badge>Draft</Badge>
+        <Badge customColors={{ border: 'var(--beckui--colors-text)' }}>Custom</Badge>
+      </>,
+    );
+    expect(screen.getByText('Draft').style.getPropertyValue('--beckui-label-border')).toBe(
+      'var(--beckui--colors-border-control)',
+    );
+    expect(screen.getByText('Custom').style.getPropertyValue('--beckui-label-border')).toBe(
+      'var(--beckui--colors-text)',
+    );
+  });
+
   it('lets customColors override a status visual', () => {
     render(
       <Badge variant="success" customColors={{ color: 'var(--beckui--colors-text)' }}>

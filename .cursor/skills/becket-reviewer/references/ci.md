@@ -28,8 +28,10 @@ workflow is the boundary, not the process (MAV-296, MAV-313).
 Two things keep the key away from PR code, and each needs the other:
 
 - `bere.yml` runs on `workflow_run`, which GitHub always takes from the default branch. A PR can't edit the keyed
-  jobs, and they run nothing the PR controls (the table under the workflows lists every step).
-- `ANTHROPIC_API_KEY` is a secret of the `bere` environment, which deploys only from `main`. Repository secrets
+  jobs, and they run nothing the PR controls (the table under the workflows lists every step). Its other trigger,
+  `workflow_dispatch`, can run from any branch, so its `target` job stops a manual run that isn't on `main`, or
+  that someone outside its list started, before any job with the key.
+- `ANTHROPIC_API_KEY` is a secret of the `bere` and `bere-manual` environments, which deploy only from `main`. Repository secrets
   reach every workflow a same-repo PR adds or edits, so with a repository secret any branch could add a
   `pull_request` workflow that prints the key, split or not.
 
@@ -70,6 +72,9 @@ Setup, once:
    key there as `ANTHROPIC_API_KEY` (`gh secret set ANTHROPIC_API_KEY --env bere`). Keep no repository secret
    of that name. To bill a Claude subscription instead, run `claude setup-token` while signed in to it, save the
    token in the same environment as `CLAUDE_CODE_OAUTH_TOKEN`, and name it in the Review step's env in place of
+   `ANTHROPIC_API_KEY`.
+   For manual runs (fork PRs, section 3), also create `bere-manual`: deployment branches `main` only, the
+   maintainers who may approve a run as required reviewers, "Allow administrators to bypass" off, and the same
    `ANTHROPIC_API_KEY`.
 3. Merge both workflow files in a second PR. `bere.yml` runs from the default branch only, so that PR isn't
    reviewed by it; the next one is.
@@ -205,7 +210,8 @@ jobs:
 
 ```yaml
 # Bere: Becket UI's automatic PR reviewer (.cursor/skills/becket-reviewer), the keyed half. It runs when a
-# bere-prep.yml run finishes, always from the default branch, and runs nothing the PR controls.
+# bere-prep.yml run finishes, always from the default branch, and runs nothing the PR controls. A maintainer can also
+# start it for one PR, which is how a fork PR, which never gets a prep run, gets its review and its `bere` status.
 # Setup and the reasons behind each step: .cursor/skills/becket-reviewer/references/ci.md
 name: Bere
 
@@ -213,6 +219,16 @@ on:
   workflow_run:
     workflows: [Bere prep]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The pull request to review. Read its whole diff first.
+        required: true
+        type: number
+      sha:
+        description: The full SHA of the head commit whose diff you read. The run stops if the PR's head is another.
+        required: true
+        type: string
 
 permissions: {}
 
@@ -221,14 +237,16 @@ jobs:
   target:
     # A finished run of bere-prep.yml for one same-repo pull request. Another workflow a branch names "Bere prep", a
     # push-triggered run and a fork (whose workflow_run lists no pull request) don't count. A head branch with several
-    # PRs is skipped, since the event doesn't say which one the run was for.
+    # PRs is skipped, since the event doesn't say which one the run was for. A manual run always gets here, and its
+    # first step decides whether it goes on.
     if: >-
+      github.event_name == 'workflow_dispatch' || (
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.path == '.github/workflows/bere-prep.yml' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.pull_requests[0] != null &&
-      github.event.workflow_run.pull_requests[1] == null
+      github.event.workflow_run.pull_requests[1] == null)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -237,23 +255,52 @@ jobs:
       review: ${{ steps.check.outputs.review }}
       pr: ${{ steps.check.outputs.pr }}
       head_sha: ${{ steps.check.outputs.head_sha }}
+      manual: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
+      # A manual run can be started by anyone with write access, from any branch. It stops here unless it runs this
+      # file as it is on main and was started (or re-run) by someone on the list, which only a push to main changes.
+      # The key's environment also deploys from main only, and waits for a maintainer's approval (ci.md, section 3).
+      - name: Check who started the manual run
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A manual Bere run runs only from main, not $GITHUB_REF."
+            exit 1
+          fi
+          case "$ACTOR" in
+            mkolmena) ;;
+            *)
+              echo "::error::$ACTOR can't start a manual Bere run."
+              exit 1
+              ;;
+          esac
+
       # bere-prep.yml's conditions live in a file the PR can edit, so they're checked again here. The head must still
-      # be the commit prep ran on: newer commits get their own prep run, which starts their review.
+      # be the commit prep ran on: newer commits get their own prep run, which starts their review. A manual run
+      # reviews the commit the maintainer read and named, a fork's included (no job here runs the PR's code), and
+      # fails if the head is any other: a push after the read would otherwise be reviewed unread, with the key loaded.
       - name: Check the pull request
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           why=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '
             if .state != "open" then "it is \(.state)"
             elif .draft then "it is a draft"
             elif .user.type == "Bot" then "a bot opened it"
-            elif .head.repo.full_name != env.GITHUB_REPOSITORY then "its head is in a fork"
+            elif .head.repo.full_name != env.GITHUB_REPOSITORY and env.MANUAL != "true" then "its head is in a fork"
+            elif .head.sha != env.HEAD_SHA and env.MANUAL == "true" then "its head is \(.head.sha), not the commit you read"
             elif .head.sha != env.HEAD_SHA then "it has newer commits, whose own prep run starts their review"
             else "" end')
+          if [ -n "$why" ] && [ "$MANUAL" = true ]; then
+            echo "::error::No review of #$PR at $HEAD_SHA: $why."
+            exit 1
+          fi
           if [ -n "$why" ]; then
             echo "::notice::No review of #$PR: $why."
             echo "review=false" >> "$GITHUB_OUTPUT"
@@ -263,12 +310,17 @@ jobs:
 
   review:
     needs: target
-    if: needs.target.outputs.review == 'true'
+    # A re-run of this job alone keeps target's outputs and skips its check of who started it, so the list is checked
+    # here too, before the environment asks for approval. Keep it the same as the case in target's first step.
+    if: >-
+      needs.target.outputs.review == 'true' &&
+      (github.event_name != 'workflow_dispatch' || contains(fromJSON('["mkolmena"]'), github.triggering_actor))
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # ANTHROPIC_API_KEY is a secret of this environment, which deploys only from main. A workflow a PR adds or edits
-    # runs on the PR's ref, so it can't read the key (ci.md, section 3).
-    environment: bere
+    # ANTHROPIC_API_KEY is a secret of these environments, which deploy only from main. A workflow a PR adds or edits
+    # runs on the PR's ref, so it can't read the key. A manual run uses bere-manual, which also waits for a
+    # maintainer's approval (ci.md, section 3).
+    environment: ${{ needs.target.outputs.manual == 'true' && 'bere-manual' || 'bere' }}
     # A new push cancels the review it makes stale. Only this job: send is never cut off mid-post.
     concurrency:
       group: bere-review-${{ needs.target.outputs.pr }}
@@ -338,9 +390,9 @@ jobs:
         run: python3 -I "$BERE" intake --ws "$WS" --pr "$PR" --repo "$GITHUB_REPOSITORY" --repo-dir "$HOME/bere-pr"
 
       # The checker's findings from the prep run, as JSON. Missing, 20.1 says so and the review prompts check the
-      # rules instead.
+      # rules instead. A manual run has no prep run, so it never runs the checker.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: steps.intake.outputs.skip != 'true'
+        if: steps.intake.outputs.skip != 'true' && github.event_name == 'workflow_run'
         continue-on-error: true
         with:
           name: bere-guides
@@ -364,7 +416,7 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "go=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::#$PR has newer commits; their own prep run starts their review."
+            echo "::notice::#$PR has newer commits; their own prep run, or a new manual run, reviews them."
           fi
 
       # The Agent SDK, not claude-code-action: the API key's promotional credit covers Agent SDK and
@@ -737,12 +789,13 @@ Every step of the keyed jobs, and why none of them runs PR-controlled code:
 
 | Job · step | What runs | Why no PR code runs |
 |---|---|---|
-| `target` · Check the pull request | `gh api` with a `--jq` filter | the default branch's file; its only inputs are the event's PR number and head commit, passed as environment variables, never written into the script. It runs only for a successful `pull_request` run of `bere-prep.yml` itself, from this repository, for exactly one PR |
+| `target` · Check who started the manual run | a shell `if` and `case` | manual runs only. Its inputs are `GITHUB_REF` and the triggering login, as environment variables; it fails unless the run is on `main` and the login is on the list in this file |
+| `target` · Check the pull request | `gh api` with a `--jq` filter | the default branch's file; its only inputs are the PR number and head commit, from the event or from the manual run's inputs, passed as environment variables, never written into the script. An automatic run goes on only for a successful `pull_request` run of `bere-prep.yml` itself, from this repository, for exactly one PR; a manual one also for a fork's PR, and fails unless the head is still the commit the maintainer named |
 | `review` · checkout of the reviewer | actions/checkout of the default branch at `github.sha`, Bere's folder | the default branch, not the PR or its base branch |
 | `review` · checkout of the PR head | actions/checkout of the head commit, moved to `~/bere-pr` | files are written, not run: no LFS, no submodules, no token. It sits outside the folder where the Review step starts Claude Code, so its `.claude`, `CLAUDE.md`, `.mcp.json` and `.npmrc` are never read |
 | `review` · Prepare Bere | `git config --global safe.bareRepository explicit`, `git rev-parse`, `mv`, `cp`, `chmod`, `find`, `sha256sum`, `ln` | they work on the default branch's Bere; the PR tree is only moved. From here on git never opens a folder the PR committed as a bare repository, so it reads no git config the PR wrote |
 | `review` · Intake | `python3 -I` with the default branch's `bere.py` | reads the PR from the API and the checkout as data, through git with the config actions/checkout wrote (its diff also passes `--no-ext-diff --no-textconv`). `-I` keeps the environment's `PYTHON*` variables and user site-packages out |
-| `review` · download of the guides result | actions/download-artifact | writes `guides.json` into `$RUNNER_TEMP/prep`; Bere only parses it |
+| `review` · download of the guides result | actions/download-artifact | automatic runs only; writes `guides.json` into `$RUNNER_TEMP/prep`; Bere only parses it |
 | `review` · Wait for more pushes | `sleep 60`, then `gh api` for the PR's head | the model starts only if the head is still the commit prep ran on |
 | `review` · Install the Agent SDK | `python3 -I -m venv`, then the venv's `pip install --isolated --require-hashes --no-deps --only-binary=:all:`, in `$RUNNER_TEMP` | the package list is a heredoc in this file, so the default branch's; only wheels with the hashes it names install, and nothing from the PR or the prep artifact reaches pip, the venv or its path. No key in this step |
 | `review` · Review | the Agent SDK script in this file, run by the venv's `python -I -` in `$RUNNER_TEMP`; the only step with the key | `-I` and the temp folder keep `PYTHON*` variables and the working directory off the interpreter's path. Claude Code starts in the default branch's checkout with user settings only. Its tools are limited to what a review uses, with Bash the only one that runs commands, and a hook denies every Bash command but `python3 -I <the default branch's bere.py> plan\|next\|run\|check --ws <this workspace>` with plain arguments, including the read-only commands Claude Code would otherwise run unasked. Read covers Bere and the workspace, Edit the workspace except the files only scripts write, and `/proc`, `/sys`, `/dev` and the web are denied. Step 20.1 reads the prep result instead of starting node, and never starts it where the key is. Verification scripts must be in the workspace and go through Bere's read-only runner, rooted at `BERE_REPO_DIR` whatever the workspace says, whose git also opens no bare repository and whose commands get neither the key nor the token. The PR tree is outside Claude Code's working folder and its `Read` rules: the model sees the PR through the workspace and the runner, not by reading its files. The transcript is written with the key and anything shaped like one blanked out |
@@ -855,7 +908,8 @@ Check before relying on it:
 - `bere-prep.yml` runs as the PR changed it (`pull_request` uses the PR's copy), so to the keyed jobs its result
   is only data. `bere.yml` runs as it is on the default branch, and the key lives in the `bere` environment, which
   deploys only from `main`: people who can push a branch can't read it. People who can push to `main`, or change
-  the environment's settings, still can, so keep `main` behind a pull-request rule. Fork PRs reach neither job.
+  the environment's settings, still can, so keep `main` behind a pull-request rule. Fork PRs get no prep run and
+  no automatic review; a maintainer starts the keyed review of one by hand (the last point below).
 - With an API key, reviews bill to the key's Console workspace, and its spend limit caps them. A review of a
   medium PR ran about eight model tasks (three Haiku, four Sonnet, one Opus); re-reviews of new commits are
   smaller. On a subscription token instead, reviews draw on the same usage limits as your own Claude use.
@@ -876,7 +930,18 @@ Check before relying on it:
   with no new commit, a block Bere left still triggers a follow-up run that re-checks it and lifts it.
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.
-- Fork PRs are skipped by the `if:` lines above. To review one locally, run Bere from a copy of main, not from the
+- Fork PRs are skipped by the automatic runs, because `bere-prep.yml` would run the fork's code and a fork's
+  `workflow_run` names no PR. `main` requires the `bere` status, so a fork PR gets it from a manual run instead:
+  read the fork's whole diff, then Actions → Bere → Run workflow on `main` with the PR number and the full SHA
+  of the head commit you read (or `gh workflow run bere.yml -f pr=<n> -f sha=<sha>`). The run stops unless it's
+  on `main`, its starter is on the list in `bere.yml`'s first step (repeated in the `review` job's `if`, so a
+  re-run of that job alone checks it too), and the PR's head is still that commit: a
+  push after your read is never reviewed unread. Its review job then waits in the `bere-manual` environment until a required reviewer
+  approves it. Reading the diff is the real gate: the model reads the fork's text with the key loaded, as it
+  reads any PR's. The run reviews the head as it is when it starts, checks the fork out only as data, and never
+  runs the checker (step 20.1 reports "not run"; CI's own style check still runs on the PR). It posts the review
+  and the `bere` status like an automatic run. A fork's new commits need a new read and a new manual run.
+- To review a fork locally instead, run Bere from a copy of main, not from the
   fork's checkout (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
   and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
