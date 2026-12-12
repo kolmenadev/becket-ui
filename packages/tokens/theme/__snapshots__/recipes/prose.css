@@ -110,7 +110,7 @@
 
 @layer recipes > @layer base
 .beckui--prose :where(hr):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
-  border: var(--beckui--borders-none);
+  border: none;
   margin-block: var(--beckui--spacing-text-13);
   border-top-width: 1px;
   border-top-style: solid;
@@ -160,7 +160,7 @@
 
 @layer recipes > @layer base
 .beckui--prose :where(pre code):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
-  background: var(--beckui--colors-transparent);
+  background: transparent;
   padding: var(--beckui--spacing-0);
   font-family: inherit;
   font-size: inherit;

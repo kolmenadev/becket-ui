@@ -23,7 +23,7 @@
 - Claude Design's checker also lists custom properties under `::placeholder` and ~66 "unsorted" tokens: both come from Panda's generated CSS (`tokens/index.css`); not fixable without editing generated output. Advisory only.
 - [GENERAL] `! preview decorator bundle failed: No loader ... .woff2` -> font CSS imported from `preview.ts` pulls woff2 binaries into the converter's decorator bundle -> keep font imports in `.storybook/fonts.ts`, never in `preview.ts`.
 - [GENERAL] Storybook decorator forced `data-theme="dark"` whenever no background global was selected, which would override the Claude Design card's own theme switch -> decorator now sets `data-theme` only when a background is explicitly picked; `:root` is dark by default anyway.
-- `[FONT_MISSING]` "Cambria" (`--beckui--fonts-serif`) is left over from `@pandacss/preset-panda`; no Becket recipe or component uses the serif stack. Substitute accepted by Miguel 2026-10-13.
+- `[FONT_MISSING]` "Cambria" (`--beckui--fonts-serif`) came from `@pandacss/preset-panda`, which MAV-123 removed; `index.css` no longer declares the serif stack, so the next re-sync should not report it.
 - `[CSS_FROM_STORYBOOK]`: `_ds_bundle.css` is scraped from sb-reference (minified Panda output). The real stylesheet `@becket-ui/tokens/index.css` also ships via `[TOKENS_PKG]` as `tokens/index.css`, first in `styles.css`. `cfg.cssEntry` can't point at it (bounded to packages/react).
 - [GENERAL] Preview cards paint `body{background:#fff}` (converter card chrome, app-contract - not forkable), so dark-theme text (labels, helper text) was white-on-white -> the Storybook decorator in `apps/docs/.storybook/preview.ts` now wraps every story in a div painted with `--beckui--colors-background` / `--beckui--colors-text` (+0.75rem padding). Do NOT switch to `cfg.provider` for this: it would write "Wrap the tree in <X>" into every prompt.md, and Becket needs no provider.
 - Sheet thumbnails downscale 1px borders and can make them look brighter - check raw/ PNGs before grading a border as a mismatch.
@@ -46,5 +46,5 @@
 - No accepted `close`s.
 - Card "elevated" shadows spill outside the decorator surface onto white card chrome (framing, graded match).
 - Fonts come from `@fontsource/*@5.3.0` devDeps of apps/docs; bumping them changes shipped font bytes (zero-regrade, re-upload).
-- Cambria serif substitute accepted by Miguel 2026-10-13 (unused by Becket).
+- Cambria serif substitute accepted by Miguel 2026-10-13; moot since MAV-123 removed the serif stack.
 - Converter toolchain: design-sync skill bundled with Claude Code 2.1.309; Storybook 10; React 19.3.

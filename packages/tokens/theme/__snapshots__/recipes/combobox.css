@@ -11,8 +11,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--combobox__toggle {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding: var(--beckui--spacing-0);
   inset-block: var(--beckui--spacing-0);
   margin-block: auto;
@@ -68,9 +68,9 @@
 @layer recipes.slots > @layer base
 .beckui--combobox__listbox {
   gap: var(--beckui--spacing-1);
-  outline: var(--beckui--borders-none);
   display: flex;
   flex-direction: column;
+  outline-style: none;
 }
 
 @layer recipes.slots > @layer base

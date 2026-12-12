@@ -75,7 +75,9 @@ jobs:
   # The floor claim is about install, import and types, so each leg runs pack:check, not the tests.
   # `lts/*` resolves the current LTS; a failing 22.12.0 leg is fixed in the code, the floor stays.
   compat:
-    runs-on: ubuntu-latest
+    # An explicit name, so the Linux legs keep the names they had before the `os` key: compat (22.12.0, installed).
+    name: compat (${{ matrix.os || format('{0}, {1}', matrix.node, matrix.react) }})
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -88,6 +90,8 @@ jobs:
           - { node: '22.12.0', react: '19.0.0' }
           # '19' is npm's range for the newest 19.x: pack-check installs it as react@19.
           - { node: 'lts/*', react: '19' }
+          # Contributors and MCP users on native Windows (MAV-384): install runs `prepare`, and pack:check starts the MCP server from its tarball.
+          - { os: windows-latest, node: 'lts/*', react: installed }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

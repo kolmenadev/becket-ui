@@ -4,11 +4,11 @@
   border-style: solid;
   border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-md);
-  outline: var(--beckui--borders-none);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   font-family: var(--beckui--fonts-sans);
   color: var(--beckui--colors-text);
   background-color: var(--beckui--colors-surface);
+  outline-style: none;
   width: 100%;
   min-height: 24px;
 }

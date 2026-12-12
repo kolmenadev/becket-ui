@@ -47,25 +47,34 @@ function parseReport(text) {
 export function formatFreezeList({ reports, recipes, cssVars, subpaths, commit, date }) {
   // style-check keep: the summary counts each variable and the table groups them by family.
   const variables = cssVars.map((name) => {
-    if (/^--beckui--(radii|font-sizes|fonts)-/.test(name) || name === '--beckui--sizes-field') {
+    // Becket's keys in preset/theme-tokens.ts. Panda's preset added the rest (radii-2xl,
+    // font-sizes-9xl, fonts-serif…) until MAV-123 removed it.
+    if (
+      /^--beckui--(radii-(none|sm|md|lg|xl|full)|font-sizes-(base|xs|sm|md|lg|xl|[2-6]xl|text-(xs|sm|md|lg|xl|2xl))|fonts-(sans|mono))$/.test(
+        name,
+      ) ||
+      name === '--beckui--sizes-field'
+    ) {
       return [name, 'public'];
     }
+    if (/^--beckui--(radii|font-sizes|fonts)-/.test(name)) return [name, 'internal (Panda key)'];
     // The keys defineBecketTheme accepts. Other component variables are recipe arithmetic.
     if (/^--beckui-(button|field|tag)-p[xy]-(sm|md|lg)$/.test(name)) {
       return [name, 'public (density)'];
     }
-    // Becket defines brand-*, neutral-* and the semantic colors. Every other `<hue>-<step>`
-    // palette comes from Panda's preset.
+    // Becket defines brand-*, neutral-50 to neutral-900 and the semantic colors. Every other
+    // `<hue>-<step>` palette, neutral-950, current and transparent came from Panda's preset.
     if (name.startsWith('--beckui--colors-')) {
+      if (/^--beckui--colors-((?!neutral-)[a-z]+-\d+|neutral-950)$/.test(name)) {
+        return [name, 'internal (Panda palette)'];
+      }
       return [
         name,
-        /^--beckui--colors-(?!neutral-)[a-z]+-\d+$/.test(name)
-          ? 'internal (Panda palette)'
-          : 'public',
+        /^--beckui--colors-(current|transparent)$/.test(name) ? 'internal (Panda key)' : 'public',
       ];
     }
     // Becket's spacing is the Fibonacci steps of spacing-unit, the semantic steps and the em
-    // steps for running text; the other numbers come from Panda's preset.
+    // steps for running text; 4 and 6 stay off the scale for `gap` until MAV-194 removes them.
     if (name.startsWith('--beckui--spacing-')) {
       return [
         name,
@@ -73,7 +82,7 @@ export function formatFreezeList({ reports, recipes, cssVars, subpaths, commit, 
           name,
         )
           ? 'public'
-          : 'internal (Panda step)',
+          : 'internal (off-scale step)',
       ];
     }
     return [name, 'internal'];
@@ -196,7 +205,7 @@ ${table(
       'public',
     ],
     [
-      'Panda preset palettes and spacing steps, other component variables, `--becket-dir`, every other variable and utility class',
+      'Panda preset palettes, spacing steps and other keys, other component variables, `--becket-dir`, every other variable and utility class',
       'internal',
     ],
     ['Exports tagged `@deprecated`', 'deprecated; removed in rc.1'],

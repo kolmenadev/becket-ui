@@ -80,10 +80,61 @@ test('Becket scales are public and Panda preset leftovers internal', () => {
       '| `--beckui--colors-` primary, neutral-50, brand-becket-yellow | public |',
       '| `--beckui--colors-amber-50` | internal (Panda palette) |',
       '| `--beckui--spacing-` 8, text-3 | public |',
-      '| `--beckui--spacing-6` | internal (Panda step) |',
+      '| `--beckui--spacing-6` | internal (off-scale step) |',
       '| `--beckui-button-px-md` | public (density) |',
       '| `--beckui-avatar-size` | internal |',
       '| `--becket-dir` | internal |',
     ].join('\n'),
+  );
+});
+
+test("Panda's leftover keys are internal and Becket's own stay public", () => {
+  for (const [name, status] of [
+    ['--beckui--radii-2xl', 'internal (Panda key)'],
+    ['--beckui--font-sizes-9xl', 'internal (Panda key)'],
+    ['--beckui--fonts-serif', 'internal (Panda key)'],
+    ['--beckui--colors-neutral-950', 'internal (Panda palette)'],
+    ['--beckui--radii-md', 'public'],
+    ['--beckui--colors-neutral-900', 'public'],
+  ]) {
+    assert.ok(
+      formatFreezeList({
+        reports: { react: '', preset: '', theme: '' },
+        recipes: {},
+        cssVars: [name],
+        subpaths: {},
+        commit: 'abc1234',
+        date: '2026-12-10',
+      }).includes(`| \`${name}\` | ${status} |`),
+      name,
+    );
+  }
+});
+
+test("every variable MAV-123 removed with Panda's preset was internal", () => {
+  // style-check keep: read once; inlined into the filter, the report would be read for every name.
+  const current = new Set(
+    readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', 'api', 'tokens-css-vars.api.txt'),
+      'utf8',
+    ).split('\n'),
+  );
+  // c661de1 is main just before MAV-123, when the report still listed the preset's variables.
+  const removed = execFileSync('git', ['show', 'c661de1:api/tokens-css-vars.api.txt'], {
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter((name) => name && !current.has(name));
+  assert.equal(removed.length, 395);
+  assert.doesNotMatch(
+    formatFreezeList({
+      reports: { react: '', preset: '', theme: '' },
+      recipes: {},
+      cssVars: removed,
+      subpaths: {},
+      commit: 'abc1234',
+      date: '2026-12-10',
+    }).split('## CSS variables')[1],
+    /\| public/,
   );
 });
