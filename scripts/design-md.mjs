@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -151,7 +151,9 @@ export function generateDesignFiles({ design, sidecar, preset, colors }) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath, because Node resolves the entry module through symlinks: a checkout reached through one
+// would otherwise skip this block, and --check would pass without checking.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const current = {
     design: readFileSync(join(root, 'DESIGN.md'), 'utf8'),

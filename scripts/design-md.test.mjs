@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -192,9 +191,9 @@ test('the generated frontmatter is YAML and the sidecar JSON, with the input key
 });
 
 test('--check accepts CRLF, and names a stale DESIGN.md or sidecar', (test) => {
-  // The real path, because the script only runs when argv[1] matches its own resolved URL, and macOS
-  // reaches the temp folder through a symlink (/tmp, /var).
-  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'becket-design-md-')));
+  // Not the real path: macOS reaches the temp folder through a symlink (/var), so the script must
+  // still run when argv[1] isn't its resolved path.
+  const repo = mkdtempSync(join(tmpdir(), 'becket-design-md-'));
   test.after(() => rmSync(repo, { recursive: true, force: true }));
   mkdirSync(join(repo, 'scripts'));
   mkdirSync(join(repo, '.impeccable'));
