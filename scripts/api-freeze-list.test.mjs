@@ -125,7 +125,8 @@ test("every variable MAV-123 removed with Panda's preset was internal", () => {
   })
     .split('\n')
     .filter((name) => name && !current.has(name));
-  assert.equal(removed.length, 395);
+  // MAV-123's 395, plus spacing-4 and spacing-6, which MAV-194 removed after Becket kept them.
+  assert.equal(removed.length, 397);
   assert.doesNotMatch(
     formatFreezeList({
       reports: { react: '', preset: '', theme: '' },

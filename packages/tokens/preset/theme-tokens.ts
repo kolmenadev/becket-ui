@@ -267,9 +267,6 @@ export const spacing = {
   'text-5': { value: 'calc({spacing.text-unit} * 5)' },
   'text-8': { value: 'calc({spacing.text-unit} * 8)' },
   'text-13': { value: 'calc({spacing.text-unit} * 13)' },
-  // Off the scale, for `gap="4"` and `gap="6"`; removed with MAV-194.
-  4: { value: '1rem' },
-  6: { value: '1.5rem' },
 };
 
 /** Fibonacci sizes share the spacing unit, so density overrides resize boxes too. */

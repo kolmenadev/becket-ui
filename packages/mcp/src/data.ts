@@ -39,7 +39,6 @@ export type Theme = Record<string, ThemeToken[]>;
 
 export type StyleValues = {
   gapValues: string[];
-  offScaleGapValues: string[];
   textFontSizeValues: string[];
   textColorValues: string[];
 };
