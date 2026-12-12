@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { css } from '@becket-ui/tokens';
 import {
   alignOptions,
   flexBasisOptions,
@@ -51,27 +50,24 @@ export default meta;
 
 type Story = StoryObj<FlexProps>;
 
-const containerClass = css({
-  border: '1px solid',
-  borderColor: 'border',
-  p: 'md',
-});
-const gradientContainerClass = css({
-  p: 'md',
-  borderRadius: 'md',
-});
-
-const boxClass200 = demoChip;
-const boxClass300 = demoChip;
-const boxClass400 = demoChip;
+const containerStyle = {
+  borderWidth: '1px',
+  borderStyle: 'solid',
+  borderColor: 'var(--beckui--colors-border)',
+  padding: 'var(--beckui--spacing-md)',
+};
+const gradientContainerStyle = {
+  padding: 'var(--beckui--spacing-md)',
+  borderRadius: 'var(--beckui--radii-md)',
+};
 
 export const Default: Story = {
   args: { direction: 'row', gap: 'md', align: 'start', justify: 'start' },
   render: (args: FlexProps) => (
-    <Flex {...args} className={containerClass}>
-      <div className={boxClass200}>Item 1</div>
-      <div className={boxClass300}>Item 2</div>
-      <div className={boxClass400}>Item 3</div>
+    <Flex {...args} style={containerStyle}>
+      <div style={demoChip}>Item 1</div>
+      <div style={demoChip}>Item 2</div>
+      <div style={demoChip}>Item 3</div>
     </Flex>
   ),
 };
@@ -79,69 +75,64 @@ export const Default: Story = {
 export const Direction: Story = {
   args: { direction: 'row', gap: 'md' },
   render: (args: FlexProps) => (
-    <Flex {...args} className={containerClass}>
-      <div className={boxClass200}>1</div>
-      <div className={boxClass300}>2</div>
-      <div className={boxClass400}>3</div>
+    <Flex {...args} style={containerStyle}>
+      <div style={demoChip}>1</div>
+      <div style={demoChip}>2</div>
+      <div style={demoChip}>3</div>
     </Flex>
   ),
-};
-
-const boxClassHeights = {
-  sm: demoChip,
-  md: demoChipMd,
-  lg: demoChipLg,
 };
 
 export const Align: Story = {
   args: { gap: 'md', align: 'center' },
   render: (args: FlexProps) => (
-    <Flex {...args} className={css({ border: '1px solid', borderColor: 'border', p: 'md', h: 34 })}>
-      <div className={boxClassHeights.sm}>4px</div>
-      <div className={boxClassHeights.md}>8px</div>
-      <div className={boxClassHeights.lg}>10px</div>
+    <Flex {...args} style={{ ...containerStyle, height: 'var(--beckui--sizes-34)' }}>
+      <div style={demoChip}>4px</div>
+      <div style={demoChipMd}>8px</div>
+      <div style={demoChipLg}>10px</div>
     </Flex>
   ),
 };
-
-const boxClassWide = demoChipWide;
 
 export const Justify: Story = {
   args: { gap: 'md', justify: 'center' },
   render: (args: FlexProps) => (
-    <Flex {...args} className={containerClass}>
-      <div className={boxClassWide}>1</div>
-      <div className={boxClassWide}>2</div>
-      <div className={boxClassWide}>3</div>
+    <Flex {...args} style={containerStyle}>
+      <div style={demoChipWide}>1</div>
+      <div style={demoChipWide}>2</div>
+      <div style={demoChipWide}>3</div>
     </Flex>
   ),
 };
-
-const boxClassWrap = demoChipWide;
 
 export const Wrap: Story = {
   args: { gap: 'md', wrap: 'wrap' },
   render: (args: FlexProps) => (
-    <Flex {...args} className={css({ border: '1px solid', borderColor: 'border', p: 'md', maxW: 34 })}>
-      <div className={boxClassWrap}>Box 1</div>
-      <div className={boxClassWrap}>Box 2</div>
-      <div className={boxClassWrap}>Box 3</div>
+    <Flex {...args} style={{ ...containerStyle, maxWidth: 'var(--beckui--sizes-34)' }}>
+      <div style={demoChipWide}>Box 1</div>
+      <div style={demoChipWide}>Box 2</div>
+      <div style={demoChipWide}>Box 3</div>
     </Flex>
   ),
 };
 
-const inlineContainerClass = css({ border: '1px solid', borderColor: 'neutral.300', p: 2 });
+const inlineContainerStyle = {
+  borderWidth: '1px',
+  borderStyle: 'solid',
+  borderColor: 'var(--beckui--colors-neutral-300)',
+  padding: 'var(--beckui--spacing-2)',
+};
 
 export const Inline: Story = {
   args: { gap: 'sm', inline: true },
   render: (args: FlexProps) => (
     <div>
-      <Flex {...args} className={inlineContainerClass}>
+      <Flex {...args} style={inlineContainerStyle}>
         <span>Inline</span>
         <span>Flex</span>
         <span>1</span>
       </Flex>
-      <Flex {...args} className={inlineContainerClass}>
+      <Flex {...args} style={inlineContainerStyle}>
         <span>Inline</span>
         <span>Flex</span>
         <span>2</span>
@@ -156,11 +147,11 @@ export const Gaps: Story = {
     <Flex direction="column" gap="lg">
       {/* as const: gap takes these literals, not any string. */}
       {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((gap) => (
-        <Flex key={gap} gap={gap} className={containerClass} align="center">
-          <span className={css({ w: 8, fontSize: 'xs' })}>{gap}</span>
-          <div className={boxClass200}>Item 1</div>
-          <div className={boxClass200}>Item 2</div>
-          <div className={boxClass200}>Item 3</div>
+        <Flex key={gap} gap={gap} style={containerStyle} align="center">
+          <span style={{ width: 'var(--beckui--sizes-8)', fontSize: 'var(--beckui--font-sizes-xs)' }}>{gap}</span>
+          <div style={demoChip}>Item 1</div>
+          <div style={demoChip}>Item 2</div>
+          <div style={demoChip}>Item 3</div>
         </Flex>
       ))}
     </Flex>
@@ -176,10 +167,10 @@ export const WithGradientBorder: Story = {
     border: 'primary',
   },
   render: (args: FlexProps) => (
-    <Flex {...args} className={gradientContainerClass}>
-      <div className={boxClass200}>Item 1</div>
-      <div className={boxClass300}>Item 2</div>
-      <div className={boxClass400}>Item 3</div>
+    <Flex {...args} style={gradientContainerStyle}>
+      <div style={demoChip}>Item 1</div>
+      <div style={demoChip}>Item 2</div>
+      <div style={demoChip}>Item 3</div>
     </Flex>
   ),
 };
@@ -195,11 +186,11 @@ export const GradientBorderVariants: Story = {
           gap="md"
           align="center"
           justify="between"
-          className={gradientContainerClass}
+          style={gradientContainerStyle}
         >
-          <div className={boxClass200}>{border}</div>
-          <div className={boxClass300}>Item 2</div>
-          <div className={boxClass400}>Item 3</div>
+          <div style={demoChip}>{border}</div>
+          <div style={demoChip}>Item 2</div>
+          <div style={demoChip}>Item 3</div>
         </Flex>
       ))}
     </Flex>
