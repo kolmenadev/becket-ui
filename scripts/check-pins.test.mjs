@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 // Exact everywhere but peers (MAV-154): a range in a published package's dependencies lets every
 // install pick up whatever newer version exists that day.
@@ -13,17 +14,12 @@ test('every dependency, devDependency and override is pinned to an exact version
   // match, because it needs a space, `^`, `~`, `>`, `<`, `x`, `*` or `||`.
   const exact =
     /^(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?|workspace:\*|npm:@?[^@]+@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?)$/;
-  // pnpm-workspace.yaml has no YAML parser at the root; the overrides are one `name: value` per
-  // indented line, with comments and quoted names. The value runs to a comment or the line's end, so
-  // `2.4.0 || ^3.0.0` is read whole, and \r?\n reads a CRLF checkout the same as LF.
-  // style-check keep: the length check below catches a parse that finds nothing, which would pass.
-  const overrides = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')
-    .split(/^overrides:\r?\n/m)[1]
-    // A comment at column zero can sit inside the mapping, so only a key ends it.
-    .split(/^[^\s#]/m)[0]
-    .split(/\r?\n/)
-    .map((line) => line.match(/^ {2}'?([^'#:\s][^':]*)'?:\s*([^#]*?)\s*(?:#.*)?$/))
-    .filter(Boolean);
+  // A real YAML parse: a line regex missed explicit keys (`? body-parser`), kept the quotes of
+  // `'2.4.0'`, and needed fixes for CRLF and comments. A parse error throws, and so fails the test.
+  // style-check keep: the length check below catches a file with no overrides, which would pass.
+  const overrides = Object.entries(
+    parse(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')).overrides ?? {},
+  ).map(([name, value]) => [name, String(value)]);
   assert.ok(overrides.length > 0, 'pnpm-workspace.yaml lists no overrides');
   assert.deepEqual(
     [
@@ -43,8 +39,8 @@ test('every dependency, devDependency and override is pinned to an exact version
         );
       }),
       ...overrides
-        .filter(([, , value]) => !exact.test(value))
-        .map(([, name, value]) => `pnpm-workspace.yaml: ${name} ${value}`),
+        .filter(([, value]) => !exact.test(value))
+        .map(([name, value]) => `pnpm-workspace.yaml: ${name} ${value}`),
     ],
     [],
   );
