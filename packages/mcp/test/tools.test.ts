@@ -77,6 +77,11 @@ describe('tools', () => {
     expect(installation(data)).toContain('data-theme');
   });
 
+  it('installation names the opt-in fonts import and how to use your own fonts instead', () => {
+    expect(installation(data)).toContain("import '@becket-ui/tokens/fonts.css'");
+    expect(installation(data)).toContain('To use your own fonts instead');
+  });
+
   it('list_components groups components and shows each runtime tier', () => {
     const text = listComponents(data);
     expect(text).toContain('## Layout');
