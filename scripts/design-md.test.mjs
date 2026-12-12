@@ -191,10 +191,16 @@ test('the generated frontmatter is YAML and the sidecar JSON, with the input key
 });
 
 test('--check accepts CRLF, and names a stale DESIGN.md or sidecar', (test) => {
-  // Not the real path: macOS reaches the temp folder through a symlink (/var), so the script must
-  // still run when argv[1] isn't its resolved path.
   const repo = mkdtempSync(join(tmpdir(), 'becket-design-md-'));
-  test.after(() => rmSync(repo, { recursive: true, force: true }));
+  // style-check keep: the link's folder is created, linked into and removed.
+  const links = mkdtempSync(join(tmpdir(), 'becket-design-md-link-'));
+  test.after(() => {
+    rmSync(links, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  });
+  // The script runs through a link on purpose, so argv[1] is never its resolved path on any platform:
+  // with a guard that compares unresolved paths, --check would exit 0 without checking.
+  symlinkSync(repo, join(links, 'repo'), 'junction');
   mkdirSync(join(repo, 'scripts'));
   mkdirSync(join(repo, '.impeccable'));
   // A junction, so Windows needs no admin rights; the preset resolves its imports from the real tree.
@@ -208,7 +214,7 @@ test('--check accepts CRLF, and names a stale DESIGN.md or sidecar', (test) => {
   writeFileSync(join(repo, '.impeccable', 'design.json'), generated.sidecar);
   // style-check keep: run once per file state below.
   const check = () =>
-    spawnSync(process.execPath, [join(repo, 'scripts', 'design-md.mjs'), '--check'], {
+    spawnSync(process.execPath, [join(links, 'repo', 'scripts', 'design-md.mjs'), '--check'], {
       encoding: 'utf8',
     });
   assert.equal(check().status, 0);
