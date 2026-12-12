@@ -1,46 +1,26 @@
-import { css } from '@becket-ui/tokens';
+import type { CSSProperties } from 'react';
 
-/**
- * Layout-story chips. Each `css()` is a static object so Panda extracts the
- * utilities. Cream ink on `neutral.800` (not inherited `text` on 500–700).
- */
-export const demoChip = css({
-  color: 'neutral.50',
-  bg: 'neutral.800',
-  p: 2,
-  minW: 13,
-  h: 8,
-});
+// Layout-story chips. Inline styles with token variables, not css(): Panda doesn't read stories or
+// their helpers, so a css() class here would never reach index.css (MAV-396). Cream ink on
+// `neutral.800` (not inherited `text` on 500–700).
+export const demoChip: CSSProperties = {
+  color: 'var(--beckui--colors-neutral-50)',
+  background: 'var(--beckui--colors-neutral-800)',
+  padding: 'var(--beckui--spacing-2)',
+  minWidth: 'var(--beckui--sizes-13)',
+  height: 'var(--beckui--sizes-8)',
+};
 
-export const demoChipMd = css({
-  color: 'neutral.50',
-  bg: 'neutral.800',
-  p: 2,
-  minW: 13,
-  h: 13,
-});
+export const demoChipMd: CSSProperties = { ...demoChip, height: 'var(--beckui--sizes-13)' };
 
-export const demoChipLg = css({
-  color: 'neutral.50',
-  bg: 'neutral.800',
-  p: 2,
-  minW: 13,
-  h: 21,
-});
+export const demoChipLg: CSSProperties = { ...demoChip, height: 'var(--beckui--sizes-21)' };
 
-export const demoChipWide = css({
-  color: 'neutral.50',
-  bg: 'neutral.800',
-  p: 2,
-  minW: 13,
-  h: 8,
-  w: 21,
-});
+export const demoChipWide: CSSProperties = { ...demoChip, width: 'var(--beckui--sizes-21)' };
 
-export const demoChipBlock = css({
-  color: 'neutral.50',
-  bg: 'neutral.800',
-  p: 2,
-  w: 21,
-  h: 8,
-});
+export const demoChipBlock: CSSProperties = {
+  color: 'var(--beckui--colors-neutral-50)',
+  background: 'var(--beckui--colors-neutral-800)',
+  padding: 'var(--beckui--spacing-2)',
+  width: 'var(--beckui--sizes-21)',
+  height: 'var(--beckui--sizes-8)',
+};
