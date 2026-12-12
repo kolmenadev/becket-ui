@@ -33,10 +33,12 @@ describe('every class a story renders ships in index.css', () => {
       for (const element of baseElement.querySelectorAll('[class]')) {
         // Utility classes only (`beckui--h_13`, `md:beckui--gap_3`). A recipe variant class with no
         // rule of its own (`beckui--button--fullWidth_false`, `beckui--alert__title--status_info`)
-        // is normal: Panda adds the class whether or not the variant styles that part.
+        // is normal: Panda adds the class whether or not the variant styles that part. Only the
+        // name before the value tells them apart (up to the first `_` that isn't part of a slot's
+        // `__`): a utility's value can hold `--`, as in `beckui--w_var(--beckui--sizes-55)`.
         for (const name of element.classList) {
-          const utility = /beckui--([^_]+_.*)$/.exec(name)?.[1];
-          if (utility && !/--|__/.test(utility) && !shipped.has(name)) missing.add(name);
+          const property = /beckui--((?:[^_]|__)+?)_(?!_)/.exec(name)?.[1];
+          if (property && !/--|__/.test(property) && !shipped.has(name)) missing.add(name);
         }
       }
       cleanup();
