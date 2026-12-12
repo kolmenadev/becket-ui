@@ -14,7 +14,7 @@ function columnCountToTemplate(count: number): string {
 
 /** @public */
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
-  columns?: ResponsiveValue<number> | GridOptions['columns'];
+  columns?: ResponsiveValue<number>;
   // index.css ships a track template for these widths only, at base (MAV-194).
   minChildWidth?: (typeof minChildWidthValues)[number];
   gap?: GapValue;
