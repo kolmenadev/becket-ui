@@ -169,6 +169,8 @@ in the guide, because the guide wins over this summary. Rules marked ⚙ are als
 
 - **Branch.** `<type>/<scope>/<short-description>` (see `.cursor-config/git-branch-naming.mdc`).
 - **Changeset.** Present for consumer-facing changes, with the right bump (CONTRIBUTING "Versions").
-  None for docs, test or CI-only changes. The changeset text says what to migrate.
+  None for docs, test or CI-only changes. The changeset text says what to migrate. It starts with
+  `Components:`; a breaking one starts with a `Breaking:` paragraph, and `Components:` comes right
+  after it (`.changeset/README.md`). That order is correct, not a finding.
 - **Tree.** No internal runbooks in `docs/`, and no first-party product names. The root README is in
   consumer voice (`.cursor-config/remotes.mdc`).
