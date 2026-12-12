@@ -1,5 +1,5 @@
 ---
-"@becket-ui/mcp": patch
+"@becket-ui/mcp": minor
 ---
 
 review_usage flags gap, fontSize and color values outside Becket's lists as primary
