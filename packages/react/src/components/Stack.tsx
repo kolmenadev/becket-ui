@@ -1,25 +1,39 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { css } from '@becket-ui/tokens/css';
 import { stack } from '@becket-ui/tokens/patterns';
+import type { alignValues, directionValues, justifyValues, orderValues } from '@becket-ui/tokens/style-values';
 import {
   selectGradientBorderClassName,
   isGradientBorderToken,
   type GradientBorderToken,
 } from '../helpers/gradientBorder';
-import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
+import {
+  normalizeGapValue,
+  normalizeResponsiveValue,
+  type GapValue,
+  type NumericForm,
+  type ResponsiveValue,
+} from '../helpers/responsive';
 
 /** @public */
 type StackOptions = NonNullable<Parameters<typeof stack>[0]>;
 
+// Each value type comes from the list index.css ships classes for: a value off the list would
+// typecheck and render nothing in an app without Panda (MAV-194). order ships at base only, so it
+// takes no breakpoint object.
 /** @public */
 export type StackProps = ComponentPropsWithoutRef<'div'> & {
-  direction?: StackOptions['direction'];
+  direction?: ResponsiveValue<(typeof directionValues)[number]>;
   gap?: GapValue;
-  align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-  justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-  border?: StackOptions['border'] | GradientBorderToken;
-  /** Flex/grid order — responsive object supported. */
-  order?: ResponsiveValue<number>;
+  align?: (typeof alignValues)[number];
+  // The CSS values space-between, space-around and space-evenly read as between, around and evenly.
+  justify?: (typeof justifyValues)[number] extends infer Value
+    ? Value extends `space-${infer Short}`
+      ? Short
+      : Value
+    : never;
+  border?: GradientBorderToken;
+  order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
   as?: ElementType;
 };
 
@@ -70,6 +84,7 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
                   evenly: 'space-evenly',
                 }[justify],
               }),
+              // The type takes gradient tokens only; a JavaScript caller on Panda still gets a plain border.
               ...(border && !isGradientBorder && { border }),
             }),
             ...(resolvedOrder != null && { order: resolvedOrder }),

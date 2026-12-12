@@ -948,25 +948,23 @@ describe('style values', () => {
     ]);
   });
 
-  it('warns on the off-scale gaps 4 and 6 as advisory, naming MAV-194 and 3 or 5', () => {
+  it('flags the gaps 4 and 6, which left the scale in MAV-194, like any value without a class', () => {
     expect(
       reviewUsage({ code: '<Stack gap="4" />\n<SimpleGrid gap={6} />', data }).map(
-        ({ line, rule, severity, message, fix }) => [line, rule, severity, message, fix],
+        ({ line, rule, severity, message }) => [line, rule, severity, message],
       ),
     ).toEqual([
       [
         1,
-        'style-value-off-scale',
-        'advisory',
-        `Stack gap="4" is off Becket's spacing scale and is removed in rc.1 (MAV-194).`,
-        'Replace gap="4" with gap="3" or gap="5".',
+        'style-value-missing',
+        'primary',
+        'Stack gap="4" has no class in @becket-ui/tokens/index.css, so it renders nothing.',
       ],
       [
         2,
-        'style-value-off-scale',
-        'advisory',
-        `SimpleGrid gap="6" is off Becket's spacing scale and is removed in rc.1 (MAV-194).`,
-        'Replace gap="6" with gap="3" or gap="5".',
+        'style-value-missing',
+        'primary',
+        'SimpleGrid gap="6" has no class in @becket-ui/tokens/index.css, so it renders nothing.',
       ],
     ]);
   });
@@ -1123,7 +1121,6 @@ describe('style values', () => {
     const preset = await import('@becket-ui/tokens/preset');
     expect(data.styleValues).toEqual({
       gapValues: preset.gapValues,
-      offScaleGapValues: preset.offScaleGapValues,
       textFontSizeValues: preset.textFontSizeValues,
       textColorValues: preset.textColorValues,
     });

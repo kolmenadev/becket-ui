@@ -17,9 +17,11 @@ export const justifyOptions = ['start', 'center', 'end', 'between', 'around', 'e
 
 export const flexWrapOptions = ['wrap', 'nowrap', 'wrap-reverse'];
 
-export const flexBasisOptions = ['auto', '0', 'full', '8', '13', '21', '34', '1/2', '1/3'];
+// The basis values index.css ships a class for; the others rendered nothing without Panda (MAV-194).
+export const flexBasisOptions = ['auto', '0', 'full'];
 
-export const gradientBorderOptions = ['primary', 'secondary', 'neutral'];
+// as const: Stack and Flex `border` takes these literals only, not any string.
+export const gradientBorderOptions = ['primary', 'secondary', 'neutral'] as const;
 
 export const breakpointOptions = ['sm', 'md', 'lg', 'xl', '2xl'];
 

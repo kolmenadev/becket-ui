@@ -1,6 +1,6 @@
 // The prebuilt index.css ships a class for each value below (staticCss in panda.config.ts is built
 // from these lists), so style props work in apps that don't run Panda. Each `as const` keeps the
-// literal values: MAV-194 derives the prop unions from them, and MAV-357 reads them.
+// literal values: the prop types in @becket-ui/react are derived from them, and MAV-357 reads them.
 
 /** `gap` values: Fibonacci steps and semantic sizes. @public */
 export const gapValues = [
@@ -20,9 +20,6 @@ export const gapValues = [
   'xl',
   '2xl',
 ] as const;
-
-/** Off-scale `gap` values that still work at base only; they leave in rc.1 (MAV-194). Use `3` or `5`. @public */
-export const offScaleGapValues = ['4', '6'] as const;
 
 /** `flexDirection` values (Stack and Flex `direction`). @public */
 export const directionValues = ['row', 'column', 'row-reverse', 'column-reverse'] as const;
