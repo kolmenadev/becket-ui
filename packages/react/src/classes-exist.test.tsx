@@ -40,7 +40,11 @@ describe('every listed style-prop value has a class in the prebuilt index.css', 
           <div key={gap}>
             <Stack gap={everyBreakpoint(gap)} />
             <Flex gap={everyBreakpoint(gap)} />
-            <SimpleGrid gap={everyBreakpoint(gap)} />
+            <SimpleGrid
+              gap={everyBreakpoint(gap)}
+              rowGap={everyBreakpoint(gap)}
+              columnGap={everyBreakpoint(gap)}
+            />
             <Grid gap={everyBreakpoint(gap)} />
           </div>
         ))}
