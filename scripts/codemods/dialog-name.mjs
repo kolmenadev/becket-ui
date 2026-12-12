@@ -55,12 +55,10 @@ export default function transformer(file, api, options = {}) {
       return;
     }
     const { line, column } = opening.name.loc.end;
-    // style-check keep: the name as written (`D`, `B.Dialog`), used by both reports below.
-    const written = j(opening.name).toSource();
     // Spread props may carry the name, so the type check, not the codemod, decides.
     if (opening.attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) {
       api.report(
-        `line ${line}: <${written}> spreads its props; check that they pass title, aria-label or aria-labelledby.`,
+        `line ${line}: <${j(opening.name).toSource()}> spreads its props; check that they pass title, aria-label or aria-labelledby.`,
       );
       return;
     }
@@ -85,7 +83,7 @@ export default function transformer(file, api, options = {}) {
       return;
     }
     api.report(
-      `line ${line}: <${written}> has no accessible name. Pass title, aria-label or aria-labelledby, or render a ${component}Title.`,
+      `line ${line}: <${j(opening.name).toSource()}> has no accessible name. Pass title, aria-label or aria-labelledby, or render a ${component}Title.`,
     );
   });
 
@@ -95,11 +93,16 @@ export default function transformer(file, api, options = {}) {
     .toSorted((first, second) => second.line - first.line || second.column - first.column)
     .reduce((lines, { line, column }) => {
       const text = lines[line - 1];
-      // recast parses a copy with tabs expanded to 4-column stops, so its column is walked back to
-      // an index into the line as written.
+      // recast parses a copy whose leading indentation has tabs expanded to 4-column stops (a tab
+      // later in the line stays one column), so its column is walked back to an index in the line.
+      // style-check keep: inlined, the indentation would be matched again for every character.
+      const indent = text.match(/^[ \t]*/)[0].length;
       let index = 0;
       for (let expanded = 0; expanded < column && index < text.length; index++) {
-        expanded = text[index] === '\t' ? (Math.floor(expanded / 4) + 1) * 4 : expanded + 1;
+        expanded =
+          index < indent && text[index] === '\t'
+            ? (Math.floor(expanded / 4) + 1) * 4
+            : expanded + 1;
       }
       return lines.with(line - 1, `${text.slice(0, index)} titleFromChild${text.slice(index)}`);
     }, file.source.split('\n'))

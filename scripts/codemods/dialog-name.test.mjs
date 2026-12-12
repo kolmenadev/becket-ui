@@ -262,3 +262,19 @@ export const B = ({ DialogTitle }) => (
     'line 4: <Dialog> has no accessible name. Pass title, aria-label or aria-labelledby, or render a DialogTitle.',
   ]);
 });
+
+test('a tab inside the line counts as one column, only leading tabs expand', () => {
+  for (const [before, after] of [
+    ['const A = () => \t<Dialog>', 'const A = () => \t<Dialog titleFromChild>'],
+    ['\tconst A = () => \t<Dialog>', '\tconst A = () => \t<Dialog titleFromChild>'],
+    ['const A=\t()=>\t\t<Dialog>', 'const A=\t()=>\t\t<Dialog titleFromChild>'],
+  ]) {
+    const { output } = transform(
+      `import { Dialog, DialogTitle } from '@becket-ui/react';\n${before}<DialogTitle>T</DialogTitle></Dialog>;\n`,
+    );
+    assert.equal(
+      output,
+      `import { Dialog, DialogTitle } from '@becket-ui/react';\n${after}<DialogTitle>T</DialogTitle></Dialog>;\n`,
+    );
+  }
+});
