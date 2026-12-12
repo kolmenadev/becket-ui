@@ -701,7 +701,7 @@ A review is submitted with one of three events: comment, request changes or appr
 
 - For each reason and each file group it covers (`tooling` covers only the groups with a file in `second_opinion_paths`), take the last `window` (10) reviews the ledger records as asked for that reason in that group, and count the valid CodeRabbit findings in that group that no Bere finding overlapped (same file, overlapping lines, same kind, with a bug and a potential issue counted as one kind).
 - Ask when any group has fewer than 10 recorded reviews or a finding Bere missed. Skip when every group has 10 and none, unless the PR number is divisible by `sample` (5), which asks anyway to notice drift.
-- Always ask for a High merge risk, an open security finding, or a file under `always_paths` (`.github/workflows/**`).
+- Always ask for a High merge risk, an open security finding, or a file under `always_paths` (`.github/workflows/**`). The last two are reasons of their own (`security`, `always_path`), so they ask even when no other reason holds.
 - The merge-risk block names the yield that decided: why it asked, or "No second opinion for: <reason>" with the yield and a hidden `bere:second-opinion-skip:<reason>:<group>` mark that `lessons --coderabbit` reads back to count the quota saved.
 
 #### 18.18 Merge effect `[platform]`

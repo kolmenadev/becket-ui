@@ -54,6 +54,8 @@ SECOND_OPINION_WHY = {
     "inconclusive_major": "a major finding could not be verified against the repository",
     "unclear_blocking": "a reply on a blocking thread could not be judged",
     "tooling": "the PR changes CI, scripts or Python tooling",
+    "security": "a security finding is open",
+    "always_path": "the PR changes a path that always asks",
 }
 LADDER = [
     ("haiku", "minimal"),
@@ -209,7 +211,7 @@ DEFAULTS = {
         "trusted_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
     },
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
-    "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling"],
+    "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling", "security", "always_path"],
     # `tooling` asks when the PR changes one of these: CodeRabbit's linters and security tools are stronger than
     # Bere on CI, hooks, scripts and Python (MAV-312).
     "second_opinion_paths": [
@@ -757,6 +759,16 @@ def harden_config(cfg, *, explicit, repo_dir, base):
 def repo_file(repo_dir, *, base, rel):
     if not repo_dir or not rel:
         return None
+    # At the base commit the configured path is read as it is, never resolved in the reviewed checkout: a symlink
+    # there would send the read to another base object or to none. An absolute path or a `..` would leave the
+    # repository, so neither reads anything.
+    if base:
+        if Path(rel).is_absolute() or ".." in Path(rel).parts:
+            return None
+        r = subprocess.run(
+            ["git", "-C", repo_dir, "show", f"{base}:{Path(rel).as_posix()}"], capture_output=True, text=True
+        )
+        return r.stdout if r.returncode == 0 else None
     # Python 3.12 and earlier raise RuntimeError on a symlink loop, even when not strict; a path that can't be
     # resolved is read as no file, like one outside the checkout.
     try:
@@ -766,13 +778,6 @@ def repo_file(repo_dir, *, base, rel):
         return None
     if root != target and root not in target.parents:
         return None
-    if base:
-        r = subprocess.run(
-            ["git", "-C", repo_dir, "show", f"{base}:{target.relative_to(root).as_posix()}"],
-            capture_output=True,
-            text=True,
-        )
-        return r.stdout if r.returncode == 0 else None
     return target.read_text(encoding="utf-8", errors="replace") if target.is_file() else None
 
 
@@ -2564,6 +2569,8 @@ def s_14_3(ws):
     fm, fmt, wl = files_by_id(ws), read_json(ws.f("formatted.json"), {}), read_json(ws.f("worklist.json"), [])
     b = ws.cfg["budgets"]
     threads = read_json(ws.f("context", "threads.json"), [])
+    # style-check keep: read once; inlined, the loop below would read the file for every group
+    look_for = read_json(ws.f("context", "look-for.json"), []) or []
     cap = (
         b["review_batch_tokens"]
         - b["reserve_tokens"]
@@ -2587,8 +2594,20 @@ def s_14_3(ws):
     batches = []
     base_cap = cap
     for key in sorted(groups):
-        # The guides for this group of files ride along in every call of it, so they come off the budget.
-        cap = max(base_cap - estimate_tokens(guides_text(ws, {fm[x]["guide_group"] for x in groups[key]})), 2000)
+        # The guides for this group of files ride along in every call of it, so they come off the budget, and so do
+        # the "Look for" checks any of its files match: step 14.2 gives a call all of its matching checks, uncut.
+        cap = max(
+            base_cap
+            - estimate_tokens(guides_text(ws, {fm[x]["guide_group"] for x in groups[key]}))
+            - estimate_tokens(
+                "\n".join(
+                    f"- In `{x['glob']}`: {x['check']}"
+                    for x in look_for
+                    if any(gmatch(x["glob"], fm[f]["path"]) for f in groups[key])
+                )
+            ),
+            2000,
+        )
         cur, tok = [], 0
         for fid in groups[key]:
             for h in fmt.get(fid, []):
@@ -2664,8 +2683,8 @@ def s_14_2(ws):
                 (
                     "user",
                     "## Look for\n\nThe team asks for these checks on files that match their glob. A changed line "
-                    "that breaks one is a finding.\n\n"
-                    + "\n".join(f"- In `{x['glob']}`: {x['check']}" for x in look)[:3000],
+                    "that breaks one is a finding.\n\n" + "\n".join(f"- In `{x['glob']}`: {x['check']}" for x in look),
+                    # Never cut: step 13.2 sent the file to review for these checks, and step 14.3 made room.
                 )
             )
         if checks:
@@ -5821,6 +5840,7 @@ def s_18_17(ws):
         groups[file_group(f["path"])] = groups.get(file_group(f["path"]), False) or any(
             gmatch(pat, f["path"]) for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
         )
+    yc = dict(DEFAULTS["second_opinion_yield"], **(cfg.get("second_opinion_yield") or {}))
     # A second opinion where Bere's own can't settle it: CodeRabbit reviews only when asked (MAV-287).
     # style-check keep: tested, then weighed by the yield below
     due = [
@@ -5846,6 +5866,17 @@ def s_18_17(ws):
                 & {x.get("thread_id") for x in blocking if x.get("thread_id")},
             ),
             ("tooling", any(groups.values())),
+            # D2 (MAV-392): these ask on their own, even when no other reason holds, and the yield never skips them.
+            # An open security finding outside the diff leaves the merge risk below High, so `high` misses it.
+            ("security", any(x["security"] for x in open_items)),
+            (
+                "always_path",
+                any(
+                    gmatch(pat, f["path"])
+                    for f in (ws.files() if whole_pr is None else whole_pr)
+                    for pat in yc.get("always_paths") or []
+                ),
+            ),
         )
         # A local diff has no PR to comment on, and without a head SHA the ask can't be marked to send once.
         if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or [])
@@ -5859,7 +5890,6 @@ def s_18_17(ws):
     # Bere finding overlapped. A reason is skipped only when every group it covers has a full window and nothing
     # missed, and even then a PR number divisible by `sample` asks, to notice drift. High risk, a security finding
     # and a file under `always_paths` always ask. The ledger holds numbers and titles only, and no title is read.
-    yc = dict(DEFAULTS["second_opinion_yield"], **(cfg.get("second_opinion_yield") or {}))
     window, sample = int(yc.get("window") or 0), int(yc.get("sample") or 0)
     ledger = []
     for line in read_text(ws.f("context", "coderabbit-ledger.jsonl")).splitlines():
@@ -6025,7 +6055,7 @@ def s_18_17(ws):
     write_text(
         ws.f("out", "merge-risk.md"),
         # Everything between the markers, so a follow-up run replaces all of it for the new head.
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}\n<!-- bere:risk-end -->\n".format(
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -6066,6 +6096,24 @@ def s_18_17(ws):
                 )
                 for y in yields
                 if y["decision"] == "skip"
+            ),
+            # A review saved on an earlier head stays saved: the marks the walkthrough already holds are kept,
+            # hidden, so `lessons --coderabbit` still counts them after this run replaces the visible block.
+            "".join(
+                sorted(
+                    set(
+                        re.findall(
+                            r"<!-- bere:second-opinion-skip:[a-z_]+:[a-z]+ -->",
+                            read_text(ws.f("context", "walkthrough-body.md")),
+                        )
+                    )
+                    - {
+                        f"<!-- bere:second-opinion-skip:{y['reason']}:{c['group']} -->"
+                        for y in yields
+                        if y["decision"] == "skip"
+                        for c in y["groups"]
+                    }
+                )
             ),
         ),
     )
@@ -7952,7 +8000,8 @@ def coderabbit_lessons(args):
             }
         )
     else:
-        # Merged since the newest PR in the ledger; a PR already in it is never read twice.
+        # Merged at or after the newest PR in the ledger: another PR merged in the same second may not be in it yet,
+        # and one that is is skipped below, never read twice.
         since = max((str(x.get("merged_at") or "") for x in ledger if x.get("kind") == "review"), default="")
         numbers = sorted(
             p["number"]
@@ -7972,14 +8021,14 @@ def coderabbit_lessons(args):
                     ]
                 )
             )
-            if str(p.get("mergedAt") or "") > since
+            if str(p.get("mergedAt") or "") >= since
         )
     bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
     trusted = set(cfg["follow_up"].get("trusted_associations") or [])
     # style-check keep: built once, not for every thread of every PR
     label_type = {v.lower(): k for k, v in TYPE_LABEL.items()}
     owner, name = args.repo.split("/", 1)
-    added, proposals = [], []
+    added = []
     for n in numbers:
         if n in done:
             print(f"#{n:d}: already in the ledger")
@@ -7991,11 +8040,11 @@ def coderabbit_lessons(args):
                 "-f",
                 "query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
                 "merged mergedAt headRefOid author{login} "
-                "reviews(first:100){pageInfo{hasNextPage} nodes{author{login __typename}}} "
+                "reviews(first:100){pageInfo{hasNextPage} nodes{url body commit{oid} author{login __typename}}} "
                 "comments(first:100){pageInfo{hasNextPage} nodes{body author{login __typename}}} "
-                "reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved path line originalLine "
+                "reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved path line startLine originalLine "
                 "originalStartLine comments(first:100){pageInfo{hasNextPage} "
-                "nodes{url body authorAssociation author{login __typename}}}}}}}}",
+                "nodes{url body authorAssociation originalCommit{oid} author{login __typename}}}}}}}}",
                 "-f",
                 f"o={owner}",
                 "-f",
@@ -8033,12 +8082,22 @@ def coderabbit_lessons(args):
             t for t in threads if t["comments"]["nodes"] and t["comments"]["nodes"][0]["login"] == "coderabbitai[bot]"
         ]
         bere_notes = [c["body"] or "" for c in pr["comments"]["nodes"] if c["login"] in bere_logins]
+        # style-check keep: read three times below: the asks it answered, whether CodeRabbit reviewed, the body findings
+        reviews = [r for r in pr["reviews"]["nodes"] if r["login"] == "coderabbitai[bot]"]
+        # An ask counts only when CodeRabbit reviewed the commit it was made on; a review someone asked for by hand
+        # on a later head answers no ask of Bere's.
+        # style-check keep: built once; inlined, the scan below would rebuild it for every ask marker
+        reviewed = {(r.get("commit") or {}).get("oid") for r in reviews}
         reasons = [
             key
             for key, why in SECOND_OPINION_WHY.items()
-            if any("<!-- bere:second-opinion:" in b and why in b for b in bere_notes)
+            if any(
+                why in b and m.group(1) in reviewed
+                for b in bere_notes
+                for m in re.finditer(r"<!-- bere:second-opinion:([0-9a-f]{40}) -->", b)
+            )
         ]
-        asked = bool(coderabbit) or any(r["login"] == "coderabbitai[bot]" for r in pr["reviews"]["nodes"])
+        asked = bool(coderabbit or reviews)
         # The same buckets as step 18.17: each file group, and whether a file of it is tooling.
         groups = {}
         for f in gh_api("GET", f"repos/{args.repo}/pulls/{n:d}/files?per_page=100", paginate=True) or []:
@@ -8075,14 +8134,55 @@ def coderabbit_lessons(args):
                 bere.append(
                     {
                         "path": t["path"],
+                        # On the merged head, while the thread isn't outdated; else on the commit it was posted on.
+                        "now": (t.get("startLine") or t.get("line"), t.get("line")) if t.get("line") else None,
                         "lines": (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine")),
+                        "commit": (first.get("originalCommit") or {}).get("oid"),
                         "type": label_type.get(m.group(1).lower(), "potential-issue"),
                     }
                 )
-        for t in coderabbit:
-            first = t["comments"]["nodes"][0]
-            body = re.sub(r"<!--.*?-->|<picture>.*?</picture>|<img[^>]*>", "", first.get("body") or "", flags=re.S)
-            sev = re.search(r"(?:\*\*|_)\W*(Critical|Major|Minor|Trivial|Info)\s*(?:\*\*|_)", body)
+        # CodeRabbit's findings: its inline threads, and the "Outside diff" list of its review bodies, which no thread
+        # carries (so no verdict can be read for them and they stay open).
+        found = [
+            {
+                "path": t["path"],
+                "now": (t.get("startLine") or t.get("line"), t.get("line")) if t.get("line") else None,
+                "lines": (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine")),
+                "commit": (t["comments"]["nodes"][0].get("originalCommit") or {}).get("oid"),
+                "url": t["comments"]["nodes"][0].get("url"),
+                "body": t["comments"]["nodes"][0].get("body") or "",
+                "thread": t,
+            }
+            for t in coderabbit
+        ]
+        for r in reviews:
+            outside = re.search(r'alt="Outside diff".*?<ol>(.*?)</ol>', r.get("body") or "", flags=re.S)
+            for item in re.findall(r"<li>(.*?)(?=<li>|$)", outside.group(1) if outside else "", flags=re.S):
+                where = re.search(r"<code>([^<]+)</code>, lines? <code>(\d+)(?:\s*[-–]\s*(\d+))?</code>", item)
+                title = re.search(r"<strong>(.*?)</strong>", item, flags=re.S)
+                if not where or not title:
+                    continue
+                if any(f["path"] == where.group(1) and f.get("title") == title.group(1) for f in found):
+                    continue  # a later review repeats the list
+                found.append(
+                    {
+                        "path": where.group(1),
+                        "now": None,
+                        "lines": (int(where.group(2)), int(where.group(3) or where.group(2))),
+                        "commit": (r.get("commit") or {}).get("oid"),
+                        "url": r.get("url"),
+                        "title": title.group(1),
+                        # The severity badge sits on the inline list only; an outside-diff entry carries none.
+                        "body": "**None** · **{}**\n\n**{}**".format(
+                            (re.findall(r"<strong>(.*?)</strong>", item, flags=re.S) + ["", ""])[1],
+                            title.group(1),
+                        ),
+                        "thread": None,
+                    }
+                )
+        for f in found:
+            body = re.sub(r"<!--.*?-->|<picture>.*?</picture>|<img[^>]*>", "", f["body"], flags=re.S)
+            sev = re.search(r"(?:\*\*|_)\W*(Critical|Major|Minor|Trivial|Info|None)\s*(?:\*\*|_)", body)
             if not sev:
                 continue  # a chat reply or a summary, not a finding
             kind = re.search(r"\*\*\s*\w+\s*\*\*\s*·\s*\*\*([^*]+)\*\*|_([^_]+)_\s*\|", body)
@@ -8102,14 +8202,13 @@ def coderabbit_lessons(args):
                 (
                     x
                     for x in re.findall(r"^\s*\*\*(.+?)\*\*\s*$", body, flags=re.M)
-                    if not re.search(r"\b(Critical|Major|Minor|Trivial|Info)\b", x)
+                    if not re.search(r"\b(Critical|Major|Minor|Trivial|Info|None)\b", x)
                 ),
                 "",
             )
-            lines = (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine"))
             # The verdict is the last word of a trusted person, read from the start of their reply.
             verdict, said = "", ""
-            for c in t["comments"]["nodes"][1:]:
+            for c in (f["thread"] or {"comments": {"nodes": []}})["comments"]["nodes"][1:]:
                 if c["login"] == "coderabbitai[bot]" or "<!-- bere:" in (c.get("body") or ""):
                     continue
                 if not (c.get("authorAssociation") in trusted or c["login"] == (pr.get("author") or {}).get("login")):
@@ -8118,48 +8217,54 @@ def coderabbit_lessons(args):
                 if m:
                     verdict, said = m.group(1).lower(), c.get("body") or ""
             ticket = re.search(r"\b[A-Z][A-Z0-9]+-\d+\b", said)
+            # Each "fixed" in the reply, read in its own clause (punctuation ends one): whether a negation comes before
+            # it ("not fixed here", "won't be fixed", "hasn't been fixed yet"), and whether a commit follows it.
+            # style-check keep: read twice below; inlined, the reply would be scanned again
+            fixes = [
+                (
+                    bool(
+                        re.search(
+                            r"\b(?:not|never|won[’']t|wont|hasn[’']t|haven[’']t|isn[’']t|wasn[’']t|aren[’']t|"
+                            r"didn[’']t|doesn[’']t|can[’']t|cannot|to be|will be)\b(?:\s+\S+){0,3}?\s*$",
+                            re.split(r"[,.;:!?]", said[: m.start()])[-1],
+                            flags=re.I,
+                        )
+                    ),
+                    bool(re.match(r"\s+in\s+`?[0-9a-f]{7,40}\b", said[m.end() :], flags=re.I)),
+                )
+                for m in re.finditer(r"\bfixed\b", said, flags=re.I)
+            ]
             outcome = (
                 "invalid"
                 if verdict == "invalid"
                 else "open"
                 if verdict != "valid"
+                # An affirmative "fixed in <sha>", the house reply, wins whatever else the reply quotes; a negated
+                # one ("not fixed in abc1234") doesn't.
                 else "valid-fixed"
-                # "Fixed in <sha>" is the house reply and wins, whatever else the reply quotes.
-                if re.search(r"\bfixed in\s+`?[0-9a-f]{7,40}\b", said, flags=re.I)
+                if any(sha and not negated for negated, sha in fixes)
                 else "valid-deferred"
                 if ticket
-                # A negation in the same clause as "fixed" ("not fixed here", "won't be fixed", "hasn't been fixed
-                # yet") says nothing was done: open, even on a resolved thread. Punctuation ends the clause, and
-                # each "fixed" is read in its own, so a reply that also says "fixed" with no negation before it
-                # isn't open for quoting one.
+                # Every "fixed" negated says nothing was done: open, even on a resolved thread.
                 else "open"
-                # style-check keep: tested for emptiness, then for all; a reply with no "fixed" isn't negated
-                if (
-                    negated := [
-                        bool(
-                            re.search(
-                                r"\b(?:not|never|won[’']t|wont|hasn[’']t|haven[’']t|isn[’']t|wasn[’']t|aren[’']t|"
-                                r"didn[’']t|doesn[’']t|can[’']t|cannot|to be|will be)\b(?:\s+\S+){0,3}?\s*$",
-                                re.split(r"[,.;:!?]", said[: m.start()])[-1],
-                                flags=re.I,
-                            )
-                        )
-                        for m in re.finditer(r"\bfixed\b", said, flags=re.I)
-                    ]
-                )
-                and all(negated)
+                if fixes and all(negated for negated, _sha in fixes)
                 else "valid-fixed"
-                if t.get("isResolved")
+                if f["thread"] and f["thread"].get("isResolved")
                 else "open"
             )
-            # Same file, overlapping lines, same kind; a bug and a potential issue are one kind here, since the two
-            # reviewers draw that line differently.
+            # Same file, overlapping lines, same kind (a bug and a potential issue are one kind here, since the two
+            # reviewers draw that line differently), compared on one revision: the merged head while neither thread
+            # is outdated, else the commit both were posted on. Lines from different commits prove nothing.
             overlap = any(
-                b["path"] == t["path"]
-                and None not in b["lines"] + lines
-                and b["lines"][0] <= lines[1]
-                and lines[0] <= b["lines"][1]
+                b["path"] == f["path"]
                 and (b["type"] == ftype or {b["type"], ftype} <= {"bug", "potential-issue"})
+                and any(
+                    mine and theirs and None not in mine + theirs and mine[0] <= theirs[1] and theirs[0] <= mine[1]
+                    for mine, theirs in (
+                        (b["now"], f["now"]),
+                        (b["lines"], f["lines"]) if b["commit"] and b["commit"] == f["commit"] else (None, None),
+                    )
+                )
                 for b in bere
             )
             added.append(
@@ -8167,13 +8272,13 @@ def coderabbit_lessons(args):
                     "kind": "finding",
                     "pr": n,
                     "head": pr["headRefOid"],
-                    "thread": first.get("url"),
-                    "path": t["path"],
-                    "start_line": lines[0],
-                    "line": lines[1],
+                    "thread": f["url"],
+                    "path": f["path"],
+                    "start_line": f["lines"][0],
+                    "line": f["lines"][1],
                     "type": ftype,
                     "severity": sev.group(1).lower(),
-                    "group": file_group(t["path"]),
+                    "group": file_group(f["path"]),
                     "title": re.sub(r"\s+", " ", re.sub(r"<[^>]*>", "", title)).strip()[:120],
                     "outcome": outcome,
                     "ticket": ticket.group(0) if ticket and outcome == "valid-deferred" else None,
@@ -8181,13 +8286,17 @@ def coderabbit_lessons(args):
                     "reasons": reasons,
                 }
             )
-            if outcome.startswith("valid") and not overlap:
-                proposals.append(added[-1])
     if added:
+        # The whole ledger is written to a file beside it and swapped in at once, so a failed write leaves the old
+        # ledger whole, never a PR's review line without its findings (a rerun would skip that PR).
         ledger_path.parent.mkdir(parents=True, exist_ok=True)
-        with ledger_path.open("a", encoding="utf-8") as fh:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=ledger_path.parent, prefix=".ledger-", delete=False
+        ) as fh:
+            fh.write(read_text(ledger_path))
             for x in added:
                 fh.write(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n")
+        os.replace(fh.name, ledger_path)
     print(
         "Ledger {}: {:d} CodeRabbit findings and {:d} reviews added.\n".format(
             ledger_path,
@@ -8195,9 +8304,18 @@ def coderabbit_lessons(args):
             sum(1 for x in added if x["kind"] == "review"),
         )
     )
-    # A lesson already taken names its source thread, so it isn't proposed again.
+    # Proposals come from every finding of the PRs this run covers, already in the ledger or just added, so a rerun
+    # with --prs prints them again. A lesson already taken names its source thread, so it isn't proposed again.
     learned = read_text(Path(args.learnings).expanduser() if args.learnings else repo_dir / cfg["learnings_file"])
-    proposals = [x for x in proposals if x["thread"] not in learned]
+    proposals = [
+        x
+        for x in ledger + added
+        if x.get("kind") == "finding"
+        and x.get("pr") in numbers
+        and str(x.get("outcome", "")).startswith("valid")
+        and not x.get("bere_overlap")
+        and x.get("thread") not in learned
+    ]
     if not proposals:
         print("No potential lessons.")
         return

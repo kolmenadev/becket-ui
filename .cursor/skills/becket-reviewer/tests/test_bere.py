@@ -3182,11 +3182,46 @@ class SecondOpinion(unittest.TestCase):
         for path, cfg in (
             ("packages/react/src/components/Button.tsx", None),
             (".github/workflows/ci.yml", {"second_opinion": ["high"]}),
-            (".github/workflows/ci.yml", {"second_opinion_paths": []}),
+            (".github/workflows/ci.yml", {"second_opinion_paths": [], "second_opinion_yield": {"always_paths": []}}),
         ):
             ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "config", "hunks": []}], cfg=cfg)
             self.assertFalse((ws / "out/second-opinion.json").exists(), (path, cfg))
             self.assertFalse((ws / "out/second-opinion-label.json").exists(), (path, cfg))
+
+    def test_an_always_ask_path_or_an_open_security_finding_asks_on_its_own(self):
+        # No tooling file, no High: `always_paths` alone asks (D2), and so does a workflow once tooling is off.
+        for path, cfg in (
+            ("docs/a.md", {"second_opinion_yield": {"always_paths": ["docs/**"]}}),
+            (".github/workflows/ci.yml", {"second_opinion_paths": []}),
+        ):
+            ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "docs", "hunks": []}], cfg=cfg)
+            note = json.loads((ws / "out/second-opinion.json").read_text())["payload"]["body"]
+            self.assertIn("the PR changes a path that always asks", note, path)
+            self.assertNotIn("tooling", note, path)
+        # A security finding outside the diff doesn't make the merge risk High, and still asks.
+        ws = event_ws(findings=[{"id": "F1", "severity": "minor", "type": "security"}])
+        (ws / "filtered.json").write_text(json.dumps({"inline": [], "outside": ["F1"], "actionable": 1}))
+        run("run", "18.17", "--ws", str(ws))
+        self.assertNotIn("🔴 High", (ws / "out/merge-risk.md").read_text())
+        self.assertIn(
+            "a security finding is open", json.loads((ws / "out/second-opinion.json").read_text())["payload"]["body"]
+        )
+        # Listing reasons without them opts out, as for every other reason.
+        ws = event_ws(
+            files_all=[{"path": "docs/a.md", "status": "modified", "kind": "docs", "hunks": []}],
+            cfg={"second_opinion": ["high"], "second_opinion_yield": {"always_paths": ["docs/**"]}},
+        )
+        self.assertFalse((ws / "out/second-opinion.json").exists())
+
+    def test_a_review_saved_on_an_earlier_head_stays_counted(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n🐝 No second opinion for: x.<!-- bere:second-opinion-skip:tooling:code -->"
+        )
+        run("run", "18.17", "--ws", str(ws))
+        risk = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("<!-- bere:second-opinion-skip:tooling:code -->", risk)
+        self.assertNotIn("No second opinion for", risk, "the visible block is about this head only")
 
     def test_a_group_where_coderabbit_found_nothing_bere_missed_is_not_asked_and_the_walkthrough_says_why(self):
         script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
@@ -4363,6 +4398,37 @@ class LearnFromCodeRabbit(unittest.TestCase):
             self.assertIn("## Learnings from earlier reviews\n\n- Stop flagging X.", p)
             self.assertNotIn("## Look for", p)
 
+    def test_every_matching_check_reaches_the_call_uncut(self):
+        checks = "".join(f"- In `scripts/**/*.mjs`: check number {k:02d} {'x' * 300}\n" for k in range(15))
+        prompt = self.prompts("## Look for\n\n" + checks)[1][0]
+        for k in range(15):
+            self.assertIn(f"check number {k:02d} {'x' * 300}\n", prompt + "\n", k)
+
+    def test_the_ledger_is_read_at_the_base_by_its_path_not_through_the_checkout(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-ledger-", dir=ROOT.name))
+        ledger = ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"
+        repo, base, diff = git_repo(
+            tmp, {ledger: '{"kind": "review", "pr": 1}\n', "notes.txt": "not a ledger\n"}, {"a.md": "a\n"}
+        )
+        # The reviewed checkout swaps the ledger for a symlink to another tracked file.
+        (repo / ledger).unlink()
+        (repo / ledger).symlink_to(repo / "notes.txt")
+        (tmp / "pr.diff").write_text(diff)
+        run(
+            "intake",
+            "--ws",
+            str(tmp / "ws"),
+            "--diff",
+            str(tmp / "pr.diff"),
+            "--title",
+            "t",
+            "--base",
+            base,
+            "--repo-dir",
+            str(repo),
+        )
+        self.assertEqual((tmp / "ws/context/coderabbit-ledger.jsonl").read_text(), '{"kind": "review", "pr": 1}\n')
+
     def test_triage_never_approves_a_file_a_look_for_learning_names(self):
         c = Case(
             [
@@ -4445,8 +4511,9 @@ class LearnFromCodeRabbit(unittest.TestCase):
             },
         )
         found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
-        # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot.
-        self.assertEqual(len(found), 11)
+        # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot. The outside-diff entry that two
+        # reviews list is one finding.
+        self.assertEqual(len(found), 14)
         self.assertEqual(
             {k: (x["outcome"], x["bere_overlap"], x["type"], x["severity"], x["ticket"]) for k, x in found.items()},
             {
@@ -4467,7 +4534,23 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 # Each "fixed" is read in its own clause: one with no negation before it is a fix, however much
                 # else the reply quotes.
                 ("scripts/x.mjs", 70): ("valid-fixed", False, "potential-issue", "minor", None),
+                # A negated "fixed in <sha>" is no fix: with a ticket, it's a deferral.
+                ("scripts/x.mjs", 80): ("valid-deferred", False, "potential-issue", "minor", "MAV-42"),
+                # Bere's thread on lines 89-91 sits on an older commit and is outdated: lines of two revisions prove
+                # no overlap.
+                ("scripts/x.mjs", 90): ("valid-fixed", False, "potential-issue", "minor", None),
+                # From a review body's "Outside diff" list: no thread, so no verdict, and no severity badge.
+                ("scripts/intake.mjs", 18): ("open", False, "potential-issue", "none", None),
             },
+        )
+        self.assertEqual(found[("scripts/intake.mjs", 18)]["start_line"], 14)
+        self.assertEqual(
+            found[("scripts/intake.mjs", 18)]["thread"], "https://github.com/o/r/pull/260#pullrequestreview-9001"
+        )
+        self.assertEqual(
+            [p.name for p in (tmp / "repo/.cursor/skills/becket-reviewer/references").iterdir()],
+            ["coderabbit-ledger.jsonl"],
+            "the ledger is swapped in whole, with no temporary file left",
         )
         self.assertEqual(
             found[("scripts/check-cards.mjs", 21)]["title"], "Guard the entrypoint argument before converting it."
@@ -4482,6 +4565,25 @@ class LearnFromCodeRabbit(unittest.TestCase):
             str(tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"),
         )[1]
         self.assertIn("#260: already in the ledger", again.stdout)
+        # A rerun adds nothing, and still prints the proposals of the PRs it names, from the ledger.
+        self.assertIn("0 CodeRabbit findings and 0 reviews added", again.stdout)
+        self.assertIn("9 potential lessons", again.stdout)
+
+    def test_an_ask_counts_only_for_the_commit_coderabbit_reviewed(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        for review in pr["reviews"]["nodes"]:
+            review["commit"] = {"oid": "d" * 40}
+        tmp, r = self.lessons("--prs", "260", pr=pr)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        review = next(
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+            if '"review"' in line
+        )
+        self.assertEqual(review["reasons"], ["manual"], "Bere asked on cccc…; CodeRabbit reviewed dddd…")
 
     def test_coderabbit_text_reaches_no_learning_and_no_prompt_without_a_person(self):
         tmp, r = self.lessons("--prs", "260")
@@ -4490,7 +4592,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
             (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").read_text(), "- Stop flagging X.\n", "unwritten"
         )
         # Valid, and missed by Bere: proposed. Overlapped, invalid or open: not.
-        self.assertIn("7 potential lessons", r.stdout)
+        self.assertIn("9 potential lessons", r.stdout)
         self.assertIn("#260: CodeRabbit, minor potential-issue on `scripts/check-cards.mjs`:21, valid-fixed", r.stdout)
         self.assertIn(
             "- In `scripts/**/*.mjs`: <the check, in Bere's words> (source: https://github.com/o/r/pull/260#discussion_r1001)",
@@ -4510,7 +4612,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
             "## Look for\n\n- In `scripts/**/*.mjs`: guard argv (source: https://github.com/o/r/pull/260#discussion_r1001)\n"
         )
         (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").unlink()
-        self.assertIn("6 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
+        self.assertIn("8 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
 
     def test_a_pr_with_a_list_cut_at_100_is_left_out_whole(self):
         pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
@@ -4534,7 +4636,16 @@ class LearnFromCodeRabbit(unittest.TestCase):
     def test_without_prs_it_reads_what_merged_since_the_ledger(self):
         tmp, r = self.lessons()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("11 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertIn("14 CodeRabbit findings and 1 reviews added", r.stdout)
+
+    def test_a_pr_merged_in_the_same_second_as_the_newest_in_the_ledger_is_still_read(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-cutoff-", dir=ROOT.name)) / "ledger.jsonl"
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 259, "asked": False, "merged_at": "2026-12-11T00:00:00Z"}) + "\n"
+        )
+        r = self.lessons("--ledger", str(ledger))[1]
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("14 CodeRabbit findings and 1 reviews added", r.stdout)
 
     def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"
