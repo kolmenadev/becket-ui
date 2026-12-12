@@ -3441,7 +3441,7 @@
   .beckui--rg_sm {
     row-gap: var(--beckui--spacing-sm);
   }
-  .beckui--trunc_true, .beckui--trunc_true {
+  .beckui--trunc_true {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

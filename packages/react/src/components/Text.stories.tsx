@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { css } from '@becket-ui/tokens';
 import { textColorValues, textFontSizeValues } from '@becket-ui/tokens/style-values';
 import { knobs } from '../helpers/storybookControls';
 import { Text, type TextProps } from './Text';
@@ -40,11 +39,20 @@ export const Sizes: Story = {
 export const Truncate: Story = {
   args: {
     children:
-      'This is a very long line of text that will demonstrate truncation behavior when the truncate class is set and the container has a constrained width.',
+      'This is a very long line of text that will demonstrate truncation behavior when the text is clipped to one line and the container has a constrained width.',
   },
   render: (args: TextProps) => (
-    // Text takes no truncate or maxW prop (MAV-194): className and a size token stand in for them.
-    <Text {...args} className={css({ truncate: true })} style={{ maxWidth: 'var(--beckui--sizes-55)' }}>
+    // Text takes no truncate or maxW prop (MAV-194), so `style` stands in for them. A css() call here
+    // would also work, but Panda merges it with the staticCss truncate rule into a doubled selector.
+    <Text
+      {...args}
+      style={{
+        maxWidth: 'var(--beckui--sizes-55)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+    >
       {args.children}
     </Text>
   ),

@@ -852,7 +852,7 @@ export function normalizeGapValue<T>(gap: T): T;
 export function normalizeResponsiveValue<T>(value: T): T;
 
 // @public
-type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
+export type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
 
 // @public
 export const Pagination: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref">, "children"> & {
@@ -1349,7 +1349,6 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 
 // Warnings were encountered during analysis:
 //
-// src/components/Flex.tsx - (ae-forgotten-export) The symbol "NumericForm" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
