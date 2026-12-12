@@ -17,9 +17,9 @@
 - Always fetch `_ds_sync.json` from the project right before running the driver; a stale `.cache/remote-sync.json` makes unchanged components look changed.
 
 ## Fixes
-- [GENERAL] `[FONT_MISSING]` Inter / JetBrains Mono -> Becket's font stacks name them but no package ships font files (Storybook didn't load them either) -> Miguel chose to ship them for the sync: `@fontsource/inter` + `@fontsource/jetbrains-mono` are devDependencies of `apps/docs`, loaded by Storybook via `apps/docs/.storybook/fonts.ts` (`previewAnnotations` in main.ts). The converter harvests them from the reference Storybook's CSS (`[CSS_FROM_STORYBOOK]`). Becket's npm packages stay font-free.
+- [GENERAL] `[FONT_MISSING]` Inter / JetBrains Mono -> Becket's font stacks name them but no package ships font files (Storybook didn't load them either) -> `@becket-ui/tokens` ships them as the opt-in `@becket-ui/tokens/fonts.css` (MAV-391), and Storybook loads that file via `apps/docs/.storybook/fonts.ts` (`previewAnnotations` in main.ts). The converter harvests them from the reference Storybook's CSS (`[CSS_FROM_STORYBOOK]`).
 - [GENERAL] **Build sb-reference with `STORYBOOK_BASE=./`** (relative asset URLs). With the default `/` base the scraped CSS has `url(/assets/...)` font paths the converter can't resolve, so it ships dead @font-face rules (Claude Design's checker flags them). Do NOT also set `cfg.extraFonts` - that ships a second copy of every face.
-- `_ds_bundle.css` keeps its own copy of the 4 @font-face rules (rewritten to `./fonts/`) alongside `fonts/fonts.css` - converter behavior; identical rules, harmless. Claude Design's checker may still list them as duplicates.
+- `_ds_bundle.css` keeps its own copy of the @font-face rules (27 since MAV-391: every script of the four faces) (rewritten to `./fonts/`) alongside `fonts/fonts.css` - converter behavior; identical rules, harmless. Claude Design's checker may still list them as duplicates.
 - Claude Design's checker also lists custom properties under `::placeholder` and ~66 "unsorted" tokens: both come from Panda's generated CSS (`tokens/index.css`); not fixable without editing generated output. Advisory only.
 - [GENERAL] `! preview decorator bundle failed: No loader ... .woff2` -> font CSS imported from `preview.ts` pulls woff2 binaries into the converter's decorator bundle -> keep font imports in `.storybook/fonts.ts`, never in `preview.ts`.
 - [GENERAL] Storybook decorator forced `data-theme="dark"` whenever no background global was selected, which would override the Claude Design card's own theme switch -> decorator now sets `data-theme` only when a background is explicitly picked; `:root` is dark by default anyway.
@@ -45,6 +45,6 @@
 - No owned previews. Every new component graded from the generated story wrappers.
 - No accepted `close`s.
 - Card "elevated" shadows spill outside the decorator surface onto white card chrome (framing, graded match).
-- Fonts come from `@fontsource/*@5.3.0` devDeps of apps/docs; bumping them changes shipped font bytes (zero-regrade, re-upload).
+- Fonts come from `@becket-ui/tokens/fonts.css`, copied from the exact-pinned `@fontsource/*@5.3.0` devDeps of packages/tokens by `pnpm -F @becket-ui/tokens fonts:update`; bumping them changes shipped font bytes (zero-regrade, re-upload).
 - Cambria serif substitute accepted by Miguel 2026-10-13; moot since MAV-123 removed the serif stack.
 - Converter toolchain: design-sync skill bundled with Claude Code 2.1.309; Storybook 10; React 19.3.

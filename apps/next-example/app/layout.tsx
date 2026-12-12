@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import '@becket-ui/tokens/index.css';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/jetbrains-mono/400.css';
+import '@becket-ui/tokens/fonts.css';
 import { defineBecketTheme } from '@becket-ui/tokens/theme';
 import { theme } from './theme.mjs';
 

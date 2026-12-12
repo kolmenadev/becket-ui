@@ -68,8 +68,6 @@
   "devDependencies": {
     "@becket-ui/a11y": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
-    "@fontsource/inter": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
     "@pandacss/dev": "^2.3.0",
     "@puppeteer/browsers": "2.13.2",
     "@storybook/react": "^10.6.9",

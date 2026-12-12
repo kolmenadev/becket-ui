@@ -12,6 +12,21 @@
         "rule": "design-system-font",
         "value": "mono",
         "createdAt": "2026-12-10T06:02:35.130Z"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-12T03:46:27.735Z",
+        "reason": "Becket's design system: DESIGN.md documents Inter as fonts.sans (MAV-272, MAV-391)"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "packages/tokens/theme/__snapshots__/recipes/heading.css"
+        ],
+        "createdAt": "2026-12-12T14:08:53.446Z",
+        "reason": "DESIGN.md's Large-Only Gradient Rule: gradient text on headings xl and up; this snapshot is that compound variant"
       }
     ]
   }

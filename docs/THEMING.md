@@ -193,29 +193,28 @@ Keep units in `rem` (and the text unit in `em`) so browser font-size settings st
 ## Fonts
 
 `--beckui--fonts-sans` leads with Inter and `--beckui--fonts-mono` with JetBrains Mono, each followed by
-system fallbacks. The packages ship no font files, so an app that loads neither renders the fallback
-(Roboto, Helvetica Neue or Arial, whichever the OS has first), and text widths, wrapping and
+system fallbacks. `index.css` loads no font file, so an app that loads neither face renders the
+fallback (Roboto, Helvetica Neue or Arial, whichever the OS has first), and text widths, wrapping and
 button sizes differ from Storybook.
 
-Load the four faces Becket uses: Inter at 400 (body), 500 (`medium`) and 700 (`bold`), and
-JetBrains Mono at 400 (Code, Kbd, Prose code):
-
-```bash
-pnpm add @fontsource/inter @fontsource/jetbrains-mono
-```
+`@becket-ui/tokens/fonts.css` loads the four faces Becket uses: Inter at 400 (body), 500 (`medium`)
+and 700 (`bold`), and JetBrains Mono at 400 (Code, Kbd, Prose code). It's opt-in, one import next to
+`index.css`:
 
 ```ts
-// next to @becket-ui/tokens/index.css
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/jetbrains-mono/400.css';
+import '@becket-ui/tokens/index.css';
+import '@becket-ui/tokens/fonts.css';
 ```
 
-Each file covers every script Inter has, and the browser downloads only the ranges the page uses.
-A brand font replaces the stack instead: `--beckui--fonts-sans: Satoshi, system-ui, sans-serif;`
-or `defineBecketTheme({ fonts: { sans: 'Satoshi, system-ui, sans-serif' } })` (font names for
-`defineBecketTheme` are ASCII). Load its 400, 500 and 700 weights the same way.
+The font files ship in the package (`fonts/`, with each family's SIL Open Font License), so there's
+nothing else to install. They cover every script Inter and JetBrains Mono have, with `unicode-range`
+and `font-display: swap`, and the browser downloads only the weights and ranges the page uses. Your
+bundler copies the files it needs into the build.
+
+A brand font replaces the stack instead: skip `fonts.css`, set
+`--beckui--fonts-sans: Satoshi, system-ui, sans-serif;` or
+`defineBecketTheme({ fonts: { sans: 'Satoshi, system-ui, sans-serif' } })` (font names for
+`defineBecketTheme` are ASCII), and load its 400, 500 and 700 weights yourself.
 
 ## Motion
 
