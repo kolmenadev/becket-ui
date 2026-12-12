@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const fibonacci = ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55'];
 
 // Recipes stay on Becket's scales (see "Sizing and spacing" in .cursor-config/becket.mdc).
-// Panda's default preset still defines off-scale keys such as sizes-10 or spacing-6, so they
-// compile silently; this reads the built recipe CSS and finds them and raw lengths. It's
+// An off-scale key such as sizes-10 or spacing-6 compiles silently once a preset declares it;
+// this reads the built recipe CSS and finds them and raw lengths. It's
 // exported because scripts/check-tokens.mjs runs the same checks at the end of every build.
 export function findScaleProblems(css) {
   // The first `@layer recipes {` is the layer-order statement at the top of the file; the last

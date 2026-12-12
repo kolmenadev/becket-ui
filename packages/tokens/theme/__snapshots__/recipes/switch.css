@@ -1,8 +1,8 @@
 @layer recipes.slots > @layer base
 .beckui--switch__root {
-  border: var(--beckui--borders-none);
+  border: none;
   padding: var(--beckui--spacing-0);
-  background: var(--beckui--colors-transparent);
+  background: transparent;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;

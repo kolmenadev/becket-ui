@@ -1,8 +1,13 @@
 # Contributing to Becket UI
 
-This file is for people who **clone this repository** to change the library. If you only want to use Button in an app, start at [README.md](./README.md) — you do not need Turbo, Storybook, or this monorepo.
+This file is for people who **clone this repository** to change the library. If you only want to use
+Button in an app, start at [README.md](./README.md) — you do not need Turbo, Storybook, or this
+monorepo.
 
-This GitHub repo is the **only** code remote: [kolmenadev/becket-ui](https://github.com/kolmenadev/becket-ui). Kolmena maintainers keep publish gates, roadmap, and first-party dogfood in the Confluence [Becket UI](https://kolmena.atlassian.net/wiki/spaces/BU) space (not in this tree).
+This GitHub repo is the **only** code remote:
+[kolmenadev/becket-ui](https://github.com/kolmenadev/becket-ui). Kolmena maintainers keep publish
+gates, roadmap, and first-party dogfood in the Confluence
+[Becket UI](https://kolmena.atlassian.net/wiki/spaces/BU) space (not in this tree).
 
 ## Prerequisites
 
@@ -15,24 +20,56 @@ pnpm install
 
 ## Code style
 
-Follow [docs/CODING-STYLE.md](./docs/CODING-STYLE.md) for all code, and [Writing app code with Becket](./packages/react/guides/building-with-becket.md) for code that uses Becket components. Library rules are in `.cursor-config/becket.mdc`. Read its "Sizing and spacing" table before writing a recipe: every length comes from a Becket scale, and `pnpm -F @becket-ui/tokens test` fails on raw `rem`/`px` or off-scale tokens.
+Follow [docs/CODING-STYLE.md](./docs/CODING-STYLE.md) for all code, and
+[Writing app code with Becket](./packages/react/guides/building-with-becket.md) for code that uses
+Becket components. Library rules are in `.cursor-config/becket.mdc`. Read its "Sizing and spacing"
+table before writing a recipe: every length comes from a Becket scale, and
+`pnpm -F @becket-ui/tokens test` fails on raw `rem`/`px` or off-scale tokens.
 
-To check a change against all of these guides, run `pnpm lint:style` (your branch against `main`; add `--paths <folder>` or `--all` for more). The script covers the rules a parser can check. The [becket-guides skill](./.cursor/skills/becket-guides/SKILL.md) walks through the rest.
+To check a change against all of these guides, run `pnpm lint:style` (your branch against `main`;
+add `--paths <folder>` or `--all` for more). The script covers the rules a parser can check. The
+[becket-guides skill](./.cursor/skills/becket-guides/SKILL.md) walks through the rest.
 
 The same check runs in two more places:
 
-- **On every commit.** `pnpm install` points git at `.githooks/`, whose `pre-commit` checks the lines you staged. It blocks the first time it sees a set of findings. Fix them, or keep one for a reason the guide accepts by writing `// style-check keep: <reason>` on the line above it. A kept finding doesn't block, and the same findings also pass the second time you commit. Turn it off with `git config --unset core.hooksPath`.
-- **On pull requests.** CI checks the lines the PR adds against its base branch and puts each finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with a `style-check keep: <reason>` line above it.
+- **On every commit.** `pnpm install` points git at `.githooks/`, whose `pre-commit` checks the
+  lines you staged. It blocks the first time it sees a set of findings. Fix them, or keep one for a
+  reason the guide accepts by writing `// style-check keep: <reason>` on the line above it. A kept
+  finding doesn't block, and the same findings also pass the second time you commit. Turn it off
+  with `git config --unset core.hooksPath`.
+- **On pull requests.** CI checks the lines the PR adds against its base branch and puts each
+  finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with a
+  `style-check keep: <reason>` line above it.
 
-To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.md): it lists every step from the recipe to the Claude Design re-sync, in order.
+To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.md): it lists every
+step from the recipe to the Claude Design re-sync, in order.
 
 ## Reviews
 
-- **Bere** ([becket-reviewer](./.cursor/skills/becket-reviewer/SKILL.md)) reviews every pull request from a branch of this repo: the guides above, accessibility (WCAG 2.2 AA, keyboard and ARIA behaviour), the public API, changesets, and the PR size. A pull request from a fork gets no automatic review: a maintainer reads its diff and starts one by hand (Actions → Bere → Run workflow, with the PR number and the head commit they read), which also gives it the `bere` status `main` requires ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), section 3).
-- **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit has reviewed. Anyone with triage access or higher can add the label too; a fork's author can't.
-- Answer each review thread with the verdict and the reason: `Valid` or `Invalid`, then the commit or the evidence. Don't resolve it yourself. The reviewer resolves a thread once it has confirmed your reply (Bere and CodeRabbit both do, and only after you replied), so a reply that arrives after a resolve isn't lost. A person's thread you resolve once they confirm. If a thread stays open with every reply answered, say so on the PR.
-- Bere says a follow-up on a thread only when it is certain. A doubt, or a note that something is "not in its input", is not a finding: it is kept as a potential lesson, and `bere.py lessons` lists them for the team to approve into `learnings.md` (a `likely` point on a fix is always recorded; a `likely` "still applies" is recorded only when the author replied, and otherwise posts nothing and isn't recorded). Don't hold a PR for such a note, and don't chase it with another commit.
-- Before you merge, read every thread and comment on the PR again, replies posted after yours included. Merge only when none is open or unanswered. Green checks don't cover this: Bere and CodeRabbit can report a pass or skip while a thread is still waiting on you.
+- **Bere** ([becket-reviewer](./.cursor/skills/becket-reviewer/SKILL.md)) reviews every pull request
+  from a branch of this repo: the guides above, accessibility (WCAG 2.2 AA, keyboard and ARIA
+  behaviour), the public API, changesets, and the PR size. A pull request from a fork gets no
+  automatic review: a maintainer reads its diff and starts one by hand (Actions → Bere → Run
+  workflow, with the PR number and the head commit they read), which also gives it the `bere` status
+  `main` requires ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), section 3).
+- **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when
+  the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or
+  Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit
+  has reviewed. Anyone with triage access or higher can add the label too; a fork's author can't.
+- Answer each review thread with the verdict and the reason: `Valid` or `Invalid`, then the commit
+  or the evidence. Don't resolve it yourself. The reviewer resolves a thread once it has confirmed
+  your reply (Bere and CodeRabbit both do, and only after you replied), so a reply that arrives
+  after a resolve isn't lost. A person's thread you resolve once they confirm. If a thread stays
+  open with every reply answered, say so on the PR.
+- Bere says a follow-up on a thread only when it is certain. A doubt, or a note that something is
+  "not in its input", is not a finding: it is kept as a potential lesson, and `bere.py lessons`
+  lists them for the team to approve into `learnings.md` (a `likely` point on a fix is always
+  recorded; a `likely` "still applies" is recorded only when the author replied, and otherwise posts
+  nothing and isn't recorded). Don't hold a PR for such a note, and don't chase it with another
+  commit.
+- Before you merge, read every thread and comment on the PR again, replies posted after yours
+  included. Merge only when none is open or unanswered. Green checks don't cover this: Bere and
+  CodeRabbit can report a pass or skip while a thread is still waiting on you.
 
 ## Develop
 
@@ -40,7 +77,8 @@ To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.
 pnpm dev
 ```
 
-Public catalog: [kolmenadev.github.io/becket-ui](https://kolmenadev.github.io/becket-ui/) (GitHub Pages, `main`).
+Public catalog: [kolmenadev.github.io/becket-ui](https://kolmenadev.github.io/becket-ui/) (GitHub
+Pages, `main`).
 
 Storybook (Storybook 10, `http://localhost:6006`):
 
@@ -52,9 +90,21 @@ pnpm --filter docs storybook
 pnpm --filter @becket-ui/react storybook
 ```
 
-Storybook resolves `@becket-ui/react` from workspace **`src/`**, not `dist/`. Published tarballs ship compiled `dist/` only.
+Storybook resolves `@becket-ui/react` from workspace **`src/`**, not `dist/`. Published tarballs
+ship compiled `dist/` only.
 
-**Status and runtime tags.** Each component's story meta carries one `status:` tag (`beta`, `stable` or `deprecated`) and one `runtime:` tag (`none`, `optional`, `enhanced` or `required`; the tiers in `.cursor-config/becket.mdc`). The docs Storybook turns them into badges: the runtime tier next to the component in the sidebar (No JS, No-JS mode, JS-enhanced, Needs JS), and both on the component's Docs page, with the import line. `scripts/check-story-tags.mjs` fails CI when a meta lacks either tag or its runtime tier doesn't match the component's code, so change the tag in the same PR as the component. The Foundations pages are generated from `packages/tokens/figma/manifest.json` by `apps/docs/scripts/build-foundations.mjs`, which runs before `storybook` and `build-storybook`; they aren't committed.
+**Status and runtime tags.** Each component's story meta carries one `status:` tag (`beta`, `stable`
+or `deprecated`) and one `runtime:` tag (`none`, `optional`, `enhanced` or `required`; the tiers in
+`.cursor-config/becket.mdc`). The docs Storybook turns them into badges: the runtime tier next to
+the component in the sidebar (No JS, No-JS mode, JS-enhanced, Needs JS), and both on the component's
+Docs page, with the import line. `scripts/check-story-tags.mjs` fails CI when a meta lacks either
+tag, names an unknown one, or says `runtime:none` for a component with client code (or a client tier
+for one without). It can't tell `optional`, `enhanced` and `required` apart, so choose between them
+from the tiers in `becket.mdc`, and change the tag in the same PR as the component. The Foundations
+pages are generated from `packages/tokens/figma/manifest.json` by
+`apps/docs/scripts/build-foundations.mjs`, and aren't committed. Only the docs package's `storybook`
+and `build-storybook` run it first, so on a fresh checkout use `pnpm --filter docs storybook` to see
+them; the `@becket-ui/react` scripts skip it.
 
 MCP server (`packages/mcp`): build it with its dependencies, then run its tests.
 
@@ -63,7 +113,9 @@ pnpm -F "@becket-ui/mcp..." build
 pnpm -F @becket-ui/mcp test
 ```
 
-The build writes `packages/mcp/dist/server.js` and its data in `dist/data`. Rebuild after changing components, tokens or the guide. To try unreleased changes in an agent, point it at your clone instead of npm:
+The build writes `packages/mcp/dist/server.js` and its data in `dist/data`. Rebuild after changing
+components, tokens or the guide. To try unreleased changes in an agent, point it at your clone
+instead of npm:
 
 ```bash
 claude mcp add becket-ui -- node /absolute/path/to/becket-ui/packages/mcp/dist/server.js
@@ -82,17 +134,64 @@ pnpm pack:check
 pnpm size:check
 ```
 
-A token or recipe change also changes the snapshots in `packages/tokens/theme/__snapshots__` (one file per theme block and per recipe, read from the built `index.css`). `pnpm test:token-snapshots` fails with a diff naming the file; if the change is intended, build the tokens (`pnpm --filter @becket-ui/tokens build`), run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff.
+A token or recipe change also changes the snapshots in `packages/tokens/theme/__snapshots__` (one
+file per theme block and per recipe, read from the built `index.css`). Build the tokens first
+(`pnpm --filter @becket-ui/tokens build`): the snapshots read the built file, so an unbuilt change
+passes unnoticed. `pnpm test:token-snapshots` then fails with a diff naming the file; if the change
+is intended, run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff together with
+the rebuilt `packages/tokens/index.css`: CI rebuilds it and fails when the committed file differs.
 
-`pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react, tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job summary) and fails when a measure is over its budget. Each budget is the measurement on the day times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the commit message; there is no override flag.
+`pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react,
+tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
+summary) and fails when a measure is over its budget. Each budget is the measurement on the day
+times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the
+commit message; there is no override flag.
 
-`pnpm --filter @becket-ui/react test` also server-renders every story under Node (`stories.ssr.test.tsx`, no `window` or `document`), so a component that reads the browser while rendering fails there even though jsdom would let it pass.
+`pnpm --filter @becket-ui/react test` also server-renders every story under Node
+(`stories.ssr.test.tsx`, no `window` or `document`), so a component that reads the browser while
+rendering fails there even though jsdom would let it pass.
 
-Keyboard and focus behavior that jsdom can't run (a modal `<dialog>`, real key events) is tested in a real browser, in `*.browser.test.tsx` files next to each component's test.
+Keyboard and focus behavior that jsdom can't run (a modal `<dialog>`, real key events) is tested in
+a real browser, in `*.browser.test.tsx` files next to each component's test.
 
-`vitest.browser.config.ts` runs every file in two instances, `chrome` and `firefox`, through WebdriverIO. A new browser test file runs in both with no config change. Locally the config installs a pinned chrome-headless-shell, ChromeDriver and Firefox into `packages/react/.visual-browsers`, and WebdriverIO downloads geckodriver, so the first run needs network. CI uses the runner's own Chrome, Firefox and drivers. On macOS the config adds a `safari` instance through the system `safaridriver` (run `sudo safaridriver --enable` once). Linux and Windows don't register it. The `safari` CI job runs it on `macos-15-intel`, non-blocking for now. Safari's automation session skips buttons on Tab (its "Press Tab to highlight each item" setting is not honored there), so a test that Tabs to a button is skipped in Safari with a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
+`vitest.browser.config.ts` runs every file in two instances, `chrome` and `firefox`, through
+WebdriverIO. A new browser test file runs in both with no config change. The one exception is
+`reduced-motion.browser.test.tsx`: it runs only in `firefox-reduced-motion`, which launches with the
+preference set, so `--project firefox` skips it. Locally the config installs a pinned
+chrome-headless-shell, ChromeDriver and Firefox into `packages/react/.visual-browsers`, and
+WebdriverIO downloads geckodriver, so the first run needs network. CI uses the runner's own Chrome,
+Firefox and drivers. On macOS the config adds a `safari` instance through the system `safaridriver`
+(run `sudo safaridriver --enable` once). Linux and Windows don't register it. The `safari` CI job
+runs it on `macos-15-intel`, non-blocking for now. Safari's automation session skips buttons on Tab
+(its "Press Tab to highlight each item" setting is not honored there), so a test that Tabs to a
+button is skipped in Safari with a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab
+behavior stays a manual pass.
 
-`test:browser` also runs browser axe over every story, dark and light: critical and serious violations fail, and each story's `violations` and `incomplete` results go to `packages/react/axe-results/<browser>/axe-results-<theme>.json`.
+`test:browser` also runs browser axe over every story, dark and light: critical and serious
+violations fail, and each story's `violations` and `incomplete` results go to
+`packages/react/axe-results/<browser>/axe-results-<theme>.json`.
+
+`pnpm --filter @becket-ui/react test:visual:update` and `pnpm --filter @becket-ui/react test:visual`
+are the pixel tier: every story, dark and light, screenshotted by the chrome-headless-shell build
+that `buildId` pins in `vitest.visual.config.ts`, and compared with `pixelmatch` at `threshold: 0`.
+Stories tagged `no-screenshot` (the reduced-motion ones, whose motion the test freezes) are skipped.
+References live outside git: `test:visual:update` writes them to the ignored
+`packages/react/.visual-references`, and `test:visual` compares the working tree against them. Run
+the update on the commit you compare against, then the compare on your change, with
+`pnpm install --frozen-lockfile` and `pnpm --filter @becket-ui/tokens build` after each checkout:
+the lockfile can change a dependency the stories render (a font), and the stories import the tokens'
+ignored output. Delete `.visual-references` before the update: it only rewrites the stories the base
+renders, so an old reference for a story new in your change would survive and pass. That story then
+fails with "No existing reference screenshot found"; review its screenshot on its own. Each story
+that differs fails and leaves a `-diff-` PNG under `packages/react/.vitest/attachments/`. A story
+whose size changed leaves no diff PNG: the failure gives both sizes, and you compare its new
+screenshot with the reference. The `Visual` workflow runs both on one commit when a PR changes the
+visual config or test, so a story that renders differently twice fails it: fix the cause (font load,
+caret, animation, `Date`, random ids, scrollbars), never skip the story or loosen the threshold.
+
+To bump Chrome, change only `buildId`, in its own PR. The `Visual` job's self-compare proves the new
+build renders the same twice; once the base-vs-head comparison lands (MAV-147), the pixel change
+against `main` is reviewed like any visual change.
 
 Packed Next.js consumer (`apps/next-example`, not in the pnpm workspace):
 
@@ -105,13 +204,22 @@ pnpm example:build
 node scripts/assert-next-example.mjs
 ```
 
-The page renders per request (`?page=` picks the current page), so the assertion starts the built app on a free port and checks the HTML it serves, before any client JS.
+The page renders per request (`?page=` picks the current page), so the assertion starts the built
+app on a free port and checks the HTML it serves, before any client JS.
 
-The example installs with `npm ci --ignore-scripts` from the committed `apps/next-example/package-lock.json`, so the `next` tree only moves when someone edits it. The two packed tarballs go in afterwards with `npm install --no-save`, outside the lockfile, because their integrity changes on every build. To bump `next` or another dependency, edit `apps/next-example/package.json`, run `npm install --package-lock-only --ignore-scripts` in `apps/next-example`, and commit both files; a `package.json` edit without the lockfile makes `npm ci` fail, and so the `check` job.
+The example installs with `npm ci --ignore-scripts` from the committed
+`apps/next-example/package-lock.json`, so the `next` tree only moves when someone edits it. The two
+packed tarballs go in afterwards with `npm install --no-save`, outside the lockfile, because their
+integrity changes on every build. To bump `next` or another dependency, edit
+`apps/next-example/package.json`, run `npm install --package-lock-only --ignore-scripts` in
+`apps/next-example`, and commit both files; a `package.json` edit without the lockfile makes
+`npm ci` fail, and so the `check` job.
 
 Example app: `http://localhost:3002`.
 
-Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on `packages/react/src` (React hooks and `jsx-a11y` rules); findings that predate it are listed in `packages/react/eslint-suppressions.json`, and CI fails only on new ones.
+Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on
+`packages/react/src` (React hooks and `jsx-a11y` rules); findings that predate it are listed in
+`packages/react/eslint-suppressions.json`, and CI fails only on new ones.
 
 Format: Prettier is a root devDependency (`pnpm prettier --write .`).
 
@@ -126,40 +234,59 @@ packages/tokens     @becket-ui/tokens
 packages/a11y       Private Vitest + axe helper (not published)
 ```
 
-Component authoring: [`.cursor-config/becket.mdc`](./.cursor-config/becket.mdc). Branch names: [`.cursor-config/git-branch-naming.mdc`](./.cursor-config/git-branch-naming.mdc).
+Component authoring: [`.cursor-config/becket.mdc`](./.cursor-config/becket.mdc). Branch names:
+[`.cursor-config/git-branch-naming.mdc`](./.cursor-config/git-branch-naming.mdc).
 
 ## Versions
 
-Record a consumer-facing bump on the feature branch with a file in `.changeset/`. Do not hand-edit package `version` fields. `@becket-ui/react`, `@becket-ui/tokens` and `@becket-ui/mcp` always ship the same version, so the MCP server always describes the library release with its number.
+Record a consumer-facing bump on the feature branch with a file in `.changeset/`. Do not hand-edit
+package `version` fields. `@becket-ui/react`, `@becket-ui/tokens` and `@becket-ui/mcp` always ship
+the same version, so the MCP server always describes the library release with its number.
 
 Becket follows semver, `major.minor.patch`:
 
-| Bump | When | Examples |
-| --- | --- | --- |
-| `patch` | Fixes that keep the API and intended look | contrast fix, wrong prop type, packaging fix |
+| Bump    | When                                                  | Examples                                                                                    |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `patch` | Fixes that keep the API and intended look             | contrast fix, wrong prop type, packaging fix                                                |
 | `minor` | New features, or changes an existing app would notice | new component or token, new prop, a size or spacing change, a renamed token while below 1.0 |
-| `major` | Breaking API changes once at 1.0 or later | removed component or prop, renamed export |
+| `major` | Breaking API changes once at 1.0 or later             | removed component or prop, renamed export                                                   |
 
-A changeset names the one package it describes. The `fixed` group still bumps all three. A breaking change starts with `Breaking:`. The first line starts with `Components: X, Y`, so the per-component changelog stays complete. `.changeset/README.md` has the format.
+A changeset names the one package it describes. The `fixed` group still bumps all three. A breaking
+change starts with `Breaking:`. The first line starts with `Components: X, Y`, so the per-component
+changelog stays complete. `.changeset/README.md` has the format.
 
-Below 1.0, breaking changes ship as `minor` (`^0.3.0` never installs 0.4.0) and the changeset says what to migrate. Releases group every pending changeset, and the largest bump wins. Docs, test and CI-only changes get no changeset. If the bump isn't obvious, ask the owner before committing it.
+Below 1.0, breaking changes ship as `minor` (`^0.3.0` never installs 0.4.0) and the changeset says
+what to migrate. Releases group every pending changeset, and the largest bump wins. Docs, test and
+CI-only changes get no changeset. If the bump isn't obvious, ask the owner before committing it.
 
-To try unreleased work, a maintainer publishes a canary (`x.y.z-canary-<sha>`, dist-tag `canary`); the 1.0 release candidates ship under `rc`. Both are in the [publish runbook](./.cursor/skills/publish-becket/SKILL.md).
+To try unreleased work, a maintainer publishes a canary (`x.y.z-canary-<sha>`, dist-tag `canary`);
+the 1.0 release candidates ship under `rc`. Both are in the
+[publish runbook](./.cursor/skills/publish-becket/SKILL.md).
 
-A pull request that changes a report commits the regenerated report (`pnpm api:update`). `pnpm api:check` fails when that file does not match the build and prints a unified diff. A removed or changed line needs a changeset (in `tokens-recipes.api.json`, a removed recipe, variant or value, or a changed default) of type `minor` below 1.0 and `major` from 1.0. An addition needs no changeset.
+A pull request that changes a report commits the regenerated report (`pnpm api:update`).
+`pnpm api:check` fails when that file does not match the build and prints a unified diff. A removed
+or changed line needs a changeset (in `tokens-recipes.api.json`, a removed recipe, variant or value,
+or a changed default) of type `minor` below 1.0 and `major` from 1.0. An addition needs no
+changeset.
 
 ### Deprecations
 
 Two periods, two rules:
 
-- **Before 1.0.** Anything deprecated in a 0.x release says `Removed in 1.0.` and is deleted by the alias-removal pull request in 1.0-rc.1. 0.x carries no stability promise, so the alias doesn't have to outlive it.
-- **From 1.0 on.** Anything deprecated in a 1.x release lives until the next major and says `Removed in 2.0.` Nothing is removed without one major of warnings.
+- **Before 1.0.** Anything deprecated in a 0.x release says `Removed in 1.0.` and is deleted by the
+  alias-removal pull request in 1.0-rc.1. 0.x carries no stability promise, so the alias doesn't
+  have to outlive it.
+- **From 1.0 on.** Anything deprecated in a 1.x release lives until the next major and says
+  `Removed in 2.0.` Nothing is removed without one major of warnings.
 
 The examples below are 0.x deprecations. A 1.x deprecation writes 2.0 instead.
 
-`warnDeprecated` in `packages/react/src/helpers/deprecate.ts` warns once per key per session and is omitted from production builds. Do not export it from `packages/react/src/index.ts`. Constants and types warn through JSDoc only. A misuse warning stays a plain `console.warn`.
+`warnDeprecated` in `packages/react/src/helpers/deprecate.ts` warns once per key per session and is
+omitted from production builds. Do not export it from `packages/react/src/index.ts`. Constants and
+types warn through JSDoc only. A misuse warning stays a plain `console.warn`.
 
-**Prop.** Keep the old prop optional. Resolve `new ?? old ?? default`. Call `warnDeprecated` when `old !== undefined`. Key: `<Component>.<old>`.
+**Prop.** Keep the old prop optional. Resolve `new ?? old ?? default`. Call `warnDeprecated` when
+`old !== undefined`. Key: `<Component>.<old>`.
 
 ```ts
 /** @deprecated Use `new`. Removed in 1.0. */
@@ -200,6 +327,9 @@ export type OldType = NewType;
 --beckui-x: var(--becket-x, <default>);
 ```
 
-Every `@deprecated` tag names the replacement in backticks after `Use` or `Prefer`, then includes the text `Removed in`.
+Every `@deprecated` tag names the replacement in backticks after `Use` or `Prefer`, then includes
+the text `Removed in`.
 
-That file does not publish. npm and the GitHub Releases sidebar come from the release workflow. Runbook: [`.cursor/skills/publish-becket/SKILL.md`](./.cursor/skills/publish-becket/SKILL.md). Turbo only **builds**.
+That file does not publish. npm and the GitHub Releases sidebar come from the release workflow.
+Runbook: [`.cursor/skills/publish-becket/SKILL.md`](./.cursor/skills/publish-becket/SKILL.md). Turbo
+only **builds**.
