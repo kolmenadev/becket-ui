@@ -90,6 +90,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
     ref,
   ) => {
     const innerRef = useRef<HTMLDialogElement>(null);
+    // `false` or `true` from untyped code renders no text, so it is no title and the name warning still fires.
+    const hasTitle = title != null && typeof title !== 'boolean';
     const {
       setOpen,
       handleNativeClose,
@@ -106,7 +108,7 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       open,
       defaultOpen,
       onOpenChange,
-      titlePresent: title != null,
+      titlePresent: hasTitle,
       descriptionPresent: children != null && children !== false,
       isNamedByProps: Boolean(props['aria-label']?.trim() || props['aria-labelledby']?.trim()),
     });
@@ -158,9 +160,9 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
             handleCancel(event);
           }}
         >
-          {title != null || footer != null ? (
+          {hasTitle || footer != null ? (
             <>
-              {title != null && (
+              {hasTitle && (
                 <DialogHeader>
                   <DialogTitle>{title}</DialogTitle>
                   <DialogClose aria-label={closeLabel} />

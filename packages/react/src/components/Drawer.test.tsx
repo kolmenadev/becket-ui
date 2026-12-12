@@ -91,6 +91,16 @@ describe('Drawer', () => {
     warn.mockRestore();
   });
 
+  it('renders no empty title for a boolean title from untyped code', () => {
+    // style-check keep: the spy silences the name warning, so it is installed before the render and restored after.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // as: plain JavaScript can pass `false`, which the props type rejects.
+    render(<Drawer open title={false as unknown as string}>x</Drawer>);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('dialog').hasAttribute('aria-labelledby')).toBe(false);
+    warn.mockRestore();
+  });
+
   it('requires a name source in its props type', () => {
     // Compile-time checks: these lines fail `tsc` if the props type stops requiring a name.
     expect(
