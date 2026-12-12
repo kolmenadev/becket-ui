@@ -2,9 +2,10 @@
 "@becket-ui/react": minor
 ---
 
-Breaking: every alias deprecated for 1.0 is removed (MAV-288, D19 B). Run the rename codemod
-before you upgrade, then fix what it can't rewrite by hand. The steps and the codemod command are in
-the migration guide, `docs/migrate/0.8-to-1.0.md` ("Run the codemod before 1.0").
+Breaking: 0.12.0 removes the aliases deprecated in 0.10.0 and 0.11.0 (MAV-288, D19 B). Run the
+rename codemod before you upgrade to 0.12.0, then fix what it can't rewrite by hand. The migration
+guide, `docs/migrate/0.8-to-1.0.md`, has the codemod command under "Automated migration" and every
+name under "When each deprecated name is removed".
 
 Components: Badge, Button, Card, Field, Heading, Hide, Icon, Link, Tag, Flex, Grid, SimpleGrid, Stack.
 

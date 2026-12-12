@@ -2,8 +2,8 @@
 "@becket-ui/tokens": minor
 ---
 
-Breaking: every tokens alias deprecated for 1.0 is removed (MAV-288, D19 B). The migration guide,
-`docs/migrate/0.8-to-1.0.md`, lists each one.
+Breaking: 0.12.0 removes the tokens aliases deprecated in 0.10.0 (MAV-288, D19 B). The migration
+guide, `docs/migrate/0.8-to-1.0.md`, lists each one under "When each deprecated name is removed".
 
 Components: Avatar, Pagination, Steps, Switch.
 
