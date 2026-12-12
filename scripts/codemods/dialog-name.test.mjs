@@ -197,3 +197,68 @@ test('CRLF line endings are kept', () => {
     "import { Dialog, DialogTitle } from '@becket-ui/react';\r\nexport const A = () => (\r\n  <Dialog titleFromChild>\r\n    <DialogTitle>Delete</DialogTitle>\r\n  </Dialog>\r\n);\r\n",
   );
 });
+
+test('tab-indented source gets the prop after the name, not inside it', () => {
+  const { output } = transform(
+    "import { Dialog as D, DialogTitle } from '@becket-ui/react';\nexport const A = () => (\n\t\t<D open>\n\t\t\t<DialogTitle>Delete</DialogTitle>\n\t\t</D>\n);\n",
+  );
+  assert.equal(
+    output,
+    "import { Dialog as D, DialogTitle } from '@becket-ui/react';\nexport const A = () => (\n\t\t<D titleFromChild open>\n\t\t\t<DialogTitle>Delete</DialogTitle>\n\t\t</D>\n);\n",
+  );
+});
+
+test('tabs and CRLF together', () => {
+  const { output } = transform(
+    "import { Dialog, DialogTitle } from '@becket-ui/react';\r\nexport const A = () => (\r\n\t<Dialog>\r\n\t\t<DialogTitle>Delete</DialogTitle>\r\n\t</Dialog>\r\n);\r\n",
+  );
+  assert.equal(
+    output,
+    "import { Dialog, DialogTitle } from '@becket-ui/react';\r\nexport const A = () => (\r\n\t<Dialog titleFromChild>\r\n\t\t<DialogTitle>Delete</DialogTitle>\r\n\t</Dialog>\r\n);\r\n",
+  );
+});
+
+test('a namespace import gets the prop, or a report when it has no name', () => {
+  const { output, reports } = transform(`import * as B from '@becket-ui/react';
+export const A = () => (
+  <>
+    <B.Dialog open>
+      <B.DialogTitle>Delete</B.DialogTitle>
+    </B.Dialog>
+    <B.Drawer open>Body</B.Drawer>
+  </>
+);
+`);
+  assert.equal(
+    output,
+    `import * as B from '@becket-ui/react';
+export const A = () => (
+  <>
+    <B.Dialog titleFromChild open>
+      <B.DialogTitle>Delete</B.DialogTitle>
+    </B.Dialog>
+    <B.Drawer open>Body</B.Drawer>
+  </>
+);
+`,
+  );
+  assert.deepEqual(reports, [
+    'line 7: <B.Drawer> has no accessible name. Pass title, aria-label or aria-labelledby, or render a DrawerTitle.',
+  ]);
+});
+
+test('a local that shadows the import is not Becket', () => {
+  const source = `import { Dialog, DialogTitle } from '@becket-ui/react';
+export const A = ({ Dialog }) => <Dialog open>Body</Dialog>;
+export const B = ({ DialogTitle }) => (
+  <Dialog open>
+    <DialogTitle>Not Becket's title</DialogTitle>
+  </Dialog>
+);
+`;
+  const { output, reports } = transform(source);
+  assert.equal(output, source);
+  assert.deepEqual(reports, [
+    'line 4: <Dialog> has no accessible name. Pass title, aria-label or aria-labelledby, or render a DialogTitle.',
+  ]);
+});

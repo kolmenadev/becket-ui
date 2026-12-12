@@ -101,6 +101,29 @@ describe('Drawer', () => {
     warn.mockRestore();
   });
 
+  it('keeps a typed value when a conditional title turns on and off', () => {
+    // as: `title={showHeading && 'Edit'}` is `false` while hidden, which the props type rejects; the casts stand in for it.
+    const { rerender } = render(
+      <Drawer open aria-label="Edit" title={false as unknown as string}>
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Ada' } });
+    rerender(
+      <Drawer open aria-label="Edit" title="Edit">
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    // as: the heading is hidden again, so the title is `false` once more.
+    rerender(
+      <Drawer open aria-label="Edit" title={false as unknown as string}>
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    // as: getByRole returns HTMLElement, and this textbox is the <input> above.
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Ada');
+  });
+
   it('requires a name source in its props type', () => {
     // Compile-time checks: these lines fail `tsc` if the props type stops requiring a name.
     expect(

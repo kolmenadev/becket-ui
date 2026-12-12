@@ -152,7 +152,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
             handleCancel(event);
           }}
         >
-          {hasTitle || footer != null ? (
+          {/* `title != null`, not hasTitle: `title={cond && 'x'}` keeps the body wrapper, so its inputs don't remount. */}
+          {title != null || footer != null ? (
             <>
               {hasTitle && (
                 <DrawerHeader>

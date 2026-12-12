@@ -1,13 +1,15 @@
 export const parser = 'tsx';
 
-// The AST is only read. The attribute goes into the source text at the line and column where the
-// element's name ends, which hold under any line ending, and recast would reprint the element.
+// The AST is only read. The attribute goes into the source text on the line where the element's
+// name ends, because recast would reprint the element.
 // style-check keep: jscodeshift calls every transform as (file, api, options)
 export default function transformer(file, api, options = {}) {
   const j = api.jscodeshift;
   const root = j(file.source);
   // Local JSX name → the Becket export it was imported as, so `import { Dialog as D }` still matches.
   const imported = new Map();
+  // `import * as B`: `<B.Dialog>` is Becket's Dialog.
+  const namespaces = new Set();
   root
     .find(j.ImportDeclaration)
     // --relative also matches relative imports, so Becket's own stories and tests can be migrated.
@@ -21,14 +23,25 @@ export default function transformer(file, api, options = {}) {
         if (specifier.type === 'ImportSpecifier') {
           imported.set(specifier.local.name, specifier.imported.name);
         }
+        if (specifier.type === 'ImportNamespaceSpecifier') namespaces.add(specifier.local.name);
       }
     });
+  // style-check keep: inlined, it would be looked up again for every JSX element.
+  const programScope = root.find(j.Program).paths()[0].scope;
+  // style-check keep: used for the element, its title parts and the nesting check. Returns the Becket
+  // export a JSX name refers to, or undefined for another component or a local that shadows the import.
+  const resolve = (path, name) => {
+    const local = name?.type === 'JSXMemberExpression' ? name.object.name : name?.name;
+    if (typeof local !== 'string' || path.scope?.lookup(local) !== programScope) return undefined;
+    if (name.type === 'JSXIdentifier') return imported.get(local);
+    if (name.type === 'JSXMemberExpression' && namespaces.has(local)) return name.property.name;
+    return undefined;
+  };
 
   const insertions = [];
   root.find(j.JSXElement).forEach((path) => {
     const opening = path.node.openingElement;
-    if (opening.name.type !== 'JSXIdentifier') return;
-    const component = imported.get(opening.name.name);
+    const component = resolve(path, opening.name);
     if (component !== 'Dialog' && component !== 'Drawer') return;
     if (
       opening.attributes.some(
@@ -42,10 +55,12 @@ export default function transformer(file, api, options = {}) {
       return;
     }
     const { line, column } = opening.name.loc.end;
+    // style-check keep: the name as written (`D`, `B.Dialog`), used by both reports below.
+    const written = j(opening.name).toSource();
     // Spread props may carry the name, so the type check, not the codemod, decides.
     if (opening.attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) {
       api.report(
-        `line ${line}: <${opening.name.name}> spreads its props; check that they pass title, aria-label or aria-labelledby.`,
+        `line ${line}: <${written}> spreads its props; check that they pass title, aria-label or aria-labelledby.`,
       );
       return;
     }
@@ -53,17 +68,12 @@ export default function transformer(file, api, options = {}) {
       j(path)
         .find(j.JSXOpeningElement)
         .some((title) => {
-          if (
-            title.node.name.type !== 'JSXIdentifier' ||
-            imported.get(title.node.name.name) !== `${component}Title`
-          ) {
-            return false;
-          }
+          if (resolve(title, title.node.name) !== `${component}Title`) return false;
           // A title inside a nested Dialog or Drawer names that one, not this one.
           let ancestor = title.parent.parent;
           while (
             !['Dialog', 'Drawer'].includes(
-              imported.get(ancestor.node.openingElement?.name?.name) ?? '',
+              resolve(ancestor, ancestor.node.openingElement?.name) ?? '',
             )
           ) {
             ancestor = ancestor.parent;
@@ -75,17 +85,23 @@ export default function transformer(file, api, options = {}) {
       return;
     }
     api.report(
-      `line ${line}: <${opening.name.name}> has no accessible name. Pass title, aria-label or aria-labelledby, or render a ${component}Title.`,
+      `line ${line}: <${written}> has no accessible name. Pass title, aria-label or aria-labelledby, or render a ${component}Title.`,
     );
   });
 
   if (insertions.length === 0) return file.source;
-  // split('\n') keeps a CRLF file's '\r' at the end of each line, so columns and line endings hold.
+  // split('\n') keeps a CRLF file's '\r' at the end of each line, so line endings hold.
   return insertions
     .toSorted((first, second) => second.line - first.line || second.column - first.column)
     .reduce((lines, { line, column }) => {
       const text = lines[line - 1];
-      return lines.with(line - 1, `${text.slice(0, column)} titleFromChild${text.slice(column)}`);
+      // recast parses a copy with tabs expanded to 4-column stops, so its column is walked back to
+      // an index into the line as written.
+      let index = 0;
+      for (let expanded = 0; expanded < column && index < text.length; index++) {
+        expanded = text[index] === '\t' ? (Math.floor(expanded / 4) + 1) * 4 : expanded + 1;
+      }
+      return lines.with(line - 1, `${text.slice(0, index)} titleFromChild${text.slice(index)}`);
     }, file.source.split('\n'))
     .join('\n');
 }
