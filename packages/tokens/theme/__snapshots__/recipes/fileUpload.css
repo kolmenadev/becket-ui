@@ -75,7 +75,7 @@ input:disabled + .beckui--fileUpload__trigger {
 
 @layer recipes.slots > @layer base
 input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-transparent);
+  background-color: transparent;
 }
 
 @layer recipes.slots > @layer base
@@ -142,8 +142,8 @@ input:focus-visible + .beckui--fileUpload__trigger {
 
 @layer recipes.slots > @layer base
 .beckui--fileUpload__remove {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding: var(--beckui--spacing-1);
   border-radius: var(--beckui--radii-sm);
   -webkit-appearance: none;

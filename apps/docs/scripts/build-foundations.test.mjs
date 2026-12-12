@@ -12,7 +12,7 @@ const manifest = JSON.parse(
 const contrast = checkBecketThemeContrast();
 
 test('puts sample manifest rows on their page with the CSS variable and both values', () => {
-  // style-check keep: built once for the ten rows below; inlined, the loop would rebuild every page each pass.
+  // style-check keep: built once for the eleven rows below; inlined, the loop would rebuild every page each pass.
   const pages = buildFoundations({ manifest, contrast });
   for (const [prefix, file] of [
     ['colors.text', 'color'],
@@ -21,6 +21,7 @@ test('puts sample manifest rows on their page with the CSS variable and both val
     ['fonts.sans', 'typography'],
     ['fontSizes.md', 'typography'],
     ['fontWeights.', 'typography'],
+    ['letterSpacings.wide', 'typography'],
     ['spacing.md', 'spacing'],
     ['sizes.', 'sizing'],
     ['radii.md', 'radii'],
