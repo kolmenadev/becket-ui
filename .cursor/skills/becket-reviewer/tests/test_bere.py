@@ -4456,8 +4456,9 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertGreater(over, 0)
         self.assertIn(f"WARNING: b01 runs {over:d} tokens over the review budget", out)
         # Within the budget, nothing is said.
-        self.assertNotIn("WARNING", run("run", "14.2", "--ws", str(self.prompts(LOOK_FOR)[0].ws)))
-        self.assertEqual(json.loads((self.prompts(LOOK_FOR)[0].ws / "batches.json").read_text())[0]["over_budget"], 0)
+        within = self.prompts(LOOK_FOR)[0].ws
+        self.assertNotIn("WARNING", run("run", "14.2", "--ws", str(within)))
+        self.assertEqual(json.loads((within / "batches.json").read_text())[0]["over_budget"], 0)
 
     def test_checks_under_a_deeper_heading_stay_in_the_look_for_section(self):
         c = self.prompts(
@@ -4468,6 +4469,17 @@ class LearnFromCodeRabbit(unittest.TestCase):
             [{"glob": "scripts/**/*.mjs", "check": "check A."}],
         )
         self.assertEqual((c.ws / "context/learnings.md").read_text(), "## Other\n\n- Stop flagging X.\n")
+
+    def test_a_look_for_section_at_any_level_from_two_ends_at_its_level_and_a_one_hash_line_never_ends_it(self):
+        c = self.prompts(
+            "## Team\n\n### Look for\n\n# kolmenadev/becket-ui#1: a proposal header\n"
+            "- In `scripts/**/*.mjs`: check A.\n\n#### Detail\n\n- In `scripts/**/*.mjs`: check B.\n\n"
+            "### Other\n\n- Stop flagging X.\n"
+        )[0]
+        self.assertEqual(
+            [x["check"] for x in json.loads((c.ws / "context/look-for.json").read_text())], ["check A.", "check B."]
+        )
+        self.assertEqual((c.ws / "context/learnings.md").read_text(), "## Team\n\n### Other\n\n- Stop flagging X.\n")
 
     def test_a_file_with_a_check_of_its_own_is_not_skipped_as_a_copy(self):
         c = Case(
