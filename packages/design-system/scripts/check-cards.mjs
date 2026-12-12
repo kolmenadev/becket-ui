@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -39,18 +40,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (typeof entry?.name !== 'string' || (entry.reason !== undefined && typeof entry.reason !== 'string'))
       unreadable(`.design-sync/sync-state.json has a skipped entry without a string name and reason: ${JSON.stringify(entry)}`);
 
-  let files;
+  let entries;
   try {
-    files = await readdir(join(root, 'packages', 'react', 'src', 'components'));
+    entries = await readdir(join(root, 'packages', 'react', 'src', 'components'), { withFileTypes: true });
   } catch (error) {
     unreadable(`can't list packages/react/src/components: ${error.message}`);
   }
 
   const failures = checkCards({
     // Glyphs.tsx exports the built-in icons (CheckIcon, CloseIcon…), not a component with its own card.
-    components: files
-      .filter((file) => file.endsWith('.tsx') && !/\.(test|stories)\.tsx$/.test(file) && file !== 'Glyphs.tsx')
-      .map((file) => file.slice(0, -'.tsx'.length)),
+    // becket.mdc also allows `ComponentName/ComponentName.tsx` for a component with assets.
+    components: entries.flatMap((entry) => {
+      if (entry.isDirectory()) return existsSync(join(entry.parentPath, entry.name, `${entry.name}.tsx`)) ? [entry.name] : [];
+      return entry.name.endsWith('.tsx') && !/\.(test|stories)\.tsx$/.test(entry.name) && entry.name !== 'Glyphs.tsx'
+        ? [entry.name.slice(0, -'.tsx'.length)]
+        : [];
+    }),
     state,
   });
   for (const failure of failures) console.error(failure);

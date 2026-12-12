@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import { checkCards } from './check-cards.mjs';
@@ -39,7 +39,10 @@ describe('check-cards CLI', () => {
     roots.push(root);
     await mkdir(join(root, 'packages', 'react', 'src', 'components'), { recursive: true });
     await mkdir(join(root, '.design-sync'));
-    for (const file of components) await writeFile(join(root, 'packages', 'react', 'src', 'components', file), '');
+    for (const file of components) {
+      await mkdir(dirname(join(root, 'packages', 'react', 'src', 'components', file)), { recursive: true });
+      await writeFile(join(root, 'packages', 'react', 'src', 'components', file), '');
+    }
     if (syncState !== undefined) await writeFile(join(root, '.design-sync', 'sync-state.json'), syncState);
     return spawnSync('node', [join(import.meta.dirname, 'check-cards.mjs'), '--root', root], { encoding: 'utf8' });
   }
@@ -56,6 +59,16 @@ describe('check-cards CLI', () => {
     const result = await runIn({ components: ['Button.tsx', 'Dialog.tsx', 'Widget.tsx'], syncState: JSON.stringify(state) });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^Widget has no Claude Design card/m);
+  });
+
+  it('reads a component in its own folder, and ignores a folder without a same-name file', async () => {
+    const result = await runIn({
+      components: ['Button.tsx', 'Dialog.tsx', 'Widget/Widget.tsx', 'Widget/logo.svg', 'assets/logo.svg'],
+      syncState: JSON.stringify(state),
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^Widget has no Claude Design card/m);
+    assert.doesNotMatch(result.stderr, /assets/);
   });
 
   it('exits 2 with no state file, invalid JSON, a state without version, sha or cards, or a malformed skipped entry', async () => {
