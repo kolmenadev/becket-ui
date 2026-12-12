@@ -1,5 +1,87 @@
 # @becket-ui/react
 
+## 0.12.0
+
+### Minor Changes
+
+- 38f08fb: Components: Card. Renders without client JS (`runtime:none`): the parts no longer read
+  the size from React context, and `'use client'` is gone, so Card and its parts work in a Server
+  Component. The parts' size and variant modifier classes now always carry the defaults
+  (`--size_md`, `--variant_subtle`); target `.beckui--card__root--size_sm .beckui--card__title`
+  rather than `.beckui--card__title--size_sm` (MAV-82).
+- 45f1841: Components: Dialog, Drawer. Add `DialogDescription` and `DrawerDescription`. When one is
+  rendered, it describes the dialog instead of the whole body, so a form body is no longer read
+  aloud as the description when the dialog opens (MAV-223).
+- be38fd7: Components: Dialog, Drawer.
+
+  Breaking: a Dialog or Drawer is no longer described by its body (MAV-355). Only a
+  `DialogDescription` or `DrawerDescription` sets `aria-describedby`, so a screen reader doesn't
+  read a whole form aloud when the dialog opens. To migrate, put a short `<DialogDescription>` (or
+  `<DrawerDescription>`) first in the body if the dialog needs a description. `DialogBody` and
+  `DrawerBody` keep a consumer `id` but no longer generate one.
+
+- d94ebe5: Components: Dialog, Drawer.
+
+  Breaking: `DialogProps` and `DrawerProps` require an accessible name, so a Dialog or Drawer
+  without one no longer typechecks. Pass `title`, `aria-label` or `aria-labelledby`, or the new
+  `titleFromChild` when a `DialogTitle` or `DrawerTitle` child names it (MAV-344). To migrate, run
+  the codemod, then name any dialog it reports:
+  `npx jscodeshift --parser=tsx -t scripts/codemods/dialog-name.mjs <paths>` in the Becket UI repo.
+  It adds `titleFromChild` where a title part is inside, and lists every Dialog or Drawer with no
+  name source. The development warning stays for code without TypeScript.
+
+- 5aaa1ad: Components: Tag, Badge. The neutral (default) variant has a 1px `borderControl` border
+  instead of a transparent one, so it shows on a surface of its own color. `customColors.border`
+  still wins (MAV-72).
+- e8ac779: Components: Button, Badge, Tag, Box, Image, Card, Link, Radio. Exports the
+  `ButtonVariant`, `ButtonSize`, `CardVariant`, `LinkVariant` and `RadioSize` types, and one shared
+  `Radius` type that every `radius` prop now uses. Accepted values don't change (MAV-365).
+
+### Patch Changes
+
+- 1feaa24: Components: Badge, Box, Button, Card, Center, Checkbox, Container, Dialog, Drawer, Field,
+  Flex, Glyphs, Heading, Icon, Link, List, Menu, Radio, Select, Separator, Spinner, Stack, Tabs,
+  Table, Tag, Text, Textarea, TextField, ToastProvider, Tooltip, Switch. Each one's JSDoc now opens
+  with one sentence on what it's for and which neighbour to use instead, shown in editors and by
+  `list_components`. Nine longer summaries (Avatar, Blockquote, Breadcrumb, Combobox, FileUpload,
+  Pagination, SimpleGrid, SkipLink, Steps) put their first sentence on its own line, so
+  `list_components` no longer cuts it mid-sentence (MAV-368).
+- afdc49d: Components: Alert, Breadcrumb, FileUpload, Spinner, Steps, Toast. The JSDoc of every
+  default accessible string now says the defaults are English and names the prop that overrides them
+  (MAV-227). No rendered output changes.
+- 74c5f56: Components: Dialog, Drawer. A consumer `id` on `DialogTitle`, `DialogBody`,
+  `DialogDescription` (or the Drawer parts) is kept, and the dialog's `aria-labelledby` or
+  `aria-describedby` now points at it. Before, it replaced the generated id and left the dialog with
+  no accessible name or description (MAV-356).
+- 8fc579e: Components: Dialog, Drawer. No longer set `aria-modal`: a `<dialog>` opened with
+  `showModal()` is already modal to assistive technology, and the fallback without `showModal()` is
+  not modal, so the attribute must not claim it (MAV-354).
+- 2ac5e87: Components: Dialog, Drawer. They warn once in development when they open with no
+  accessible name: pass `title`, `aria-label` or `aria-labelledby`, or render a
+  `DialogTitle`/`DrawerTitle`.
+- 608eeea: Components: Field, TextField, Select, Textarea, Combobox, FileUpload. Helper and error
+  text are linked to the control (`aria-describedby`) in server-rendered HTML, so the link is there
+  before JavaScript runs or without it. A `FieldHelper` or `FieldError` nested deeper than a direct
+  child of `Field` still links after hydration.
+- f9a117f: Components: Badge, Tag. The neutral, primary and secondary variants color their label
+  through `fillNeutral`, `textOnNeutral` and `textOnBrand`, so the neutral chip follows the theme:
+  light `neutral.200` with `neutral.900` ink (MAV-363).
+- e46199d: Components: none. The responsive-props notes in the published types (`Breakpoint`,
+  `ResponsiveValue`) now say what the values are instead of naming another library (MAV-375).
+- e46199d: Components: none. The responsive-props note in the published types no longer links to
+  another library's docs or cites it: it now says why object syntax is preferred (each value names
+  its breakpoint) and that arrays are supported but harder to read. The package ships no external
+  URL there anymore (MAV-374).
+- Updated dependencies [38f08fb]
+- Updated dependencies [dcb3cfc]
+- Updated dependencies [5aaa1ad]
+- Updated dependencies [a53b8b0]
+- Updated dependencies [f9a117f]
+- Updated dependencies [dbf1148]
+- Updated dependencies [c08c417]
+- Updated dependencies [73c09dc]
+  - @becket-ui/tokens@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

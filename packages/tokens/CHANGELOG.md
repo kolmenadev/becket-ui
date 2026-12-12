@@ -1,5 +1,76 @@
 # @becket-ui/tokens
 
+## 0.12.0
+
+### Minor Changes
+
+- 38f08fb: Components: Card. The card recipe sets the size of the header gap, title and description
+  as custom properties on the root (`--beckui-card-header-gap`, `--beckui-card-title-size`,
+  `--beckui-card-description-size`), and the parts read them, so each part follows its nearest Card.
+  A part outside any Card gets the `md` size (MAV-82).
+- dcb3cfc: Components: none. `index.css` no longer carries Panda's default theme
+  (`@pandacss/preset-panda`), so it drops 395 internal variables: Panda's color palettes and its
+  untinted `neutral-950`, the `current` and `transparent` colors, spacing and size steps off
+  Becket's scales, and Panda's extra radii (`xs`, `2xl`–`4xl`), font sizes (`2xs`, `7xl`–`9xl`),
+  `fonts.serif`, font weights, line heights, letter spacings, shadows, blurs, durations, easings,
+  aspect ratios, animations, `borders` and the `ping`, `pulse` and `bounce` keyframes. The keys
+  components use stay, now declared by Becket with the same values: sizes `xs`, `sm`, `md`, `3xl`,
+  `5xl`, `6xl` and `7xl`, spacing `4` and `6` (for `gap`, until MAV-194), and `letterSpacings.wide`.
+  Recipes that read `colors.transparent`, `borders.none` or `easings.linear` now get the literal
+  value. The file is 22.7 kB smaller raw and 4.6 kB smaller gzipped (MAV-123).
+- 5aaa1ad: Components: Button. A neutral Button draws a 2px inset `borderControl` ring at rest, so
+  it shows on a Card or Dialog, where its dark fill is the surface color; the focus ring replaces it
+  while focused, and the Button's size doesn't change. `borderControl` is now held at 3:1 on
+  `surfaceRaised` and `surfaceSubtle` too, in `checkBecketThemeContrast()` and in the colors
+  `deriveBecketTheme()` shades. The neutral-fill-on-`surface` known gap (MAV-72) is gone; the muted
+  link against body text (MAV-201) is now the default theme's only known gap.
+- f9a117f: Components: Badge, Button, Card, Checkbox, Combobox, FileUpload, Menu, Pagination, Radio,
+  Select, Spinner, Switch, Table, Tag, Textarea, TextField. Recipes now color through semantic
+  tokens alone, so a `data-theme` region nested in the other theme gets its own colors: a Card
+  inside a dark region on a light page is dark (MAV-198). New tokens: `surfaceSubtle` (Box and Card
+  `subtle`) and the shadows `raised` (Card, Menu, Combobox) and `overlay` (Dialog, Drawer, Toast).
+  Visible in light: input, select, checkbox, radio, drop-zone and Menu trigger borders move to
+  `borderControl` (`neutral.600`) and reach 3:1; neutral Badge, Tag and Button take `fillNeutral`
+  with `textOnNeutral` (`neutral.200` with `neutral.900`); the Spinner track goes from `neutral.300`
+  to `border` (`neutral.200`). Visible in both themes: the Switch off track is filled and outlined
+  with `borderControl`, so the thumb is at least 4.7:1 on it, and a checked Switch has an
+  `indicator` border. Visible in dark: `surfaceHover` goes from `neutral.800` to `neutral.700`, so a
+  hovered outline Button, Pagination link or FileUpload browse button stands out from `surface`;
+  checkbox and radio borders go from `neutral.400` to `borderControl` (`neutral.500`); the Spinner
+  track and the Table header and footer borders go from `neutral.600` to `border` (`neutral.700`).
+  Closes the Switch and input-border known gaps in `checkBecketThemeContrast()` (MAV-363).
+- dbf1148: Style-prop values come from one list, exported from `@becket-ui/tokens/preset`
+  (`gapValues`, `directionValues`, `textFontSizeValues` and the rest). The prebuilt `index.css` adds
+  responsive `flexDirection`, `alignItems`, `justifyContent`, `flexWrap` and `gap` at every
+  breakpoint, and Flex `grow`, `shrink`, `basis` and `order`, so
+  `<Stack direction={{ base: 'column', md: 'row' }}>` now works without Panda. No class was removed.
+- c08c417: Components: Alert, Badge, Card, Tag, Tooltip. New semantic colors, in dark and light,
+  each with a contrast guarantee that fails the build when broken: `borderControl` (3:1 on
+  `background` and `surface`), `surfaceRaised` and `surfaceHover` (text at 4.5:1), `fillNeutral` and
+  `fillNeutralHover` with `textOnNeutral` (4.5:1), `textOnBrand` (4.5:1 on the brand fills) and
+  `backdrop`. `defineBecketTheme()` accepts them, and `focusRing` and `indicator`, under
+  `becketPublicColorKeys`, and `deriveBecketTheme()` fits them to your brand: the focus ring and
+  checked mark follow brand color 1 in both themes. Visible in dark: `--beckui--colors-border` goes
+  from `neutral.200` to `neutral.700`, so Card's outline and Tooltip's border sit a step from the
+  canvas (to keep the old look, pass `colors: { border: 'oklch(0.89 0.012 75)' }` to
+  `defineBecketTheme()`); and `warning` and `success` are a little lighter so their text reaches
+  4.5:1 on `surface` too. No recipe moves to the new tokens yet (MAV-362).
+
+### Patch Changes
+
+- a53b8b0: Components: Avatar, Button, Tooltip. The Tooltip fills with `surfaceSubtle`, so its
+  border shows in dark again; in light the fill goes from `neutral.100` to `neutral.50` and the
+  border from `neutral.300` to `border` (`neutral.200`). Avatar initials use `textOnNeutral`, the
+  ink made for their `fillNeutral` fill, with the same default colors. The neutral gradient Button
+  keeps fixed `neutral.900` ink, since its fill is a fixed light gray in both themes. The two known
+  gaps left in `checkBecketThemeContrast()`, the neutral fill on `surface` and the muted link
+  against body text, now name MAV-72 and MAV-201 and are due in 0.13.0 (MAV-363).
+- 73c09dc: `colors.lightBackground`, `colors.lightText` and `shadows.outline` carry a `deprecated`
+  note naming their replacement, removed in 1.0: use `background` and `text` with a light value, and
+  build the focus ring from `focusRing`. The CSS variable API report shows the note. THEMING.md
+  lists every semantic token with its role and its dark and light values, and how to migrate off
+  each deprecated name and off the old bright dark `border` (MAV-364).
+
 ## 0.11.0
 
 ### Minor Changes
