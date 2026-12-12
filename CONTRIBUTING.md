@@ -255,6 +255,10 @@ A changeset names the one package it describes. The `fixed` group still bumps al
 change starts with `Breaking:`. The first line starts with `Components: X, Y`, so the per-component
 changelog stays complete. `.changeset/README.md` has the format.
 
+Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned to exact versions;
+only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and
+`pnpm test:pins` fails on any range.
+
 Below 1.0, breaking changes ship as `minor` (`^0.3.0` never installs 0.4.0) and the changeset says
 what to migrate. Releases group every pending changeset, and the largest bump wins. Docs, test and
 CI-only changes get no changeset. If the bump isn't obvious, ask the owner before committing it.
