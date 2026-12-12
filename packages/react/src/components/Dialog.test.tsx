@@ -23,8 +23,7 @@ function ConfirmDialog({
       open={open}
       onOpenChange={onOpenChange}
       role={role}
-      title={ariaLabel ? undefined : 'Confirm'}
-      aria-label={ariaLabel}
+      {...(ariaLabel ? { 'aria-label': ariaLabel } : { title: 'Confirm' })}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -66,7 +65,7 @@ describe('Dialog', () => {
     ],
     [
       'a DialogTitle child',
-      <Dialog open>
+      <Dialog titleFromChild open>
         <DialogHeader>
           <DialogTitle>T</DialogTitle>
         </DialogHeader>
@@ -83,6 +82,8 @@ describe('Dialog', () => {
 
   it('does not warn about the name while closed', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Dialog>x</Dialog>);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -92,10 +93,30 @@ describe('Dialog', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     // A blank aria-label names nothing, so it warns like no label at all.
     render(<Dialog open aria-label="">x</Dialog>);
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Dialog open>x</Dialog>);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
     warn.mockRestore();
+  });
+
+  it('requires a name source in its props type', () => {
+    // Compile-time checks: these lines fail `tsc` if the props type stops requiring a name.
+    expect(
+      <>
+        <Dialog title="T">x</Dialog>
+        <Dialog aria-label="T">x</Dialog>
+        <Dialog aria-labelledby="t">x</Dialog>
+        <Dialog titleFromChild>
+          <DialogTitle>T</DialogTitle>
+        </Dialog>
+        {/* @ts-expect-error no title, aria-label, aria-labelledby or titleFromChild */}
+        <Dialog open>x</Dialog>
+        {/* @ts-expect-error a title that can be undefined does not promise a name */}
+        <Dialog title={undefined}>x</Dialog>
+      </>,
+    ).toBeTruthy();
   });
 
   it('points labelledby and describedby at rendered title and body', () => {
@@ -248,7 +269,7 @@ describe('Dialog', () => {
 
   it('names a close button from its visible text, not Close', () => {
     render(
-      <Dialog open>
+      <Dialog titleFromChild open>
         <DialogHeader>
           <DialogTitle>T</DialogTitle>
         </DialogHeader>
@@ -428,7 +449,7 @@ describe('Dialog', () => {
   describe('a consumer id on a part', () => {
     it('keeps it on DialogTitle and names the dialog through it', () => {
       render(
-        <Dialog open>
+        <Dialog titleFromChild open>
           <DialogTitle id="mine">Rename</DialogTitle>
         </Dialog>,
       );
@@ -437,7 +458,7 @@ describe('Dialog', () => {
 
     it('keeps it on DialogBody and describes the dialog through it', () => {
       render(
-        <Dialog open>
+        <Dialog titleFromChild open>
           <DialogTitle>Rename</DialogTitle>
           <DialogBody id="mine">Links to the old name keep working.</DialogBody>
         </Dialog>,

@@ -395,16 +395,7 @@ export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
 export const CopyIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
 // @public
-export const Dialog: ForwardRefExoticComponent<Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "title"> & {
-open?: boolean;
-defaultOpen?: boolean;
-onOpenChange?: (open: boolean) => void;
-title?: ReactNode;
-footer?: ReactNode;
-role?: 'dialog' | 'alertdialog';
-closeLabel?: string;
-children?: ReactNode;
-} & RefAttributes<HTMLDialogElement>>;
+export const Dialog: ForwardRefExoticComponent<DialogProps & RefAttributes<HTMLDialogElement>>;
 
 // @public (undocumented)
 export const DialogBody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
@@ -430,8 +421,17 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
     footer?: ReactNode;
     role?: 'dialog' | 'alertdialog';
     closeLabel?: string;
+    titleFromChild?: true;
     children?: ReactNode;
-};
+} & ({
+    title: NonNullable<ReactNode>;
+} | {
+    'aria-label': string;
+} | {
+    'aria-labelledby': string;
+} | {
+    titleFromChild: true;
+});
 
 // @public (undocumented)
 export const DialogTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
@@ -444,17 +444,7 @@ export type DialogTitleProps = ComponentPropsWithoutRef<'h2'> & {
 };
 
 // @public
-export const Drawer: ForwardRefExoticComponent<Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "title"> & {
-open?: boolean;
-defaultOpen?: boolean;
-onOpenChange?: (open: boolean) => void;
-placement?: 'start' | 'end';
-title?: ReactNode;
-footer?: ReactNode;
-role?: 'dialog' | 'alertdialog';
-closeLabel?: string;
-children?: ReactNode;
-} & RefAttributes<HTMLDialogElement>>;
+export const Drawer: ForwardRefExoticComponent<DrawerProps & RefAttributes<HTMLDialogElement>>;
 
 // @public (undocumented)
 export const DrawerBody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
@@ -481,8 +471,17 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
     footer?: ReactNode;
     role?: 'dialog' | 'alertdialog';
     closeLabel?: string;
+    titleFromChild?: true;
     children?: ReactNode;
-};
+} & ({
+    title: NonNullable<ReactNode>;
+} | {
+    'aria-label': string;
+} | {
+    'aria-labelledby': string;
+} | {
+    titleFromChild: true;
+});
 
 // @public (undocumented)
 export const DrawerTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {

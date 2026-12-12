@@ -50,8 +50,17 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   role?: 'dialog' | 'alertdialog';
   /** Accessible name of the composed close button. Defaults are English. */
   closeLabel?: string;
+  /** Set when a `DrawerTitle` child names the drawer, so the type knows it has a name. */
+  titleFromChild?: true;
   children?: ReactNode;
-};
+} &
+  // A drawer needs a name (WCAG 4.1.2), and only these props tell the type it has one.
+  (
+    | { title: NonNullable<ReactNode> }
+    | { 'aria-label': string }
+    | { 'aria-labelledby': string }
+    | { titleFromChild: true }
+  );
 
 /**
  * A modal panel from the start or end edge for longer content, such as filters or details; for a short question, use Dialog.
@@ -73,6 +82,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       onClick,
       onClose,
       onCancel,
+      // Only the type reads it: the title part names the drawer at runtime.
+      titleFromChild: _titleFromChild,
       ...props
     },
     ref,

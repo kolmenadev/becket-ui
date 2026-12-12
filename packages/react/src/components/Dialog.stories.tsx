@@ -209,7 +209,7 @@ export const Controlled: Story = {
 
 export const CloseNaming: Story = {
   render: () => (
-    <Dialog defaultOpen>
+    <Dialog titleFromChild defaultOpen>
       <DialogHeader>
         <DialogTitle>Discard draft?</DialogTitle>
         <DialogClose aria-label="Close">

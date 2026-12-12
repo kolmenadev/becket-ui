@@ -55,7 +55,7 @@ describe('Drawer', () => {
     ],
     [
       'a DrawerTitle child',
-      <Drawer open>
+      <Drawer titleFromChild open>
         <DrawerHeader>
           <DrawerTitle>T</DrawerTitle>
         </DrawerHeader>
@@ -72,6 +72,8 @@ describe('Drawer', () => {
 
   it('does not warn about the name while closed', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Drawer>x</Drawer>);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -81,10 +83,30 @@ describe('Drawer', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     // A blank aria-label names nothing, so it warns like no label at all.
     render(<Drawer open aria-label="">x</Drawer>);
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Drawer open>x</Drawer>);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
     warn.mockRestore();
+  });
+
+  it('requires a name source in its props type', () => {
+    // Compile-time checks: these lines fail `tsc` if the props type stops requiring a name.
+    expect(
+      <>
+        <Drawer title="T">x</Drawer>
+        <Drawer aria-label="T">x</Drawer>
+        <Drawer aria-labelledby="t">x</Drawer>
+        <Drawer titleFromChild>
+          <DrawerTitle>T</DrawerTitle>
+        </Drawer>
+        {/* @ts-expect-error no title, aria-label, aria-labelledby or titleFromChild */}
+        <Drawer open>x</Drawer>
+        {/* @ts-expect-error a title that can be undefined does not promise a name */}
+        <Drawer title={undefined}>x</Drawer>
+      </>,
+    ).toBeTruthy();
   });
 
   it('sets no aria-modal: jsdom opens without showModal, where the drawer is not modal', () => {
@@ -161,7 +183,7 @@ describe('Drawer', () => {
 
   it('names a close button from its visible text, not Close', () => {
     render(
-      <Drawer open>
+      <Drawer titleFromChild open>
         <DrawerHeader>
           <DrawerTitle>T</DrawerTitle>
         </DrawerHeader>
@@ -340,7 +362,7 @@ describe('Drawer', () => {
   describe('a consumer id on a part', () => {
     it('keeps it on DrawerTitle and names the dialog through it', () => {
       render(
-        <Drawer open>
+        <Drawer titleFromChild open>
           <DrawerTitle id="mine">Rename</DrawerTitle>
         </Drawer>,
       );
@@ -349,7 +371,7 @@ describe('Drawer', () => {
 
     it('keeps it on DrawerBody and describes the dialog through it', () => {
       render(
-        <Drawer open>
+        <Drawer titleFromChild open>
           <DrawerTitle>Rename</DrawerTitle>
           <DrawerBody id="mine">Links to the old name keep working.</DrawerBody>
         </Drawer>,

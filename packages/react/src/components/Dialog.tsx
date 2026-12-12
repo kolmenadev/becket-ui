@@ -52,8 +52,17 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   role?: 'dialog' | 'alertdialog';
   /** Accessible name of the composed close button. Defaults are English. */
   closeLabel?: string;
+  /** Set when a `DialogTitle` child names the dialog, so the type knows it has a name. */
+  titleFromChild?: true;
   children?: ReactNode;
-};
+} &
+  // A dialog needs a name (WCAG 4.1.2), and only these props tell the type it has one.
+  (
+    | { title: NonNullable<ReactNode> }
+    | { 'aria-label': string }
+    | { 'aria-labelledby': string }
+    | { titleFromChild: true }
+  );
 
 /**
  * A centered modal for a short question or task; for longer content from the edge of the screen, use Drawer.
@@ -74,6 +83,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       onClick,
       onClose,
       onCancel,
+      // Only the type reads it: the title part names the dialog at runtime.
+      titleFromChild: _titleFromChild,
       ...props
     },
     ref,
