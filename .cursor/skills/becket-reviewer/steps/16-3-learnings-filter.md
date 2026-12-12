@@ -23,7 +23,7 @@ Respect what the team has already told the reviewer. A comment the team rejected
 
 ## 3. The learnings file
 
-Plain markdown, one learning per line, at `.cursor/skills/becket-reviewer/learnings.md` in the repository (`learnings_file` in the config). The team edits it by hand.
+Plain markdown, one learning per line, at `.cursor/skills/becket-reviewer/learnings.md` in the repository (`learnings_file` in the config). The team edits it by hand. Lines under a `## Look for` heading are checks for step 14.2, not learnings to suppress by: intake leaves them out of `context/learnings.md`, so this step never sees them.
 
 ## 4. How to run it
 

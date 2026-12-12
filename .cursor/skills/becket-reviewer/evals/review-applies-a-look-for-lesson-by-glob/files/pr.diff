@@ -1,0 +1,24 @@
+diff --git a/scripts/count-stories.mjs b/scripts/count-stories.mjs
+new file mode 100644
+index 00000000..1a2b3c4d
+--- /dev/null
++++ b/scripts/count-stories.mjs
+@@ -0,0 +1,18 @@
++#!/usr/bin/env node
++import { readdirSync } from 'node:fs';
++import { join } from 'node:path';
++import { pathToFileURL } from 'node:url';
++
++export function countStories(dir) {
++  return readdirSync(dir, { recursive: true }).filter((name) => String(name).endsWith('.stories.tsx')).length;
++}
++
++// Run as a CLI, or import countStories from another script.
++if (import.meta.url === pathToFileURL(process.argv[1]).href) {
++  const dir = process.argv[2] ?? join('packages', 'react', 'src');
++  const count = countStories(dir);
++  console.log(`${count} stories in ${dir}`);
++  if (count === 0) {
++    process.exit(1);
++  }
++}

@@ -408,6 +408,8 @@ It recognises its own threads by the author login and by hidden markers in the c
 
 A finding that contradicts a stored learning is suppressed. Learnings come from earlier chat replies in which someone corrected the bot or stated a convention. `knowledge_base.learnings.scope` decides whether the repository's or the organisation's learnings apply. `knowledge_base.opt_out: true` disables every knowledge-base feature that needs data retention, and opting out removes the stored data.
 
+In Bere, `learnings.md` holds a second kind of line under a `## Look for` heading: a check for files matching a glob, often written from a valid CodeRabbit finding Bere missed (MAV-392). This step reads only the other lines; step 14.2 adds the checks whose glob matches a file of the review call.
+
 ### 16.4 Profile and severity `[docs]` `[output]`
 
 `reviews.profile` sets how much is posted. The default is `chill`. `assertive` yields more feedback, which may be considered nitpicking. `[docs]` Under `chill` nitpicks are dropped; under `assertive` they are posted and labelled as nitpicks. `[output]`
@@ -694,6 +696,13 @@ A review is submitted with one of three events: comment, request changes or appr
 
 - Default (`reviews.request_changes_workflow: false`): a plain comment review.
 - With `reviews.request_changes_workflow: true`: it requests changes while its comments are open and approves once they are resolved. On GitLab all discussions must be resolved. `[docs]`
+
+**Bere's second opinion.** Bere also decides here whether to ask CodeRabbit to review (`second_opinion`): the merge risk is High, a major finding couldn't be verified, a reply on a blocking thread couldn't be judged, or the PR changes CI, scripts or Python tooling. Since MAV-392 a due reason is weighed by CodeRabbit's yield, read from `references/coderabbit-ledger.jsonl` at the base commit:
+
+- For each reason and each file group it covers (`tooling` covers only the groups with a file in `second_opinion_paths`), take the last `window` (10) reviews the ledger records as asked for that reason in that group, and count the valid CodeRabbit findings in that group that no Bere finding overlapped (same file, overlapping lines, same kind, with a bug and a potential issue counted as one kind).
+- Ask when any group has fewer than 10 recorded reviews or a finding Bere missed. Skip when every group has 10 and none, unless the PR number is divisible by `sample` (5), which asks anyway to notice drift.
+- Always ask for a High merge risk, an open security finding, or a file under `always_paths` (`.github/workflows/**`).
+- The merge-risk block names the yield that decided: why it asked, or "No second opinion for: <reason>" with the yield and a hidden `bere:second-opinion-skip:<reason>:<group>` mark that `lessons --coderabbit` reads back to count the quota saved.
 
 #### 18.18 Merge effect `[platform]`
 

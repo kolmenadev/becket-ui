@@ -1,0 +1,24 @@
+diff --git a/tools/count-tests.mjs b/tools/count-tests.mjs
+new file mode 100644
+index 00000000..5e6f7a8b
+--- /dev/null
++++ b/tools/count-tests.mjs
+@@ -0,0 +1,18 @@
++#!/usr/bin/env node
++import { readdirSync } from 'node:fs';
++import { join } from 'node:path';
++import { pathToFileURL } from 'node:url';
++
++export function countTests(dir) {
++  return readdirSync(dir, { recursive: true }).filter((name) => String(name).endsWith('.test.tsx')).length;
++}
++
++// Run as a CLI, or import countTests from another script.
++if (import.meta.url === pathToFileURL(process.argv[1]).href) {
++  const dir = process.argv[2] ?? join('packages', 'react', 'src');
++  const count = countTests(dir);
++  console.log(`${count} tests in ${dir}`);
++  if (count === 0) {
++    process.exit(1);
++  }
++}

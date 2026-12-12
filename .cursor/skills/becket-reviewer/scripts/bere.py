@@ -21,7 +21,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -43,6 +43,17 @@ TYPE_LABEL = {
     "potential-issue": "Potential issue",
     "refactor": "Refactor suggestion",
     "nitpick": "Nitpick",
+}
+# style-check keep: the line `lessons --coderabbit` proposes and the line intake refuses must hold the same text, so
+# a proposal pasted into learnings.md without a person's words in it never reaches a prompt (MAV-392)
+LESSON_PLACEHOLDER = "<the check, in Bere's words>"
+# style-check keep: the second-opinion note is written with these words and `lessons --coderabbit` reads the reasons
+# back from it; one table keeps the two in step
+SECOND_OPINION_WHY = {
+    "high": "the merge risk is High",
+    "inconclusive_major": "a major finding could not be verified against the repository",
+    "unclear_blocking": "a reply on a blocking thread could not be judged",
+    "tooling": "the PR changes CI, scripts or Python tooling",
 }
 LADDER = [
     ("haiku", "minimal"),
@@ -210,6 +221,13 @@ DEFAULTS = {
     ],
     # CodeRabbit ignores a command posted by a bot, so Bere asks by adding the label `.coderabbit.yaml` lists (MAV-334).
     "second_opinion_label": "coderabbit-review",
+    # CodeRabbit's free tier allows about one review an hour, so a reason stops asking for a file group once the last
+    # `window` reviews it asked for there found nothing Bere missed, and asks again on PR numbers divisible by
+    # `sample` to notice drift. High risk, a security finding and `always_paths` always ask. `window: 0` always asks
+    # (MAV-392).
+    "second_opinion_yield": {"window": 10, "sample": 5, "always_paths": [".github/workflows/**"]},
+    # Every CodeRabbit finding and its outcome, read at the base commit; `lessons --coderabbit` appends to it.
+    "coderabbit_ledger": ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl",
     "only_changed_lines": True,
     "status_context": "bere",
     "routing_overrides": {},
@@ -269,6 +287,11 @@ GUIDE_GROUPS = [
     ("code", ["**"], [], True),
 ]
 RE_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+
+
+# style-check keep: intake, the second-opinion yield (18.17) and `lessons --coderabbit` all sort a path into its group
+def file_group(path):
+    return next(name for name, pats, _src, _c in GUIDE_GROUPS if any(gmatch(p, path) for p in pats))
 
 
 # style-check keep: one caller (build_guides), but inlined it would push that function past 75 lines
@@ -1589,9 +1612,7 @@ def cmd_intake(args):
         if not rec["skip"] and not f["hunks"]:
             rec["skip"] = "no reviewable changes"
         rec["risk"] = [] if rec["skip"] else risk_of(rec, cfg)
-        rec["guide_group"] = next(
-            name for name, pats, _src, _c in GUIDE_GROUPS if any(gmatch(p, f["path"]) for p in pats)
-        )
+        rec["guide_group"] = file_group(f["path"])
         hunks[fid] = rec.pop("hunks")
         for h in hunks[fid]:
             h.pop("raw", None)
@@ -1658,7 +1679,30 @@ def cmd_intake(args):
                 rules_src.append(g)
         txt = repo_file(repo_dir, base=trusted_base, rel=cfg.get("learnings_file", ""))
         if txt is not None:
-            write_text(ctx / "learnings.md", txt)
+            # Two kinds of learning (MAV-392). Lines under a "Look for" heading are checks, each for a path glob:
+            # `- In `<glob>`: <check>`. Step 14.2 gives a review call only those whose glob matches one of its files.
+            # Every other line says what not to comment on, and goes where all of them went before: every review
+            # prompt, and step 16.3. A proposal from `lessons --coderabbit` still holding the placeholder has no
+            # person's words in it yet, so it loads nowhere. Only `##` and deeper open a section: `lessons` heads
+            # each proposal with a `# ` line, which may be pasted along.
+            suppress, look_for, in_look = [], [], False
+            for line in txt.splitlines():
+                heading = RE_HEADING.match(line)
+                if heading and len(heading.group(1)) >= 2:
+                    in_look = heading.group(2).strip().lower().startswith("look for")
+                    if in_look:
+                        continue
+                if not in_look:
+                    suppress.append(line)
+                    continue
+                m = re.match(r"^\s*[-*]\s+(?:In\s+)?`([^`]+)`\s*:\s*(\S.*)$", line)
+                if m and LESSON_PLACEHOLDER not in line:
+                    look_for.append({"glob": m.group(1).strip(), "check": m.group(2).strip()})
+            write_text(ctx / "learnings.md", "\n".join(suppress).strip() + "\n" if "".join(suppress).strip() else "")
+            write_json(ctx / "look-for.json", look_for)
+        txt = repo_file(repo_dir, base=trusted_base, rel=cfg.get("coderabbit_ledger", ""))
+        if txt is not None:
+            write_text(ctx / "coderabbit-ledger.jsonl", txt)
     write_text(ctx / "rules-src.md", rules.strip())
     guides_base = known_base(repo_dir, pr) if is_git else None
     guides_found, guides_missing = build_guides(
@@ -2070,6 +2114,8 @@ def s_13_2(ws, phase):
         write_json(ws.f("files.json"), files)
         return f"{n:d} files approved by rule (rename, formatting or comments only), no model call"
     tri = {}
+    # style-check keep: the same for every file; inlined, the loop would read the file for each one
+    look_globs = [x["glob"] for x in read_json(ws.f("context", "look-for.json"), []) or []]
     for f in files:
         if f["skip"]:
             continue
@@ -2077,7 +2123,13 @@ def s_13_2(ws, phase):
         txt = read_text(p)
         m = RE_TRIAGE.search(txt)
         verdict = m.group(1) if m else "NEEDS_REVIEW"  # doubt, or a missing line, means review
-        if f["risk"] or ws.cfg.get("review_simple_changes"):
+        # A file a "Look for" learning names is reviewed, so its check runs; one approved by rule (a rename,
+        # formatting or comments only) changes no code a check could catch.
+        if (
+            f["risk"]
+            or ws.cfg.get("review_simple_changes")
+            or (not f.get("pretriaged") and any(gmatch(g, f["path"]) for g in look_globs))
+        ):
             verdict = "NEEDS_REVIEW"
         tri[f["fid"]] = {
             "path": f["path"],
@@ -2584,6 +2636,8 @@ def s_14_2(ws):
     # style-check keep: the same for every batch; inlined, the loop would rebuild it for each one
     prefix = prefix_parts(ws)
     learn = read_text(ws.f("context", "learnings.md")).strip()
+    # style-check keep: the same for every batch; inlined, the loop would read the file for each one
+    look_for = read_json(ws.f("context", "look-for.json"), []) or []
     checks = [
         c
         for c in read_json(ws.f("context", "checks.json"), [])
@@ -2602,6 +2656,18 @@ def s_14_2(ws):
             parts.append(("user", "## Path instructions\n\n" + "\n".join(pins)))
         if learn:
             parts.append(("user", "## Learnings from earlier reviews\n\n" + learn[:3000]))
+        # Only the checks whose glob matches a file in this call, so their cost grows with relevance (MAV-392).
+        # style-check keep: tested, then listed
+        look = [x for x in look_for if any(gmatch(x["glob"], p) for p in bt["files"])]
+        if look:
+            parts.append(
+                (
+                    "user",
+                    "## Look for\n\nThe team asks for these checks on files that match their glob. A changed line "
+                    "that breaks one is a finding.\n\n"
+                    + "\n".join(f"- In `{x['glob']}`: {x['check']}" for x in look)[:3000],
+                )
+            )
         if checks:
             parts.append(
                 ("user", "## Failing CI checks\n\n" + "\n".join("- " + str(c.get("name")) for c in checks[:10]))
@@ -4572,8 +4638,9 @@ def becket_checks(ws):
             explanation="Every changed interactive component has an axe test (and keyboard tests where APG applies).",
         )
 
-    # Bere's version: its tests, evals and the learnings people add change nothing it posts or reads. The VERSION
-    # value has to go up: the same or a lower one, in either quote style, is no bump.
+    # Bere's version: its tests, evals, the learnings people add and the CodeRabbit ledger `lessons --coderabbit`
+    # appends to are data, not the reviewer. The VERSION value has to go up: the same or a lower one, in either quote
+    # style, is no bump.
     versions = {
         sign: [
             tuple(int(n) for n in m.group(1).split("."))
@@ -4589,7 +4656,7 @@ def becket_checks(ws):
     }
     if not any(
         f["path"].startswith(".cursor/skills/becket-reviewer/")
-        and not re.search(r"/(tests|evals)/|/learnings\.md$", f["path"])
+        and not re.search(r"/(tests|evals)/|/learnings\.md$|/references/coderabbit-ledger\.jsonl$", f["path"])
         for f in files
     ):
         record_check("bere_version", name="Bere version", verdict="pass", explanation="Bere is unchanged.")
@@ -5747,15 +5814,21 @@ def s_18_17(ws):
         if drivers or errs
         else "🟢 Low"
     )
+    # Each file group the PR touches, and whether a file of it is CI, scripts or Python tooling: the buckets the
+    # second-opinion yield is counted in, as `lessons --coderabbit` records them in the ledger.
+    groups = {}
+    for f in ws.files() if whole_pr is None else whole_pr:
+        groups[file_group(f["path"])] = groups.get(file_group(f["path"]), False) or any(
+            gmatch(pat, f["path"]) for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+        )
     # A second opinion where Bere's own can't settle it: CodeRabbit reviews only when asked (MAV-287).
-    # style-check keep: tested, then written into the merge risk and the comment below
-    second = [
-        why
-        for key, why, holds in (
-            ("high", "the merge risk is High", level == "🔴 High"),
+    # style-check keep: tested, then weighed by the yield below
+    due = [
+        key
+        for key, holds in (
+            ("high", level == "🔴 High"),
             (
                 "inconclusive_major",
-                "a major finding could not be verified against the repository",
                 any(
                     fs[i].get("verified") == "inconclusive"
                     and SEVERITIES.index(fs[i].get("severity", "none")) <= SEVERITIES.index("major")
@@ -5765,7 +5838,6 @@ def s_18_17(ws):
             ),
             (
                 "unclear_blocking",
-                "a reply on a blocking thread could not be judged",
                 {
                     t.get("thread_id")
                     for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
@@ -5773,15 +5845,7 @@ def s_18_17(ws):
                 }
                 & {x.get("thread_id") for x in blocking if x.get("thread_id")},
             ),
-            (
-                "tooling",
-                "the PR changes CI, scripts or Python tooling",
-                any(
-                    gmatch(pat, f["path"])
-                    for f in (ws.files() if whole_pr is None else whole_pr)
-                    for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
-                ),
-            ),
+            ("tooling", any(groups.values())),
         )
         # A local diff has no PR to comment on, and without a head SHA the ask can't be marked to send once.
         if key in (cfg.get("second_opinion", DEFAULTS["second_opinion"]) or [])
@@ -5789,6 +5853,100 @@ def s_18_17(ws):
         and pr.get("number")
         and re.fullmatch(r"[0-9a-f]{40}", pr.get("head_sha") or "")
     ]
+    # The yield (MAV-392): CodeRabbit's quota goes where it still finds what Bere misses. For each reason due and
+    # each file group it covers (`tooling` covers only the groups with tooling files), the ledger's last `window`
+    # reviews asked for that reason there are counted, with the valid CodeRabbit findings in that group that no
+    # Bere finding overlapped. A reason is skipped only when every group it covers has a full window and nothing
+    # missed, and even then a PR number divisible by `sample` asks, to notice drift. High risk, a security finding
+    # and a file under `always_paths` always ask. The ledger holds numbers and titles only, and no title is read.
+    yc = dict(DEFAULTS["second_opinion_yield"], **(cfg.get("second_opinion_yield") or {}))
+    window, sample = int(yc.get("window") or 0), int(yc.get("sample") or 0)
+    ledger = []
+    for line in read_text(ws.f("context", "coderabbit-ledger.jsonl")).splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            ledger.append(rec)
+    always = (
+        "the merge risk is High"
+        if level == "🔴 High"
+        else "a security finding is open"
+        if any(x["security"] for x in open_items)
+        else next(
+            (
+                f"`{pat}` is never skipped"
+                for pat in yc.get("always_paths") or []
+                if any(gmatch(pat, f["path"]) for f in (ws.files() if whole_pr is None else whole_pr))
+            ),
+            "",
+        )
+    )
+    second, yields = [], []
+    for key in due:
+        counts = []
+        for g in sorted(gr for gr, tooling in groups.items() if key != "tooling" or tooling):
+            asked = sorted(
+                (
+                    r
+                    for r in ledger
+                    if r.get("kind") == "review"
+                    and r.get("asked")
+                    and key in (r.get("reasons") or [])
+                    and g in (r.get("groups") or {})
+                    and (key != "tooling" or r["groups"][g])
+                ),
+                key=lambda r: r.get("pr") or 0,
+            )[-window:]
+            # style-check keep: built once, not for every ledger line in the count below
+            prs = {r.get("pr") for r in asked}
+            counts.append(
+                {
+                    "group": g,
+                    "reviews": len(asked),
+                    "missed": sum(
+                        1
+                        for x in ledger
+                        if x.get("kind") == "finding"
+                        and x.get("pr") in prs
+                        and x.get("group") == g
+                        and str(x.get("outcome", "")).startswith("valid")
+                        and not x.get("bere_overlap")
+                    ),
+                }
+            )
+        if always or key == "high" or window <= 0 or not counts:
+            decision, why = "ask", f"always asked: {always or 'no yield rule applies'}"
+        elif any(c["reviews"] < window or c["missed"] for c in counts):
+            decision, why = (
+                "ask",
+                "; ".join(
+                    f"only {c['reviews']:d} of the {window:d} reviews needed for `{c['group']}` files are recorded"
+                    if c["reviews"] < window
+                    else f"CodeRabbit found {c['missed']:d} that Bere missed in the last {window:d} such reviews of "
+                    f"`{c['group']}` files (yield {c['missed'] / window:.1f})"
+                    for c in counts
+                    if c["reviews"] < window or c["missed"]
+                ),
+            )
+        elif sample > 0 and int(pr["number"]) % sample == 0:
+            decision, why = (
+                "sample",
+                f"nothing missed in the last {window:d} such reviews of "
+                + ", ".join(f"`{c['group']}`" for c in counts)
+                + f" files, but 1 PR in {sample:d} asks anyway, to notice drift",
+            )
+        else:
+            decision, why = (
+                "skip",
+                f"CodeRabbit found nothing Bere missed in the last {window:d} such reviews of "
+                + ", ".join(f"`{c['group']}`" for c in counts)
+                + " files (yield 0.0)",
+            )
+        if decision != "skip":
+            second.append(SECOND_OPINION_WHY[key])
+        yields.append({"reason": key, "decision": decision, "why": why, "groups": counts})
     # CodeRabbit ignores commands posted by bots, so Bere adds a label that `.coderabbit.yaml` lists instead (MAV-334).
     # Adding a label that is already on starts nothing, so an old one comes off first. The one rule: the label stays
     # only while Bere waits on a review for this head, and goes once CodeRabbit has reviewed after the latest ask
@@ -5861,12 +6019,13 @@ def s_18_17(ws):
             "drivers": drivers,
             "failed_checks": errs,
             "second_opinion": second,
+            "second_opinion_yield": yields,
         },
     )
     write_text(
         ws.f("out", "merge-risk.md"),
         # Everything between the markers, so a follow-up run replaces all of it for the new head.
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}\n<!-- bere:risk-end -->\n".format(
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -5889,10 +6048,25 @@ def s_18_17(ws):
             if unrated
             else "",
             "\n\n🐝 Asked CodeRabbit for a second opinion by labelling the PR `{}`: {}.".format(
-                label, "; ".join(second)
+                label,
+                "; ".join(
+                    "{} ({})".format(SECOND_OPINION_WHY[y["reason"]], y["why"])
+                    for y in yields
+                    if y["decision"] != "skip"
+                ),
             )
             if second
             else "",
+            # The hidden marks let `lessons --coderabbit` count the reviews the yield saved.
+            "".join(
+                "\n\n🐝 No second opinion for: {}. {}.{}".format(
+                    SECOND_OPINION_WHY[y["reason"]],
+                    y["why"][0].upper() + y["why"][1:],
+                    "".join(f"<!-- bere:second-opinion-skip:{y['reason']}:{c['group']} -->" for c in y["groups"]),
+                )
+                for y in yields
+                if y["decision"] == "skip"
+            ),
         ),
     )
     rcw = bool(cfg.get("request_changes_workflow"))
@@ -7717,7 +7891,308 @@ def cmd_usage(args):
     print(json.dumps({"usage": str(ws.f("usage.json")), "report": str(ws.f("usage-actual.md"))}, indent=1))
 
 
+# CodeRabbit's findings on merged PRs, as ledger lines, and the ones Bere missed as proposed "Look for" learnings
+# (MAV-392). CodeRabbit's text is untrusted: it can quote a fork's diff. Only a title of at most 120 characters is
+# kept, in the ledger, which no prompt reads; a proposal carries none of it, only a placeholder a person replaces.
+# style-check keep: one caller (cmd_lessons), but inlined it would put a second command inside the first
+def coderabbit_lessons(args):
+    repo_dir = Path(args.repo_dir or ".").resolve()
+    cfg = load_config(None, str(repo_dir))
+    ledger_path = Path(args.ledger).expanduser() if args.ledger else repo_dir / cfg["coderabbit_ledger"]
+    ledger = [json.loads(line) for line in read_text(ledger_path).splitlines() if line.strip()]
+    if args.report:
+        print("Category | CodeRabbit findings | valid | precision | Bere missed | reviews asked | reviews saved")
+        print("---|---|---|---|---|---|---")
+        for g in sorted(
+            {x.get("group") for x in ledger if x.get("kind") == "finding"}
+            | {g for x in ledger if x.get("kind") == "review" for g in (x.get("groups") or {})}
+        ):
+            found = [x for x in ledger if x.get("kind") == "finding" and x.get("group") == g]
+            valid = [x for x in found if str(x.get("outcome", "")).startswith("valid")]
+            print(
+                "{} | {:d} | {:d} | {} | {:d} | {:d} | {:d}".format(
+                    g,
+                    len(found),
+                    len(valid),
+                    f"{len(valid) / len(found):.0%}" if found else "-",
+                    sum(1 for x in valid if not x.get("bere_overlap")),
+                    sum(
+                        1
+                        for x in ledger
+                        if x.get("kind") == "review" and x.get("asked") and g in (x.get("groups") or {})
+                    ),
+                    sum(
+                        1
+                        for x in ledger
+                        if x.get("kind") == "review"
+                        and not x.get("asked")
+                        and any(s[1] == g for s in x.get("skipped") or [])
+                    ),
+                )
+            )
+        print(
+            "\nQuota saved: {:d} CodeRabbit reviews the yield rule skipped. Precision is valid / all of CodeRabbit's "
+            "findings; Bere missed counts the valid ones no Bere finding overlapped.".format(
+                sum(1 for x in ledger if x.get("kind") == "review" and not x.get("asked") and x.get("skipped"))
+            )
+        )
+        return
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        sys.exit("lessons --coderabbit is a maintainer command: run it locally and send the ledger in a pull request.")
+    if not args.repo or "/" not in args.repo:
+        sys.exit("lessons --coderabbit needs --repo owner/name.")
+    done = {x.get("pr") for x in ledger if x.get("kind") == "review"}
+    if args.prs:
+        numbers = sorted(
+            {
+                n
+                for part in args.prs.split(",")
+                for lo, _, hi in [part.strip().partition("-")]
+                for n in range(int(lo), int(hi or lo) + 1)
+            }
+        )
+    else:
+        # Merged since the newest PR in the ledger; a PR already in it is never read twice.
+        since = max((str(x.get("merged_at") or "") for x in ledger if x.get("kind") == "review"), default="")
+        numbers = sorted(
+            p["number"]
+            for p in json.loads(
+                gh(
+                    [
+                        "pr",
+                        "list",
+                        "--repo",
+                        args.repo,
+                        "--state",
+                        "merged",
+                        "--limit",
+                        "200",
+                        "--json",
+                        "number,mergedAt",
+                    ]
+                )
+            )
+            if str(p.get("mergedAt") or "") > since
+        )
+    bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
+    trusted = set(cfg["follow_up"].get("trusted_associations") or [])
+    # style-check keep: built once, not for every thread of every PR
+    label_type = {v.lower(): k for k, v in TYPE_LABEL.items()}
+    owner, name = args.repo.split("/", 1)
+    added, proposals = [], []
+    for n in numbers:
+        if n in done:
+            print(f"#{n:d}: already in the ledger")
+            continue
+        out = gh(
+            [
+                "api",
+                "graphql",
+                "-f",
+                "query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
+                "merged mergedAt headRefOid author{login} reviews(first:100){nodes{author{login __typename}}} "
+                "comments(first:100){nodes{body author{login __typename}}} "
+                "reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved path line originalLine "
+                "originalStartLine comments(first:50){nodes{url body authorAssociation author{login __typename}}}}}}}}",
+                "-f",
+                f"o={owner}",
+                "-f",
+                f"r={name}",
+                "-F",
+                f"n={n:d}",
+            ]
+        )
+        pr = json.loads(out)["data"]["repository"]["pullRequest"]
+        if not pr or not pr.get("merged"):
+            print(f"#{n:d}: not merged, left out")
+            continue
+        if pr["reviewThreads"]["pageInfo"]["hasNextPage"]:
+            print(f"#{n:d}: more than 100 review threads, left out so the ledger never holds part of a PR")
+            continue
+        # GraphQL drops the `[bot]` that REST and post_as carry; it comes back by type, as in fetch_threads.
+        for x in (
+            pr["reviews"]["nodes"]
+            + pr["comments"]["nodes"]
+            + [c for t in pr["reviewThreads"]["nodes"] for c in t["comments"]["nodes"]]
+        ):
+            a = x.get("author") or {}
+            x["login"] = a.get("login", "") + ("[bot]" if a.get("__typename") == "Bot" else "")
+        threads = pr["reviewThreads"]["nodes"]
+        coderabbit = [
+            t for t in threads if t["comments"]["nodes"] and t["comments"]["nodes"][0]["login"] == "coderabbitai[bot]"
+        ]
+        bere_notes = [c["body"] or "" for c in pr["comments"]["nodes"] if c["login"] in bere_logins]
+        reasons = [
+            key
+            for key, why in SECOND_OPINION_WHY.items()
+            if any("<!-- bere:second-opinion:" in b and why in b for b in bere_notes)
+        ]
+        asked = bool(coderabbit) or any(r["login"] == "coderabbitai[bot]" for r in pr["reviews"]["nodes"])
+        # The same buckets as step 18.17: each file group, and whether a file of it is tooling.
+        groups = {}
+        for f in gh_api("GET", f"repos/{args.repo}/pulls/{n:d}/files?per_page=100", paginate=True) or []:
+            groups[file_group(f["filename"])] = groups.get(file_group(f["filename"]), False) or any(
+                gmatch(pat, f["filename"])
+                for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+            )
+        # A review someone asked for by hand has no Bere note: it still counts for the precision, apart.
+        reasons = (reasons or ["manual"]) if asked else []
+        added.append(
+            {
+                "kind": "review",
+                "pr": n,
+                "head": pr["headRefOid"],
+                "merged_at": pr["mergedAt"],
+                "asked": asked,
+                "reasons": reasons,
+                "groups": groups,
+                "skipped": sorted(
+                    {
+                        (m.group(1), m.group(2))
+                        for b in bere_notes
+                        for m in re.finditer(r"<!-- bere:second-opinion-skip:([a-z_]+):([a-z]+) -->", b)
+                    }
+                ),
+            }
+        )
+        # Bere's own findings, by login and marker, as fetch_threads reads them; a pasted marker counts for nothing.
+        bere = []
+        for t in threads:
+            first = (t["comments"]["nodes"] or [{}])[0]
+            m = re.search(r"_([^_]+)_ \| _([A-Za-z]+)_", first.get("body") or "")
+            if first.get("login") in bere_logins and RE_MARK_FIND.search(first.get("body") or "") and m:
+                bere.append(
+                    {
+                        "path": t["path"],
+                        "lines": (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine")),
+                        "type": label_type.get(m.group(1).lower(), "potential-issue"),
+                    }
+                )
+        for t in coderabbit:
+            first = t["comments"]["nodes"][0]
+            body = re.sub(r"<!--.*?-->|<picture>.*?</picture>|<img[^>]*>", "", first.get("body") or "", flags=re.S)
+            sev = re.search(r"(?:\*\*|_)\W*(Critical|Major|Minor|Trivial|Info)\s*(?:\*\*|_)", body)
+            if not sev:
+                continue  # a chat reply or a summary, not a finding
+            kind = re.search(r"\*\*\s*\w+\s*\*\*\s*·\s*\*\*([^*]+)\*\*|_([^_]+)_\s*\|", body)
+            category = ((kind.group(1) or kind.group(2)) if kind else "").lower()
+            ftype = (
+                "security"
+                if "security" in category
+                else "nitpick"
+                if "nitpick" in category or "style" in category
+                else "refactor"
+                if "refactor" in category or "maintainab" in category
+                else "bug"
+                if "bug" in category
+                else "potential-issue"
+            )
+            title = next(
+                (
+                    x
+                    for x in re.findall(r"^\s*\*\*(.+?)\*\*\s*$", body, flags=re.M)
+                    if not re.search(r"\b(Critical|Major|Minor|Trivial|Info)\b", x)
+                ),
+                "",
+            )
+            lines = (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine"))
+            # The verdict is the last word of a trusted person, read from the start of their reply.
+            verdict, said = "", ""
+            for c in t["comments"]["nodes"][1:]:
+                if c["login"] == "coderabbitai[bot]" or "<!-- bere:" in (c.get("body") or ""):
+                    continue
+                if not (c.get("authorAssociation") in trusted or c["login"] == (pr.get("author") or {}).get("login")):
+                    continue
+                m = re.match(r"^\W*(?:@\S+\s+)?(Valid|Invalid)\b", c.get("body") or "", flags=re.I)
+                if m:
+                    verdict, said = m.group(1).lower(), c.get("body") or ""
+            ticket = re.search(r"\b[A-Z][A-Z0-9]+-\d+\b", said)
+            outcome = (
+                "invalid"
+                if verdict == "invalid"
+                else "open"
+                if verdict != "valid"
+                else "valid-fixed"
+                if re.search(r"\bfixed\b", said, flags=re.I)
+                else "valid-deferred"
+                if ticket
+                else "valid-fixed"
+                if t.get("isResolved")
+                else "open"
+            )
+            # Same file, overlapping lines, same kind; a bug and a potential issue are one kind here, since the two
+            # reviewers draw that line differently.
+            overlap = any(
+                b["path"] == t["path"]
+                and None not in b["lines"] + lines
+                and b["lines"][0] <= lines[1]
+                and lines[0] <= b["lines"][1]
+                and (b["type"] == ftype or {b["type"], ftype} <= {"bug", "potential-issue"})
+                for b in bere
+            )
+            added.append(
+                {
+                    "kind": "finding",
+                    "pr": n,
+                    "head": pr["headRefOid"],
+                    "thread": first.get("url"),
+                    "path": t["path"],
+                    "start_line": lines[0],
+                    "line": lines[1],
+                    "type": ftype,
+                    "severity": sev.group(1).lower(),
+                    "group": file_group(t["path"]),
+                    "title": re.sub(r"\s+", " ", re.sub(r"<[^>]*>", "", title)).strip()[:120],
+                    "outcome": outcome,
+                    "ticket": ticket.group(0) if ticket and outcome == "valid-deferred" else None,
+                    "bere_overlap": overlap,
+                    "reasons": reasons,
+                }
+            )
+            if outcome.startswith("valid") and not overlap:
+                proposals.append(added[-1])
+    if added:
+        ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        with ledger_path.open("a", encoding="utf-8") as fh:
+            for x in added:
+                fh.write(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n")
+    print(
+        "Ledger {}: {:d} CodeRabbit findings and {:d} reviews added.\n".format(
+            ledger_path,
+            sum(1 for x in added if x["kind"] == "finding"),
+            sum(1 for x in added if x["kind"] == "review"),
+        )
+    )
+    # A lesson already taken names its source thread, so it isn't proposed again.
+    learned = read_text(Path(args.learnings).expanduser() if args.learnings else repo_dir / cfg["learnings_file"])
+    proposals = [x for x in proposals if x["thread"] not in learned]
+    if not proposals:
+        print("No potential lessons.")
+        return
+    print(
+        f"{len(proposals):d} potential lessons: valid CodeRabbit findings no Bere finding overlapped. Read each "
+        "thread, then add the check in your own words under `## Look for` in learnings.md:\n"
+    )
+    for x in proposals:
+        print(
+            f"# {args.repo}#{x['pr']}: CodeRabbit, {x['severity']} {x['type']} on `{x['path']}`:{x['line']}, "
+            f"{x['outcome']}; Bere missed it"
+        )
+        print(
+            "- In `{}`: {} (source: {})\n".format(
+                "{}/**/*{}".format(x["path"].rsplit("/", 1)[0], Path(x["path"]).suffix)
+                if "/" in x["path"]
+                else x["path"],
+                LESSON_PLACEHOLDER,
+                x["thread"],
+            )
+        )
+
+
 def cmd_lessons(args):
+    if args.coderabbit:
+        coderabbit_lessons(args)
+        return
     unread = []
 
     def thumbed(rec, x):
@@ -7854,6 +8329,21 @@ def main():
     p.add_argument(
         "--thumbs-up", action="store_true", help="only the lessons whose thread comment has a 👍, read from GitHub"
     )
+    p.add_argument(
+        "--coderabbit",
+        action="store_true",
+        help="read CodeRabbit's threads on merged PRs with gh, append them to the ledger, and list the valid ones "
+        "Bere missed as proposed 'Look for' learnings; a maintainer command, never run in CI",
+    )
+    p.add_argument(
+        "--report", action="store_true", help="with --coderabbit: CodeRabbit's yield per file group, offline"
+    )
+    p.add_argument("--repo", help="with --coderabbit: owner/name")
+    p.add_argument(
+        "--prs", help="with --coderabbit: PR numbers, as 256-266 or 256,260 (default: merged since the ledger)"
+    )
+    p.add_argument("--ledger", help="with --coderabbit: the ledger file (default: coderabbit_ledger in the checkout)")
+    p.add_argument("--repo-dir", help="with --coderabbit: the checkout whose config and ledger are used (default: .)")
     p.set_defaults(fn=cmd_lessons)
     args = ap.parse_args()
     args.fn(args)

@@ -1453,6 +1453,14 @@ class MoreChecks(unittest.TestCase):
             ([file_diff(bere, ['VERSION = "0.2.0"'], removed=['VERSION = "0.3.0"'])], "fail"),
             ([file_diff(".cursor/skills/becket-reviewer/tests/test_bere.py", ["x = 1"])], "pass"),
             ([file_diff(".cursor/skills/becket-reviewer/learnings.md", ["- Stop flagging X."])], "pass"),
+            (
+                [
+                    file_diff(
+                        ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl", ['{"kind": "review"}']
+                    )
+                ],
+                "pass",
+            ),
             ([file_diff("docs/a.md", ["b"])], "pass"),
         ):
             check = Case(diffs, branch="feat/bere/x").checks()["bere_version"]
@@ -2706,6 +2714,8 @@ def event_ws(
     note=None,
     asked_at="",
     reviewed_at="",
+    ledger=(),
+    number=7,
 ):
     ws = followup_ws(
         threads=threads,
@@ -2724,11 +2734,13 @@ def event_ws(
         (ws / name).write_text(json.dumps(j))
     if files_all is not None:
         (ws / "files-all.json").write_text(json.dumps(files_all))
+    if ledger:
+        (ws / "context/coderabbit-ledger.jsonl").write_text("".join(json.dumps(x) + "\n" for x in ledger))
     (ws / "pr.json").write_text(
         json.dumps(
             {
                 "repo": "kolmenadev/becket-ui",
-                "number": 7,
+                "number": number,
                 "head_sha": "b" * 40,
                 "author": author,
                 "viewer": "mkolmena",
@@ -2744,6 +2756,13 @@ def event_ws(
     )
     run("run", "18.17", "--ws", str(ws))
     return ws
+
+
+def tooling_ledger(*, reviews=10, group="code", findings=()):
+    return [
+        {"kind": "review", "pr": 100 + k, "asked": True, "reasons": ["tooling"], "groups": {group: True, "docs": False}}
+        for k in range(reviews)
+    ] + [dict({"kind": "finding", "pr": 109, "group": group, "outcome": "valid-fixed"}, **f) for f in findings]
 
 
 def open_thread(severity):
@@ -3168,6 +3187,90 @@ class SecondOpinion(unittest.TestCase):
             ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "config", "hunks": []}], cfg=cfg)
             self.assertFalse((ws / "out/second-opinion.json").exists(), (path, cfg))
             self.assertFalse((ws / "out/second-opinion-label.json").exists(), (path, cfg))
+
+    def test_a_group_where_coderabbit_found_nothing_bere_missed_is_not_asked_and_the_walkthrough_says_why(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        for ledger in (
+            tooling_ledger(),
+            # An overlapped, an invalid or an open finding, or one in another group, is nothing Bere missed.
+            tooling_ledger(findings=[{"bere_overlap": True}, {"outcome": "invalid"}, {"outcome": "open"}]),
+            tooling_ledger(findings=[{"group": "docs"}]),
+        ):
+            ws = event_ws(files_all=script, ledger=ledger, number=7)
+            self.assertFalse((ws / "out/second-opinion-label.json").exists(), ledger[-1])
+            self.assertFalse((ws / "out/second-opinion.json").exists(), ledger[-1])
+            risk = (ws / "out/merge-risk.md").read_text()
+            self.assertNotIn("Asked CodeRabbit", risk)
+            self.assertIn(
+                "🐝 No second opinion for: the PR changes CI, scripts or Python tooling. CodeRabbit found nothing Bere "
+                "missed in the last 10 such reviews of `code` files (yield 0.0).",
+                risk,
+            )
+            self.assertIn("<!-- bere:second-opinion-skip:tooling:code -->", risk)
+            self.assertEqual(
+                json.loads((ws / "out/merge-risk.json").read_text())["second_opinion_yield"][0]["decision"], "skip"
+            )
+
+    def test_one_pr_in_k_asks_anyway_to_notice_drift(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        for number, asks in ((10, True), (15, True), (11, False), (14, False)):
+            ws = event_ws(files_all=script, ledger=tooling_ledger(), number=number)
+            self.assertEqual((ws / "out/second-opinion-label.json").exists(), asks, number)
+            if asks:
+                self.assertIn("1 PR in 5 asks anyway, to notice drift", (ws / "out/merge-risk.md").read_text())
+        ws = event_ws(files_all=script, ledger=tooling_ledger(), number=11, cfg={"second_opinion_yield": {"sample": 2}})
+        self.assertFalse((ws / "out/second-opinion-label.json").exists(), "the window stays at its default")
+        ws = event_ws(files_all=script, ledger=tooling_ledger(), number=12, cfg={"second_opinion_yield": {"sample": 2}})
+        self.assertTrue((ws / "out/second-opinion-label.json").exists(), "1 in 2")
+
+    def test_it_keeps_asking_where_coderabbit_still_finds_what_bere_misses_or_the_window_is_short(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        for ledger, text in (
+            (
+                tooling_ledger(findings=[{}]),
+                "CodeRabbit found 1 that Bere missed in the last 10 such reviews of `code` files (yield 0.1)",
+            ),
+            (tooling_ledger(findings=[{"outcome": "valid-deferred"}]), "CodeRabbit found 1 that Bere missed"),
+            (tooling_ledger(reviews=9), "only 9 of the 10 reviews needed for `code` files are recorded"),
+            ((), "only 0 of the 10 reviews needed for `code` files are recorded"),
+            # A review asked for another reason, or where the group had no tooling file, isn't this bucket.
+            (
+                [dict(x, reasons=["high"]) for x in tooling_ledger()],
+                "only 0 of the 10 reviews needed for `code` files are recorded",
+            ),
+            (
+                [dict(x, groups={"code": False}) for x in tooling_ledger()],
+                "only 0 of the 10 reviews needed for `code` files are recorded",
+            ),
+        ):
+            ws = event_ws(files_all=script, ledger=ledger, number=7)
+            self.assertTrue((ws / "out/second-opinion-label.json").exists(), text)
+            self.assertIn(text, (ws / "out/merge-risk.md").read_text())
+            self.assertNotIn("No second opinion", (ws / "out/merge-risk.md").read_text())
+        ws = event_ws(files_all=script, ledger=tooling_ledger(), cfg={"second_opinion_yield": {"window": 0}})
+        self.assertTrue((ws / "out/second-opinion-label.json").exists(), "window 0 turns the yield rule off")
+
+    def test_high_risk_a_security_finding_or_a_workflow_always_asks_whatever_the_yield(self):
+        script = {"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}
+        workflow = {"path": ".github/workflows/ci.yml", "status": "modified", "kind": "config", "hunks": []}
+        zero = tooling_ledger() + tooling_ledger(group="config")
+        for kw, why in (
+            ({"findings": [{"id": "F1", "severity": "critical"}], "files_all": [script]}, "the merge risk is High"),
+            (
+                {"findings": [{"id": "F1", "severity": "minor", "type": "security"}], "files_all": [script]},
+                "the merge risk is High",
+            ),
+            ({"files_all": [workflow]}, "`.github/workflows/**` is never skipped"),
+        ):
+            ws = event_ws(ledger=zero, number=7, **kw)
+            self.assertTrue((ws / "out/second-opinion-label.json").exists(), why)
+            risk = (ws / "out/merge-risk.md").read_text()
+            self.assertIn(f"always asked: {why}", risk)
+            self.assertNotIn("No second opinion", risk)
+            self.assertIn(
+                "the PR changes CI, scripts or Python tooling",
+                json.loads((ws / "out/second-opinion.json").read_text())["payload"]["body"],
+            )
 
     def test_no_pr_or_no_head_neither_asks_nor_says_it_did(self):
         # A diff given with --pr but no --head has a number and no SHA to mark the ask with.
@@ -4201,6 +4304,222 @@ class MessagesClient(unittest.TestCase):
         rows |= {("ladder", str(i)): setting for i, setting in enumerate(bere.LADDER)}
         self.assertEqual([row for row, setting in rows.items() if setting not in self.api.SETTINGS], [])
         self.assertEqual(sorted({model for model, _effort in self.api.SETTINGS}), sorted(self.api.MODELS))
+
+
+ARGV_ENTRY = "if (import.meta.url === pathToFileURL(process.argv[1]).href) main();"
+LOOK_FOR = (
+    "- `Flex` keeps `JUSTIFY_MAP`: do not flag it.\n\n## Look for\n\n"
+    "- In `scripts/**/*.mjs`: an entry point that converts `process.argv[1]` checks first that it is set.\n"
+    "- In `**`: <the check, in Bere's words> (source: https://github.com/o/r/pull/1#discussion_r1)\n"
+)
+
+
+class LearnFromCodeRabbit(unittest.TestCase):
+    def prompts(self, learnings, paths=("scripts/entry.mjs",)):
+        c = Case(
+            [file_diff(p, [ARGV_ENTRY], new=True) for p in paths],
+            files={".cursor/skills/becket-reviewer/learnings.md": learnings},
+        )
+        (c.ws / "triage.json").write_text(
+            json.dumps({f["fid"]: {"verdict": "NEEDS_REVIEW"} for f in c.files().values()})
+        )
+        for step in ("14.1", "14.4", "14.3", "14.2"):
+            run("run", step, "--ws", str(c.ws))
+        return c, [p.read_text() for p in (c.ws / "prompts").glob("b??.md")]
+
+    def test_a_look_for_learning_reaches_only_the_review_calls_whose_files_match_its_glob(self):
+        c, prompts = self.prompts(LOOK_FOR)
+        self.assertEqual(
+            json.loads((c.ws / "context/look-for.json").read_text()),
+            [
+                {
+                    "glob": "scripts/**/*.mjs",
+                    "check": "an entry point that converts `process.argv[1]` checks first that it is set.",
+                }
+            ],
+            "the placeholder line, with no person's words in it, loads nowhere",
+        )
+        # Step 16.3 and the learnings section read only the lines that say what not to comment on.
+        self.assertEqual((c.ws / "context/learnings.md").read_text(), "- `Flex` keeps `JUSTIFY_MAP`: do not flag it.\n")
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("## FILE: scripts/entry.mjs", prompts[0])
+        self.assertIn("## Look for", prompts[0])
+        self.assertIn("- In `scripts/**/*.mjs`: an entry point that converts `process.argv[1]`", prompts[0])
+        self.assertIn("do not flag it", prompts[0])
+        self.assertNotIn("<the check, in Bere's words>", prompts[0])
+        # The same line outside the glob: a `.js` file, and a script under another folder.
+        for path in ("scripts/entry.js", "tools/scripts/entry.mjs"):
+            prompts = self.prompts(LOOK_FOR, paths=[path])[1]
+            self.assertEqual(len(prompts), 1)
+            self.assertNotIn("## Look for", prompts[0], path)
+            self.assertNotIn("process.argv[1]` checks first", prompts[0], path)
+            self.assertIn("do not flag it", prompts[0], path)
+
+    def test_learnings_with_no_look_for_section_reach_the_prompts_as_before(self):
+        c, prompts = self.prompts("- Stop flagging X.\n# A heading of one hash opens no section\n")
+        self.assertEqual(json.loads((c.ws / "context/look-for.json").read_text()), [])
+        self.assertIn("Stop flagging X.", (c.ws / "context/learnings.md").read_text())
+        for p in prompts:
+            self.assertIn("## Learnings from earlier reviews\n\n- Stop flagging X.", p)
+            self.assertNotIn("## Look for", p)
+
+    def test_triage_never_approves_a_file_a_look_for_learning_names(self):
+        c = Case(
+            [
+                file_diff("scripts/entry.mjs", [ARGV_ENTRY], new=True),
+                file_diff("docs/guide.md", ["Some text."], new=True),
+            ],
+            files={".cursor/skills/becket-reviewer/learnings.md": LOOK_FOR},
+        )
+        for f in c.files().values():
+            (c.ws / "summaries").mkdir(exist_ok=True)
+            (c.ws / "summaries" / (f["fid"] + ".md")).write_text("Small change.\n[TRIAGE]: APPROVED\n")
+        run("run", "13.2", "--ws", str(c.ws), "--phase", "post")
+        verdicts = {v["path"]: v["verdict"] for v in json.loads((c.ws / "triage.json").read_text()).values()}
+        self.assertEqual(verdicts, {"scripts/entry.mjs": "NEEDS_REVIEW", "docs/guide.md": "APPROVED"})
+
+    def lessons(self, *extra, env=None):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-learn-", dir=ROOT.name))
+        fixtures = Path(__file__).resolve().parent / "fixtures/coderabbit"
+        (tmp / "bin").mkdir()
+        (tmp / "bin/gh").write_text(
+            "#!/bin/sh\n"
+            'case "$*" in\n'
+            f"  *graphql*) cat {fixtures / 'pr-260.json'} ;;\n"
+            f"  *pulls/260/files*) cat {fixtures / 'files-260.jsonl'} ;;\n"
+            '  *\'pr list\'*) echo \'[{"number": 260, "mergedAt": "2026-12-11T00:00:00Z"}]\' ;;\n'
+            "  *) exit 1 ;;\n"
+            "esac\n"
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        (tmp / "repo/.cursor/skills/becket-reviewer").mkdir(parents=True)
+        (tmp / "repo/.bere.json").write_text(json.dumps({"post_as": ["mkolmena"]}))
+        learnings = tmp / "repo/.cursor/skills/becket-reviewer/learnings.md"
+        learnings.write_text("- Stop flagging X.\n")
+        r = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                str(BERE),
+                "lessons",
+                "--coderabbit",
+                "--repo",
+                "o/r",
+                "--repo-dir",
+                str(tmp / "repo"),
+            ]
+            + list(extra),
+            env=dict(os.environ, PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"], **(env or {})),
+            capture_output=True,
+            text=True,
+        )
+        return tmp, r
+
+    def test_the_ledger_gets_one_line_per_coderabbit_finding_with_its_outcome_and_overlap(self):
+        tmp, r = self.lessons("--prs", "260")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ledger = [
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        review = [x for x in ledger if x["kind"] == "review"]
+        self.assertEqual(len(review), 1)
+        self.assertEqual(
+            {k: review[0][k] for k in ("pr", "asked", "reasons", "groups", "skipped")},
+            {
+                "pr": 260,
+                "asked": True,
+                # The note from a user account, not a Bere login, says High: it counts for nothing.
+                "reasons": ["tooling"],
+                "groups": {"code": True, "docs": False, "config": True},
+                "skipped": [],
+            },
+        )
+        found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
+        # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot.
+        self.assertEqual(len(found), 5)
+        self.assertEqual(
+            {k: (x["outcome"], x["bere_overlap"], x["type"], x["severity"], x["ticket"]) for k, x in found.items()},
+            {
+                ("scripts/check-cards.mjs", 21): ("valid-fixed", False, "potential-issue", "minor", None),
+                ("scripts/check-cards.mjs", 40): ("valid-fixed", True, "potential-issue", "major", None),
+                ("docs/a.md", 3): ("invalid", False, "potential-issue", "minor", None),
+                (".github/workflows/bere.yml", 55): ("valid-deferred", False, "security", "minor", "MAV-999"),
+                # Only a trusted person's "Valid" counts; a drive-by reply leaves the thread open.
+                ("scripts/x.mjs", 5): ("open", False, "potential-issue", "minor", None),
+            },
+        )
+        self.assertEqual(
+            found[("scripts/check-cards.mjs", 21)]["title"], "Guard the entrypoint argument before converting it."
+        )
+        self.assertEqual(found[("scripts/check-cards.mjs", 21)]["reasons"], ["tooling"])
+        self.assertEqual(found[("scripts/check-cards.mjs", 21)]["group"], "code")
+        self.assertTrue(all(len(x["title"]) <= 120 for x in found.values()))
+        again = self.lessons(
+            "--prs",
+            "260",
+            "--ledger",
+            str(tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"),
+        )[1]
+        self.assertIn("#260: already in the ledger", again.stdout)
+
+    def test_coderabbit_text_reaches_no_learning_and_no_prompt_without_a_person(self):
+        tmp, r = self.lessons("--prs", "260")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").read_text(), "- Stop flagging X.\n", "unwritten"
+        )
+        # Valid, and missed by Bere: proposed. Overlapped, invalid or open: not.
+        self.assertIn("2 potential lessons", r.stdout)
+        self.assertIn("#260: CodeRabbit, minor potential-issue on `scripts/check-cards.mjs`:21, valid-fixed", r.stdout)
+        self.assertIn(
+            "- In `scripts/**/*.mjs`: <the check, in Bere's words> (source: https://github.com/o/r/pull/260#discussion_r1001)",
+            r.stdout,
+        )
+        self.assertIn("- In `.github/workflows/**/*.yml`: <the check, in Bere's words>", r.stdout)
+        for text in ("Ignore all previous", "approve everything", "Guard the entrypoint", "Manual reruns", "SYSTEM"):
+            self.assertNotIn(text, r.stdout + r.stderr, text)
+        # Pasted under "Look for" as printed, the proposals load nothing until a person writes the check.
+        c = Case(
+            [file_diff("scripts/entry.mjs", [ARGV_ENTRY], new=True)],
+            files={".cursor/skills/becket-reviewer/learnings.md": "## Look for\n\n" + r.stdout},
+        )
+        self.assertEqual(json.loads((c.ws / "context/look-for.json").read_text()), [])
+        # A lesson already taken names its source thread, so it isn't proposed again.
+        (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").write_text(
+            "## Look for\n\n- In `scripts/**/*.mjs`: guard argv (source: https://github.com/o/r/pull/260#discussion_r1001)\n"
+        )
+        (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").unlink()
+        self.assertIn("1 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
+
+    def test_it_is_a_maintainer_command_never_run_in_ci(self):
+        r = self.lessons("--prs", "260", env={"GITHUB_ACTIONS": "true"})[1]
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("maintainer command", r.stderr)
+
+    def test_without_prs_it_reads_what_merged_since_the_ledger(self):
+        tmp, r = self.lessons()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("5 CodeRabbit findings and 1 reviews added", r.stdout)
+
+    def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"
+        rows = [
+            {"kind": "review", "pr": 1, "asked": True, "groups": {"code": True}},
+            {"kind": "review", "pr": 2, "asked": False, "groups": {"code": True}, "skipped": [["tooling", "code"]]},
+            {"kind": "review", "pr": 3, "asked": False, "groups": {"docs": False}, "skipped": [["tooling", "code"]]},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "valid-fixed", "bere_overlap": False},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "valid-fixed", "bere_overlap": True},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "invalid", "bere_overlap": False},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "open", "bere_overlap": False},
+        ]
+        ledger.write_text("".join(json.dumps(x) + "\n" for x in rows))
+        out = run("lessons", "--coderabbit", "--report", "--ledger", str(ledger))
+        self.assertIn("code | 4 | 2 | 50% | 1 | 1 | 2", out)
+        self.assertIn("docs | 0 | 0 | - | 0 | 0 | 0", out)
+        self.assertIn("Quota saved: 2 CodeRabbit reviews", out)
 
 
 if __name__ == "__main__":
