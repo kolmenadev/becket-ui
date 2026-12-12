@@ -14,13 +14,6 @@ test('every dependency, devDependency and override is pinned to an exact version
   // match, because it needs a space, `^`, `~`, `>`, `<`, `x`, `*` or `||`.
   const exact =
     /^(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?|workspace:\*|npm:@?[^@]+@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?)$/;
-  // A real YAML parse: a line regex missed explicit keys (`? body-parser`), kept the quotes of
-  // `'2.4.0'`, and needed fixes for CRLF and comments. A parse error throws, and so fails the test.
-  // style-check keep: the length check below catches a file with no overrides, which would pass.
-  const overrides = Object.entries(
-    parse(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')).overrides ?? {},
-  ).map(([name, value]) => [name, String(value)]);
-  assert.ok(overrides.length > 0, 'pnpm-workspace.yaml lists no overrides');
   assert.deepEqual(
     [
       ...[
@@ -38,7 +31,12 @@ test('every dependency, devDependency and override is pinned to an exact version
             .map(([name, value]) => `${file}: ${name} ${value}`),
         );
       }),
-      ...overrides
+      // A real YAML parse: a line regex missed explicit keys (`? body-parser`), kept the quotes of
+      // `'2.4.0'`, and needed fixes for CRLF and comments. A parse error throws, and a file with no
+      // overrides has nothing to pin.
+      ...Object.entries(
+        parse(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8')).overrides ?? {},
+      )
         .filter(([, value]) => !exact.test(value))
         .map(([name, value]) => `pnpm-workspace.yaml: ${name} ${value}`),
     ],

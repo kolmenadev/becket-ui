@@ -10,7 +10,7 @@
   vertical-align: middle;
   animation-name: spin;
   animation-duration: 0.7s;
-  animation-timing-function: var(--beckui--easings-linear);
+  animation-timing-function: linear;
   animation-iteration-count: infinite;
   border-top-color: var(--beckui--colors-indicator);
 }

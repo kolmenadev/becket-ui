@@ -19,7 +19,6 @@ export function useNativeDialog(
     defaultOpen = false,
     onOpenChange,
     titlePresent = false,
-    descriptionPresent = false,
     isNamedByProps = false,
   }: {
     open?: boolean;
@@ -27,8 +26,6 @@ export function useNativeDialog(
     onOpenChange?: (open: boolean) => void;
     /** Composed title is in the tree (skip waiting on DialogTitle mount). */
     titlePresent?: boolean;
-    /** Composed body has content (skip waiting on DialogBody mount). */
-    descriptionPresent?: boolean;
     isNamedByProps?: boolean;
   },
 ) {
@@ -36,10 +33,9 @@ export function useNativeDialog(
   const [uncontrolled, setUncontrolled] = useState(defaultOpen);
   const isOpen = isControlled ? Boolean(open) : uncontrolled;
   const titleID = useId();
-  const descriptionID = useId();
   const descriptionPartID = useId();
   // Each part registers the id it renders: its consumer's `id`, or the generated one.
-  const [slots, setSlots] = useState<{ title?: string; description?: string; descriptionPart?: string }>({});
+  const [slots, setSlots] = useState<{ title?: string; descriptionPart?: string }>({});
   // style-check keep: the name warning's effect runs in the commit that registers the title, so its closure still holds the old `slots`.
   const registeredTitle = useRef<string | undefined>(undefined);
 
@@ -155,18 +151,14 @@ export function useNativeDialog(
       });
     },
     titleID,
-    descriptionID,
     descriptionPartID,
     // The composed props stand in until the parts register, so the server render is already named.
     labelledBy: slots.title ?? (titlePresent ? titleID : undefined),
-    // A description part wins over the body, which describes the dialog only until 1.0 (MAV-355).
-    describedBy: slots.descriptionPart ?? slots.description ?? (descriptionPresent ? descriptionID : undefined),
+    // Only a description part describes the dialog, so a form body isn't read aloud when it opens (MAV-355).
+    describedBy: slots.descriptionPart,
     registerTitle: useCallback((id: string | undefined) => {
       registeredTitle.current = id;
       setSlots((prev) => (prev.title === id ? prev : { ...prev, title: id }));
-    }, []),
-    registerDescription: useCallback((id: string | undefined) => {
-      setSlots((prev) => (prev.description === id ? prev : { ...prev, description: id }));
     }, []),
     registerDescriptionPart: useCallback((id: string | undefined) => {
       setSlots((prev) => (prev.descriptionPart === id ? prev : { ...prev, descriptionPart: id }));
