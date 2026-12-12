@@ -120,7 +120,33 @@ export async function checkSystem(outDir) {
   for (const match of ((await readOptional(join(project, 'components', 'index.d.ts'))) ?? '').matchAll(/\bexport\s+(?:declare\s+)?(?:const|function|class|interface|type|enum)\s+([A-Za-z0-9_]+)/g))
     exportedNames.add(match[1]);
 
+  const readmes = [];
+  const readme = await readOptional(join(project, 'README.md'));
+  if (readme === undefined) fail('README.md', 'is missing');
+  else {
+    readmes.push(['README.md', readme]);
+    if (Buffer.byteLength(readme) > 200 * 1024) fail('README.md', 'is larger than 200 KB');
+    if (readme.includes('theme/i18n providers')) fail('README.md', 'still has the converter paragraph ("theme/i18n providers")');
+    for (const [name] of readme.matchAll(/--beckui--[a-z0-9-]+/g)) {
+      if (tokens && !cssVariables.has(name)) fail('README.md', `names ${name}, which no token's usage defines`);
+    }
+  }
+
   for (const name of componentNames) {
+    const readmeFile = `components/${name}/README.md`;
+    const componentReadme = await readOptional(join(project, readmeFile));
+    if (componentReadme !== undefined) {
+      readmes.push([readmeFile, componentReadme]);
+      // The card shows the first sentence as the component's summary; the repo is public, its tickets aren't.
+      const sentence = componentReadme
+        .replace(/^# .*\n+/, '')
+        .split(/\n{2,}/)[0]
+        .match(/^[\s\S]*?\.(?=\s|$)/)?.[0];
+      if (!sentence) fail(readmeFile, 'first sentence does not end with a period');
+      else if (sentence.length > 160) fail(readmeFile, `first sentence is ${sentence.length} characters, the limit is 160`);
+      for (const [id] of componentReadme.matchAll(/MAV-\d+/g)) fail(readmeFile, `names the private ticket ${id}`);
+    }
+
     const file = `components/${name}/preview.html`;
     const preview = await readOptional(join(project, file));
     if (preview === undefined) continue;
@@ -128,16 +154,9 @@ export async function checkSystem(outDir) {
     if (!/^<!-- @dsCard group="[^"]+" height=\d+ -->\n/.test(preview)) fail(file, 'line 1 is not the "@dsCard" marker');
   }
 
-  const readme = await readOptional(join(project, 'README.md'));
-  if (readme === undefined) fail('README.md', 'is missing');
-  else {
-    if (Buffer.byteLength(readme) > 200 * 1024) fail('README.md', 'is larger than 200 KB');
-    if (readme.includes('theme/i18n providers')) fail('README.md', 'still has the converter paragraph ("theme/i18n providers")');
-    for (const [, span] of readme.replace(/```[\s\S]*?```/g, '').matchAll(/`([^`\n]+)`/g)) {
-      if (/^[A-Z][A-Za-z0-9]*$/.test(span) && !exportedNames.has(span)) fail('README.md', `names "${span}", which index.d.ts does not export`);
-    }
-    for (const [name] of readme.matchAll(/--beckui--[a-z0-9-]+/g)) {
-      if (tokens && !cssVariables.has(name)) fail('README.md', `names ${name}, which no token's usage defines`);
+  for (const [file, text] of readmes) {
+    for (const [, span] of text.replace(/```[\s\S]*?```/g, '').matchAll(/`([^`\n]+)`/g)) {
+      if (/^[A-Z][A-Za-z0-9]*$/.test(span) && !exportedNames.has(span)) fail(file, `names "${span}", which index.d.ts does not export`);
     }
   }
 
