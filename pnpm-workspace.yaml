@@ -1,6 +1,17 @@
 packages:
   - 'packages/*'
   - 'apps/docs'
+
+# MAV-229. 7 days in minutes, Dependabot's cooldown, so a hand-run `pnpm add` can't take a release
+# Dependabot still holds back; set explicitly, pnpm fails rather than fall back to a younger one.
+# The other two are pnpm 12's defaults, written out so a pnpm upgrade can't loosen them unseen.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+strictDepBuilds: true
+# TODO (MAV-394): delete after 2026-12-13, when 4.3.3 is 7 days old. It was locked before the gate,
+# and 4.3.2, the older choice, lacks 4.3.3's cap on sequence keys (a parser DoS hardening).
+minimumReleaseAgeExclude:
+  - js-yaml@4.3.3
 allowBuilds:
   '@parcel/watcher': false
   edgedriver: false
@@ -15,3 +26,6 @@ overrides:
   body-parser: 2.4.0
   # MAV-18, remove when @changesets/cli > launch-editor updates shell-quote to 1.12.0 or newer
   shell-quote: 1.12.0
+  # MAV-229, remove when @modelcontextprotocol/sdk and eslint depend on cross-spawn 7.1.1 or newer
+  # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f)
+  cross-spawn: 7.1.2
