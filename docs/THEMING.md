@@ -48,7 +48,7 @@ Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` o
 
 Public names: `primary` / `secondary` / `tertiary` / `primaryHover` / `secondaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, the [semantic tokens](#semantic-tokens) below, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
-Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass; until 1.0-rc.1 the recipe still reads the old name when you set it:
+Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass, and the old `--becket-*` name is no longer read:
 
 | Variable | Was | Sets |
 | --- | --- | --- |

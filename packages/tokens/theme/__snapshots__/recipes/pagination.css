@@ -76,7 +76,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--pagination__root--size_sm {
-  --beckui-pagination-py: var(--becket-pagination-py, var(--beckui-button-py-sm));
+  --beckui-pagination-py: var(--beckui-button-py-sm);
 }
 
 @layer recipes.slots > @layer variants
@@ -86,7 +86,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--pagination__root--size_md {
-  --beckui-pagination-py: var(--becket-pagination-py, var(--beckui-button-py-md));
+  --beckui-pagination-py: var(--beckui-button-py-md);
 }
 
 @layer recipes.slots > @layer variants

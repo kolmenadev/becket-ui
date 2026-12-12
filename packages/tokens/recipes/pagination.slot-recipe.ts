@@ -70,17 +70,15 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
     size: {
       // Same block padding as Button, so a page link and a button of one size are equally tall.
       sm: {
-        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
         root: {
-          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-sm))',
+          '--beckui-pagination-py': 'var(--beckui-button-py-sm)',
         },
         link: { fontSize: 'sm' },
         ellipsis: { fontSize: 'sm' },
       },
       md: {
-        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
         root: {
-          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-md))',
+          '--beckui-pagination-py': 'var(--beckui-button-py-md)',
         },
         link: { fontSize: 'md' },
         ellipsis: { fontSize: 'md' },

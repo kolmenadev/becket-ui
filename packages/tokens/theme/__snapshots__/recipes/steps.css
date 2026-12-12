@@ -144,13 +144,13 @@
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--size_sm {
-  --beckui-steps-marker: var(--becket-steps-marker, var(--beckui--sizes-5));
+  --beckui-steps-marker: var(--beckui--sizes-5);
   font-size: var(--beckui--font-sizes-sm);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--size_md {
-  --beckui-steps-marker: var(--becket-steps-marker, var(--beckui--sizes-8));
+  --beckui-steps-marker: var(--beckui--sizes-8);
   font-size: var(--beckui--font-sizes-md);
 }
 

@@ -69,17 +69,17 @@
 
 @layer recipes.slots > @layer variants
 .beckui--switch__root--size_sm {
-  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-lg));
+  --beckui-switch-height: var(--beckui--font-sizes-lg);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--switch__root--size_md {
-  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-xl));
+  --beckui-switch-height: var(--beckui--font-sizes-xl);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--switch__root--size_lg {
-  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-2xl));
+  --beckui-switch-height: var(--beckui--font-sizes-2xl);
 }
 
 @layer recipes.slots > @layer variants
