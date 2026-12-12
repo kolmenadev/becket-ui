@@ -131,15 +131,23 @@ describe('Dialog', () => {
     ).toBeTruthy();
   });
 
-  it('points labelledby and describedby at rendered title and body', () => {
+  it('points labelledby at the rendered title, and is not described by its body', () => {
     render(<ConfirmDialog />);
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });
     // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
     expect(document.getElementById(dialog.getAttribute('aria-labelledby') as string)?.textContent).toBe('Confirm');
-    // `as string`: same as above.
-    expect(document.getElementById(dialog.getAttribute('aria-describedby') as string)?.textContent).toContain(
-      'Native dialog body',
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('has no description from body text alone', () => {
+    render(
+      <Dialog open title="T">
+        Body text
+      </Dialog>,
     );
+    const dialog = screen.getByRole('dialog', { name: 'T' });
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+    expect(describedText(dialog)).toBe('');
   });
 
   it('sets no aria-modal: jsdom opens without showModal, where the dialog is not modal', () => {
@@ -156,8 +164,8 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toContain('mine');
     expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toHaveLength(2);
-    expect(dialog.getAttribute('aria-describedby')?.split(' ')).toContain('mine-desc');
-    expect(dialog.getAttribute('aria-describedby')?.split(' ')).toHaveLength(2);
+    // The body adds no id of its own, so the consumer's is the only one.
+    expect(dialog.getAttribute('aria-describedby')).toBe('mine-desc');
   });
 
   it('omits labelledby when there is no title node', () => {
@@ -468,16 +476,15 @@ describe('Dialog', () => {
       expect(screen.getByRole('dialog', { name: 'Rename' }).getAttribute('aria-labelledby')).toBe('mine');
     });
 
-    it('keeps it on DialogBody and describes the dialog through it', () => {
+    it('keeps it on DialogBody, which does not describe the dialog', () => {
       render(
         <Dialog titleFromChild open>
           <DialogTitle>Rename</DialogTitle>
           <DialogBody id="mine">Links to the old name keep working.</DialogBody>
         </Dialog>,
       );
-      const dialog = screen.getByRole('dialog', { name: 'Rename' });
-      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
-      expect(describedText(dialog)).toBe('Links to the old name keep working.');
+      expect(document.getElementById('mine')?.textContent).toBe('Links to the old name keep working.');
+      expect(screen.getByRole('dialog', { name: 'Rename' }).hasAttribute('aria-describedby')).toBe(false);
     });
   });
 
@@ -522,7 +529,17 @@ describe('Dialog', () => {
       expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Unsaved. Short note');
     });
 
-    it('falls back to the body when the description part goes away', () => {
+    it('describes the composed dialog with only the part, not the body after it', () => {
+      render(
+        <Dialog open title="T">
+          <DialogDescription>Short note</DialogDescription>
+          Body
+        </Dialog>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'T' }))).toBe('Short note');
+    });
+
+    it('leaves no description, not the body, when the part goes away', () => {
       const { rerender } = render(
         <Dialog open title="Edit">
           <DialogDescription>Short note</DialogDescription>
@@ -534,7 +551,7 @@ describe('Dialog', () => {
           Body text
         </Dialog>,
       );
-      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Body text');
+      expect(screen.getByRole('dialog', { name: 'Edit' }).hasAttribute('aria-describedby')).toBe(false);
     });
   });
 });

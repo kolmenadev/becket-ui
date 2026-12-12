@@ -21,10 +21,8 @@ import { mergeClassName } from '../helpers/mergeClassName';
 const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
   titleID: string;
-  descriptionID: string;
   descriptionPartID: string;
   registerTitle: (id: string | undefined) => void;
-  registerDescription: (id: string | undefined) => void;
   registerDescriptionPart: (id: string | undefined) => void;
 } | null>(null);
 
@@ -96,11 +94,9 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       handleNativeClose,
       handleCancel,
       titleID,
-      descriptionID,
       labelledBy,
       describedBy,
       registerTitle,
-      registerDescription,
       descriptionPartID,
       registerDescriptionPart,
     } = useNativeDialog(innerRef, {
@@ -108,7 +104,6 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       defaultOpen,
       onOpenChange,
       titlePresent: hasTitle,
-      descriptionPresent: children != null && children !== false,
       isNamedByProps: Boolean(props['aria-label']?.trim() || props['aria-labelledby']?.trim()),
     });
 
@@ -117,10 +112,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
         value={{
           setOpen,
           titleID,
-          descriptionID,
           descriptionPartID,
           registerTitle,
-          registerDescription,
           registerDescriptionPart,
         }}
       >
@@ -215,29 +208,14 @@ DrawerTitle.displayName = 'DrawerTitle';
 
 /** @public */
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
-  ({ className, children, id, ...props }, ref) => {
-    const { descriptionID, registerDescription } = useDrawer();
-    const hasContent = children != null && children !== false;
-    useLayoutEffect(() => {
-      registerDescription(hasContent ? (id ?? descriptionID) : undefined);
-      return () => registerDescription(undefined);
-    }, [hasContent, id, descriptionID, registerDescription]);
-    return (
-      <div
-        ref={ref}
-        id={id ?? descriptionID}
-        {...props}
-        className={mergeClassName(drawerRecipe().body, className)}
-      >
-        {children}
-      </div>
-    );
+  ({ className, ...props }, ref) => {
+    return <div ref={ref} {...props} className={mergeClassName(drawerRecipe().body, className)} />;
   },
 );
 DrawerBody.displayName = 'DrawerBody';
 
 /**
- * Short text that describes the drawer; when rendered, it replaces the body as the description.
+ * Short text that describes the drawer; without one, the drawer has no description.
  * @public
  */
 export const DrawerDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'>>(

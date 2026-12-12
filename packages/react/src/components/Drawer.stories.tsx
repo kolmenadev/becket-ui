@@ -28,7 +28,7 @@ const meta: Meta<typeof Drawer> = {
     docs: {
       description: {
         component:
-          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Until 1.0 the body describes the drawer when there is none; from 1.0 it no longer does (MAV-355).',
+          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Without one, the drawer has no description: the body never describes it (MAV-355).',
       },
     },
     controls: { include: ['placement'] },

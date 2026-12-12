@@ -24,7 +24,7 @@ const meta: Meta<typeof Dialog> = {
     docs: {
       description: {
         component:
-          'Description: put a short `DialogDescription` first when the dialog needs one. Until 1.0 the body describes the dialog when there is none; from 1.0 it no longer does (MAV-355).',
+          'Description: put a short `DialogDescription` first when the dialog needs one. Without one, the dialog has no description: the body never describes it (MAV-355).',
       },
     },
   },

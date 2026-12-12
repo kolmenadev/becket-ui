@@ -21,10 +21,8 @@ import { mergeClassName } from '../helpers/mergeClassName';
 const DialogContext = createContext<{
   setOpen: (open: boolean) => void;
   titleID: string;
-  descriptionID: string;
   descriptionPartID: string;
   registerTitle: (id: string | undefined) => void;
-  registerDescription: (id: string | undefined) => void;
   registerDescriptionPart: (id: string | undefined) => void;
 } | null>(null);
 
@@ -97,11 +95,9 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       handleNativeClose,
       handleCancel,
       titleID,
-      descriptionID,
       labelledBy,
       describedBy,
       registerTitle,
-      registerDescription,
       descriptionPartID,
       registerDescriptionPart,
     } = useNativeDialog(innerRef, {
@@ -109,7 +105,6 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       defaultOpen,
       onOpenChange,
       titlePresent: hasTitle,
-      descriptionPresent: children != null && children !== false,
       isNamedByProps: Boolean(props['aria-label']?.trim() || props['aria-labelledby']?.trim()),
     });
 
@@ -118,10 +113,8 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
         value={{
           setOpen,
           titleID,
-          descriptionID,
           descriptionPartID,
           registerTitle,
-          registerDescription,
           registerDescriptionPart,
         }}
       >
@@ -216,29 +209,14 @@ DialogTitle.displayName = 'DialogTitle';
 
 /** @public */
 export const DialogBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
-  ({ className, children, id, ...props }, ref) => {
-    const { descriptionID, registerDescription } = useDialog();
-    const hasContent = children != null && children !== false;
-    useLayoutEffect(() => {
-      registerDescription(hasContent ? (id ?? descriptionID) : undefined);
-      return () => registerDescription(undefined);
-    }, [hasContent, id, descriptionID, registerDescription]);
-    return (
-      <div
-        ref={ref}
-        id={id ?? descriptionID}
-        {...props}
-        className={mergeClassName(dialogRecipe().body, className)}
-      >
-        {children}
-      </div>
-    );
+  ({ className, ...props }, ref) => {
+    return <div ref={ref} {...props} className={mergeClassName(dialogRecipe().body, className)} />;
   },
 );
 DialogBody.displayName = 'DialogBody';
 
 /**
- * Short text that describes the dialog; when rendered, it replaces the body as the description.
+ * Short text that describes the dialog; without one, the dialog has no description.
  * @public
  */
 export const DialogDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'>>(

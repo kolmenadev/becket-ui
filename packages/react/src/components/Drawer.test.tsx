@@ -126,13 +126,23 @@ describe('Drawer', () => {
     expect(screen.getByRole('dialog', { name: 'Filters' }).hasAttribute('aria-modal')).toBe(false);
   });
 
-  it('names the dialog from the title and describes it from the body', () => {
+  it('names the dialog from the title, and is not described by its body', () => {
     render(<FiltersDrawer />);
     const dialog = screen.getByRole('dialog', { name: 'Filters' });
     // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
     expect(document.getElementById(dialog.getAttribute('aria-labelledby') as string)?.textContent).toBe('Filters');
-    // `as string`: same as above.
-    expect(document.getElementById(dialog.getAttribute('aria-describedby') as string)?.textContent).toContain('Same a11y as Dialog');
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('has no description from body text alone', () => {
+    render(
+      <Drawer open title="T">
+        Body text
+      </Drawer>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'T' });
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+    expect(describedText(dialog)).toBe('');
   });
 
   it('moves an alertdialog initial focus to the footer action, not Close', async () => {
@@ -281,15 +291,13 @@ describe('Drawer', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it('keeps a consumer aria-describedby next to the body id', () => {
+  it('keeps a consumer aria-describedby, which the body adds nothing to', () => {
     render(
       <Drawer open title="Filters" aria-describedby="mine-desc">
         Body.
       </Drawer>,
     );
-    const ids = screen.getByRole('dialog').getAttribute('aria-describedby')?.split(' ');
-    expect(ids).toContain('mine-desc');
-    expect(ids).toHaveLength(2);
+    expect(screen.getByRole('dialog').getAttribute('aria-describedby')).toBe('mine-desc');
   });
 
   it('merges a consumer aria-labelledby with the title id', () => {
@@ -381,16 +389,15 @@ describe('Drawer', () => {
       expect(screen.getByRole('dialog', { name: 'Rename' }).getAttribute('aria-labelledby')).toBe('mine');
     });
 
-    it('keeps it on DrawerBody and describes the dialog through it', () => {
+    it('keeps it on DrawerBody, which does not describe the dialog', () => {
       render(
         <Drawer titleFromChild open>
           <DrawerTitle>Rename</DrawerTitle>
           <DrawerBody id="mine">Links to the old name keep working.</DrawerBody>
         </Drawer>,
       );
-      const dialog = screen.getByRole('dialog', { name: 'Rename' });
-      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
-      expect(describedText(dialog)).toBe('Links to the old name keep working.');
+      expect(document.getElementById('mine')?.textContent).toBe('Links to the old name keep working.');
+      expect(screen.getByRole('dialog', { name: 'Rename' }).hasAttribute('aria-describedby')).toBe(false);
     });
   });
 
@@ -435,7 +442,17 @@ describe('Drawer', () => {
       expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Unsaved. Short note');
     });
 
-    it('falls back to the body when the description part goes away', () => {
+    it('describes the composed drawer with only the part, not the body after it', () => {
+      render(
+        <Drawer open title="T">
+          <DrawerDescription>Short note</DrawerDescription>
+          Body
+        </Drawer>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'T' }))).toBe('Short note');
+    });
+
+    it('leaves no description, not the body, when the part goes away', () => {
       const { rerender } = render(
         <Drawer open title="Edit">
           <DrawerDescription>Short note</DrawerDescription>
@@ -447,7 +464,7 @@ describe('Drawer', () => {
           Body text
         </Drawer>,
       );
-      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Body text');
+      expect(screen.getByRole('dialog', { name: 'Edit' }).hasAttribute('aria-describedby')).toBe(false);
     });
   });
 });

@@ -81,6 +81,8 @@ Components color themselves through semantic tokens only, never through a neutra
 | `indicator` | Checkbox and Radio checked fills, Switch track and checked border, Tabs underline, Steps current ring, Spinner arc | `primary` | `oklch(0.54 0.12 70)` | yes |
 | `textOnIndicator` | Check mark, radio dot and switch thumb on an `indicator` fill | `neutral.900` | `white` | no |
 
+Every color token's dark and light value, and the contrast of every pair Becket checks, is listed on [Foundations/Color](https://kolmenadev.github.io/becket-ui/?path=/docs/foundations-color--docs), generated from the tokens package.
+
 `focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light, and at least 4.7:1 on the `borderControl` off track. `checkBecketThemeContrast` measures every text pair on these surfaces at 4.5:1.
 
 Two shadows follow the theme too. Black shadows wash out on dark surfaces, so dark takes `elevated` and light a lighter step. They aren't `defineBecketTheme` keys: set `--beckui--shadows-raised` or `--beckui--shadows-overlay` after `index.css`.
@@ -168,6 +170,8 @@ Every length in Becket comes from a token (`pnpm -F @becket-ui/tokens test` enfo
 | `--beckui--spacing-unit` | `0.25rem` | Fibonacci spacing (`gap`, padding) and sizes (avatar, textarea) and component padding (button, field, tag) |
 | `--beckui--spacing-text-unit` | `0.25em` | Spacing inside running text: Prose rhythm, inline code, kbd, list indent. In em, so it also follows the text size |
 | `--beckui--font-sizes-base` | `1rem` | Every font size (`xs`–`6xl` are ratios of it) |
+
+The spacing steps these units produce by default are listed on [Foundations/Spacing](https://kolmenadev.github.io/becket-ui/?path=/docs/foundations-spacing--docs), generated from the tokens package.
 
 A full rebrand fits in a few lines:
 

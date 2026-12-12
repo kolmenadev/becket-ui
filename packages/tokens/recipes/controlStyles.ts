@@ -10,7 +10,8 @@ export const controlChrome = {
   borderStyle: 'solid',
   borderColor: 'borderControl',
   borderRadius: 'md',
-  outline: 'none',
+  // Not `outline: 'none'`: Panda rewrites that to a transparent 2px outline, which forced colors paint.
+  outlineStyle: 'none',
   // WCAG 2.5.8: a literal, so density can't lower it.
   minHeight: '24px',
   transition: 'border-color 0.15s ease, box-shadow 0.15s ease',

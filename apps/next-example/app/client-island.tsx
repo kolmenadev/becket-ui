@@ -2,6 +2,26 @@
 
 import { useState } from 'react';
 import { Button, Dialog, Stack, Switch, Text } from '@becket-ui/react';
+import type { ButtonProps, DialogProps } from '@becket-ui/react';
+
+// style-check keep: a consumer's typed wrapper, so this build fails if the packed types stop exporting ButtonProps or DialogProps (MAV-206).
+function ConfirmDialog({ onConfirm, ...props }: DialogProps & { onConfirm: ButtonProps['onClick'] }) {
+  return (
+    <Dialog
+      {...props}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={() => props.onOpenChange?.(false)}>
+            Cancel
+          </Button>
+          <Button type="button" variant="primary" onClick={onConfirm}>
+            Confirm
+          </Button>
+        </>
+      }
+    />
+  );
+}
 
 export function ClientIsland() {
   const [isEnabled, setIsEnabled] = useState(false);
@@ -18,23 +38,14 @@ export function ClientIsland() {
       <Button type="button" variant="primary" onClick={() => setOpen(true)}>
         Open dialog
       </Button>
-      <Dialog
+      <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         title="Confirm"
-        footer={
-          <>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="primary" onClick={() => setOpen(false)}>
-              Confirm
-            </Button>
-          </>
-        }
+        onConfirm={() => setOpen(false)}
       >
         <Text>Native dialog. Escape and backdrop click close it.</Text>
-      </Dialog>
+      </ConfirmDialog>
     </Stack>
   );
 }

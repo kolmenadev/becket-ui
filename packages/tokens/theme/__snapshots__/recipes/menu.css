@@ -57,8 +57,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--menu__item {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding-inline: var(--beckui--spacing-3);
   padding-block: var(--beckui--spacing-2);
   border-radius: var(--beckui--radii-sm);
