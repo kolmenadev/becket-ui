@@ -21,9 +21,14 @@ import { breakpoints } from './preset/theme-tokens';
 export default defineConfig({
   preflight: true,
   include: ['../react/src/**/*.{js,ts,jsx,tsx}'],
-  // Tests aren't shipped, so their JSX shouldn't add CSS: the extractor reads component props
-  // such as Tooltip's `content` as style props and emits empty or test-only rules.
-  exclude: ['../react/src/**/*.test.{js,ts,jsx,tsx}'],
+  // Tests, stories and the Storybook helpers aren't shipped, so their css() calls shouldn't add CSS
+  // to every app's index.css: stories style their demo boxes with `style` and token variables
+  // (MAV-396), and stories.classes.test.tsx fails on a story class index.css doesn't ship.
+  exclude: [
+    '../react/src/**/*.test.{js,ts,jsx,tsx}',
+    '../react/src/**/*.stories.tsx',
+    '../react/src/helpers/storybook*',
+  ],
   prefix: becketPrefix,
   jsxFramework: 'react',
   // Becket's components take props named like CSS properties (Pagination's `page`, SimpleGrid's
@@ -79,7 +84,9 @@ export default defineConfig({
           flexBasis: [...basisValues],
           order: [...orderValues],
           fontSize: [...textFontSizeValues],
-          color: [...textColorValues],
+          // neutral.50 left Text's type in MAV-194 but stays in the CSS (decided 2026-12-08). Until
+          // MAV-396 only a story's css() call put it here.
+          color: [...textColorValues, 'neutral.50'],
           // A boolean utility: its one value is "on", not a list to keep in style-values.ts.
           truncate: ['true'],
           // SimpleGrid's minChildWidth becomes this template (Panda's grid pattern).
