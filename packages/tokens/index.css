@@ -3107,29 +3107,8 @@
   }
 }
 @layer utilities {
-  .beckui--bg_neutral\.800 {
-    background: var(--beckui--colors-neutral-800);
-  }
-  .beckui--bd_1px_solid {
-    border: 1px solid;
-  }
-  .beckui--p_2 {
-    padding: var(--beckui--spacing-2);
-  }
-  .beckui--p_md {
-    padding: var(--beckui--spacing-md);
-  }
-  .beckui--bd-c_border {
-    border-color: var(--beckui--colors-border);
-  }
-  .beckui--bd-c_neutral\.300 {
-    border-color: var(--beckui--colors-neutral-300);
-  }
   .beckui--bd-c_transparent {
     border-color: transparent;
-  }
-  .beckui--bdr_md {
-    border-radius: var(--beckui--radii-md);
   }
   .beckui--border-style_solid {
     border-style: solid;
@@ -3512,41 +3491,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .beckui--h_13 {
-    height: var(--beckui--sizes-13);
-  }
-  .beckui--h_21 {
-    height: var(--beckui--sizes-21);
-  }
-  .beckui--h_34 {
-    height: var(--beckui--sizes-34);
-  }
-  .beckui--h_8 {
-    height: var(--beckui--sizes-8);
-  }
-  .beckui--max-w_34 {
-    max-width: var(--beckui--sizes-34);
-  }
-  .beckui--max-w_55 {
-    max-width: var(--beckui--sizes-55);
-  }
   .beckui--min-w_0 {
     min-width: var(--beckui--sizes-0);
-  }
-  .beckui--min-w_13 {
-    min-width: var(--beckui--sizes-13);
-  }
-  .beckui--w_21 {
-    width: var(--beckui--sizes-21);
-  }
-  .beckui--w_34 {
-    width: var(--beckui--sizes-34);
-  }
-  .beckui--w_55 {
-    width: var(--beckui--sizes-55);
-  }
-  .beckui--w_8 {
-    width: var(--beckui--sizes-8);
   }
   .beckui--w_100\% {
     width: 100%;
