@@ -109,12 +109,12 @@
     }
   },
   "devDependencies": {
-    "@pandacss/dev": "^2.3.0",
-    "@pandacss/preset-base": "^2.3.0",
-    "@typescript/typescript6": "^6.0.2",
-    "rollup": "^4.34.8",
-    "rollup-plugin-dts": "^6.5.1",
-    "tsup": "^8.5.1",
+    "@pandacss/dev": "2.3.0",
+    "@pandacss/preset-base": "2.3.0",
+    "@typescript/typescript6": "6.0.2",
+    "rollup": "4.63.2",
+    "rollup-plugin-dts": "6.5.1",
+    "tsup": "8.5.1",
     "typescript": "7.0.2"
   }
 }
