@@ -175,15 +175,16 @@ Stories tagged `no-screenshot` (the reduced-motion ones, whose motion the test f
 References live outside git: `test:visual:update` writes them to the ignored
 `packages/react/.visual-references`, and `test:visual` compares the working tree against them. Run
 the update on the commit you compare against, then the compare on your change, with
-`pnpm --filter @becket-ui/tokens build` after each checkout: the stories import its ignored output.
-Delete `.visual-references` before the update: it only rewrites the stories the base renders, so an
-old reference for a story new in your change would survive and pass. That story then fails with "No
-existing reference screenshot found"; review its screenshot on its own. Each story that differs
-fails and leaves a `-diff-` PNG under `packages/react/.vitest/attachments/`. A story whose size
-changed leaves no diff PNG: the failure gives both sizes, and you compare its new screenshot with
-the reference. The `Visual` workflow runs both on one commit when a PR changes the visual config or
-test, so a story that renders differently twice fails it: fix the cause (font load, caret,
-animation, `Date`, random ids, scrollbars), never skip the story or loosen the threshold.
+`pnpm install --frozen-lockfile` and `pnpm --filter @becket-ui/tokens build` after each checkout:
+the lockfile can change a dependency the stories render (a font), and the stories import the tokens'
+ignored output. Delete `.visual-references` before the update: it only rewrites the stories the base
+renders, so an old reference for a story new in your change would survive and pass. That story then
+fails with "No existing reference screenshot found"; review its screenshot on its own. Each story
+that differs fails and leaves a `-diff-` PNG under `packages/react/.vitest/attachments/`. A story
+whose size changed leaves no diff PNG: the failure gives both sizes, and you compare its new
+screenshot with the reference. The `Visual` workflow runs both on one commit when a PR changes the
+visual config or test, so a story that renders differently twice fails it: fix the cause (font load,
+caret, animation, `Date`, random ids, scrollbars), never skip the story or loosen the threshold.
 
 To bump Chrome, change only `buildId`, in its own PR. The `Visual` job's self-compare proves the new
 build renders the same twice; once the base-vs-head comparison lands (MAV-147), the pixel change
