@@ -58,7 +58,7 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
 } &
   // A dialog needs a name (WCAG 4.1.2), and only these props tell the type it has one.
   (
-    | { title: NonNullable<ReactNode> }
+    | { title: Exclude<ReactNode, boolean | null | undefined> }
     | { 'aria-label': string }
     | { 'aria-labelledby': string }
     | { titleFromChild: true }

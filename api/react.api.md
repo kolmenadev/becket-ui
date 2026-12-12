@@ -424,7 +424,7 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
     titleFromChild?: true;
     children?: ReactNode;
 } & ({
-    title: NonNullable<ReactNode>;
+    title: Exclude<ReactNode, boolean | null | undefined>;
 } | {
     'aria-label': string;
 } | {
@@ -474,7 +474,7 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
     titleFromChild?: true;
     children?: ReactNode;
 } & ({
-    title: NonNullable<ReactNode>;
+    title: Exclude<ReactNode, boolean | null | undefined>;
 } | {
     'aria-label': string;
 } | {

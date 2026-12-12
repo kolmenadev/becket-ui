@@ -105,6 +105,8 @@ describe('Drawer', () => {
         <Drawer open>x</Drawer>
         {/* @ts-expect-error a title that can be undefined does not promise a name */}
         <Drawer title={undefined}>x</Drawer>
+        {/* @ts-expect-error `false` renders nothing, so `cond && 'x'` does not promise a name */}
+        <Drawer title={Math.random() < 0.5 && 'Edit'}>x</Drawer>
       </>,
     ).toBeTruthy();
   });

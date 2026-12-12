@@ -115,6 +115,8 @@ describe('Dialog', () => {
         <Dialog open>x</Dialog>
         {/* @ts-expect-error a title that can be undefined does not promise a name */}
         <Dialog title={undefined}>x</Dialog>
+        {/* @ts-expect-error `false` renders nothing, so `cond && 'x'` does not promise a name */}
+        <Dialog title={Math.random() < 0.5 && 'Edit'}>x</Dialog>
       </>,
     ).toBeTruthy();
   });
