@@ -67,8 +67,9 @@ describe('check-cards CLI', () => {
       syncState: JSON.stringify(state),
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^Widget has no Claude Design card/m);
-    assert.doesNotMatch(result.stderr, /assets/);
+    // The exact list: a check that counted `assets` would add it, and one that walked folders
+    // recursively would add `icons`.
+    assert.deepEqual(result.stderr.match(/^\S+(?= has no Claude Design card)/gm), ['Widget']);
   });
 
   it('exits 2 with no state file, invalid JSON, a state without version, sha or cards, or a malformed skipped entry', async () => {
