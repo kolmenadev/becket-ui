@@ -259,6 +259,22 @@ Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned
 only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and
 `pnpm test:pins` fails on any range.
 
+Dependabot (`.github/dependabot.yml`) opens those PRs every Monday, for the workspace,
+`apps/next-example` and the GitHub Actions, with Storybook, Vitest, Panda and Changesets each
+grouped into one PR. It waits until a release is 7 days old, because a hijacked release is usually
+found and pulled within days; a security update comes right away. A Dependabot PR merges only by
+review, like any other: CI, Bere and, when asked, CodeRabbit. Nothing merges it automatically. pnpm
+holds you to the same week: `minimumReleaseAge` in `pnpm-workspace.yaml` makes `pnpm add` and
+`pnpm update` refuse a younger version. A dependency's install script runs only when `allowBuilds`
+in `pnpm-workspace.yaml` sets it to `true`, and `strictDepBuilds` fails the install on any script
+not listed there, so a new one needs a reviewed line.
+
+The `check` job runs `pnpm audit --prod --audit-level=high`: a high or critical advisory in any
+package's `dependencies` fails it (devDependencies aren't audited). Fix it by moving the pin, or
+with an exact override in `pnpm-workspace.yaml` while the parent catches up. If no fixed version
+exists yet, add `--ignore GHSA-…` to that step, with a comment above it naming the MAV ticket that
+tracks the fix and a date to look again. No ignore without a ticket.
+
 Below 1.0, breaking changes ship as `minor` (`^0.3.0` never installs 0.4.0) and the changeset says
 what to migrate. Releases group every pending changeset, and the largest bump wins. Docs, test and
 CI-only changes get no changeset. If the bump isn't obvious, ask the owner before committing it.
