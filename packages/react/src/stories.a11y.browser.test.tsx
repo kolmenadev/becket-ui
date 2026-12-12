@@ -3,13 +3,10 @@ import { composeStories, type composeStory } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { commands, server } from 'vitest/browser';
-// The faces Becket's font stacks name; contrast is measured on the text as it really renders.
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-700.css';
-import '@fontsource/jetbrains-mono/latin-400.css';
 
 import { assertNoAxeViolations } from '@becket-ui/a11y';
+// The faces Becket's font stacks name; contrast is measured on the text as it really renders.
+import '@becket-ui/tokens/fonts.css';
 import '@becket-ui/tokens/index.css';
 
 // Colors caught mid-transition would be measured as they fade in; freeze motion.
