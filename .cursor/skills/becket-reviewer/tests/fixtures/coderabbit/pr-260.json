@@ -689,6 +689,45 @@
         }
        },
        "startLine": null
+      },
+      {
+       "isResolved": true,
+       "path": "scripts/x.mjs",
+       "line": 100,
+       "originalLine": 100,
+       "originalStartLine": null,
+       "comments": {
+        "nodes": [
+         {
+          "url": "https://github.com/o/r/pull/260#discussion_r1068",
+          "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://example.com/amber.svg\" width=\"16\" height=\"16\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Return None when the ledger is empty.**\n\nSemVer allows `1.2.3-rc-1`.",
+          "authorAssociation": "CONTRIBUTOR",
+          "author": {
+           "login": "coderabbitai",
+           "__typename": "Bot"
+          },
+          "originalCommit": {
+           "oid": "cccccccccccccccccccccccccccccccccccccccc"
+          }
+         },
+         {
+          "url": "https://github.com/o/r/pull/260#discussion_r1069",
+          "body": "Valid, not a bug, fixed.",
+          "authorAssociation": "MEMBER",
+          "author": {
+           "login": "maintainer",
+           "__typename": "User"
+          },
+          "originalCommit": {
+           "oid": "cccccccccccccccccccccccccccccccccccccccc"
+          }
+         }
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
+       },
+       "startLine": null
       }
      ]
     }

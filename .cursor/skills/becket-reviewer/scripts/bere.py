@@ -2593,10 +2593,11 @@ def s_14_3(ws):
         ).append(fid)
     batches = []
     base_cap = cap
+    over = {}
     for key in sorted(groups):
         # The guides for this group of files ride along in every call of it, so they come off the budget, and so do
         # the "Look for" checks any of its files match: step 14.2 gives a call all of its matching checks, uncut.
-        cap = max(
+        cap = (
             base_cap
             - estimate_tokens(guides_text(ws, {fm[x]["guide_group"] for x in groups[key]}))
             - estimate_tokens(
@@ -2605,9 +2606,13 @@ def s_14_3(ws):
                     for x in look_for
                     if any(gmatch(x["glob"], fm[f]["path"]) for f in groups[key])
                 )
-            ),
-            2000,
+            )
         )
+        # Hunks keep at least 2,000 tokens, so guides and checks past the budget make the calls bigger than it. That
+        # is said, not hidden: the step's line names the group, and its batches carry `over_budget`.
+        if cap < 2000:
+            over[key] = 2000 - cap
+            cap = 2000
         cur, tok = [], 0
         for fid in groups[key]:
             for h in fmt.get(fid, []):
@@ -2640,6 +2645,7 @@ def s_14_3(ws):
                 "effort": effort,
                 "items": items,
                 "files": sorted({fm[it["fid"]]["path"] for it in items}),
+                "over_budget": over.get(key, 0),
             }
         )
     write_json(ws.f("batches.json"), out)
@@ -2647,7 +2653,12 @@ def s_14_3(ws):
     packed = ", ".join(
         f"{k.split(':')[1]}: {sum(1 for x in out if x['key'] == k)}" for k in sorted({x["key"] for x in out})
     )
-    return f"{len(out)} review calls packed ({packed or 'none'})"
+    return f"{len(out)} review calls packed ({packed or 'none'})" + (
+        "; WARNING: guides and Look for checks leave hunks less than 2000 tokens, so these calls run over the "
+        "review budget: " + ", ".join(f"{k.split(':')[1]} by {n:d} tokens" for k, n in sorted(over.items()))
+        if over
+        else ""
+    )
 
 
 def s_14_2(ws):
@@ -8202,7 +8213,9 @@ def coderabbit_lessons(args):
                 (
                     x
                     for x in re.findall(r"^\s*\*\*(.+?)\*\*\s*$", body, flags=re.M)
-                    if not re.search(r"\b(Critical|Major|Minor|Trivial|Info|None)\b", x)
+                    # Skip only the badge line by its shape: several bold parts (`Minor** · **Category`), or a
+                    # severity word alone. A title that merely mentions one ("Return None when …") is a title.
+                    if "**" not in x and not re.fullmatch(r"\W*(Critical|Major|Minor|Trivial|Info|None)\W*", x)
                 ),
                 "",
             )

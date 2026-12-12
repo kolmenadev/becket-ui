@@ -4404,6 +4404,23 @@ class LearnFromCodeRabbit(unittest.TestCase):
         for k in range(15):
             self.assertIn(f"check number {k:02d} {'x' * 300}\n", prompt + "\n", k)
 
+    def test_checks_past_the_review_budget_are_said_not_hidden(self):
+        checks = "".join(f"- In `scripts/**/*.mjs`: check number {k:03d} {'x' * 400}\n" for k in range(250))
+        c = Case(
+            [file_diff("scripts/entry.mjs", [ARGV_ENTRY], new=True)],
+            files={".cursor/skills/becket-reviewer/learnings.md": "## Look for\n\n" + checks},
+        )
+        (c.ws / "triage.json").write_text(
+            json.dumps({f["fid"]: {"verdict": "NEEDS_REVIEW"} for f in c.files().values()})
+        )
+        run("run", "14.1", "--ws", str(c.ws))
+        run("run", "14.4", "--ws", str(c.ws))
+        out = run("run", "14.3", "--ws", str(c.ws))
+        self.assertIn("WARNING: guides and Look for checks leave hunks less than 2000 tokens", out)
+        self.assertGreater(json.loads((c.ws / "batches.json").read_text())[0]["over_budget"], 0)
+        # Within the budget, nothing is said.
+        self.assertNotIn("WARNING", run("run", "14.3", "--ws", str(self.prompts(LOOK_FOR)[0].ws)))
+
     def test_the_ledger_is_read_at_the_base_by_its_path_not_through_the_checkout(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-ledger-", dir=ROOT.name))
         ledger = ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"
@@ -4513,7 +4530,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
         # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot. The outside-diff entry that two
         # reviews list is one finding.
-        self.assertEqual(len(found), 14)
+        self.assertEqual(len(found), 15)
         self.assertEqual(
             {k: (x["outcome"], x["bere_overlap"], x["type"], x["severity"], x["ticket"]) for k, x in found.items()},
             {
@@ -4541,9 +4558,12 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 ("scripts/x.mjs", 90): ("valid-fixed", False, "potential-issue", "minor", None),
                 # From a review body's "Outside diff" list: no thread, so no verdict, and no severity badge.
                 ("scripts/intake.mjs", 18): ("open", False, "potential-issue", "none", None),
+                ("scripts/x.mjs", 100): ("valid-fixed", False, "potential-issue", "minor", None),
             },
         )
         self.assertEqual(found[("scripts/intake.mjs", 18)]["start_line"], 14)
+        # A title that mentions a severity word is still the title; only the badge line is skipped.
+        self.assertEqual(found[("scripts/x.mjs", 100)]["title"], "Return None when the ledger is empty.")
         self.assertEqual(
             found[("scripts/intake.mjs", 18)]["thread"], "https://github.com/o/r/pull/260#pullrequestreview-9001"
         )
@@ -4567,7 +4587,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertIn("#260: already in the ledger", again.stdout)
         # A rerun adds nothing, and still prints the proposals of the PRs it names, from the ledger.
         self.assertIn("0 CodeRabbit findings and 0 reviews added", again.stdout)
-        self.assertIn("9 potential lessons", again.stdout)
+        self.assertIn("10 potential lessons", again.stdout)
 
     def test_an_ask_counts_only_for_the_commit_coderabbit_reviewed(self):
         pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
@@ -4592,7 +4612,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
             (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").read_text(), "- Stop flagging X.\n", "unwritten"
         )
         # Valid, and missed by Bere: proposed. Overlapped, invalid or open: not.
-        self.assertIn("9 potential lessons", r.stdout)
+        self.assertIn("10 potential lessons", r.stdout)
         self.assertIn("#260: CodeRabbit, minor potential-issue on `scripts/check-cards.mjs`:21, valid-fixed", r.stdout)
         self.assertIn(
             "- In `scripts/**/*.mjs`: <the check, in Bere's words> (source: https://github.com/o/r/pull/260#discussion_r1001)",
@@ -4612,7 +4632,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
             "## Look for\n\n- In `scripts/**/*.mjs`: guard argv (source: https://github.com/o/r/pull/260#discussion_r1001)\n"
         )
         (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").unlink()
-        self.assertIn("8 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
+        self.assertIn("9 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
 
     def test_a_pr_with_a_list_cut_at_100_is_left_out_whole(self):
         pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
@@ -4636,7 +4656,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
     def test_without_prs_it_reads_what_merged_since_the_ledger(self):
         tmp, r = self.lessons()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("14 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertIn("15 CodeRabbit findings and 1 reviews added", r.stdout)
 
     def test_a_pr_merged_in_the_same_second_as_the_newest_in_the_ledger_is_still_read(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-cutoff-", dir=ROOT.name)) / "ledger.jsonl"
@@ -4645,7 +4665,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         )
         r = self.lessons("--ledger", str(ledger))[1]
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("14 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertIn("15 CodeRabbit findings and 1 reviews added", r.stdout)
 
     def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"
