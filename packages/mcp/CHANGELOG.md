@@ -1,5 +1,56 @@
 # @becket-ui/mcp
 
+## 0.12.0
+
+### Minor Changes
+
+- 884195a: Components: none. New `doctor` tool checks an app's Becket setup (install, version match,
+  React 19, CSS import, data-theme, no Chakra) and says how to fix each failure.
+- 0545ce1: Components: none. `list_components` and `catalog.json` report each component's runtime
+  tier (`runtime:none`, `optional`, `enhanced` or `required`, from its story tag) instead of client
+  or server-safe. To migrate, code that read `client` or `server-safe` from `list_components` reads
+  `runtime:<tier>` instead; `catalog.json` keeps its `client` field.
+- 503452c: Components: none. `set_theme` also returns a `DESIGN.md` for the generated theme, so
+  design tools such as Impeccable enforce Becket's values. A call with nothing to set returns the
+  `DESIGN.md` for Becket's default theme.
+
+### Patch Changes
+
+- 1feaa24: Components: none. The catalog drops tag-only lines such as `@public` from component
+  summaries, and a file that exports a family (Glyphs) takes its summary from its first export, so
+  every component in `list_components` has a one-sentence summary (MAV-368).
+- 7814167: Components: none. `review_usage`'s `no-color-literals` now flags a bare hex as a CSS
+  color value (`color: #333`, `stop-color: #fff`, `drop-shadow(… #000)`) and the modern color
+  functions (`oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()`, `color(display-p3 …)`). It no longer
+  flags a fragment link (`href="#add"`), a theme override (`--beckui--colors-primary: …`), a
+  relative color that keeps a token's channels (`oklch(from var(--beckui--…) l c h / 50%)`) or the
+  inside of a `defineBecketTheme` call, so the theme `set_theme` returns passes. Comments and
+  strings inside or around the call don't change where it ends. A value on the lines after its
+  property name (`color:` then `#fff;`, as Prettier formats a long value) is read with that name, up
+  to the next `;`, `{` or `}` (MAV-372, MAV-373).
+- 15d7edc: Components: none. Pin the MCP server's runtime dependencies to exact versions.
+- 8c17b06: Components: none. `review_usage` flags a hand-built modal (`role="dialog"`,
+  `role="alertdialog"`, `aria-modal` or a raw `<dialog>`) and points to `Dialog` or `Drawer`.
+  `position: fixed` is an advisory, since a sticky bar can be right (MAV-371).
+- f81366b: Components: none. `review_usage` no longer reports a token variable such as
+  `var(--beckui--colors-surface)` as a recipe class; `.beckui--*` class names are still flagged
+  (MAV-367).
+- f9a117f: Components: none. `get_theme` lists `surfaceSubtle` and the `raised` and `overlay`
+  shadows, and `set_theme` checks the contrast pairs the recipes now draw (MAV-363).
+- c08c417: Components: none. `get_theme` lists the new semantic colors (`borderControl`,
+  `focusRing`, `indicator`, `surfaceRaised`, `surfaceHover`, `fillNeutral`, `fillNeutralHover`,
+  `textOnNeutral`, `textOnBrand`, `backdrop`), and `set_theme` accepts them and checks their
+  contrast pairs (MAV-362).
+- 73c09dc: `get_theme` lists `light-background`, `light-text` and the `outline` shadow, each marked
+  deprecated with its replacement. `set_theme` leaves them out of the DESIGN.md it writes, so a new
+  theme doesn't reach for a token 1.0 removes (MAV-364).
+- 53aebf4: review_usage flags gap, fontSize and color values outside Becket's lists, and warns on
+  off-scale gap 4 and 6.
+- 721522c: `review_usage` flags a hand-built menu, tabs, tooltip or listbox (`role="menu"`,
+  `role="tablist"`, `role="tooltip"`, `role="listbox"` and their parts, or `aria-haspopup`), and
+  names the Becket component that replaces it. Each fix, and `no-custom-overlay`'s, points to
+  `get_guidelines("choosing")`.
+
 ## 0.11.0
 
 ### Minor Changes
