@@ -19,6 +19,7 @@ Build each review prompt by template, in a fixed order, so no model spends token
 3. Team rules are the guideline files (`guideline_files` in the config). Short ones go in whole. Long ones are replaced by a digest the orchestrator makes once and caches.
 4. Parts 1 to 7 are the same for every call of one review. Keeping them first and unchanged is what lets prompt caching apply.
 5. The same parts are also written as two files. `<batch id>.system.md` holds what is the same for every pull request with the same config and guides: role, task rules, output contract, tone and language, then the guides by group. `<batch id>.user.md` holds the rest: the scripted-rules note (there only when the checker ran on this pull request), the re-review note, the PR block, the summary, team rules, path instructions, learnings, failing checks and the hunks. Together they carry exactly the text of `<batch id>.md`. A Messages API call sends the system part as the cached prefix. The subagent still reads the one file, and a retry note still goes at the end of its brief.
+6. Measure each assembled prompt. One past the budget the packing aimed at (the hunk floor of step 14.3, uncut checks, or a single large hunk) gets `over_budget` (the excess in tokens) in `batches.json`, and the step's line warns with the batch id and the excess.
 
 ## 3. How to run it
 

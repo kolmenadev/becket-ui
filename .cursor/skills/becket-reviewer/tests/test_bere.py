@@ -7,6 +7,7 @@ import http.server
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -3246,6 +3247,33 @@ class SecondOpinion(unittest.TestCase):
                 json.loads((ws / "out/merge-risk.json").read_text())["second_opinion_yield"][0]["decision"], "skip"
             )
 
+    def test_the_window_takes_the_latest_reviews_by_time_not_by_pr_number(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        rows = tooling_ledger(reviews=2, findings=[{"pr": 100}])
+        rows[0]["reviewed_at"], rows[1]["reviewed_at"] = "2026-12-03T00:00:00Z", "2026-12-02T00:00:00Z"
+        ws = event_ws(files_all=script, ledger=rows, cfg={"second_opinion_yield": {"window": 1, "sample": 0}})
+        # PR 100 was reviewed last and CodeRabbit found a miss there; PR 101's clean review is older.
+        self.assertTrue((ws / "out/second-opinion-label.json").exists())
+        self.assertIn(
+            "CodeRabbit found 1 that Bere missed in the last 1 such reviews", (ws / "out/merge-risk.md").read_text()
+        )
+
+    def test_an_ask_already_made_on_this_head_stays_pending_and_records_no_skip(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        ws = event_ws(
+            files_all=script,
+            ledger=tooling_ledger(),
+            number=7,
+            asked=["b" * 40],
+            labels=["coderabbit-review"],
+            asked_at="2026-12-01T10:00:00Z",
+        )
+        risk = (ws / "out/merge-risk.md").read_text()
+        self.assertFalse((ws / "out/second-opinion-unlabel.json").exists(), "the label stays while the review is due")
+        self.assertFalse((ws / "out/second-opinion-label.json").exists(), "no second ask")
+        self.assertNotIn("second-opinion-skip", risk)
+        self.assertIn("already asked on this head", risk)
+
     def test_one_pr_in_k_asks_anyway_to_notice_drift(self):
         script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
         for number, asks in ((10, True), (15, True), (11, False), (14, False)):
@@ -3544,6 +3572,13 @@ else:
             {"second-opinion-label": add(["second-look"])}, base_cfg={"second_opinion_label": "second-look"}
         )
         self.assertEqual(calls, [["POST", issue + "/labels", {"labels": ["second-look"]}]], r.stderr)
+        # The note marks the head as asked for good, so a failed label holds it back for a later send.
+        r, calls = case(
+            {"second-opinion-label": add(["coderabbit-review"]), "second-opinion": note(good)},
+            failing=["issues/7/labels"],
+        )
+        self.assertEqual(calls, [], "no note without the label")
+        self.assertIn("HELD    second-opinion", r.stdout)
 
 
 class FollowUp(unittest.TestCase):
@@ -4413,13 +4448,37 @@ class LearnFromCodeRabbit(unittest.TestCase):
         (c.ws / "triage.json").write_text(
             json.dumps({f["fid"]: {"verdict": "NEEDS_REVIEW"} for f in c.files().values()})
         )
-        run("run", "14.1", "--ws", str(c.ws))
-        run("run", "14.4", "--ws", str(c.ws))
-        out = run("run", "14.3", "--ws", str(c.ws))
-        self.assertIn("WARNING: guides and Look for checks leave hunks less than 2000 tokens", out)
-        self.assertGreater(json.loads((c.ws / "batches.json").read_text())[0]["over_budget"], 0)
+        for step in ("14.1", "14.4", "14.3"):
+            run("run", step, "--ws", str(c.ws))
+        # Measured on the assembled prompt, by how much it runs over.
+        out = run("run", "14.2", "--ws", str(c.ws))
+        over = json.loads((c.ws / "batches.json").read_text())[0]["over_budget"]
+        self.assertGreater(over, 0)
+        self.assertIn(f"WARNING: b01 runs {over:d} tokens over the review budget", out)
         # Within the budget, nothing is said.
-        self.assertNotIn("WARNING", run("run", "14.3", "--ws", str(self.prompts(LOOK_FOR)[0].ws)))
+        self.assertNotIn("WARNING", run("run", "14.2", "--ws", str(self.prompts(LOOK_FOR)[0].ws)))
+        self.assertEqual(json.loads((self.prompts(LOOK_FOR)[0].ws / "batches.json").read_text())[0]["over_budget"], 0)
+
+    def test_checks_under_a_deeper_heading_stay_in_the_look_for_section(self):
+        c = self.prompts(
+            "## Look for\n\n### Scripts\n\n- In `scripts/**/*.mjs`: check A.\n\n## Other\n\n- Stop flagging X.\n"
+        )[0]
+        self.assertEqual(
+            json.loads((c.ws / "context/look-for.json").read_text()),
+            [{"glob": "scripts/**/*.mjs", "check": "check A."}],
+        )
+        self.assertEqual((c.ws / "context/learnings.md").read_text(), "## Other\n\n- Stop flagging X.\n")
+
+    def test_a_file_with_a_check_of_its_own_is_not_skipped_as_a_copy(self):
+        c = Case(
+            [file_diff(f"scripts/{n}.mjs", ["export const a = 1;"], ["export const a = 0;"]) for n in "abcd"],
+            files={".cursor/skills/becket-reviewer/learnings.md": "## Look for\n\n- In `scripts/b.mjs`: check B.\n"},
+        )
+        run("run", "13.4", "--ws", str(c.ws))
+        skips = {p: f["skip"] for p, f in c.files().items()}
+        self.assertIsNone(skips["scripts/b.mjs"], "its check reaches a review call")
+        self.assertIsNone(skips["scripts/a.mjs"])
+        self.assertTrue(skips["scripts/c.mjs"] and skips["scripts/d.mjs"], "the copies without a check still go")
 
     def test_the_ledger_is_read_at_the_base_by_its_path_not_through_the_checkout(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-ledger-", dir=ROOT.name))
@@ -4470,8 +4529,9 @@ class LearnFromCodeRabbit(unittest.TestCase):
         (tmp / "bin/gh").write_text(
             "#!/bin/sh\n"
             'case "$*" in\n'
-            f"  *graphql*) cat {(tmp if pr is not None else fixtures) / 'pr-260.json'} ;;\n"
-            f"  *pulls/260/files*) cat {fixtures / 'files-260.jsonl'} ;;\n"
+            # Quoted: a checkout under a folder with a space would split the path.
+            f"  *graphql*) cat {shlex.quote(str((tmp if pr is not None else fixtures) / 'pr-260.json'))} ;;\n"
+            f"  *pulls/260/files*) cat {shlex.quote(str(fixtures / 'files-260.jsonl'))} ;;\n"
             '  *\'pr list\'*) echo \'[{"number": 260, "mergedAt": "2026-12-11T00:00:00Z"}]\' ;;\n'
             "  *) exit 1 ;;\n"
             "esac\n"
@@ -4530,7 +4590,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
         # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot. The outside-diff entry that two
         # reviews list is one finding.
-        self.assertEqual(len(found), 15)
+        self.assertEqual(len(found), 16)
         self.assertEqual(
             {k: (x["outcome"], x["bere_overlap"], x["type"], x["severity"], x["ticket"]) for k, x in found.items()},
             {
@@ -4558,6 +4618,8 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 ("scripts/x.mjs", 90): ("valid-fixed", False, "potential-issue", "minor", None),
                 # From a review body's "Outside diff" list: no thread, so no verdict, and no severity badge.
                 ("scripts/intake.mjs", 18): ("open", False, "potential-issue", "none", None),
+                # The same title on other lines of the same review is another finding.
+                ("scripts/intake.mjs", 41): ("open", False, "potential-issue", "none", None),
                 ("scripts/x.mjs", 100): ("valid-fixed", False, "potential-issue", "minor", None),
             },
         )
@@ -4656,21 +4718,24 @@ class LearnFromCodeRabbit(unittest.TestCase):
     def test_without_prs_it_reads_what_merged_since_the_ledger(self):
         tmp, r = self.lessons()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("15 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
 
     def test_a_pr_merged_in_the_same_second_as_the_newest_in_the_ledger_is_still_read(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-cutoff-", dir=ROOT.name)) / "ledger.jsonl"
         ledger.write_text(
-            json.dumps({"kind": "review", "pr": 259, "asked": False, "merged_at": "2026-12-11T00:00:00Z"}) + "\n"
+            # No newline after the last row: the first new row must not run into it.
+            json.dumps({"kind": "review", "pr": 259, "asked": False, "merged_at": "2026-12-11T00:00:00Z"})
         )
         r = self.lessons("--ledger", str(ledger))[1]
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("15 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertEqual(len([json.loads(line) for line in ledger.read_text().splitlines()]), 18)
 
     def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"
         rows = [
-            {"kind": "review", "pr": 1, "asked": True, "groups": {"code": True}},
+            # Reviewed on one head, saved on another: the saved request counts too.
+            {"kind": "review", "pr": 1, "asked": True, "groups": {"code": True}, "skipped": [["tooling", "code"]]},
             {"kind": "review", "pr": 2, "asked": False, "groups": {"code": True}, "skipped": [["tooling", "code"]]},
             {"kind": "review", "pr": 3, "asked": False, "groups": {"docs": False}, "skipped": [["tooling", "code"]]},
             {"kind": "finding", "pr": 1, "group": "code", "outcome": "valid-fixed", "bere_overlap": False},
@@ -4680,9 +4745,9 @@ class LearnFromCodeRabbit(unittest.TestCase):
         ]
         ledger.write_text("".join(json.dumps(x) + "\n" for x in rows))
         out = run("lessons", "--coderabbit", "--report", "--ledger", str(ledger))
-        self.assertIn("code | 4 | 2 | 50% | 1 | 1 | 2", out)
+        self.assertIn("code | 4 | 2 | 50% | 1 | 1 | 3", out)
         self.assertIn("docs | 0 | 0 | - | 0 | 0 | 0", out)
-        self.assertIn("Quota saved: 2 CodeRabbit reviews", out)
+        self.assertIn("Quota saved: 3 CodeRabbit reviews", out)
 
 
 if __name__ == "__main__":

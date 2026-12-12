@@ -1690,15 +1690,19 @@ def cmd_intake(args):
             # prompt, and step 16.3. A proposal from `lessons --coderabbit` still holding the placeholder has no
             # person's words in it yet, so it loads nowhere. Only `##` and deeper open a section: `lessons` heads
             # each proposal with a `# ` line, which may be pasted along.
-            suppress, look_for, in_look = [], [], False
+            # `look_level` is the depth of the open "Look for" heading, 0 outside one; a deeper heading inside it
+            # (`### Scripts`) groups its checks and keeps the section open.
+            suppress, look_for, look_level = [], [], 0
             for line in txt.splitlines():
                 heading = RE_HEADING.match(line)
-                if heading and len(heading.group(1)) >= 2:
-                    in_look = heading.group(2).strip().lower().startswith("look for")
-                    if in_look:
+                if heading and len(heading.group(1)) >= 2 and not (look_level and len(heading.group(1)) > look_level):
+                    look_level = len(heading.group(1)) if heading.group(2).strip().lower().startswith("look for") else 0
+                    if look_level:
                         continue
-                if not in_look:
+                if not look_level:
                     suppress.append(line)
+                    continue
+                if heading:
                     continue
                 m = re.match(r"^\s*[-*]\s+(?:In\s+)?`([^`]+)`\s*:\s*(\S.*)$", line)
                 if m and LESSON_PLACEHOLDER not in line:
@@ -2042,15 +2046,19 @@ def s_13_3(ws):
 
 def s_13_4(ws):
     files, hunks, groups = ws.files(), ws.hunks(), {}
+    # style-check keep: read once; inlined, the loop below would read the file for every file
+    look_for = read_json(ws.f("context", "look-for.json"), []) or []
     for f in files:
         if f["skip"] or f["risk"]:
             continue
+        # The "Look for" checks a file matches are part of its change: one with a check of its own is never skipped
+        # as a copy of a file without it, so the check reaches its review call.
         sig = sorted(
             set(
                 ["-" + t.strip() for h in hunks[f["fid"]] for k, t in h["old"] if k == "-" and t.strip()]
                 + ["+" + t.strip() for h in hunks[f["fid"]] for _n, k, t in h["new"] if k == "+" and t.strip()]
             )
-        )
+        ) + sorted("?" + x["glob"] + ":" + x["check"] for x in look_for if gmatch(x["glob"], f["path"]))
         if 0 < len(sig) <= 30:
             groups.setdefault(short_hash("\n".join(sig), 16), []).append(f["fid"])
     fm, skipped, reps = {f["fid"]: f for f in files}, [], {}
@@ -2593,7 +2601,6 @@ def s_14_3(ws):
         ).append(fid)
     batches = []
     base_cap = cap
-    over = {}
     for key in sorted(groups):
         # The guides for this group of files ride along in every call of it, so they come off the budget, and so do
         # the "Look for" checks any of its files match: step 14.2 gives a call all of its matching checks, uncut.
@@ -2608,11 +2615,9 @@ def s_14_3(ws):
                 )
             )
         )
-        # Hunks keep at least 2,000 tokens, so guides and checks past the budget make the calls bigger than it. That
-        # is said, not hidden: the step's line names the group, and its batches carry `over_budget`.
-        if cap < 2000:
-            over[key] = 2000 - cap
-            cap = 2000
+        # Hunks keep at least 2,000 tokens, so guides and checks past the budget make the calls bigger than it, and so
+        # does a hunk bigger than the room left; step 14.2 measures each assembled prompt and says so.
+        cap = max(cap, 2000)
         cur, tok = [], 0
         for fid in groups[key]:
             for h in fmt.get(fid, []):
@@ -2645,7 +2650,6 @@ def s_14_3(ws):
                 "effort": effort,
                 "items": items,
                 "files": sorted({fm[it["fid"]]["path"] for it in items}),
-                "over_budget": over.get(key, 0),
             }
         )
     write_json(ws.f("batches.json"), out)
@@ -2653,12 +2657,7 @@ def s_14_3(ws):
     packed = ", ".join(
         f"{k.split(':')[1]}: {sum(1 for x in out if x['key'] == k)}" for k in sorted({x["key"] for x in out})
     )
-    return f"{len(out)} review calls packed ({packed or 'none'})" + (
-        "; WARNING: guides and Look for checks leave hunks less than 2000 tokens, so these calls run over the "
-        "review budget: " + ", ".join(f"{k.split(':')[1]} by {n:d} tokens" for k, n in sorted(over.items()))
-        if over
-        else ""
-    )
+    return f"{len(out)} review calls packed ({packed or 'none'})"
 
 
 def s_14_2(ws):
@@ -2721,11 +2720,27 @@ def s_14_2(ws):
         for part in ("system", "user"):
             write_text(ws.f("prompts", f"{bt['bid']}.{part}.md"), "\n\n".join(t for p, t in parts if p == part) + "\n")
         bt["tokens"] = estimate_tokens(text)
+        # Measured on the assembled prompt: the hunk floor of step 14.3, uncut checks or one big hunk can each take
+        # a call past the budget the packing aimed at, and that is said, not hidden.
+        bt["over_budget"] = max(
+            0,
+            bt["tokens"]
+            - (
+                ws.cfg["budgets"]["review_batch_tokens"]
+                - ws.cfg["budgets"]["reserve_tokens"]
+                - ws.cfg["budgets"]["margin_tokens"]
+            ),
+        )
     write_json(ws.f("batches.json"), batches)
     return (
         f"{len(batches)} review prompts written, each also split into a system part and a user part "
         + "({:d} tokens of fixed system text before the guides)".format(
             estimate_tokens("\n\n".join(t for p, t in prefix if p == "system"))
+        )
+        + "".join(
+            f"; WARNING: {bt['bid']} runs {bt['over_budget']:d} tokens over the review budget"
+            for bt in batches
+            if bt["over_budget"]
         )
     )
 
@@ -5938,7 +5953,9 @@ def s_18_17(ws):
                     and g in (r.get("groups") or {})
                     and (key != "tooling" or r["groups"][g])
                 ),
-                key=lambda r: r.get("pr") or 0,
+                # The latest reviews by when CodeRabbit reviewed (a row from before `reviewed_at` existed falls back to
+                # its merge time); the PR number only breaks ties.
+                key=lambda r: (str(r.get("reviewed_at") or r.get("merged_at") or ""), r.get("pr") or 0),
             )[-window:]
             # style-check keep: built once, not for every ledger line in the count below
             prs = {r.get("pr") for r in asked}
@@ -5957,7 +5974,11 @@ def s_18_17(ws):
                     ),
                 }
             )
-        if always or key == "high" or window <= 0 or not counts:
+        # The yield weighs new asks only: an ask already made on this head stays pending until CodeRabbit answers,
+        # with no second ask, no label taken off and no skip recorded.
+        if pr.get("head_sha") in (pr.get("second_opinion_asked") or []):
+            decision, why = "ask", "already asked on this head; the yield weighs only new asks"
+        elif always or key == "high" or window <= 0 or not counts:
             decision, why = "ask", f"always asked: {always or 'no yield rule applies'}"
         elif any(c["reviews"] < window or c["missed"] for c in counts):
             decision, why = (
@@ -6032,8 +6053,12 @@ def s_18_17(ws):
             },
             why="mark the earlier second-opinion note outdated",
         )
-    if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
-        emit(
+    # The note marks the head as asked, and a later intake never asks that head again, so it goes out only once the
+    # label is on: a failed label write leaves no note (emit returns False only for a live write that failed).
+    if (
+        second
+        and pr.get("head_sha") not in (pr.get("second_opinion_asked") or [])
+        and emit(
             ws,
             "second-opinion-label",
             method="POST",
@@ -6041,6 +6066,8 @@ def s_18_17(ws):
             payload={"labels": [label]},
             why="ask CodeRabbit for a second opinion",
         )
+        is not False
+    ):
         emit(
             ws,
             "second-opinion",
@@ -7513,11 +7540,18 @@ def cmd_send(args):
             + "\n  ".join(refused)
         )
     sent = already = failed = 0
+    label_failed = False
     for name, r, request in calls:
         if request is None:
             already += 1
             continue
+        # The note marks the head as asked for good, so it waits for the label: a later send retries both.
+        if name == "second-opinion" and label_failed:
+            print("HELD    second-opinion: the label call failed, so the ask isn't marked as made")
+            failed += 1
+            continue
         resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)
+        label_failed = label_failed or (name == "second-opinion-label" and resp is None)
         if resp is None and name == "review" and request["payload"].get("comments"):
             ok = bad = 0  # the single review call was rejected: post the comments one by one (step 18.19)
             for c in request["payload"]["comments"]:
@@ -7980,19 +8014,18 @@ def coderabbit_lessons(args):
                         for x in ledger
                         if x.get("kind") == "review" and x.get("asked") and g in (x.get("groups") or {})
                     ),
+                    # A request the yield saved counts whether or not CodeRabbit reviewed another head of the PR.
                     sum(
                         1
                         for x in ledger
-                        if x.get("kind") == "review"
-                        and not x.get("asked")
-                        and any(s[1] == g for s in x.get("skipped") or [])
+                        if x.get("kind") == "review" and any(s[1] == g for s in x.get("skipped") or [])
                     ),
                 )
             )
         print(
             "\nQuota saved: {:d} CodeRabbit reviews the yield rule skipped. Precision is valid / all of CodeRabbit's "
             "findings; Bere missed counts the valid ones no Bere finding overlapped.".format(
-                sum(1 for x in ledger if x.get("kind") == "review" and not x.get("asked") and x.get("skipped"))
+                sum(1 for x in ledger if x.get("kind") == "review" and x.get("skipped"))
             )
         )
         return
@@ -8051,7 +8084,8 @@ def coderabbit_lessons(args):
                 "-f",
                 "query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
                 "merged mergedAt headRefOid author{login} "
-                "reviews(first:100){pageInfo{hasNextPage} nodes{url body commit{oid} author{login __typename}}} "
+                "reviews(first:100){pageInfo{hasNextPage} "
+                "nodes{url body submittedAt commit{oid} author{login __typename}}} "
                 "comments(first:100){pageInfo{hasNextPage} nodes{body author{login __typename}}} "
                 "reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved path line startLine originalLine "
                 "originalStartLine comments(first:100){pageInfo{hasNextPage} "
@@ -8124,6 +8158,8 @@ def coderabbit_lessons(args):
                 "pr": n,
                 "head": pr["headRefOid"],
                 "merged_at": pr["mergedAt"],
+                # The yield window orders reviews by when CodeRabbit reviewed, not by PR number.
+                "reviewed_at": max((str(r.get("submittedAt") or "") for r in reviews), default="") or None,
                 "asked": asked,
                 "reasons": reasons,
                 "groups": groups,
@@ -8173,8 +8209,18 @@ def coderabbit_lessons(args):
                 title = re.search(r"<strong>(.*?)</strong>", item, flags=re.S)
                 if not where or not title:
                     continue
-                if any(f["path"] == where.group(1) and f.get("title") == title.group(1) for f in found):
-                    continue  # a later review repeats the list
+                # A later review repeats an earlier review's entry, maybe on shifted lines: path and title match it.
+                # Within one review, two entries can share a title on different lines, so the lines count too.
+                if any(
+                    f["path"] == where.group(1)
+                    and f.get("title") == title.group(1)
+                    and (
+                        f.get("review") != r.get("url")
+                        or f["lines"] == (int(where.group(2)), int(where.group(3) or where.group(2)))
+                    )
+                    for f in found
+                ):
+                    continue
                 found.append(
                     {
                         "path": where.group(1),
@@ -8182,6 +8228,7 @@ def coderabbit_lessons(args):
                         "lines": (int(where.group(2)), int(where.group(3) or where.group(2))),
                         "commit": (r.get("commit") or {}).get("oid"),
                         "url": r.get("url"),
+                        "review": r.get("url"),
                         "title": title.group(1),
                         # The severity badge sits on the inline list only; an outside-diff entry carries none.
                         "body": "**None** · **{}**\n\n**{}**".format(
@@ -8303,13 +8350,22 @@ def coderabbit_lessons(args):
         # The whole ledger is written to a file beside it and swapped in at once, so a failed write leaves the old
         # ledger whole, never a PR's review line without its findings (a rerun would skip that PR).
         ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        # style-check keep: read twice; inlined, the file would be read again for its last character
+        kept = read_text(ledger_path)
         with tempfile.NamedTemporaryFile(
             "w", encoding="utf-8", dir=ledger_path.parent, prefix=".ledger-", delete=False
         ) as fh:
-            fh.write(read_text(ledger_path))
-            for x in added:
-                fh.write(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n")
-        os.replace(fh.name, ledger_path)
+            try:
+                # A ledger whose last row has no newline would run into the first new one.
+                fh.write(kept + ("\n" if kept and not kept.endswith("\n") else ""))
+                for x in added:
+                    fh.write(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n")
+                fh.close()
+                os.replace(fh.name, ledger_path)
+            finally:
+                # After a failed write or swap, no partial copy stays beside the ledger.
+                if os.path.exists(fh.name):
+                    os.unlink(fh.name)
     print(
         "Ledger {}: {:d} CodeRabbit findings and {:d} reviews added.\n".format(
             ledger_path,
