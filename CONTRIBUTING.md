@@ -138,7 +138,8 @@ A token or recipe change also changes the snapshots in `packages/tokens/theme/__
 file per theme block and per recipe, read from the built `index.css`). Build the tokens first
 (`pnpm --filter @becket-ui/tokens build`): the snapshots read the built file, so an unbuilt change
 passes unnoticed. `pnpm test:token-snapshots` then fails with a diff naming the file; if the change
-is intended, run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff.
+is intended, run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff together with
+the rebuilt `packages/tokens/index.css`: CI rebuilds it and fails when the committed file differs.
 
 `pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react,
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
@@ -154,8 +155,10 @@ Keyboard and focus behavior that jsdom can't run (a modal `<dialog>`, real key e
 a real browser, in `*.browser.test.tsx` files next to each component's test.
 
 `vitest.browser.config.ts` runs every file in two instances, `chrome` and `firefox`, through
-WebdriverIO. A new browser test file runs in both with no config change. Locally the config installs
-a pinned chrome-headless-shell, ChromeDriver and Firefox into `packages/react/.visual-browsers`, and
+WebdriverIO. A new browser test file runs in both with no config change. The one exception is
+`reduced-motion.browser.test.tsx`: it runs only in `firefox-reduced-motion`, which launches with the
+preference set, so `--project firefox` skips it. Locally the config installs a pinned
+chrome-headless-shell, ChromeDriver and Firefox into `packages/react/.visual-browsers`, and
 WebdriverIO downloads geckodriver, so the first run needs network. CI uses the runner's own Chrome,
 Firefox and drivers. On macOS the config adds a `safari` instance through the system `safaridriver`
 (run `sudo safaridriver --enable` once). Linux and Windows don't register it. The `safari` CI job
