@@ -247,8 +247,8 @@ Mono (with Menlo, Consolas, monospace)
 
 **Character:** one plain, sturdy sans for everything, made distinct by weight rather than by a
 second face. Bold (700) carries headings and every button label. Regular (400) carries reading text.
-The mono is for code, keys and token names only. No font files ship: the app loads Inter and
-JetBrains Mono, or text falls back to the system font.
+The mono is for code, keys and token names only. The faces ship opt-in: the app imports
+`@becket-ui/tokens/fonts.css`, or loads its own, or text falls back to the system font.
 
 ### Hierarchy
 

@@ -1,6 +1,7 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { css } from '@becket-ui/tokens/css';
 import { grid } from '@becket-ui/tokens/patterns';
+import type { minChildWidthValues } from '@becket-ui/tokens/style-values';
 
 import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
@@ -14,7 +15,8 @@ function columnCountToTemplate(count: number): string {
 /** @public */
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
   columns?: ResponsiveValue<number> | GridOptions['columns'];
-  minChildWidth?: GridOptions['minChildWidth'];
+  // index.css ships a track template for these widths only, at base (MAV-194).
+  minChildWidth?: (typeof minChildWidthValues)[number];
   gap?: GapValue;
   rowGap?: GapValue;
   columnGap?: GapValue;

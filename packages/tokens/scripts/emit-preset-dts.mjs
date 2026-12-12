@@ -23,3 +23,9 @@ if (/\bPreset\b/.test(code) && !code.includes('@pandacss/dev')) {
   code = `import type { Preset } from '@pandacss/dev';\n\n${code}`;
   writeFileSync(outfile, code);
 }
+
+// @becket-ui/react's prop types read the value lists from this entry: the preset's declarations
+// import @pandacss/dev, which apps without Panda don't install.
+const styleValues = await rollup({ input: 'preset/style-values.ts', plugins: [dts()] });
+await styleValues.write({ file: 'dist/style-values.d.ts', format: 'es' });
+await styleValues.close();

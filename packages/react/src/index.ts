@@ -173,6 +173,7 @@ export type {
   BreakpointMap,
   ResponsiveValue,
   GapValue,
+  NumericForm,
   SpacingScale,
   SpacingStep,
   SpacingSemantic,

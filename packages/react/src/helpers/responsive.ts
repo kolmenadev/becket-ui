@@ -1,3 +1,4 @@
+import type { gapValues } from '@becket-ui/tokens/style-values';
 import type { ConditionalValue } from '@becket-ui/tokens/types';
 
 import { warnDeprecated } from './deprecate';
@@ -102,17 +103,16 @@ export type SpacingStep = (typeof spacingSteps)[number];
 export type SpacingSemantic = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 /**
- * Values that show up in IDE autocomplete for `gap` / spacing props.
- * Numeric literals + string keys + semantic tokens.
- * `(string & {})` / `(number & {})` keep IntelliSense while allowing escapes.
+ * The numbers among a list of string values: `'0' | '1' | 'auto'` gives `0 | 1`.
  * @public
  */
-export type SpacingScale =
-  | SpacingSemantic
-  | SpacingStep
-  | `${SpacingStep}`
-  | (string & {})
-  | (number & {});
+export type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
+
+/**
+ * `gap` values that index.css ships a class for, as strings or numbers.
+ * @public
+ */
+export type SpacingScale = (typeof gapValues)[number] | NumericForm<(typeof gapValues)[number]>;
 
 /**
  * Gap prop: single value or responsive ConditionalValue.
