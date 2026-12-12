@@ -50,7 +50,7 @@ Follow the “prefer ≥3 items per folder” and “prefer colocation” guidel
 
 ## Component API rules
 
-- Use `forwardRef` and expose the underlying element ref.
+- Use `forwardRef` and expose the underlying element ref. React 19 also accepts `ref` as a plain prop, but every component moves to that together after 1.0, so a new component uses `forwardRef` until then and matches the rest.
 - Provide an optional `as?: ElementType` prop for element substitution.
 - Extend the intrinsic HTML props for the base element (`React.ComponentPropsWithoutRef<'button'>`, etc.).
 - Pull visual props from the recipe variant types, e.g. `ButtonVariantProps` from `@becket-ui/tokens/recipes`.
@@ -77,23 +77,24 @@ Names freeze at 1.0, and Figma component properties use the same ones. Use these
 Component template (consumption of a Panda recipe):
 
 ```tsx
-import { ElementType, forwardRef } from 'react';
-import { someRecipe } from '@becket-ui/tokens/recipes';
-import type { SomeRecipeVariantProps } from '@becket-ui/tokens/recipes';
+import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
+import { someRecipe, type SomeRecipeVariantProps } from '@becket-ui/tokens/recipes';
 
-type SomeProps = React.ComponentPropsWithoutRef<'div'> &
+import { mergeClassName } from '../helpers/mergeClassName';
+
+/** @public */
+export type SomeComponentProps = ComponentPropsWithoutRef<'div'> &
   SomeRecipeVariantProps & { as?: ElementType };
 
-export const SomeComponent = forwardRef<HTMLDivElement, SomeProps>(
-  ({ className, as: Comp = 'div', ...props }, ref) => {
-    return (
-      <Comp
-        ref={ref}
-        {...props}
-        className={someRecipe({ /* variant props from props */ })}
-      />
-    );
-  }
+/** @public */
+export const SomeComponent = forwardRef<HTMLDivElement, SomeComponentProps>(
+  ({ className, as: Comp = 'div', ...props }, ref) => (
+    <Comp
+      ref={ref}
+      {...props}
+      className={mergeClassName(someRecipe({ /* variant props from props */ }), className)}
+    />
+  ),
 );
 
 SomeComponent.displayName = 'SomeComponent';
@@ -240,8 +241,9 @@ export const checkbox = defineRecipe({
   },
   variants: {
     size: {
-      sm: { '--box-size': '1rem' },
-      md: { '--box-size': '1.25rem' },
+      // The box sits in a line of text, so it takes the type scale (see "Sizing and spacing").
+      sm: { '--beckui-checkbox-box-size': '{fontSizes.md}' },
+      md: { '--beckui-checkbox-box-size': '{fontSizes.lg}' },
     },
     variant: {
       default: {},
@@ -272,6 +274,7 @@ import { Component } from './Component';
 import { someRecipe } from '@becket-ui/tokens/recipes';
 
 const meta: Meta<typeof Component> = {
+  tags: ['status:beta', 'runtime:none'], // the component's real tier; see "Runtime tiers"
   title: 'Forms/Component',
   component: Component,
   argTypes: {
@@ -304,35 +307,39 @@ Requirements:
 React template:
 
 ```tsx
-import { forwardRef, useId } from 'react';
-import { checkbox as checkboxRecipe } from '@becket-ui/tokens/recipes';
-import type { CheckboxVariantProps } from '@becket-ui/tokens/recipes';
+import { forwardRef, useId, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { checkbox as checkboxRecipe, type CheckboxVariantProps } from '@becket-ui/tokens/recipes';
 
-type CheckboxProps = Omit<React.ComponentPropsWithoutRef<'input'>, 'type'> &
+import { mergeClassName } from '../helpers/mergeClassName';
+
+/** @public */
+export type CheckboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'type'> &
   CheckboxVariantProps & {
-    label?: React.ReactNode;
-    description?: React.ReactNode;
+    label?: ReactNode;
+    description?: ReactNode;
   };
 
+/** @public */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
-  ({ id, label, description, disabled, className, ...props }, ref) => {
-    const autoId = useId();
-    const inputId = id ?? autoId;
-    const descriptionId = description ? `${inputId}-desc` : undefined;
+  ({ id, label, description, disabled, className, size, ...props }, ref) => {
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render and id wins after.
+    const autoID = useId();
+    const inputID = id ?? autoID;
+    const descriptionID = description ? `${inputID}-desc` : undefined;
     return (
-      <label className={checkboxRecipe({ /* size/variant props */ })} htmlFor={inputId}>
+      <label className={mergeClassName(checkboxRecipe({ size }), className)} htmlFor={inputID}>
         <input
           ref={ref}
-          id={inputId}
+          id={inputID}
           type="checkbox"
           disabled={disabled}
-          aria-describedby={descriptionId}
+          aria-describedby={descriptionID}
           {...props}
         />
         <span aria-hidden />
         {label && <span>{label}</span>}
         {description && (
-          <span id={descriptionId}>
+          <span id={descriptionID}>
             {description}
           </span>
         )}
@@ -352,6 +359,7 @@ import { Checkbox } from './Checkbox';
 import { checkbox as checkboxRecipe } from '@becket-ui/tokens/recipes';
 
 const meta: Meta<typeof Checkbox> = {
+  tags: ['status:beta', 'runtime:none'],
   title: 'Forms/Checkbox',
   component: Checkbox,
   argTypes: {
@@ -423,7 +431,7 @@ Old.displayName = 'Old';
 ```ts
 /** @deprecated Use `newName`. Removed in 1.0. */
 // style-check keep: public alias of newName until 1.0.
-export const OLD = newName;
+export const oldName = newName;
 ```
 
 **Type.** JSDoc only.

@@ -50,5 +50,8 @@ for that pattern, and the finding goes under "Guide conflicts" rather than "must
    variables and everything else is camelCase; Python's PEP 8 wants snake_case names and UPPER_SNAKE
    module constants. Decided (MAV-279): Python follows PEP 8, and CODING-STYLE's "Python" section
    records it as the one exception. Every other CODING-STYLE rule applies to Python. Not a finding.
+6. **`forwardRef` or `ref` as a prop.** React 19 accepts `ref` as a plain prop, but becket.mdc keeps
+   `forwardRef` for every component until they all move together after 1.0 (MAV-275). A component
+   that uses `forwardRef` is not a finding.
 
 When you find a new conflict, add it here in the same change.
