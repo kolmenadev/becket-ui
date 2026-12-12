@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
+import { button } from '@becket-ui/tokens/recipes';
+
 import { checkSystem } from './checkSystem.mjs';
 
 const packageDir = join(import.meta.dirname, '..');
@@ -120,6 +122,26 @@ describe('to-type-layout output', () => {
     await readFile(join(built, 'project', 'components', 'index.d.ts'), 'utf8');
     assert.deepEqual(await readdir(join(built, 'project', 'fonts')), ['inter-latin-400-normal.woff2']);
     assert.deepEqual(await readdir(join(built, 'project', 'assets', 'Notes')), ['COMPONENTS.md', 'MIGRATION-REPORT.md']);
+  });
+
+  it("lists Button's variants from its recipe, not the converter's Visuals line", async () => {
+    const readme = await readFile(join(built, 'project', 'components', 'Button', 'README.md'), 'utf8');
+    const lines = readme.split('## Variants\n')[1].trim().split('\n');
+    for (const axis of ['variant', 'size']) assert.ok(lines.includes(`- ${axis}: ${button.variantMap[axis].join(' | ')}`), axis);
+    assert.ok(lines.includes('- fullWidth: boolean'));
+    assert.doesNotMatch(readme, /Visuals:/);
+  });
+
+  it('adds no Variants section for a component without a recipe, or with a recipe without axes', async () => {
+    const copy = join(work, 'input-no-recipe');
+    await cp(fixture, copy, { recursive: true });
+    await mkdir(join(copy, 'components', 'misc', 'Spacer'), { recursive: true });
+    await writeFile(join(copy, 'components', 'misc', 'Spacer', 'Spacer.d.ts'), 'export declare const Spacer: () => unknown;\n');
+    await writeFile(join(copy, 'components', 'misc', 'Spacer', 'Spacer.prompt.md'), '# Spacer\n\nAdds space.\n');
+    const out = join(work, 'no-recipe');
+    assert.equal(run(['--in', copy, '--out', out]).status, 0);
+    for (const name of ['Spacer', 'Dialog'])
+      assert.doesNotMatch(await readFile(join(out, 'project', 'components', name, 'README.md'), 'utf8'), /## Variants/, name);
   });
 
   it('points docs.readme at the README, relative to the folder holding the index', async () => {
@@ -326,6 +348,31 @@ describe('--check rules', () => {
     assert.ok(
       (await failuresAfter(edit((readme) => `${readme}\nPaint with \`var(--beckui--colors-nope)\`.`))).includes(
         "README.md: names --beckui--colors-nope, which no token's usage defines",
+      ),
+    );
+  });
+
+  it('fails a component README that names a missing part, a ticket id, or a first sentence that is long or unfinished', async () => {
+    const edit = (change) => (project) =>
+      readFile(join(project, 'components', 'Field', 'README.md'), 'utf8').then((readme) =>
+        writeFile(join(project, 'components', 'Field', 'README.md'), change(readme)),
+      );
+    assert.ok(
+      (await failuresAfter(edit((readme) => `${readme}\nWrap it in \`FieldBogus\`.\n`))).includes(
+        'components/Field/README.md: names "FieldBogus", which index.d.ts does not export',
+      ),
+    );
+    assert.ok(
+      (await failuresAfter(edit((readme) => `${readme}\nSee MAV-106.\n`))).includes('components/Field/README.md: names the private ticket MAV-106'),
+    );
+    assert.ok(
+      (await failuresAfter(edit((readme) => readme.replace('Labels a form control', `Labels ${'a very '.repeat(30)}form control`)))).some((line) =>
+        line.startsWith('components/Field/README.md: first sentence is'),
+      ),
+    );
+    assert.ok(
+      (await failuresAfter(edit(() => '# Field\n\nLabels a form control\n'))).includes(
+        'components/Field/README.md: first sentence does not end with a period',
       ),
     );
   });

@@ -35,6 +35,12 @@ It ships with the same version number as `@becket-ui/react`: `@becket-ui/mcp@lat
 claude mcp add becket-ui -- npx -y @becket-ui/mcp
 ```
 
+On native Windows (not WSL), `npx` needs a `cmd /c` wrapper:
+
+```bash
+claude mcp add becket-ui -- cmd /c npx -y @becket-ui/mcp
+```
+
 **Cursor**: `.cursor/mcp.json` in your app (or `~/.cursor/mcp.json`):
 
 ```json

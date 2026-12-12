@@ -140,7 +140,8 @@ function assertConsumer() {
           files: ['index.tsx'],
         }),
       );
-      const typecheck = spawnSync(join(root, 'node_modules', '.bin', 'tsc'), ['-p', `tsconfig.${resolution}.json`], { cwd: consumer, encoding: 'utf8' });
+      // tsc's own entry through Node: the `.bin/tsc` shim is a shell script, which Windows can't spawn.
+      const typecheck = spawnSync(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', `tsconfig.${resolution}.json`], { cwd: consumer, encoding: 'utf8' });
       if (typecheck.status !== 0) {
         console.error(`The packed declarations don't typecheck with moduleResolution "${resolution}":\n${(typecheck.stdout || typecheck.stderr || typecheck.error?.message || '').split('\n').slice(0, 10).join('\n')}`);
         process.exit(1);
@@ -180,8 +181,8 @@ function assertConsumer() {
         }),
       );
       const typecheck = spawnSync(
-        join(root, 'node_modules', '.bin', 'tsc'),
-        ['-p', `tsconfig.preset.${resolution}.json`, '--pretty', 'false'],
+        process.execPath,
+        [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', `tsconfig.preset.${resolution}.json`, '--pretty', 'false'],
         { cwd: consumer, encoding: 'utf8' },
       );
       const errors = `${typecheck.stdout}${typecheck.stderr}`
