@@ -100,9 +100,11 @@ the component in the sidebar (No JS, No-JS mode, JS-enhanced, Needs JS), and bot
 Docs page, with the import line. `scripts/check-story-tags.mjs` fails CI when a meta lacks either
 tag, names an unknown one, or says `runtime:none` for a component with client code (or a client tier
 for one without). It can't tell `optional`, `enhanced` and `required` apart, so choose between them
-from the tiers in `becket.mdc`, and change the tag in the same PR as the component. The Foundations pages are generated from `packages/tokens/figma/manifest.json` by
-`apps/docs/scripts/build-foundations.mjs`, which runs before `storybook` and `build-storybook`; they
-aren't committed.
+from the tiers in `becket.mdc`, and change the tag in the same PR as the component. The Foundations
+pages are generated from `packages/tokens/figma/manifest.json` by
+`apps/docs/scripts/build-foundations.mjs`, and aren't committed. Only the docs package's `storybook`
+and `build-storybook` run it first, so on a fresh checkout use `pnpm --filter docs storybook` to see
+them; the `@becket-ui/react` scripts skip it.
 
 MCP server (`packages/mcp`): build it with its dependencies, then run its tests.
 
@@ -133,10 +135,10 @@ pnpm size:check
 ```
 
 A token or recipe change also changes the snapshots in `packages/tokens/theme/__snapshots__` (one
-file per theme block and per recipe, read from the built `index.css`). `pnpm test:token-snapshots`
-fails with a diff naming the file; if the change is intended, build the tokens
-(`pnpm --filter @becket-ui/tokens build`), run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and
-commit the diff.
+file per theme block and per recipe, read from the built `index.css`). Build the tokens first
+(`pnpm --filter @becket-ui/tokens build`): the snapshots read the built file, so an unbuilt change
+passes unnoticed. `pnpm test:token-snapshots` then fails with a diff naming the file; if the change
+is intended, run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff.
 
 `pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react,
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
@@ -174,10 +176,14 @@ References live outside git: `test:visual:update` writes them to the ignored
 `packages/react/.visual-references`, and `test:visual` compares the working tree against them. Run
 the update on the commit you compare against, then the compare on your change, with
 `pnpm --filter @becket-ui/tokens build` after each checkout: the stories import its ignored output.
-Each story that differs fails and leaves a `-diff-` PNG under `packages/react/.vitest/attachments/`.
-The `Visual` workflow runs both on one commit when a PR changes the visual config or test, so a
-story that renders differently twice fails it: fix the cause (font load, caret, animation, `Date`,
-random ids, scrollbars), never skip the story or loosen the threshold.
+Delete `.visual-references` before the update: it only rewrites the stories the base renders, so an
+old reference for a story new in your change would survive and pass. That story then fails with "No
+existing reference screenshot found"; review its screenshot on its own. Each story that differs
+fails and leaves a `-diff-` PNG under `packages/react/.vitest/attachments/`. A story whose size
+changed leaves no diff PNG: the failure gives both sizes, and you compare its new screenshot with
+the reference. The `Visual` workflow runs both on one commit when a PR changes the visual config or
+test, so a story that renders differently twice fails it: fix the cause (font load, caret,
+animation, `Date`, random ids, scrollbars), never skip the story or loosen the threshold.
 
 To bump Chrome, change only `buildId`, in its own PR. The `Visual` job's self-compare proves the new
 build renders the same twice; once the base-vs-head comparison lands (MAV-147), the pixel change
