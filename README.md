@@ -111,6 +111,8 @@ Becket UI is tested left-to-right only: RTL layouts are not supported yet and ar
 - [Component catalog](https://kolmenadev.github.io/becket-ui/) — Storybook (temporary public docs)
 - [Theming](./docs/THEMING.md) — brand CSS variables vs instance `style` / `className` (no theme
   provider)
+- [Migrating from 0.8 to 1.0](./docs/migrate/0.8-to-1.0.md) — run the codemod, then fix what it
+  can't: every breaking change and deprecated alias on the way to 1.0
 - [Claude Design](./docs/CLAUDE-DESIGN.md) — sync Becket into your own Claude Design project (Pro or
   Max plan)
 - [Writing app code with Becket](./packages/react/guides/building-with-becket.md) — the coding guide
