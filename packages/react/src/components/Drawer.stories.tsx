@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { drawer as drawerRecipe } from '@becket-ui/tokens/recipes';
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
@@ -65,7 +65,7 @@ export const Default: Story = {
 };
 
 export const ForcedColors: Story = {
-  render: (args) => (
+  render: (args: DrawerProps) => (
     <Drawer {...args} defaultOpen title="Filters">
       <Text>Close keeps a visible focus outline in a contrast theme.</Text>
     </Drawer>
@@ -135,7 +135,7 @@ export const WithDescription: Story = {
 
 export const CloseNaming: Story = {
   render: () => (
-    <Drawer defaultOpen>
+    <Drawer titleFromChild defaultOpen>
       <DrawerHeader>
         <DrawerTitle>Discard draft?</DrawerTitle>
         <DrawerClose aria-label="Close">
@@ -197,7 +197,8 @@ export const RTL: Story = {
   ...Open,
   args: { placement: 'start' },
   decorators: [
-    (Story) => (
+    // Typed by hand: DrawerProps is a union, so Story is too, and TypeScript can't infer the parameter.
+    (Story: ComponentType) => (
       <div dir="rtl">
         <Story />
       </div>
