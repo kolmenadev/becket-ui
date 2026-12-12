@@ -64,7 +64,7 @@ export function findScaleProblems(css) {
       ),
     ],
     // A utility class can exist and still render nothing when the variable it reads is gone:
-    // gap_4 and gap_6 read spacing variables that only Panda's preset declares (MAV-123).
+    // gap_4 and gap_6 read spacing variables that only Panda's preset declared (MAV-123).
     // A var() with a fallback still renders, so only bare ones count.
     undeclaredInUtilities: [
       ...new Set(

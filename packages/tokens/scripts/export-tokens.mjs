@@ -98,9 +98,6 @@ const entries = new Map();
 const colors = new Map();
 const artifactOwners = new Map();
 for (const [path, leaf] of leaves) {
-  // Off the scale and kept only for `gap="4"` and `"6"` until MAV-194: no design tool or
-  // Foundations page should offer them.
-  if (path === 'spacing.4' || path === 'spacing.6') continue;
   const [dark, light] = ['dark', 'light'].map((mode) => resolvePath({ path, mode, from: path }));
   const [darkText, lightText] = [dark, light].map((color) =>
     typeof color === 'string' ? color : formatOklch(color),
