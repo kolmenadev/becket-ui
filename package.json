@@ -22,7 +22,7 @@
     "test:eslint-config": "node --test scripts/eslint-config.test.mjs",
     "test:wcag-claims": "node --test scripts/assert-no-wcag-claims.test.mjs",
     "test:package-readmes": "node --test scripts/sync-package-readmes.test.mjs",
-    "test:codemods": "node --test scripts/codemods/renames.test.mjs",
+    "test:codemods": "node --test \"scripts/codemods/*.test.mjs\"",
     "test:conventions": "node --test scripts/check-conventions.test.mjs",
     "pack:check": "node scripts/pack-check.mjs",
     "size:check": "node scripts/size-budget.mjs",

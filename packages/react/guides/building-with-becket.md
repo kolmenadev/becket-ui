@@ -178,6 +178,8 @@ that holds state or handlers, never on a whole page or barrel file.
 - Every control has a name: a visible label (`TextField label`, `FieldLabel`, `Switch label`) or
   `aria-label` when the label is visual only, such as a `Switch` in a table row:
   ``aria-label={`Access for ${member.name}`}``.
+- Every `Dialog` and `Drawer` has a name: `title`, `aria-label` or `aria-labelledby`. When a
+  `DialogTitle` or `DrawerTitle` child names it, pass `titleFromChild`. The props type requires one.
 - One `h1` per page. Headings follow the document outline (`Heading as="h2"` for sections).
 - Use `Button` for actions and `Link` for navigation, never a clickable `div`.
 - Don't rely on color alone for status: keep the text ("Active", "Invited").
