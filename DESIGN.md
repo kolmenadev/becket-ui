@@ -334,8 +334,9 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 - **Primary:** a Becket Yellow fill with a Hearth label; the hover lightens the yellow. `gradient`
   swaps the fill for yellow → amber.
 - **Secondary:** a Hive Sage fill with a Hearth label. `gradient` swaps the fill for yellow → sage.
-- **Neutral:** the `fillNeutral` fill with `textOnNeutral` ink, for actions that shouldn't carry
-  brand color.
+- **Neutral:** the `fillNeutral` fill with `textOnNeutral` ink and a 2px inset `borderControl` ring,
+  for actions that shouldn't carry brand color. In dark the fill is the surface color, so the ring
+  is what shows where the button is on a card or dialog.
 - **Focus:** a 2px ring in `focusRing` with a 2px canvas gap, shown on keyboard focus only
   (`:focus-visible`). Transitions run 0.2s on color, border and shadow only.
 - **Disabled:** 60% opacity and a not-allowed cursor.
@@ -360,8 +361,9 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 
 ### Tags and Badges
 
-- **Tag:** a neutral chip by default. The outline variant colors its label `accent`. Sizes set their
-  padding with density variables.
+- **Tag:** a neutral chip by default, with a 1px `borderControl` border (a neutral Badge has the
+  same) so it shows on a surface of its own color. The outline variant colors its label `accent`.
+  Sizes set their padding with density variables.
 - **Badge:** a small, bold, uppercase label with wide letter spacing, for counts and status.
 
 ### Navigation

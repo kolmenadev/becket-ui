@@ -13,9 +13,10 @@
     "lint": "turbo run lint",
     "lint:style": "node .cursor/skills/becket-guides/scripts/style-check.mjs",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:package-readmes && pnpm test:codemods && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config",
+    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:package-readmes && pnpm test:codemods && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config",
+    "test:prepare": "node --test scripts/prepare.test.mjs",
     "test:token-snapshots": "node --test packages/tokens/theme/snapshots.test.mjs",
-    "test:style-check": "node --test '.cursor/skills/becket-guides/tests/*.test.mjs'",
+    "test:style-check": "node --test \".cursor/skills/becket-guides/tests/*.test.mjs\"",
     "test:api-report": "node --test scripts/api-report.test.mjs",
     "test:api-freeze-list": "node --test scripts/api-freeze-list.test.mjs",
     "test:eslint-config": "node --test scripts/eslint-config.test.mjs",
@@ -35,7 +36,7 @@
     "example:prepare": "node scripts/prepare-next-example.mjs",
     "example:dev": "pnpm example:prepare && npm --prefix apps/next-example run dev",
     "example:build": "pnpm example:prepare && npm --prefix apps/next-example run build",
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
+    "prepare": "node scripts/prepare.mjs"
   },
   "workspaces": [
     "apps/docs",

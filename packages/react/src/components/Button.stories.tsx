@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { useState } from 'react';
 import { button as buttonRecipe } from '@becket-ui/tokens/recipes';
 import { defineBecketTheme } from '@becket-ui/tokens/theme';
 import { Button, type ButtonProps } from './Button';
-import { Stack } from './Stack';
+import { Card, CardBody } from './Card';
+import { Dialog } from './Dialog';
+import { HStack, Stack } from './Stack';
 import { Text } from './Text';
+import { TextField } from './TextField';
 
 // style-check keep: built once when the file loads; inlined into render, the theme would be rebuilt on every render.
 const brandThemeCSS = defineBecketTheme({
@@ -179,4 +183,56 @@ export const AsLink: Story = {
       View on GitHub
     </Button>
   ),
+};
+
+export const NeutralOnSurfaces: Story = {
+  render: () => (
+    <Stack gap="lg">
+      <HStack gap="md" align="end">
+        <TextField label="Name on the canvas" />
+        <Button variant="neutral">Duplicate</Button>
+      </HStack>
+      {/* as const: Card's variant takes only these literals. */}
+      {(['subtle', 'elevated'] as const).map((variant) => (
+        <Card key={variant} variant={variant}>
+          <CardBody>
+            <HStack gap="md" align="end">
+              <TextField label={`Name on the ${variant} card`} />
+              <Button variant="neutral">Duplicate</Button>
+            </HStack>
+          </CardBody>
+        </Card>
+      ))}
+    </Stack>
+  ),
+};
+
+export const NeutralInDialog: Story = {
+  render: function NeutralInDialogDemo() {
+    const [isOpen, setIsOpen] = useState(true);
+    return (
+      <>
+        <Button variant="primary" onClick={() => setIsOpen(true)}>
+          Open dialog
+        </Button>
+        <Dialog
+          open={isOpen}
+          onOpenChange={setIsOpen}
+          title="Rename project"
+          footer={
+            <>
+              <Button variant="neutral" onClick={() => setIsOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => setIsOpen(false)}>
+                Rename
+              </Button>
+            </>
+          }
+        >
+          <TextField label="Project name" defaultValue="Hive" />
+        </Dialog>
+      </>
+    );
+  },
 };
