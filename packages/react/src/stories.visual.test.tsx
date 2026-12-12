@@ -13,12 +13,13 @@ import '@fontsource/jetbrains-mono/latin-400.css';
 // Pixel tier (MAV-145): the same stories as the markup tier, rendered by real Chrome with Becket's
 // CSS and fonts. Run with vitest.visual.config.ts.
 
-// Motion and the caret make two captures of the same story differ; freeze them. The body fills
-// the viewport so top-layer overlays (Dialog, Drawer) are inside the captured box.
+// Motion and the caret make two captures of the same story differ; freeze them. Forced colors
+// override `caret-color`, so the caret also stops blinking. The body fills the viewport so
+// top-layer overlays (Dialog, Drawer) are inside the captured box.
 document.head.insertAdjacentHTML(
   'beforeend',
   `<style>
-    *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
+    *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; caret-animation: manual !important; }
     body { margin: 0; padding: 0.75rem; min-height: 100vh; box-sizing: border-box; }
   </style>`,
 );
