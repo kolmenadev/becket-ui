@@ -55,6 +55,11 @@
       "import": "./dist/preset.js",
       "default": "./dist/preset.js"
     },
+    "./style-values": {
+      "types": "./dist/style-values.d.ts",
+      "import": "./dist/style-values.js",
+      "default": "./dist/style-values.js"
+    },
     "./recipes": {
       "types": "./styled-system/recipes/index.d.ts",
       "import": "./styled-system/recipes/index.js"

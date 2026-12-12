@@ -233,6 +233,35 @@ Hover and focus feedback stays for everyone else. Your own CSS in the document i
 
 `className` merges after the recipe. Prefer brand tokens for product-wide color.
 
+## Style props
+
+Layout and text components take style props whose values have a class in the prebuilt `index.css`, so they work in apps that don't run Panda. The prop types accept these values and no others; the lists are exported from `@becket-ui/tokens/style-values`.
+
+| Component | Prop | Values | Breakpoint object |
+| --- | --- | --- | --- |
+| Stack, Flex, Grid, SimpleGrid | `gap` (and SimpleGrid `rowGap`, `columnGap`) | `0 1 2 3 5 8 13 21 34`, as a string or a number, or `xs sm md lg xl 2xl` | yes |
+| Stack, Flex | `direction` | `row column row-reverse column-reverse` | yes |
+| Stack, Flex | `align` | `start center end stretch baseline` | no |
+| Stack, Flex | `justify` | `start center end between around evenly` | no |
+| Stack, Flex | `order` | `-1 0 1` | no |
+| Stack, Flex | `border` | the gradient tokens `primary secondary neutral` | no |
+| Flex | `wrap` | `wrap nowrap wrap-reverse` | yes |
+| Flex | `grow`, `shrink` | `0 1` | no |
+| Flex | `basis` | `auto 0 full` | no |
+| SimpleGrid | `minChildWidth` | `8rem 10rem 12rem 16rem` | no |
+| Text | `fontSize` | `xs sm md lg xl 2xl`; larger sizes are `Heading`'s | no |
+| Text | `color` | `muted` | no |
+
+For any other value, set `className` or `style` with a token variable:
+
+```tsx
+<Text style={{ fontWeight: 'var(--beckui--font-weights-bold)', maxWidth: 'var(--beckui--sizes-34)' }}>
+  One-off
+</Text>
+```
+
+Apps on Panda can still pass other style props from JavaScript; the class only exists if their own Panda build generates it.
+
 ## Power path (optional)
 
 Apps that already run Panda: `presets: [becketPreset]` and `theme.extend.tokens` / `semanticTokens`. Same visual result; they own codegen.

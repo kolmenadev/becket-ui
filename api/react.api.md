@@ -4,7 +4,9 @@
 
 ```ts
 
+import type { alignValues } from '@becket-ui/tokens/style-values';
 import { AnchorHTMLAttributes } from 'react';
+import type { basisValues } from '@becket-ui/tokens/style-values';
 import { ButtonHTMLAttributes } from 'react';
 import { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
@@ -12,29 +14,36 @@ import type { ConditionalValue } from '@becket-ui/tokens/types';
 import { DetailedHTMLProps } from 'react';
 import { DetailsHTMLAttributes } from 'react';
 import { DialogHTMLAttributes } from 'react';
+import type { directionValues } from '@becket-ui/tokens/style-values';
 import { ElementType } from 'react';
 import { FieldsetHTMLAttributes } from 'react';
-import { flex } from '@becket-ui/tokens/patterns';
 import { ForwardRefExoticComponent } from 'react';
+import type { gapValues } from '@becket-ui/tokens/style-values';
 import type { GradientToken } from '@becket-ui/tokens/types';
 import { grid } from '@becket-ui/tokens/patterns';
+import type { growValues } from '@becket-ui/tokens/style-values';
 import { HTMLAttributes } from 'react';
 import { ImgHTMLAttributes } from 'react';
 import { InputHTMLAttributes } from 'react';
 import { JSX } from 'react';
-import { JsxStyleProps } from '@becket-ui/tokens';
+import type { justifyValues } from '@becket-ui/tokens/style-values';
 import { LabelHTMLAttributes } from 'react';
 import { LiHTMLAttributes } from 'react';
+import type { minChildWidthValues } from '@becket-ui/tokens/style-values';
 import { OlHTMLAttributes } from 'react';
+import type { orderValues } from '@becket-ui/tokens/style-values';
 import type { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RefAttributes } from 'react';
 import { SelectHTMLAttributes } from 'react';
-import { stack } from '@becket-ui/tokens/patterns';
+import type { shrinkValues } from '@becket-ui/tokens/style-values';
 import { TableHTMLAttributes } from 'react';
 import { TdHTMLAttributes } from 'react';
 import { TextareaHTMLAttributes } from 'react';
+import type { textColorValues } from '@becket-ui/tokens/style-values';
+import type { textFontSizeValues } from '@becket-ui/tokens/style-values';
 import { ThHTMLAttributes } from 'react';
+import type { wrapValues } from '@becket-ui/tokens/style-values';
 
 // @public
 export const Alert: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref">, "role" | "title"> & {
@@ -612,36 +621,33 @@ export type FileUploadProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | '
 
 // @public
 export const Flex: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-direction?: FlexOptions['direction'];
+direction?: ResponsiveValue<(typeof directionValues)[number]>;
 gap?: GapValue;
-align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-wrap?: FlexOptions['wrap'];
-basis?: FlexOptions['basis'];
-grow?: FlexOptions['grow'];
-shrink?: FlexOptions['shrink'];
+align?: (typeof alignValues)[number];
+justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+wrap?: ResponsiveValue<(typeof wrapValues)[number]>;
+basis?: (typeof basisValues)[number] | NumericForm<(typeof basisValues)[number]>;
+grow?: (typeof growValues)[number] | NumericForm<(typeof growValues)[number]>;
+shrink?: (typeof shrinkValues)[number] | NumericForm<(typeof shrinkValues)[number]>;
 inline?: boolean;
-border?: FlexOptions['border'] | GradientBorderToken;
-order?: ResponsiveValue<number>;
+border?: GradientBorderToken;
+order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type FlexOptions = NonNullable<Parameters<typeof flex>[0]>;
-
-// @public (undocumented)
 export type FlexProps = ComponentPropsWithoutRef<'div'> & {
-    direction?: FlexOptions['direction'];
+    direction?: ResponsiveValue<(typeof directionValues)[number]>;
     gap?: GapValue;
-    align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-    justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-    wrap?: FlexOptions['wrap'];
-    basis?: FlexOptions['basis'];
-    grow?: FlexOptions['grow'];
-    shrink?: FlexOptions['shrink'];
+    align?: (typeof alignValues)[number];
+    justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+    wrap?: ResponsiveValue<(typeof wrapValues)[number]>;
+    basis?: (typeof basisValues)[number] | NumericForm<(typeof basisValues)[number]>;
+    grow?: (typeof growValues)[number] | NumericForm<(typeof growValues)[number]>;
+    shrink?: (typeof shrinkValues)[number] | NumericForm<(typeof shrinkValues)[number]>;
     inline?: boolean;
-    border?: FlexOptions['border'] | GradientBorderToken;
-    order?: ResponsiveValue<number>;
+    border?: GradientBorderToken;
+    order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
     as?: ElementType;
 };
 
@@ -846,6 +852,9 @@ export function normalizeGapValue<T>(gap: T): T;
 export function normalizeResponsiveValue<T>(value: T): T;
 
 // @public
+type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
+
+// @public
 export const Pagination: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref">, "children"> & {
 page: number;
 pageCount: number;
@@ -993,7 +1002,7 @@ export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
 // @public
 export const SimpleGrid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 columns?: ResponsiveValue<number> | GridOptions['columns'];
-minChildWidth?: GridOptions['minChildWidth'];
+minChildWidth?: (typeof minChildWidthValues)[number];
 gap?: GapValue;
 rowGap?: GapValue;
 columnGap?: GapValue;
@@ -1003,7 +1012,7 @@ as?: ElementType;
 // @public (undocumented)
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
     columns?: ResponsiveValue<number> | GridOptions['columns'];
-    minChildWidth?: GridOptions['minChildWidth'];
+    minChildWidth?: (typeof minChildWidthValues)[number];
     gap?: GapValue;
     rowGap?: GapValue;
     columnGap?: GapValue;
@@ -1020,7 +1029,7 @@ export type SkipLinkProps = ComponentPropsWithoutRef<'a'>;
 export const SPACING_SCALE: readonly [0, 1, 2, 3, 5, 8, 13, 21, 34];
 
 // @public
-export type SpacingScale = SpacingSemantic | SpacingStep | `${SpacingStep}` | (string & {}) | (number & {});
+export type SpacingScale = (typeof gapValues)[number] | NumericForm<(typeof gapValues)[number]>;
 
 // @public
 export type SpacingSemantic = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -1048,26 +1057,23 @@ export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & 
 
 // @public
 export const Stack: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-direction?: StackOptions['direction'];
+direction?: ResponsiveValue<(typeof directionValues)[number]>;
 gap?: GapValue;
-align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-border?: StackOptions['border'] | GradientBorderToken;
-order?: ResponsiveValue<number>;
+align?: (typeof alignValues)[number];
+justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+border?: GradientBorderToken;
+order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type StackOptions = NonNullable<Parameters<typeof stack>[0]>;
-
-// @public (undocumented)
 export type StackProps = ComponentPropsWithoutRef<'div'> & {
-    direction?: StackOptions['direction'];
+    direction?: ResponsiveValue<(typeof directionValues)[number]>;
     gap?: GapValue;
-    align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-    justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-    border?: StackOptions['border'] | GradientBorderToken;
-    order?: ResponsiveValue<number>;
+    align?: (typeof alignValues)[number];
+    justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+    border?: GradientBorderToken;
+    order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
     as?: ElementType;
 };
 
@@ -1256,7 +1262,9 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
 };
 
 // @public
-export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 'em' | 'label'> = React.ComponentPropsWithoutRef<T> & JsxStyleProps & {
+export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 'em' | 'label'> = React.ComponentPropsWithoutRef<T> & {
+    fontSize?: (typeof textFontSizeValues)[number];
+    color?: (typeof textColorValues)[number];
     as?: T;
 };
 
@@ -1341,12 +1349,11 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 
 // Warnings were encountered during analysis:
 //
+// src/components/Flex.tsx - (ae-forgotten-export) The symbol "NumericForm" needs to be exported by the entry point index.d.ts
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
-// src/components/Flex.tsx - (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
 // src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
-// src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -332,9 +332,10 @@ export function reviewUsage({
       }
     }
   }
-  // A style-prop value with no class in index.css typechecks (the types end in `string & {}` until
-  // rc.1, MAV-194) and renders nothing. Whole tags are matched, not lines, so props on their own
-  // lines count. Only literal values are read: responsive objects and variables are out of scope.
+  // A style-prop value with no class in index.css renders nothing. The prop types reject it since
+  // MAV-194, but plain JavaScript and casts still get through. Whole tags are matched, not lines,
+  // so props on their own lines count. Only literal values are read: responsive objects and
+  // variables are out of scope.
   // A walk covers a tag's attributes, not its children, so normal code walks each character once,
   // or twice inside JSX passed as a prop. A file of unclosed tags would walk 4,000 per tag, so the
   // file gets four per character, and the rule says where it stopped.
@@ -435,25 +436,14 @@ export function reviewUsage({
       if (/TODO\s*\(MAV-\d+\)/.test(code.split('\n')[before.length - 1])) continue;
       // Only a short token-like value is echoed; anything else is document text that must not reach the agent.
       const shown = `${prop}="${/^[\w.#%-]{1,24}$/.test(value) ? value : '<unrecognised value>'}"`;
-      findings.push(
-        prop === 'gap' && data.styleValues.offScaleGapValues.includes(value)
-          ? {
-              file,
-              line: before.length,
-              rule: 'style-value-off-scale',
-              severity: 'advisory',
-              message: `${tag[1]} ${shown} is off Becket's spacing scale and is removed in rc.1 (MAV-194).`,
-              fix: `Replace ${shown} with gap="3" or gap="5".`,
-            }
-          : {
-              file,
-              line: before.length,
-              rule: 'style-value-missing',
-              severity: 'primary',
-              message: `${tag[1]} ${shown} has no class in @becket-ui/tokens/index.css, so it renders nothing.`,
-              fix: `Replace ${shown} with one of ${list.values.join(', ')}. For any other value, use className or style with var(--beckui--${list.cssVar}-<token>).`,
-            },
-      );
+      findings.push({
+        file,
+        line: before.length,
+        rule: 'style-value-missing',
+        severity: 'primary',
+        message: `${tag[1]} ${shown} has no class in @becket-ui/tokens/index.css, so it renders nothing.`,
+        fix: `Replace ${shown} with one of ${list.values.join(', ')}. For any other value, use className or style with var(--beckui--${list.cssVar}-<token>).`,
+      });
     }
   }
   return findings.toSorted((a, b) => a.line - b.line);

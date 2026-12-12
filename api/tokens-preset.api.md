@@ -40,9 +40,6 @@ export const justifyValues: readonly ["start", "center", "end", "space-between",
 export const minChildWidthValues: readonly ["8rem", "10rem", "12rem", "16rem"];
 
 // @public
-export const offScaleGapValues: readonly ["4", "6"];
-
-// @public
 export const orderValues: readonly ["-1", "0", "1"];
 
 // @public

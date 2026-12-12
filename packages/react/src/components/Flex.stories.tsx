@@ -154,7 +154,8 @@ export const Gaps: Story = {
   parameters: { controls: { disable: true } },
   render: () => (
     <Flex direction="column" gap="lg">
-      {(['xs', 'sm', 'md', 'lg', 'xl']).map((gap) => (
+      {/* as const: gap takes these literals, not any string. */}
+      {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((gap) => (
         <Flex key={gap} gap={gap} className={containerClass} align="center">
           <span className={css({ w: 8, fontSize: 'xs' })}>{gap}</span>
           <div className={boxClass200}>Item 1</div>

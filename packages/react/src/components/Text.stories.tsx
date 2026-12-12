@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { css } from '@becket-ui/tokens';
+import { textColorValues, textFontSizeValues } from '@becket-ui/tokens/style-values';
 import { knobs } from '../helpers/storybookControls';
 import { Text, type TextProps } from './Text';
 
@@ -8,14 +10,11 @@ const meta: Meta<typeof Text> = {
   component: Text,
   argTypes: {
     as: { control: { type: 'select' }, options: ['p', 'span', 'div', 'strong', 'em', 'label'] },
-    fontSize: { control: { type: 'select' }, options: ['xs', 'sm', 'md', 'lg', 'xl', '2xl'] },
-    fontWeight: { control: { type: 'select' }, options: ['thin', 'light', 'normal', 'medium', 'semibold', 'bold'] },
-    color: { control: { type: 'text' } },
-    lineHeight: { control: { type: 'select' }, options: ['xs', 'sm', 'md', 'lg', 'xl'] },
-    truncate: { control: { type: 'boolean' } },
+    fontSize: { control: { type: 'select' }, options: [...textFontSizeValues] },
+    color: { control: { type: 'select' }, options: [...textColorValues] },
     children: { control: { type: 'text' } },
   },
-  parameters: knobs(['as', 'fontSize', 'fontWeight', 'color', 'lineHeight', 'truncate', 'children']),
+  parameters: knobs(['as', 'fontSize', 'color', 'children']),
 };
 export default meta;
 
@@ -40,13 +39,12 @@ export const Sizes: Story = {
 
 export const Truncate: Story = {
   args: {
-    truncate: true,
-    maxW: '300px',
     children:
-      'This is a very long line of text that will demonstrate truncation behavior when the truncate prop is enabled and the container has a constrained width.',
+      'This is a very long line of text that will demonstrate truncation behavior when the truncate class is set and the container has a constrained width.',
   },
   render: (args: TextProps) => (
-    <Text {...args}>
+    // Text takes no truncate or maxW prop (MAV-194): className and a size token stand in for them.
+    <Text {...args} className={css({ truncate: true })} style={{ maxWidth: 'var(--beckui--sizes-55)' }}>
       {args.children}
     </Text>
   ),

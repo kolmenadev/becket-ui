@@ -127,9 +127,7 @@
 --beckui--spacing-2xl
 --beckui--spacing-3
 --beckui--spacing-34
---beckui--spacing-4
 --beckui--spacing-5
---beckui--spacing-6
 --beckui--spacing-8
 --beckui--spacing-lg
 --beckui--spacing-md

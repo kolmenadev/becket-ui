@@ -74,7 +74,7 @@ export function formatFreezeList({ reports, recipes, cssVars, subpaths, commit, 
       ];
     }
     // Becket's spacing is the Fibonacci steps of spacing-unit, the semantic steps and the em
-    // steps for running text; 4 and 6 stay off the scale for `gap` until MAV-194 removes them.
+    // steps for running text; any other step is off the scale.
     if (name.startsWith('--beckui--spacing-')) {
       return [
         name,

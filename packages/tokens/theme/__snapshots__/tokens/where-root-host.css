@@ -76,9 +76,7 @@
   --beckui--spacing-1: calc(var(--beckui--spacing-unit) * 1);
   --beckui--spacing-2: calc(var(--beckui--spacing-unit) * 2);
   --beckui--spacing-3: calc(var(--beckui--spacing-unit) * 3);
-  --beckui--spacing-4: 1rem;
   --beckui--spacing-5: calc(var(--beckui--spacing-unit) * 5);
-  --beckui--spacing-6: 1.5rem;
   --beckui--spacing-8: calc(var(--beckui--spacing-unit) * 8);
   --beckui--spacing-13: calc(var(--beckui--spacing-unit) * 13);
   --beckui--spacing-21: calc(var(--beckui--spacing-unit) * 21);
