@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import * as recipes from '@becket-ui/tokens/recipes';
+
 import { buildBundle } from './bundle.mjs';
 import { checkSystem } from './checkSystem.mjs';
 import { buildReactLibs } from './reactLibs.mjs';
@@ -143,7 +145,19 @@ const declarations = [];
 for (const name of names) {
   declarations.push(sources.get(name).declaration);
   await write(`components/${name}/${name}.d.ts`, sources.get(name).declaration);
-  await write(`components/${name}/README.md`, sources.get(name).readme);
+  // The recipe is what renders, so its variant axes replace the converter's reading of the prop
+  // types, which can lag it. A recipe with no axes (Dialog) or no recipe adds no section.
+  const axes = Object.entries(
+    ['', 'Recipe'].map((suffix) => recipes[`${name[0].toLowerCase()}${name.slice(1)}${suffix}`]).find(Boolean)?.variantMap ?? {},
+  );
+  await write(
+    `components/${name}/README.md`,
+    axes.length === 0
+      ? sources.get(name).readme
+      : `${sources.get(name).readme.replace(/^(?:Visuals|Sizes):.*$\n?/gm, '').trimEnd()}\n\n## Variants\n\n${axes
+          .map(([axis, values]) => `- ${axis}: ${values.toSorted().join() === 'false,true' ? 'boolean' : values.join(' | ')}`)
+          .join('\n')}\n`,
+  );
 
   const script = await readFile(join(inDir, '_preview', `${name}.js`), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return undefined;

@@ -45,7 +45,7 @@ export default defineConfig({
   forceImportExtension: true,
   // Panda 2 no longer adds preset-base on its own once `presets` is set: without it, every
   // pattern except box and container (stack, flex, grid…) and the base utilities go missing.
-  presets: ['@pandacss/preset-base', '@pandacss/preset-panda', becketPreset],
+  presets: ['@pandacss/preset-base', becketPreset],
   // Every list comes from preset/style-values.ts, so the values MAV-194 types and MAV-357 checks
   // are the ones index.css ships.
   staticCss: {

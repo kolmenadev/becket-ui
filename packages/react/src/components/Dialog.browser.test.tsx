@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { Button } from './Button';
-import { Dialog } from './Dialog';
+import { Dialog, DialogDescription } from './Dialog';
 
 afterEach(async () => {
   cleanup();
@@ -240,5 +240,26 @@ describe('Dialog', () => {
         `focus is in the dialog after Shift+Tab ${press}`,
       ).toBe(true);
     }
+  });
+
+  it('is described by a DialogDescription, never by the body', async () => {
+    render(
+      <>
+        <Dialog defaultOpen title="Body only">
+          Body text
+        </Dialog>
+        <Dialog defaultOpen title="With note">
+          <DialogDescription>Short note</DialogDescription>
+          Body
+        </Dialog>
+      </>,
+    );
+
+    await expect
+      .element(page.getByRole('dialog', { name: 'Body only' }))
+      .toHaveAccessibleDescription('');
+    await expect
+      .element(page.getByRole('dialog', { name: 'With note' }))
+      .toHaveAccessibleDescription('Short note');
   });
 });

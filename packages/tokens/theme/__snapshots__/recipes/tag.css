@@ -74,8 +74,8 @@
 .beckui--tag--compound__gradient_true {
   border-width: 0px;
   border-style: solid;
-  border-color: var(--beckui--colors-transparent);
-  background-color: var(--beckui--colors-transparent);
+  border-color: transparent;
+  background-color: transparent;
   background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
   background-origin: border-box;
   -webkit-background-clip: border-box;
@@ -88,7 +88,7 @@
 .beckui--tag--compound__gradient_true__variant_outline {
   border-width: 2px;
   border-style: solid;
-  border-color: var(--beckui--colors-transparent);
+  border-color: transparent;
   background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
   background-origin: border-box;
   -webkit-background-clip: padding-box, border-box;

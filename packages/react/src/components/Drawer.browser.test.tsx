@@ -6,7 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
-import { Drawer } from './Drawer';
+import { Drawer, DrawerDescription } from './Drawer';
 
 afterEach(async () => {
   cleanup();
@@ -255,5 +255,26 @@ describe('Drawer', () => {
 
     const box = document.querySelector('dialog')?.getBoundingClientRect();
     expect(box && Math.round(box.right)).toBe(document.documentElement.clientWidth);
+  });
+
+  it('is described by a DrawerDescription, never by the body', async () => {
+    render(
+      <>
+        <Drawer defaultOpen title="Body only">
+          Body text
+        </Drawer>
+        <Drawer defaultOpen title="With note">
+          <DrawerDescription>Short note</DrawerDescription>
+          Body
+        </Drawer>
+      </>,
+    );
+
+    await expect
+      .element(page.getByRole('dialog', { name: 'Body only' }))
+      .toHaveAccessibleDescription('');
+    await expect
+      .element(page.getByRole('dialog', { name: 'With note' }))
+      .toHaveAccessibleDescription('Short note');
   });
 });
