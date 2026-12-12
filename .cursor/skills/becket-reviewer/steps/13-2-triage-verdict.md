@@ -5,7 +5,7 @@
 | Step | 13.2 of the review pipeline, in pass 13: summarise and triage |
 | Runs as | A script. No model tokens. |
 | Stage | summarise, then group |
-| Reads | `files.json`, `hunks.json`, `summaries/*.md` |
+| Reads | `files.json`, `hunks.json`, `summaries/*.md`, `context/look-for.json` |
 | Writes | `summaries/<file id>.md` for rule-approved files, `triage.json`, cleaned summaries |
 
 ## 1. Mission
@@ -17,7 +17,7 @@ Keep trivial files out of the expensive review pass. Code reads the verdict, nev
 1. Phase `pre`, before step 13.1: approve by rule, with no model call, a file whose change is a rename only, whitespace or formatting only, or comments only (in languages whose comment marks it knows). It writes a one-line summary and `[TRIAGE]: APPROVED` for each.
 2. A risk file is never approved by rule.
 3. Phase `parse`, after step 13.1: match `[TRIAGE]: NEEDS_REVIEW|APPROVED` in every summary with a regular expression.
-4. A summary with no triage line counts as `NEEDS_REVIEW`. So does every risk file, whatever the line says.
+4. A summary with no triage line counts as `NEEDS_REVIEW`. So does every risk file, whatever the line says, and every file a "Look for" learning's glob matches, unless a rule approved it (a rename, formatting or comments only).
 5. With `review_simple_changes: true` in the config, every file is `NEEDS_REVIEW`.
 6. Strip the triage line from each summary and write `triage.json`: path, verdict, and whether a rule or the model decided.
 

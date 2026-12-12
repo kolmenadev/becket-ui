@@ -5,7 +5,7 @@
 | Step | 14.2 of the review pipeline, in pass 14: review |
 | Runs as | A script. No model tokens. |
 | Stage | review |
-| Reads | `batches.json`, `formatted.json`, `short-summary.md`, `context/rules.md` or `context/rules-src.md`, `context/learnings.md`, `context/checks.json`, `config.json`, `pr.json` |
+| Reads | `batches.json`, `formatted.json`, `short-summary.md`, `context/rules.md` or `context/rules-src.md`, `context/learnings.md`, `context/look-for.json`, `context/checks.json`, `config.json`, `pr.json` |
 | Writes | `prompts/<batch id>.md`, the same split in `prompts/<batch id>.system.md` and `prompts/<batch id>.user.md`, token counts in `batches.json` |
 
 ## 1. Mission
@@ -15,7 +15,7 @@ Build each review prompt by template, in a fixed order, so no model spends token
 ## 2. What the script does
 
 1. Write the parts in this order: 1 role and focus (logic, security, performance, data races, consistency, error handling, maintainability, modularity, complexity, best practices; told to ignore minor style); 2 task rules; 3 output contract (owned by step 14.6); 4 tone and language from `tone_instructions` and `language`; 5 PR title and description; 6 the short summary of step 13.7; 7 team rules.
-2. Then the parts that differ per call: 8 the `path_instructions` whose glob matches a file in the batch; 9 learnings; 10 failing CI checks; 11 the hunks, under a `## FILE: <path>` header per file, with existing comment chains where step 14.3 kept them.
+2. Then the parts that differ per call: 8 the `path_instructions` whose glob matches a file in the batch; 9 learnings (the "don't comment on" lines), then a `## Look for` section with only the "Look for" checks whose glob matches a file in the batch; 10 failing CI checks; 11 the hunks, under a `## FILE: <path>` header per file, with existing comment chains where step 14.3 kept them.
 3. Team rules are the guideline files (`guideline_files` in the config). Short ones go in whole. Long ones are replaced by a digest the orchestrator makes once and caches.
 4. Parts 1 to 7 are the same for every call of one review. Keeping them first and unchanged is what lets prompt caching apply.
 5. The same parts are also written as two files. `<batch id>.system.md` holds what is the same for every pull request with the same config and guides: role, task rules, output contract, tone and language, then the guides by group. `<batch id>.user.md` holds the rest: the scripted-rules note (there only when the checker ran on this pull request), the re-review note, the PR block, the summary, team rules, path instructions, learnings, failing checks and the hunks. Together they carry exactly the text of `<batch id>.md`. A Messages API call sends the system part as the cached prefix. The subagent still reads the one file, and a retry note still goes at the end of its brief.
