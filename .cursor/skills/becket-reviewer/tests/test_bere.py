@@ -4725,7 +4725,12 @@ class LearnFromCodeRabbit(unittest.TestCase):
     def test_a_failed_ledger_swap_reports_its_own_error_even_when_the_cleanup_fails_too(self):
         tmp = self.lessons("--prs", "260")[0]
         ledger = tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"
-        ledger.unlink()
+        # A ledger with known rows and without #260, so the run writes and its failed swap must leave these bytes.
+        before = (
+            b'{"asked": true, "kind": "review", "pr": 1, "reasons": ["tooling"]}\n'
+            b'{"kind": "finding", "outcome": "valid-fixed", "pr": 1, "title": "Keep me"}\n'
+        )
+        ledger.write_bytes(before)
         # Bere as is, with the swap and the cleanup both made to fail.
         (tmp / "driver.py").write_text(
             "import os, runpy, sys\n"
@@ -4748,7 +4753,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("OSError: the swap failed", r.stderr)
         self.assertNotIn("the cleanup failed", r.stderr)
-        self.assertFalse(ledger.exists(), "the old ledger stays as it was")
+        self.assertEqual(ledger.read_bytes(), before, "the old ledger stays byte for byte as it was")
 
     def test_it_is_a_maintainer_command_never_run_in_ci(self):
         r = self.lessons("--prs", "260", env={"GITHUB_ACTIONS": "true"})[1]
