@@ -10,7 +10,6 @@ import {
   growValues,
   justifyValues,
   minChildWidthValues,
-  offScaleGapValues,
   orderValues,
   shrinkValues,
   textColorValues,
@@ -46,8 +45,8 @@ export default defineConfig({
   // Panda 2 no longer adds preset-base on its own once `presets` is set: without it, every
   // pattern except box and container (stack, flex, grid…) and the base utilities go missing.
   presets: ['@pandacss/preset-base', becketPreset],
-  // Every list comes from preset/style-values.ts, so the values MAV-194 types and MAV-357 checks
-  // are the ones index.css ships.
+  // Every list comes from preset/style-values.ts, so the values the React prop types take and
+  // MAV-357 checks are the ones index.css ships.
   staticCss: {
     recipes: '*',
     css: [
@@ -64,8 +63,6 @@ export default defineConfig({
       },
       {
         properties: {
-          // Base only, as before: these leave in rc.1 (MAV-194), so they get no new responsive classes.
-          gap: [...offScaleGapValues],
           flexGrow: [...growValues],
           flexShrink: [...shrinkValues],
           flexBasis: [...basisValues],
