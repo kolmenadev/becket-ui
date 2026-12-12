@@ -8124,22 +8124,16 @@ def coderabbit_lessons(args):
                 else "open"
                 if verdict != "valid"
                 else "valid-fixed"
-                # "Fixed in <sha>" is the house reply. A negation up to three words before "fixed" ("not fixed
-                # here", "won't be fixed", "hasn't been fixed yet") is a deferral, never a fix.
-                if re.search(r"\bfixed\b", said, flags=re.I)
-                and not re.search(
-                    r"\b(?:not|never|won't|wont|hasn't|haven't|isn't|wasn't|aren't|didn't|doesn't|can't|cannot|"
-                    r"to be|will be)\b(?:\s+\S+){0,3}?\s+fixed\b",
-                    said,
-                    flags=re.I,
-                )
+                # "Fixed in <sha>" is the house reply and wins, whatever else the reply quotes.
+                if re.search(r"\bfixed in\s+`?[0-9a-f]{7,40}\b", said, flags=re.I)
                 else "valid-deferred"
                 if ticket
-                # A negated "fixed" with no ticket says nothing was done: the thread stays open even if resolved.
+                # A negation in the same clause as "fixed" ("not fixed here", "won't be fixed", "hasn't been fixed
+                # yet") says nothing was done: open, even on a resolved thread. Punctuation ends the clause.
                 else "open"
                 if re.search(
-                    r"\b(?:not|never|won't|wont|hasn't|haven't|isn't|wasn't|aren't|didn't|doesn't|can't|cannot|"
-                    r"to be|will be)\b(?:\s+\S+){0,3}?\s+fixed\b",
+                    r"\b(?:not|never|won[’']t|wont|hasn[’']t|haven[’']t|isn[’']t|wasn[’']t|aren[’']t|didn[’']t|"
+                    r"doesn[’']t|can[’']t|cannot|to be|will be)\b(?:\s+[^\s,.;:!?]+){0,3}?\s+fixed\b",
                     said,
                     flags=re.I,
                 )
