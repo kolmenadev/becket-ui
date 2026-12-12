@@ -4378,14 +4378,16 @@ class LearnFromCodeRabbit(unittest.TestCase):
         verdicts = {v["path"]: v["verdict"] for v in json.loads((c.ws / "triage.json").read_text()).values()}
         self.assertEqual(verdicts, {"scripts/entry.mjs": "NEEDS_REVIEW", "docs/guide.md": "APPROVED"})
 
-    def lessons(self, *extra, env=None):
+    def lessons(self, *extra, env=None, pr=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-learn-", dir=ROOT.name))
         fixtures = Path(__file__).resolve().parent / "fixtures/coderabbit"
+        if pr is not None:
+            (tmp / "pr-260.json").write_text(json.dumps({"data": {"repository": {"pullRequest": pr}}}))
         (tmp / "bin").mkdir()
         (tmp / "bin/gh").write_text(
             "#!/bin/sh\n"
             'case "$*" in\n'
-            f"  *graphql*) cat {fixtures / 'pr-260.json'} ;;\n"
+            f"  *graphql*) cat {(tmp if pr is not None else fixtures) / 'pr-260.json'} ;;\n"
             f"  *pulls/260/files*) cat {fixtures / 'files-260.jsonl'} ;;\n"
             '  *\'pr list\'*) echo \'[{"number": 260, "mergedAt": "2026-12-11T00:00:00Z"}]\' ;;\n'
             "  *) exit 1 ;;\n"
@@ -4409,7 +4411,12 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 str(tmp / "repo"),
             ]
             + list(extra),
-            env=dict(os.environ, PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"], **(env or {})),
+            # CI's own GITHUB_ACTIONS would make every run refuse; only the test that wants it sets it.
+            env=dict(
+                {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"},
+                PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"],
+                **(env or {}),
+            ),
             capture_output=True,
             text=True,
         )
@@ -4439,7 +4446,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         )
         found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
         # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot.
-        self.assertEqual(len(found), 5)
+        self.assertEqual(len(found), 6)
         self.assertEqual(
             {k: (x["outcome"], x["bere_overlap"], x["type"], x["severity"], x["ticket"]) for k, x in found.items()},
             {
@@ -4449,6 +4456,8 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 (".github/workflows/bere.yml", 55): ("valid-deferred", False, "security", "minor", "MAV-999"),
                 # Only a trusted person's "Valid" counts; a drive-by reply leaves the thread open.
                 ("scripts/x.mjs", 5): ("open", False, "potential-issue", "minor", None),
+                # "Not fixed here" names a ticket: deferred, though the thread is resolved.
+                ("scripts/x.mjs", 20): ("valid-deferred", False, "potential-issue", "minor", "MAV-123"),
             },
         )
         self.assertEqual(
@@ -4472,7 +4481,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
             (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").read_text(), "- Stop flagging X.\n", "unwritten"
         )
         # Valid, and missed by Bere: proposed. Overlapped, invalid or open: not.
-        self.assertIn("2 potential lessons", r.stdout)
+        self.assertIn("3 potential lessons", r.stdout)
         self.assertIn("#260: CodeRabbit, minor potential-issue on `scripts/check-cards.mjs`:21, valid-fixed", r.stdout)
         self.assertIn(
             "- In `scripts/**/*.mjs`: <the check, in Bere's words> (source: https://github.com/o/r/pull/260#discussion_r1001)",
@@ -4492,7 +4501,21 @@ class LearnFromCodeRabbit(unittest.TestCase):
             "## Look for\n\n- In `scripts/**/*.mjs`: guard argv (source: https://github.com/o/r/pull/260#discussion_r1001)\n"
         )
         (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").unlink()
-        self.assertIn("1 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
+        self.assertIn("2 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
+
+    def test_a_pr_with_a_list_cut_at_100_is_left_out_whole(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        for cut in ("reviews", "comments", "thread replies"):
+            cut_pr = json.loads(json.dumps(pr))
+            target = cut_pr["reviewThreads"]["nodes"][0]["comments"] if cut == "thread replies" else cut_pr[cut]
+            target["pageInfo"] = {"hasNextPage": True}
+            tmp, r = self.lessons("--prs", "260", pr=cut_pr)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("#260: more than 100 reviews, comments, threads or replies on one, left out", r.stdout, cut)
+            self.assertFalse(
+                (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").exists(), cut
+            )
 
     def test_it_is_a_maintainer_command_never_run_in_ci(self):
         r = self.lessons("--prs", "260", env={"GITHUB_ACTIONS": "true"})[1]
@@ -4502,7 +4525,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
     def test_without_prs_it_reads_what_merged_since_the_ledger(self):
         tmp, r = self.lessons()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("5 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertIn("6 CodeRabbit findings and 1 reviews added", r.stdout)
 
     def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"

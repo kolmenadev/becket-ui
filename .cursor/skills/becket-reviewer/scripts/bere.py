@@ -7990,10 +7990,12 @@ def coderabbit_lessons(args):
                 "graphql",
                 "-f",
                 "query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
-                "merged mergedAt headRefOid author{login} reviews(first:100){nodes{author{login __typename}}} "
-                "comments(first:100){nodes{body author{login __typename}}} "
+                "merged mergedAt headRefOid author{login} "
+                "reviews(first:100){pageInfo{hasNextPage} nodes{author{login __typename}}} "
+                "comments(first:100){pageInfo{hasNextPage} nodes{body author{login __typename}}} "
                 "reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved path line originalLine "
-                "originalStartLine comments(first:50){nodes{url body authorAssociation author{login __typename}}}}}}}}",
+                "originalStartLine comments(first:100){pageInfo{hasNextPage} "
+                "nodes{url body authorAssociation author{login __typename}}}}}}}}",
                 "-f",
                 f"o={owner}",
                 "-f",
@@ -8006,8 +8008,17 @@ def coderabbit_lessons(args):
         if not pr or not pr.get("merged"):
             print(f"#{n:d}: not merged, left out")
             continue
-        if pr["reviewThreads"]["pageInfo"]["hasNextPage"]:
-            print(f"#{n:d}: more than 100 review threads, left out so the ledger never holds part of a PR")
+        # A list cut at 100 would drop Bere's notes, a CodeRabbit review or a verdict, and the ledger would record
+        # the PR wrong; it's left out whole instead.
+        if any(
+            (x.get("pageInfo") or {}).get("hasNextPage")
+            for x in [pr["reviews"], pr["comments"], pr["reviewThreads"]]
+            + [t["comments"] for t in pr["reviewThreads"]["nodes"]]
+        ):
+            print(
+                f"#{n:d}: more than 100 reviews, comments, threads or replies on one, left out so the ledger never "
+                "holds part of a PR"
+            )
             continue
         # GraphQL drops the `[bot]` that REST and post_as carry; it comes back by type, as in fetch_threads.
         for x in (
@@ -8113,7 +8124,9 @@ def coderabbit_lessons(args):
                 else "open"
                 if verdict != "valid"
                 else "valid-fixed"
+                # "Fixed in <sha>" is the house reply; "not fixed here, tracked in MAV-1" is a deferral.
                 if re.search(r"\bfixed\b", said, flags=re.I)
+                and not re.search(r"\b(?:not|never|to be|will be|isn't|wasn't)\s+(?:yet\s+)?fixed\b", said, flags=re.I)
                 else "valid-deferred"
                 if ticket
                 else "valid-fixed"

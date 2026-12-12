@@ -9,6 +9,9 @@
      "login": "author1"
     },
     "reviews": {
+     "pageInfo": {
+      "hasNextPage": false
+     },
      "nodes": [
       {
        "author": {
@@ -19,6 +22,9 @@
      ]
     },
     "comments": {
+     "pageInfo": {
+      "hasNextPage": false
+     },
      "nodes": [
       {
        "body": "🐝 Bere asked CodeRabbit for a second opinion on `cccccccccc`: the PR changes CI, scripts or Python tooling.\n\n<!-- bere:second-opinion:cccccccccccccccccccccccccccccccccccccccc -->",
@@ -67,7 +73,10 @@
            "__typename": "User"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -96,7 +105,10 @@
            "__typename": "User"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -116,7 +128,10 @@
            "__typename": "Bot"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -145,7 +160,10 @@
            "__typename": "User"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -174,7 +192,10 @@
            "__typename": "User"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -203,7 +224,10 @@
            "__typename": "User"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -223,7 +247,10 @@
            "__typename": "Bot"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       },
       {
@@ -252,7 +279,42 @@
            "__typename": "User"
           }
          }
-        ]
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
+       }
+      },
+      {
+       "isResolved": true,
+       "path": "scripts/x.mjs",
+       "line": 20,
+       "originalLine": 20,
+       "originalStartLine": null,
+       "comments": {
+        "nodes": [
+         {
+          "url": "https://github.com/o/r/pull/260#discussion_r1015",
+          "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://example.com/amber.svg\" width=\"16\" height=\"16\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Reject a prerelease with a hyphen.**\n\nSemVer allows `1.2.3-rc-1`.",
+          "authorAssociation": "CONTRIBUTOR",
+          "author": {
+           "login": "coderabbitai",
+           "__typename": "Bot"
+          }
+         },
+         {
+          "url": "https://github.com/o/r/pull/260#discussion_r1016",
+          "body": "Valid, not fixed here: tracked in MAV-123.",
+          "authorAssociation": "MEMBER",
+          "author": {
+           "login": "maintainer",
+           "__typename": "User"
+          }
+         }
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
        }
       }
      ]
