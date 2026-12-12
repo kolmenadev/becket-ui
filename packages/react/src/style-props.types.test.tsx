@@ -71,6 +71,13 @@ void (
       <Text key={color} color={color} />
     ))}
     <Stack border="primary" />
+    <Stack gap={{ base: '3' }} />
+    <Stack gap={{ sm: '3' }} />
+    <Stack gap={{ md: '3' }} />
+    <Stack gap={{ lg: '3' }} />
+    <Stack gap={{ xl: '3' }} />
+    <Stack gap={{ '2xl': '3' }} />
+    <Grid columns={[1, null, 3]} />
 
     {/* @ts-expect-error 7 isn't a spacing step */}
     <Stack gap="7" />
@@ -98,5 +105,15 @@ void (
     <Flex border="1px solid" />
     {/* @ts-expect-error minChildWidth ships 8rem to 16rem only */}
     <SimpleGrid minChildWidth="20rem" />
+    {/* @ts-expect-error index.css ships breakpoint classes only, no _hover */}
+    <Stack gap={{ _hover: '3' }} />
+    {/* @ts-expect-error no _dark either */}
+    <Flex direction={{ _dark: 'row' }} />
+    {/* @ts-expect-error nor a condition nested in a breakpoint */}
+    <Flex wrap={{ md: { _focus: 'wrap' } }} />
+    {/* @ts-expect-error SimpleGrid columns take breakpoint keys too */}
+    <SimpleGrid columns={{ _hover: 2 }} />
+    {/* @ts-expect-error and so does Grid */}
+    <Grid columns={{ _hover: 2 }} />
   </>
 );
