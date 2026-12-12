@@ -8129,14 +8129,25 @@ def coderabbit_lessons(args):
                 else "valid-deferred"
                 if ticket
                 # A negation in the same clause as "fixed" ("not fixed here", "won't be fixed", "hasn't been fixed
-                # yet") says nothing was done: open, even on a resolved thread. Punctuation ends the clause.
+                # yet") says nothing was done: open, even on a resolved thread. Punctuation ends the clause, and
+                # each "fixed" is read in its own, so a reply that also says "fixed" with no negation before it
+                # isn't open for quoting one.
                 else "open"
-                if re.search(
-                    r"\b(?:not|never|won[’']t|wont|hasn[’']t|haven[’']t|isn[’']t|wasn[’']t|aren[’']t|didn[’']t|"
-                    r"doesn[’']t|can[’']t|cannot|to be|will be)\b(?:\s+[^\s,.;:!?]+){0,3}?\s+fixed\b",
-                    said,
-                    flags=re.I,
+                # style-check keep: tested for emptiness, then for all; a reply with no "fixed" isn't negated
+                if (
+                    negated := [
+                        bool(
+                            re.search(
+                                r"\b(?:not|never|won[’']t|wont|hasn[’']t|haven[’']t|isn[’']t|wasn[’']t|aren[’']t|"
+                                r"didn[’']t|doesn[’']t|can[’']t|cannot|to be|will be)\b(?:\s+\S+){0,3}?\s*$",
+                                re.split(r"[,.;:!?]", said[: m.start()])[-1],
+                                flags=re.I,
+                            )
+                        )
+                        for m in re.finditer(r"\bfixed\b", said, flags=re.I)
+                    ]
                 )
+                and all(negated)
                 else "valid-fixed"
                 if t.get("isResolved")
                 else "open"

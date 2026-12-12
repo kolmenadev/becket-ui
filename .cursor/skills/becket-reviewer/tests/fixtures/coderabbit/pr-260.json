@@ -444,6 +444,38 @@
          "hasNextPage": false
         }
        }
+      },
+      {
+       "isResolved": true,
+       "path": "scripts/x.mjs",
+       "line": 70,
+       "originalLine": 70,
+       "originalStartLine": null,
+       "comments": {
+        "nodes": [
+         {
+          "url": "https://github.com/o/r/pull/260#discussion_r1061",
+          "body": "<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src=\"https://example.com/amber.svg\" width=\"16\" height=\"16\" alt=\"\"></picture> Minor** · **Functional Correctness** · **Quick win**\n\n**Reject a prerelease with a hyphen.**\n\nSemVer allows `1.2.3-rc-1`.",
+          "authorAssociation": "CONTRIBUTOR",
+          "author": {
+           "login": "coderabbitai",
+           "__typename": "Bot"
+          }
+         },
+         {
+          "url": "https://github.com/o/r/pull/260#discussion_r1062",
+          "body": "Valid, fixed. The old note said \"won't be fixed\", and that no longer holds.",
+          "authorAssociation": "MEMBER",
+          "author": {
+           "login": "maintainer",
+           "__typename": "User"
+          }
+         }
+        ],
+        "pageInfo": {
+         "hasNextPage": false
+        }
+       }
       }
      ]
     }
