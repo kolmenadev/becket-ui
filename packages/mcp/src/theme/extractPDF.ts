@@ -10,7 +10,12 @@ const maxPages = 60;
 
 export async function extractPDF(source: Source): Promise<Findings> {
   const { OPS } = await getResolvedPDFJS();
-  const pdf = await getDocumentProxy(new Uint8Array(source.bytes), { verbosity: 0 });
+  // Since pdf.js 6.4 (unpdf 1.9) a font sent from the worker carries its PostScript `name`, read below,
+  // only with fontExtraProperties.
+  const pdf = await getDocumentProxy(new Uint8Array(source.bytes), {
+    verbosity: 0,
+    fontExtraProperties: true,
+  });
   const totalPages = pdf.numPages;
   const pageCount = Math.min(totalPages, maxPages);
   const pages: string[] = [];
