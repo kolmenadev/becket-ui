@@ -141,6 +141,11 @@ passes unnoticed. `pnpm test:token-snapshots` then fails with a diff naming the 
 is intended, run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff together with
 the rebuilt `packages/tokens/index.css`: CI rebuilds it and fails when the committed file differs.
 
+The token values in `DESIGN.md`'s frontmatter and in `.impeccable/design.json` are generated from
+the built preset. After a token change, run `node scripts/design-md.mjs` (after `pnpm build`) and
+commit both files. `node scripts/design-md.mjs --check` fails in CI with a diff naming the stale
+file. The prose, the `components` block and each `tonalRamp` stay hand-written.
+
 `pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react,
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
 summary) and fails when a measure is over its budget. Each budget is the measurement on the day
