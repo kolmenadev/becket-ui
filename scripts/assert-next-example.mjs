@@ -146,6 +146,27 @@ const missingFonts = ['Inter', 'JetBrains Mono'].filter(
 if (missingFonts.length) {
   throw new Error(`Next output loads no @font-face for ${missingFonts.join(' or ')}`);
 }
+// @becket-ui/tokens/fonts.css (MAV-391): each face Becket uses, and every file a face names is in the build.
+const faces = files
+  .filter((f) => f.endsWith('.css'))
+  .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/@font-face\s*\{([^}]*)\}/g)])
+  .map(([, body]) => ({
+    face: `${body.match(/font-family:\s*["']?([^"';]+)/)?.[1]} ${body.match(/font-weight:\s*(\d+)/)?.[1]}`,
+    urls: [...body.matchAll(/url\(["']?([^"')]+)/g)].map(([, url]) => url),
+  }));
+const missingFaces = ['Inter 400', 'Inter 500', 'Inter 700', 'JetBrains Mono 400'].filter(
+  (face) => !faces.some((f) => f.face === face),
+);
+// style-check keep: built once; inlined, the filter below would rebuild it for every url().
+const emitted = new Set(files.map((f) => f.split(/[\\/]/).pop()));
+const unresolved = faces
+  .flatMap((f) => f.urls)
+  .filter((url) => !url.startsWith('data:') && !emitted.has(url.split('/').pop()));
+if (missingFaces.length || unresolved.length) {
+  throw new Error(
+    `Next output: ${missingFaces.length ? `no @font-face for ${missingFaces.join(', ')}` : ''}${missingFaces.length && unresolved.length ? '; ' : ''}${unresolved.length ? `${unresolved.length} font url()s name no file in .next (${unresolved.slice(0, 3).join(', ')})` : ''}`,
+  );
+}
 
 for (const name of ['panda.config.ts', 'panda.config.js', 'panda.config.mjs']) {
   if (existsSync(join(exampleDir, name))) {

@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'pagination',
   description: 'Page links for a paged list, with previous and next',
@@ -32,11 +34,8 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       lineHeight: 'normal',
       fontVariantNumeric: 'tabular-nums',
       textDecoration: 'none',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       // Hover is scoped to plain page links: Panda 2 sorts selectors, so a later override on the
       // current or unavailable link can't be relied on to win.
       '&[href]:not([aria-current="page"])': {
@@ -70,17 +69,15 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
     size: {
       // Same block padding as Button, so a page link and a button of one size are equally tall.
       sm: {
-        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
         root: {
-          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-sm))',
+          '--beckui-pagination-py': 'var(--beckui-button-py-sm)',
         },
         link: { fontSize: 'sm' },
         ellipsis: { fontSize: 'sm' },
       },
       md: {
-        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
         root: {
-          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-md))',
+          '--beckui-pagination-py': 'var(--beckui-button-py-md)',
         },
         link: { fontSize: 'md' },
         ellipsis: { fontSize: 'md' },

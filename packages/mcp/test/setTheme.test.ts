@@ -25,7 +25,7 @@ const designOf = (text: string) =>
 describe('set_theme', () => {
   it('builds a full theme from one brand color and explains the shaded values', () => {
     const text = setTheme({ brand: ['#0a3d91'] });
-    expect(text).toContain('All 96 required pairs reach their threshold in dark and light.');
+    expect(text).toContain('All 100 required pairs reach their threshold in dark and light.');
     expect(text).toMatch(
       /```css\n:root, \[data-theme\] \{\n[\s\S]*--beckui--colors-primary: oklch\(/,
     );
@@ -47,9 +47,7 @@ describe('set_theme', () => {
     );
   });
 
-  it('enforces the label over the tertiary end of a gradient, and lists the tracked known gaps', () => {
-    // Becket's own default theme misses this (MAV-201), so a theme can't be blamed for it.
-    expect(setTheme({ colors: { secondary: '#8fb339' } })).toContain('(MAV-201, due in 0.13.0)');
+  it('enforces the label over the tertiary end of a gradient', () => {
     // The tertiary Becket shipped before MAV-166 raised it.
     const text = setTheme({ colors: { tertiary: 'oklch(0.60 0.16 48)' } });
     expect(text).toMatch(
@@ -61,7 +59,7 @@ describe('set_theme', () => {
     const text = setTheme({ colors: { primary: '#0a3d91' } });
     // Re-serialised: #0a3d91 in OKLCH.
     expect(text).toContain('--beckui--colors-primary: oklch(0.3856 0.1483 260.54);');
-    expect(text).toMatch(/\d+ of 96 required pairs below threshold/);
+    expect(text).toMatch(/\d+ of 100 required pairs below threshold/);
     expect(text).toMatch(
       /\| dark \| label on a filled primary control \| 1\.\d+:1 \| 4\.5:1 \| \*\*FAIL\*\* \|/,
     );
@@ -185,7 +183,7 @@ describe('set_theme', () => {
     expect(design).toContain(
       `  sans: ${JSON.stringify(data.theme.fonts.find(({ token }) => token === 'sans')?.value)}`,
     );
-    // A new theme shouldn't reach for a token 1.0 removes (MAV-364).
+    // A new theme shouldn't reach for a deprecated token (MAV-364).
     expect(design).not.toMatch(/light-background|light-text/);
     expect(data.theme.shadows.find(({ token }) => token === 'outline')?.deprecated).toBeTruthy();
     expect(design).not.toMatch(/^ {2}outline:|^- outline:/m);

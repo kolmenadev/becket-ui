@@ -89,7 +89,7 @@ test('tokens a target cannot hold have no name there', () => {
   }
 });
 
-test('the off-scale spacing steps kept for gap are left out of every target', () => {
+test('the off-scale spacing steps gap took until 0.12 reach no target', () => {
   assert.deepEqual(
     manifest.filter(({ panda }) => panda === 'spacing.4' || panda === 'spacing.6'),
     [],

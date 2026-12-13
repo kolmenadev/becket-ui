@@ -19,8 +19,8 @@
 --beckui--colors-focus-ring
 --beckui--colors-indicator
 --beckui--colors-info
---beckui--colors-light-background  @deprecated Use `background`, whose light value is the same. Removed in 1.0.
---beckui--colors-light-text  @deprecated Use `text`, whose light value is the same. Removed in 1.0.
+--beckui--colors-light-background  @deprecated Use `background`, whose light value is the same. Removed in the last breaking 0.x release before 1.0-rc.1.
+--beckui--colors-light-text  @deprecated Use `text`, whose light value is the same. Removed in the last breaking 0.x release before 1.0-rc.1.
 --beckui--colors-link
 --beckui--colors-link-hover
 --beckui--colors-link-visited
@@ -91,7 +91,7 @@
 --beckui--shadows-elevated
 --beckui--shadows-lg
 --beckui--shadows-md
---beckui--shadows-outline  @deprecated Build the focus ring from the `focusRing` color (THEMING.md). Removed in 1.0.
+--beckui--shadows-outline  @deprecated Build the focus ring from the `focusRing` color (THEMING.md). Removed in the last breaking 0.x release before 1.0-rc.1.
 --beckui--shadows-overlay
 --beckui--shadows-raised
 --beckui--shadows-sm
@@ -127,9 +127,7 @@
 --beckui--spacing-2xl
 --beckui--spacing-3
 --beckui--spacing-34
---beckui--spacing-4
 --beckui--spacing-5
---beckui--spacing-6
 --beckui--spacing-8
 --beckui--spacing-lg
 --beckui--spacing-md

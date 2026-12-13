@@ -105,6 +105,46 @@ function assertConsumer() {
       console.error(`The packed components don't render on the server:\n${String(error.stderr || error.message).split('\n').filter((line) => /^\w*Error\b/.test(line)).slice(0, 2).join('\n') || `no Error line; exit status ${error.status}, signal ${error.signal}`}`);
       process.exit(1);
     }
+    // A Vite app from the tarballs (MAV-391): fonts.css brings the four faces and their files resolve,
+    // and an app that imports only index.css ships no font file.
+    // style-check keep: resolved once; inlined, the loop below would resolve it for each build.
+    const vite = join(realpathSync(join(root, 'packages', 'react', 'node_modules', 'vite')), 'bin', 'vite.js');
+    writeFileSync(join(consumer, 'index.html'), '<!doctype html><script type="module" src="./main.js"></script>\n');
+    const fontBuilds = {};
+    for (const [outDir, imports] of [
+      ['dist-fonts', ['index.css', 'fonts.css']],
+      ['dist-plain', ['index.css']],
+    ]) {
+      writeFileSync(join(consumer, 'main.js'), imports.map((file) => `import '@becket-ui/tokens/${file}';\n`).join(''));
+      const build = spawnSync(process.execPath, [vite, 'build', '--outDir', outDir, '--logLevel', 'error'], { cwd: consumer, encoding: 'utf8' });
+      if (build.status !== 0) {
+        console.error(`Vite can't build an app that imports ${imports.join(' and ')}:\n${(build.stderr || build.stdout || build.error?.message || '').slice(0, 600)}`);
+        process.exit(1);
+      }
+      const built = readdirSync(join(consumer, outDir, 'assets'));
+      fontBuilds[outDir] = {
+        css: built.filter((file) => file.endsWith('.css')).map((file) => readFileSync(join(consumer, outDir, 'assets', file), 'utf8')).join('\n'),
+        fonts: built.filter((file) => file.endsWith('.woff2')),
+      };
+    }
+    // Each face, with every url() it names pointing at a file the build emitted.
+    const faces = [...fontBuilds['dist-fonts'].css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => ({
+      face: `${body.match(/font-family:\s*["']?([^"';]+)/)?.[1]} ${body.match(/font-weight:\s*(\d+)/)?.[1]}`,
+      urls: [...body.matchAll(/url\(["']?([^"')]+)/g)].map(([, url]) => url),
+    }));
+    const missingFaces = ['Inter 400', 'Inter 500', 'Inter 700', 'JetBrains Mono 400'].filter((face) => !faces.some((f) => f.face === face));
+    // Vite inlines a file under 4 KB as a data: URL, which resolves by definition.
+    const unresolved = faces.flatMap((f) => f.urls).filter((url) => !url.startsWith('data:') && !fontBuilds['dist-fonts'].fonts.includes(url.split('/').pop()));
+    if (missingFaces.length || unresolved.length || fontBuilds['dist-plain'].fonts.length) {
+      console.error(
+        `@becket-ui/tokens/fonts.css in a Vite build: ${[
+          missingFaces.length && `no @font-face for ${missingFaces.join(', ')}`,
+          unresolved.length && `${unresolved.length} url()s name no emitted file (${unresolved.slice(0, 3).join(', ')})`,
+          fontBuilds['dist-plain'].fonts.length && `an app importing only index.css ships ${fontBuilds['dist-plain'].fonts.length} font files`,
+        ].filter(Boolean).join('; ')}.`,
+      );
+      process.exit(1);
+    }
     mkdirSync(join(modules, '@types'));
     for (const types of ['react', 'react-dom']) {
       symlinkSync(realpathSync(join(reactModules, '@types', types)), join(modules, '@types', types));
@@ -222,7 +262,7 @@ function assertConsumer() {
       console.error(`@becket-ui/mcp didn't answer tools/list from its tarball:\n${(server.stderr || server.error?.message || '').slice(0, 400)}`);
       process.exit(1);
     }
-    return { exportCount, toolCount: tools.length };
+    return { exportCount, toolCount: tools.length, fontFiles: fontBuilds['dist-fonts'].fonts.length };
   } finally {
     rmSync(consumer, { recursive: true, force: true });
   }
@@ -244,6 +284,13 @@ try {
       'theme/derive.mjs',
       'theme.example.css',
       'README.md',
+      'fonts.css',
+      'fonts/inter-latin-400-normal.woff2',
+      'fonts/inter-latin-500-normal.woff2',
+      'fonts/inter-latin-700-normal.woff2',
+      'fonts/jetbrains-mono-latin-400-normal.woff2',
+      'fonts/inter-OFL.txt',
+      'fonts/jetbrains-mono-OFL.txt',
     ],
     label: '@becket-ui/tokens',
   });
@@ -273,7 +320,7 @@ try {
   });
   assertNone({ files: mcp, needles: ['src/', 'test/', 'scripts/'], label: '@becket-ui/mcp' });
 
-  const { exportCount, toolCount } = assertConsumer();
+  const { exportCount, toolCount, fontFiles } = assertConsumer();
 
   console.log('pack-check ok');
   console.log(`  tokens: ${tokens.length} files`);
@@ -282,6 +329,7 @@ try {
   console.log(`  node import: ok (${exportCount} exports), server render ok`);
   console.log('  types: ok (nodenext, bundler), preset entry included');
   console.log(`  mcp server: ok (${toolCount} tools)`);
+  console.log(`  vite: fonts.css emits ${fontFiles} font files, index.css alone none`);
 } finally {
   rmSync(dest, { recursive: true, force: true });
 }
