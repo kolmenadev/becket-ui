@@ -4932,6 +4932,18 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         # #257 merged before the ledger's oldest PR, so no run was meant to read it.
         self.assertEqual(re.findall(r"\bn=(\d+)", (tmp / "gh-calls.log").read_text()), ["260", "264"])
+        # The search starts at the oldest PR, so PRs the ledger holds past the cap can't crowd the missing ones out.
+        self.assertIn("--search merged:>=2026-12-10T00:00:00Z", (tmp / "gh-calls.log").read_text())
+
+    def test_a_full_page_of_merged_prs_stops_the_run_instead_of_skipping_the_oldest(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-cap-", dir=ROOT.name)) / "ledger.jsonl"
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 1, "asked": False, "merged_at": "2026-01-01T00:00:00Z"}) + "\n"
+        )
+        tmp, r = self.lessons("--ledger", str(ledger), merged=dict.fromkeys(range(2, 1002), "2026-06-01T00:00:00Z"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("read them in ranges with --prs", r.stderr)
+        self.assertNotIn("graphql", (tmp / "gh-calls.log").read_text())
 
     def test_a_ledger_written_by_default_runs_only_reads_the_same_prs_as_before(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-same-", dir=ROOT.name)) / "ledger.jsonl"

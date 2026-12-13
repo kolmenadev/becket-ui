@@ -8052,24 +8052,24 @@ def coderabbit_lessons(args):
         since = min(
             (str(x["merged_at"]) for x in ledger if x.get("kind") == "review" and x.get("merged_at")), default=""
         )
+        # The search keeps PRs merged before the start out of the cap, but the window grows with the ledger: 1,000 is
+        # all GitHub's search returns, and a full page may have cut the oldest PRs off, so the run stops instead.
+        # style-check keep: inlined, the list would be fetched twice, once for its length and once for its PRs
+        merged = json.loads(
+            gh(
+                ["pr", "list", "--repo", args.repo, "--state", "merged", "--limit", "1000"]
+                + (["--search", f"merged:>={since}"] if since else [])
+                + ["--json", "number,mergedAt"]
+            )
+        )
+        if len(merged) >= 1000:
+            sys.exit(
+                f"gh pr list returned 1,000 merged PRs since {since or 'the first'}, so some may be missing: "
+                "read them in ranges with --prs."
+            )
         numbers = sorted(
             p["number"]
-            for p in json.loads(
-                gh(
-                    [
-                        "pr",
-                        "list",
-                        "--repo",
-                        args.repo,
-                        "--state",
-                        "merged",
-                        "--limit",
-                        "200",
-                        "--json",
-                        "number,mergedAt",
-                    ]
-                )
-            )
+            for p in merged
             # Inclusive: a PR merged in the same second as the oldest may not be in the ledger.
             if str(p.get("mergedAt") or "") >= since and p["number"] not in done
         )
