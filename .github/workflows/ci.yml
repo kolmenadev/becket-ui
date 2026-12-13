@@ -31,6 +31,9 @@ jobs:
           cache: pnpm
       - run: node -v
       - run: pnpm install --frozen-lockfile
+      # Only `dependencies`: that tree is what installs and runs with a package. An advisory with no
+      # fix yet gets `--ignore GHSA-…` here, with a comment naming its MAV ticket and a review date.
+      - run: pnpm audit --prod --audit-level=high
       - run: pnpm test:prepare
       - run: pnpm lint
       # Blocks the PR on any finding. Keep a name on purpose with "// style-check keep: <reason>" on the line above it.

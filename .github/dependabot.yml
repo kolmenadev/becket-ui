@@ -1,0 +1,61 @@
+version: 2
+
+# MAV-229. Every bump waits 7 days after its release (security updates don't: Dependabot never
+# applies cooldown to them) and merges only after review, like any PR. pnpm-workspace.yaml holds
+# manual installs to the same 7 days with minimumReleaseAge.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    # Keeps the exact pins of MAV-154 exact: the pin moves, it never becomes a range.
+    versioning-strategy: increase
+    open-pull-requests-limit: 10
+    groups:
+      storybook:
+        patterns:
+          - storybook
+          - '@storybook/*'
+      # pnpm-workspace.yaml overrides @vitest/browser to vitest's exact version, so they move together.
+      vitest:
+        patterns:
+          - vitest
+          - '@vitest/*'
+      panda:
+        patterns:
+          - '@pandacss/*'
+      changesets:
+        patterns:
+          - '@changesets/*'
+    ignore:
+      # Node 22 is the floor (.nvmrc, engines); newer types would allow APIs it doesn't have.
+      - dependency-name: '@types/node'
+        versions: ['>=23']
+      # unpdf 2 needs Node 24.
+      - dependency-name: unpdf
+        versions: ['>=2']
+
+  # Not in the pnpm workspace: the example installs from its own package-lock.json.
+  - package-ecosystem: npm
+    directory: /apps/next-example
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    versioning-strategy: increase
+    ignore:
+      # CI builds the example on the .nvmrc Node, 22.
+      - dependency-name: '@types/node'
+        versions: ['>=23']
+
+  # Dependabot keeps the SHA pins and moves their version comments with them.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
