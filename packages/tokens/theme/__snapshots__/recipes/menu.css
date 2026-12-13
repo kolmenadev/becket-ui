@@ -82,12 +82,6 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--menu__item:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-@layer recipes.slots > @layer base
 .beckui--menu__item:is(:hover, [data-hover]) {
   background-color: var(--beckui--colors-surface-hover);
 }
@@ -96,5 +90,11 @@
 .beckui--menu__item:is(:focus-visible, [data-focus-visible]) {
   outline-width: 2px;
   outline-offset: 2px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--menu__item:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 

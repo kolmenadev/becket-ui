@@ -31,12 +31,6 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--breadcrumb__link[aria-current="page"] {
-  color: var(--beckui--colors-text);
-  font-weight: var(--beckui--font-weights-medium);
-}
-
-@layer recipes.slots > @layer base
 .beckui--breadcrumb__link:is(:hover, [data-hover]) {
   text-decoration: underline;
   color: var(--beckui--colors-text);
@@ -46,6 +40,12 @@
 .beckui--breadcrumb__link:is(:focus-visible, [data-focus-visible]) {
   outline-width: 2px;
   outline-offset: 2px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--breadcrumb__link[aria-current="page"] {
+  color: var(--beckui--colors-text);
+  font-weight: var(--beckui--font-weights-medium);
 }
 
 @layer recipes.slots > @layer variants

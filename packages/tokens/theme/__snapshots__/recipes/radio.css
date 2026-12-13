@@ -58,14 +58,14 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--radio__control:is(:invalid, [data-invalid], [aria-invalid=true]) + * {
-  border-color: var(--beckui--colors-danger);
-}
-
-@layer recipes.slots > @layer base
 .beckui--radio__control:is(:focus-visible, [data-focus-visible]) + * {
   outline-width: 2px;
   outline-offset: 2px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--radio__control:is(:invalid, [data-invalid], [aria-invalid=true]) + * {
+  border-color: var(--beckui--colors-danger);
 }
 
 @layer recipes.slots > @layer base

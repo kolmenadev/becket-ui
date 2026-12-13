@@ -42,10 +42,8 @@
 }
 
 @layer recipes.slots > @layer base
-[data-status="complete"] > .beckui--steps__marker {
-  border-color: var(--beckui--colors-primary);
-  background-color: var(--beckui--colors-primary);
-  color: var(--beckui--colors-text-on-brand);
+.beckui--steps__marker:empty::before {
+  content: counter(becket-step);
 }
 
 @layer recipes.slots > @layer base
@@ -56,8 +54,10 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--steps__marker:empty::before {
-  content: counter(becket-step);
+[data-status="complete"] > .beckui--steps__marker {
+  border-color: var(--beckui--colors-primary);
+  background-color: var(--beckui--colors-primary);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes.slots > @layer base

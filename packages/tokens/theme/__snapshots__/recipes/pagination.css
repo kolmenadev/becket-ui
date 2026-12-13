@@ -33,6 +33,17 @@
 }
 
 @layer recipes.slots > @layer base
+.beckui--pagination__link:is(:focus-visible, [data-focus-visible]) {
+  outline-width: 2px;
+  outline-offset: 2px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--pagination__link[href]:not([aria-current="page"]):is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-surface-hover);
+}
+
+@layer recipes.slots > @layer base
 .beckui--pagination__link[aria-current="page"] {
   background-color: var(--beckui--colors-primary);
   color: var(--beckui--colors-text-on-brand);
@@ -47,17 +58,6 @@
 .beckui--pagination__link:not([href]) {
   color: var(--beckui--colors-muted);
   cursor: default;
-}
-
-@layer recipes.slots > @layer base
-.beckui--pagination__link[href]:not([aria-current="page"]):is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-surface-hover);
-}
-
-@layer recipes.slots > @layer base
-.beckui--pagination__link:is(:focus-visible, [data-focus-visible]) {
-  outline-width: 2px;
-  outline-offset: 2px;
 }
 
 @layer recipes.slots > @layer base

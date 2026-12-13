@@ -68,7 +68,7 @@
   "devDependencies": {
     "@becket-ui/a11y": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
-    "@pandacss/dev": "2.3.0",
+    "@pandacss/dev": "2.6.0",
     "@puppeteer/browsers": "2.13.2",
     "@storybook/react": "10.6.10",
     "@storybook/react-vite": "10.6.10",
