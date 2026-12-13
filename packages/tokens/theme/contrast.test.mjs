@@ -145,7 +145,7 @@ test('FileUpload drag state: the border is at least 3:1 on its fill in both them
 test('the default theme fails only on known gaps tracked by the tickets that close them', () => {
   assert.equal(report.passes, true);
   assert.deepEqual(report.failures, []);
-  assert.deepEqual(report.advisories, report.knownGaps);
+  assert.equal('advisories' in report, false);
   for (const gap of report.knownGaps) assert.equal(gap.issue, 'MAV-201', gap.use);
 });
 

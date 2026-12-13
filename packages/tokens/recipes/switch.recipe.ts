@@ -68,10 +68,9 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
   variants: {
     // Each size sets the track height on the type scale; the rest is Fibonacci proportion.
     size: {
-      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
-      sm: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.lg})' } },
-      md: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.xl})' } },
-      lg: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.2xl})' } },
+      sm: { root: { '--beckui-switch-height': '{fontSizes.lg}' } },
+      md: { root: { '--beckui-switch-height': '{fontSizes.xl}' } },
+      lg: { root: { '--beckui-switch-height': '{fontSizes.2xl}' } },
     },
     checked: {
       true: {

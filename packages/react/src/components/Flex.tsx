@@ -18,7 +18,6 @@ import {
 } from '../helpers/gradientBorder';
 import {
   normalizeGapValue,
-  normalizeResponsiveValue,
   type GapValue,
   type NumericForm,
   type ResponsiveValue,
@@ -77,7 +76,6 @@ export const Flex = forwardRef<HTMLDivElement, FlexProps>(
     ref,
   ) => {
     const isGradientBorder = isGradientBorderToken(border);
-    const resolvedOrder = order != null ? normalizeResponsiveValue(order) : undefined;
 
     return (
       <Component
@@ -87,8 +85,8 @@ export const Flex = forwardRef<HTMLDivElement, FlexProps>(
         className={[
           css({
             ...flex.raw({
-              // as: normalizeResponsiveValue returns a loose type; the pattern wants its own union.
-              direction: normalizeResponsiveValue(direction) as FlexOptions['direction'],
+              // as: the prop's breakpoint object is wider than the pattern's own union.
+              direction: direction as FlexOptions['direction'],
               // as: normalizeGapValue returns a loose type; the pattern wants its own union.
               gap: normalizeGapValue(gap) as FlexOptions['gap'],
               ...(align && { align }),
@@ -111,7 +109,7 @@ export const Flex = forwardRef<HTMLDivElement, FlexProps>(
               ...(border && !isGradientBorder && { border }),
               ...(inline && { display: 'inline-flex' }),
             }),
-            ...(resolvedOrder != null && { order: resolvedOrder }),
+            ...(order != null && { order }),
           }),
           isGradientBorder ? selectGradientBorderClassName(border) : undefined,
           className,
