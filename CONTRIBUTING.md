@@ -256,9 +256,22 @@ Becket follows semver, `major.minor.patch`:
 | `minor` | New features, or changes an existing app would notice | new component or token, new prop, a size or spacing change, a renamed token while below 1.0 |
 | `major` | Breaking API changes once at 1.0 or later             | removed component or prop, renamed export                                                   |
 
-A changeset names the one package it describes. The `fixed` group still bumps all three. A breaking
-change starts with `Breaking:`. The first line starts with `Components: X, Y`, so the per-component
-changelog stays complete. `.changeset/README.md` has the format.
+A changeset names the one package it describes. The `fixed` group still bumps all three. Its text
+starts with `Components: X, Y`, so the per-component changelog stays complete. A breaking change is
+the one exception: it starts with a `Breaking:` paragraph that says what to migrate, and the
+`Components:` line comes right after it.
+
+```md
+---
+"@becket-ui/tokens": minor
+---
+
+Breaking: the off-scale gaps 4 and 6 are gone. Replace `gap="4"` or `gap="6"` with `"3"` or `"5"`.
+
+Components: Stack, Flex, Grid, SimpleGrid.
+```
+
+`.changeset/README.md` has the full format.
 
 Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned to exact versions;
 only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and

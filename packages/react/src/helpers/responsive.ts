@@ -1,5 +1,4 @@
 import type { gapValues } from '@becket-ui/tokens/style-values';
-import type { ConditionalValue } from '@becket-ui/tokens/types';
 
 import { warnDeprecated } from './deprecate';
 
@@ -41,7 +40,9 @@ export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T
  * One value, an object keyed by breakpoint, or an array (index 0 = base, 1 = sm, 2 = md, …).
  * @public
  */
-export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
+// Breakpoint keys only: index.css ships no class for Panda's other conditions (`_hover`, `_dark`…),
+// so those keys typechecked and rendered nothing (MAV-395).
+export type ResponsiveValue<T> = T | Array<T | null | undefined> | BreakpointMap<T>;
 
 // as const: public API; consumers get the breakpoint names as literal types, not string[].
 /** @public */
@@ -115,7 +116,7 @@ export type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
 export type SpacingScale = (typeof gapValues)[number] | NumericForm<(typeof gapValues)[number]>;
 
 /**
- * Gap prop: single value or responsive ConditionalValue.
+ * Gap prop: one value, or one per breakpoint.
  * @public
  */
 export type GapValue = ResponsiveValue<SpacingScale>;
