@@ -4532,18 +4532,25 @@ class LearnFromCodeRabbit(unittest.TestCase):
         verdicts = {v["path"]: v["verdict"] for v in json.loads((c.ws / "triage.json").read_text()).values()}
         self.assertEqual(verdicts, {"scripts/entry.mjs": "NEEDS_REVIEW", "docs/guide.md": "APPROVED"})
 
-    def lessons(self, *extra, env=None, pr=None):
+    def lessons(self, *extra, env=None, pr=None, compare=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-learn-", dir=ROOT.name))
         fixtures = Path(__file__).resolve().parent / "fixtures/coderabbit"
         if pr is not None:
             (tmp / "pr-260.json").write_text(json.dumps({"data": {"repository": {"pullRequest": pr}}}))
+        # Each head's diff from the base, by head; by default the fixture's one reviewed head.
+        for oid, names in (compare or {}).items():
+            (tmp / f"compare-{oid}.json").write_text(json.dumps({"files": [{"filename": x} for x in names]}))
         (tmp / "bin").mkdir()
         (tmp / "bin/gh").write_text(
             "#!/bin/sh\n"
             'case "$*" in\n'
             # Quoted: a checkout under a folder with a space would split the path.
             f"  *graphql*) cat {shlex.quote(str((tmp if pr is not None else fixtures) / 'pr-260.json'))} ;;\n"
-            f"  *pulls/260/files*) cat {shlex.quote(str(fixtures / 'files-260.jsonl'))} ;;\n"
+            + "".join(
+                f"  *compare/{'b' * 40}...{oid}*) cat {shlex.quote(str(tmp / f'compare-{oid}.json'))} ;;\n"
+                for oid in compare or {}
+            )
+            + f"  *compare/{'b' * 40}...{'c' * 40}*) cat {shlex.quote(str(fixtures / 'compare-260.json'))} ;;\n"
             '  *\'pr list\'*) echo \'[{"number": 260, "mergedAt": "2026-12-11T00:00:00Z"}]\' ;;\n'
             "  *) exit 1 ;;\n"
             "esac\n"
@@ -4668,7 +4675,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         pr = pr["data"]["repository"]["pullRequest"]
         for review in pr["reviews"]["nodes"]:
             review["commit"] = {"oid": "d" * 40}
-        tmp, r = self.lessons("--prs", "260", pr=pr)
+        tmp, r = self.lessons("--prs", "260", pr=pr, compare={"d" * 40: ["scripts/x.mjs"]})
         self.assertEqual(r.returncode, 0, r.stderr)
         review = next(
             json.loads(line)
@@ -4678,6 +4685,83 @@ class LearnFromCodeRabbit(unittest.TestCase):
             if '"review"' in line
         )
         self.assertEqual(review["reasons"], ["manual"], "Bere asked on cccc…; CodeRabbit reviewed dddd…")
+
+    def test_each_reviewed_head_gets_a_review_row_with_the_groups_of_its_own_diff(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        # CodeRabbit reviewed eeee, then cccc. The workflow came in ffff, which merged with no review after it.
+        pr["headRefOid"] = "f" * 40
+        pr["reviews"]["nodes"][0]["commit"] = {"oid": "e" * 40}
+        pr["reviews"]["nodes"][0]["submittedAt"] = "2026-12-10T10:00:00Z"
+        pr["reviewThreads"]["nodes"] = [
+            t for t in pr["reviewThreads"]["nodes"] if t["path"] != ".github/workflows/bere.yml"
+        ]
+        pr["comments"]["nodes"] += [
+            {
+                "body": f"Bere asked: the merge risk is High.\n\n<!-- bere:second-opinion:{'e' * 40} -->",
+                "author": {"login": "github-actions", "__typename": "Bot"},
+            },
+            {
+                "body": "<!-- bere:second-opinion-skip:tooling:code -->",
+                "author": {"login": "github-actions", "__typename": "Bot"},
+            },
+        ]
+        tmp, r = self.lessons(
+            "--prs",
+            "260",
+            pr=pr,
+            # No diff for ffff: the stub fails the run if the merged head's diff is fetched.
+            compare={"e" * 40: ["docs/a.md"], "c" * 40: ["docs/a.md", "scripts/x.mjs", "scripts/check-cards.mjs"]},
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ledger = [
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        self.assertEqual(
+            [
+                {k: x[k] for k in ("head", "reviewed_at", "asked", "reasons", "groups", "skipped")}
+                for x in ledger
+                if x["kind"] == "review"
+            ],
+            [
+                {
+                    "head": "e" * 40,
+                    "reviewed_at": "2026-12-10T10:00:00Z",
+                    "asked": True,
+                    "reasons": ["high"],
+                    "groups": {"docs": False},
+                    "skipped": [],
+                },
+                {
+                    "head": "c" * 40,
+                    "reviewed_at": "2026-12-10T12:00:00Z",
+                    "asked": True,
+                    "reasons": ["tooling"],
+                    # No `config`: the workflow came after the last review.
+                    "groups": {"docs": False, "code": True},
+                    # A skip mark names no head, so it goes on the newest row only and is counted once.
+                    "skipped": [["tooling", "code"]],
+                },
+            ],
+        )
+        found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
+        # Each finding goes with the head it was posted on and that head's reasons.
+        self.assertEqual(
+            (found[("scripts/intake.mjs", 18)]["head"], found[("scripts/intake.mjs", 18)]["reasons"]),
+            ("e" * 40, ["high"]),
+        )
+        self.assertEqual(
+            (found[("scripts/x.mjs", 5)]["head"], found[("scripts/x.mjs", 5)]["reasons"]), ("c" * 40, ["tooling"])
+        )
+
+    def test_a_reviewed_head_with_300_files_or_more_is_left_out_whole(self):
+        tmp, r = self.lessons("--prs", "260", compare={"c" * 40: [f"docs/{i:d}.md" for i in range(300)]})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("#260: 300 files or more in a head's diff, left out", r.stdout)
+        self.assertFalse((tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").exists())
 
     def test_coderabbit_text_reaches_no_learning_and_no_prompt_without_a_person(self):
         tmp, r = self.lessons("--prs", "260")

@@ -4,6 +4,7 @@
    "pullRequest": {
     "merged": true,
     "mergedAt": "2026-12-11T00:00:00Z",
+    "baseRefOid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "headRefOid": "cccccccccccccccccccccccccccccccccccccccc",
     "author": {
      "login": "author1"
