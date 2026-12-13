@@ -12,9 +12,6 @@ export const alignValues: readonly ["start", "center", "end", "stretch", "baseli
 // @public
 export const basisValues: readonly ["auto", "0", "full"];
 
-// @public @deprecated (undocumented)
-export const BECKET_PREFIX = "beckui-";
-
 // @public
 export const becketPrefix = "beckui-";
 

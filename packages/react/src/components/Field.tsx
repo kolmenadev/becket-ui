@@ -19,7 +19,6 @@ import {
 } from 'react';
 import { field, selectRecipe, textFieldRecipe, textareaRecipe } from '@becket-ui/tokens/recipes';
 
-import { warnDeprecated } from '../helpers/deprecate';
 import { mergeIDs } from '../helpers/mergeIDs';
 import { WarningIcon } from './Glyphs';
 import { mergeClassName } from '../helpers/mergeClassName';
@@ -304,21 +303,6 @@ export const FieldInput = forwardRef<HTMLInputElement, FieldInputProps>(
 );
 
 FieldInput.displayName = 'FieldInput';
-
-/**
- * @deprecated Use `FieldInput`. Removed in 1.0.
- * @public
- */
-// style-check keep: public API alias, removed in MAV-288
-export const FieldControl = forwardRef<HTMLInputElement, FieldInputProps>((props, ref) => {
-  warnDeprecated(
-    'FieldControl',
-    '`FieldControl` is deprecated; use `FieldInput`. Removed in 1.0.',
-  );
-  return <FieldInput ref={ref} {...props} />;
-});
-
-FieldControl.displayName = 'FieldControl';
 
 /** @public */
 export const FieldSelect = forwardRef<HTMLSelectElement, Omit<ComponentPropsWithoutRef<'select'>, 'size'>>(

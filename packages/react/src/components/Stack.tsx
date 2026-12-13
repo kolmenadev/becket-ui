@@ -9,7 +9,6 @@ import {
 } from '../helpers/gradientBorder';
 import {
   normalizeGapValue,
-  normalizeResponsiveValue,
   type GapValue,
   type NumericForm,
   type ResponsiveValue,
@@ -58,7 +57,6 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
     ref,
   ) => {
     const isGradientBorder = isGradientBorderToken(border);
-    const resolvedOrder = order != null ? normalizeResponsiveValue(order) : undefined;
 
     return (
       <Component
@@ -68,8 +66,8 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
         className={[
           css({
             ...stack.raw({
-              // as: normalizeResponsiveValue returns a loose type; the pattern wants its own union.
-              direction: normalizeResponsiveValue(direction) as StackOptions['direction'],
+              // as: the prop's breakpoint object is wider than the pattern's own union.
+              direction: direction as StackOptions['direction'],
               // as: normalizeGapValue returns a loose type; the pattern wants its own union.
               gap: normalizeGapValue(gap) as StackOptions['gap'],
               ...(align && { align }),
@@ -87,7 +85,7 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(
               // The type takes gradient tokens only; a JavaScript caller on Panda still gets a plain border.
               ...(border && !isGradientBorder && { border }),
             }),
-            ...(resolvedOrder != null && { order: resolvedOrder }),
+            ...(order != null && { order }),
           }),
           isGradientBorder ? selectGradientBorderClassName(border) : undefined,
           className,

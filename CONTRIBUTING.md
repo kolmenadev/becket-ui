@@ -290,9 +290,10 @@ changeset.
 
 Two periods, two rules:
 
-- **Before 1.0.** Anything deprecated in a 0.x release says `Removed in 1.0.` and is deleted by the
-  alias-removal pull request in 1.0-rc.1. 0.x carries no stability promise, so the alias doesn't
-  have to outlive it.
+- **Before 1.0.** Anything deprecated in a 0.x release is deleted in a later 0.x minor, shipped as a
+  breaking `minor` whose changeset says what to migrate: the 0.10 and 0.11 aliases go in 0.12.0. Its
+  note says `Removed in 1.0.` until that release is set. 0.x carries no stability promise, so the
+  alias doesn't have to outlive it.
 - **From 1.0 on.** Anything deprecated in a 1.x release lives until the next major and says
   `Removed in 2.0.` Nothing is removed without one major of warnings.
 
