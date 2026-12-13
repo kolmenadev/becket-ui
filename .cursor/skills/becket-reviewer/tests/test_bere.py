@@ -166,6 +166,28 @@ class BecketChecks(unittest.TestCase):
         c = Case([file_diff("packages/react/package.json", ['    "clsx": "~2.2.0"'], ['    "clsx": "~2.1.0"'])])
         self.assertEqual(c.checks_on_branch(old, new)["changeset"]["verdict"], "fail")
 
+    def test_package_json_dev_dependencies_need_no_changeset_unless_something_shipped_moves_too(self):
+        old = {
+            "name": "@becket-ui/react",
+            "version": "0.9.0",
+            "scripts": {"test": "vitest"},
+            "dependencies": {"clsx": "~2.1.0"},
+            "peerDependencies": {"react": "^19.0.0"},
+            "devDependencies": {"vitest": "4.0.0"},
+        }
+        bumped = {**old, "devDependencies": {"vitest": "4.1.0"}}
+        diff = file_diff("packages/react/package.json", ['    "vitest": "4.1.0"'], ['    "vitest": "4.0.0"'])
+        for new, verdict in (
+            (bumped, "pass"),
+            ({**bumped, "scripts": {"test": "vitest run"}}, "pass"),
+            ({**bumped, "scripts": {"test": "vitest", "postinstall": "node setup.mjs"}}, "fail"),
+            ({**bumped, "dependencies": {"clsx": "~2.2.0"}}, "fail"),
+            ({**old, "peerDependencies": {"react": "^19.1.0"}}, "fail"),
+            ({**bumped, "peerDependencies": {"react": "^19.1.0"}}, "fail"),
+        ):
+            with self.subTest(new=new):
+                self.assertEqual(Case([diff]).checks_on_branch(old, new)["changeset"]["verdict"], verdict)
+
     def test_compiled_css_snapshots_need_no_changeset(self):
         c = Case([file_diff("packages/tokens/theme/__snapshots__/recipes/button.css", [".beckui--button {", "}"])])
         self.assertEqual(c.checks()["changeset"]["verdict"], "pass")
