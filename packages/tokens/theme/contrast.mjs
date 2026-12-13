@@ -151,6 +151,16 @@ export const contrastPairs = [
       use: `${foreground} (focus ring, or a checked or selected mark) on ${background}`,
     })),
   ),
+  // The ring is an outline with a transparent gap, so it meets whatever fill the control sits on,
+  // Card and Dialog included.
+  ...['surfaceRaised', 'surfaceSubtle'].map((background) => ({
+    foreground: 'focusRing',
+    background,
+    // Non-text: the focus indicator (WCAG 1.4.11).
+    minimum: 3,
+    level: 'required',
+    use: `focus ring on ${background}`,
+  })),
   // The raised and subtle surfaces too: Card and Dialog put neutral Buttons on them (MAV-72).
   ...[...canvases, 'surfaceRaised', 'surfaceSubtle'].map((background) => ({
     foreground: 'borderControl',
@@ -187,16 +197,8 @@ export const contrastPairs = [
     level: 'required',
     use: 'switch thumb on its off track',
   },
-  {
-    foreground: 'muted',
-    background: 'text',
-    minimum: 3,
-    level: 'known-gap',
-    issue: 'MAV-201',
-    until: '0.13.0',
-    note: 'A muted Link barely differs from body text in dark; in running text it keeps its underline as the second cue (WCAG 1.4.1).',
-    use: 'muted link against body text',
-  },
+  // No muted-against-text pair: a muted Link in running text keeps its underline as the non-color cue (WCAG 1.4.1, G183),
+  // so the 3:1 link-against-text pair doesn't apply. Guarded by "keeps the underline inside a paragraph" in Link.browser.test.tsx.
   // The Heading gradient runs from `link` (required at 4.5:1 on both canvases above) to `tertiary`,
   // and only at large bold sizes, so the end stop needs 3:1 (WCAG 1.4.3).
   ...canvases.map((background) => ({
@@ -311,8 +313,6 @@ export function checkBecketThemeContrast(theme = {}, { version } = {}) {
     passes: results.every((result) => result.passes || knownGaps.includes(result)),
     failures: results.filter((result) => !result.passes && !knownGaps.includes(result)),
     knownGaps,
-    // style-check keep: public alias of knownGaps until 1.0 (CONTRIBUTING "Deprecations").
-    advisories: knownGaps,
     results,
   };
 }

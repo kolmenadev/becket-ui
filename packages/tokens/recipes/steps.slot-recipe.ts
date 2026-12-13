@@ -104,12 +104,11 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
     size: {
       // Consecutive Fibonacci sizes for a box that stands on its own: 20 and 32px at a 16px root.
-      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
       sm: {
-        root: { '--beckui-steps-marker': 'var(--becket-steps-marker, {sizes.5})', fontSize: 'sm' },
+        root: { '--beckui-steps-marker': '{sizes.5}', fontSize: 'sm' },
       },
       md: {
-        root: { '--beckui-steps-marker': 'var(--becket-steps-marker, {sizes.8})', fontSize: 'md' },
+        root: { '--beckui-steps-marker': '{sizes.8}', fontSize: 'md' },
       },
     },
   },

@@ -169,7 +169,7 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
     rounded: [string, string][];
     shadows: [string, string][];
   } = {
-    // A new theme shouldn't reach for a token 1.0 removes, so the deprecated ones are left out (MAV-364).
+    // A new theme shouldn't reach for a deprecated token, so those are left out (MAV-364).
     colors: data.theme.colors
       .filter(({ deprecated }) => !deprecated)
       .map(({ token }) => {

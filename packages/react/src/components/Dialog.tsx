@@ -50,8 +50,17 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   role?: 'dialog' | 'alertdialog';
   /** Accessible name of the composed close button. Defaults are English. */
   closeLabel?: string;
+  /** Set when a `DialogTitle` child names the dialog, so the type knows it has a name. */
+  titleFromChild?: true;
   children?: ReactNode;
-};
+} &
+  // A dialog needs a name (WCAG 4.1.2), and only these props tell the type it has one.
+  (
+    | { title: Exclude<ReactNode, boolean | null | undefined> }
+    | { 'aria-label': string }
+    | { 'aria-labelledby': string }
+    | { titleFromChild: true }
+  );
 
 /**
  * A centered modal for a short question or task; for longer content from the edge of the screen, use Drawer.
@@ -72,11 +81,15 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       onClick,
       onClose,
       onCancel,
+      // Only the type reads it: the title part names the dialog at runtime.
+      titleFromChild: _titleFromChild,
       ...props
     },
     ref,
   ) => {
     const innerRef = useRef<HTMLDialogElement>(null);
+    // `false` or `true` from untyped code renders no text, so it is no title and the name warning still fires.
+    const hasTitle = title != null && typeof title !== 'boolean';
     const {
       setOpen,
       handleNativeClose,
@@ -91,7 +104,7 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       open,
       defaultOpen,
       onOpenChange,
-      titlePresent: title != null,
+      titlePresent: hasTitle,
       isNamedByProps: Boolean(props['aria-label']?.trim() || props['aria-labelledby']?.trim()),
     });
 
@@ -140,9 +153,10 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
             handleCancel(event);
           }}
         >
+          {/* `title != null`, not hasTitle: `title={cond && 'x'}` keeps the body wrapper, so its inputs don't remount. */}
           {title != null || footer != null ? (
             <>
-              {title != null && (
+              {hasTitle && (
                 <DialogHeader>
                   <DialogTitle>{title}</DialogTitle>
                   <DialogClose aria-label={closeLabel} />

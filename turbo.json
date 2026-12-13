@@ -21,11 +21,6 @@
     "test": {
       "dependsOn": ["^build"],
       "outputs": []
-    },
-    "@becket-ui/tokens#test": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/DESIGN.md"],
-      "outputs": []
     }
   }
 }

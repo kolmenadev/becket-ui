@@ -4,10 +4,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  BECKET_PUBLIC_COLOR_KEYS,
-  BECKET_PUBLIC_NEUTRAL_STEPS,
   becketPublicColorKeys,
-  becketPublicNeutralSteps,
   defineBecketTheme,
 } from './index.mjs';
 
@@ -356,7 +353,8 @@ test('defineBecketTheme skips empty values of every kind', () => {
   );
 });
 
-test('the deprecated UPPER_SNAKE names are the same references as the camelCase ones', () => {
-  assert.equal(BECKET_PUBLIC_COLOR_KEYS, becketPublicColorKeys);
-  assert.equal(BECKET_PUBLIC_NEUTRAL_STEPS, becketPublicNeutralSteps);
+test('the UPPER_SNAKE aliases are gone (MAV-288)', async () => {
+  const theme = await import('./index.mjs');
+  assert.equal('BECKET_PUBLIC_COLOR_KEYS' in theme, false);
+  assert.equal('BECKET_PUBLIC_NEUTRAL_STEPS' in theme, false);
 });

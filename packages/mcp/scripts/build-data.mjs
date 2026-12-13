@@ -280,7 +280,7 @@ writeFileSync(
             const [groupKey, tokenKey] = [group, name.replace(`--beckui--${group}-`, '')].map(
               (part) => part.replace(/-(\w)/g, (_, char) => char.toUpperCase()),
             );
-            // The preset's `deprecated` note, so agents see the replacement before 1.0 removes it (MAV-364).
+            // The preset's `deprecated` note, so agents see the replacement before its removal (MAV-364).
             const deprecated =
               presetTheme.tokens[groupKey]?.[tokenKey]?.deprecated ??
               presetTheme.semanticTokens[groupKey]?.[tokenKey]?.deprecated;
@@ -299,14 +299,14 @@ writeFileSync(
   ) + '\n',
 );
 copyFileSync(join(reactDir, 'guides', 'building-with-becket.md'), join(out, 'guidelines.md'));
-// The style-prop values index.css ships a class for (MAV-359). review_usage flags any other literal,
-// because the types still accept it until rc.1 (MAV-194).
+// The style-prop values index.css ships a class for (MAV-359). review_usage flags any other literal:
+// the types reject it (MAV-194), but plain JavaScript and casts don't.
 writeFileSync(
   join(out, 'style-values.json'),
   JSON.stringify(
     Object.fromEntries(
       Object.entries(await import('@becket-ui/tokens/preset')).filter(([name]) =>
-        ['gapValues', 'offScaleGapValues', 'textFontSizeValues', 'textColorValues'].includes(name),
+        ['gapValues', 'textFontSizeValues', 'textColorValues'].includes(name),
       ),
     ),
     null,

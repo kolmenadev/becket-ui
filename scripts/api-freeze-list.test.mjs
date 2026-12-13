@@ -113,19 +113,24 @@ test("Panda's leftover keys are internal and Becket's own stay public", () => {
 
 test("every variable MAV-123 removed with Panda's preset was internal", () => {
   // style-check keep: read once; inlined into the filter, the report would be read for every name.
+  // Compared by name: a variable whose `@deprecated` note changed since c661de1 is still there.
   const current = new Set(
     readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), '..', 'api', 'tokens-css-vars.api.txt'),
       'utf8',
-    ).split('\n'),
+    )
+      .split('\n')
+      .map((line) => line.split(' ')[0]),
   );
   // c661de1 is main just before MAV-123, when the report still listed the preset's variables.
   const removed = execFileSync('git', ['show', 'c661de1:api/tokens-css-vars.api.txt'], {
     encoding: 'utf8',
   })
     .split('\n')
+    .map((line) => line.split(' ')[0])
     .filter((name) => name && !current.has(name));
-  assert.equal(removed.length, 395);
+  // MAV-123's 395, plus spacing-4 and spacing-6, which MAV-194 removed after Becket kept them.
+  assert.equal(removed.length, 397);
   assert.doesNotMatch(
     formatFreezeList({
       reports: { react: '', preset: '', theme: '' },

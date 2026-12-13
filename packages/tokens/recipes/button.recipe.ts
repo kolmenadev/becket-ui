@@ -1,6 +1,7 @@
 import { defineRecipe } from '@pandacss/dev';
-import { filledGradient, outlineGradient } from './gradientStyles';
+import { focusRing, focusRingVisible } from './controlStyles';
 import { buttonSizeStyles } from './density';
+import { filledGradient, outlineGradient } from './gradientStyles';
 
 export const button: ReturnType<typeof defineRecipe> = defineRecipe({
   className: 'button',
@@ -14,7 +15,8 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     paddingInline: 'var(--beckui-button-px-md)',
     paddingBlock: 'var(--beckui-button-py-md)',
     // Only what a state changes: `all` would also animate width and every color during a theme switch.
-    transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s',
+    transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, outline-width 0.2s, outline-offset 0.2s',
+    _motionReduce: { transition: 'background-color 0.2s, border-color 0.2s, color 0.2s' },
     gap: 'sm',
     width: 'auto',
     maxWidth: '100%',
@@ -22,7 +24,8 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
     // WCAG 2.5.8: a literal, so density can't lower it.
     minWidth: '24px',
     minHeight: '24px',
-    _focusVisible: { outline: '2px solid transparent', outlineOffset: '2px', boxShadow: 'outline' },
+    ...focusRing,
+    _focusVisible: focusRingVisible,
     _disabled: { opacity: 0.6, cursor: 'not-allowed' },
   },
   variants: {
@@ -42,10 +45,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         color: 'textOnNeutral',
         // In dark the fill is the surface color, so the ring shows where the button is. Inset adds no size;
         // 2px like the outline variant, so it reads as a button and not as a 1px field border (DESIGN.md).
-        // At rest only: the variants layer outranks the base `_focusVisible`, whose focus ring must win.
-        '&:not(:focus-visible, [data-focus-visible])': {
-          boxShadow: 'inset 0 0 0 2px {colors.borderControl}',
-        },
+        boxShadow: 'inset 0 0 0 2px {colors.borderControl}',
         _hover: {
           backgroundColor: 'fillNeutralHover',
         },

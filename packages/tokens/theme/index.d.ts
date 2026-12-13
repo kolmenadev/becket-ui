@@ -19,9 +19,9 @@ export type BecketThemeColors = {
   link?: BecketColorValue;
   linkHover?: BecketColorValue;
   linkVisited?: BecketColorValue;
-  /** @deprecated Prefer `background: { light }`. Removed in 1.0. */
+  /** @deprecated Prefer `background: { light }`. Removed in the last breaking 0.x release before 1.0-rc.1. */
   lightBackground?: string;
-  /** @deprecated Prefer `text: { light }`. Removed in 1.0. */
+  /** @deprecated Prefer `text: { light }`. Removed in the last breaking 0.x release before 1.0-rc.1. */
   lightText?: string;
   warning?: BecketColorValue;
   success?: BecketColorValue;
@@ -105,17 +105,6 @@ export function defineBecketTheme(config?: BecketTheme): string;
 export const becketPublicColorKeys: readonly string[];
 /** @public */
 export const becketPublicNeutralSteps: readonly string[];
-
-/**
- * @deprecated Use `becketPublicColorKeys`. Removed in 1.0.
- * @public
- */
-export const BECKET_PUBLIC_COLOR_KEYS: readonly string[];
-/**
- * @deprecated Use `becketPublicNeutralSteps`. Removed in 1.0.
- * @public
- */
-export const BECKET_PUBLIC_NEUTRAL_STEPS: readonly string[];
 
 /**
  * A color in OKLCH: lightness 0–1, chroma 0–~0.4, hue in degrees.
@@ -225,8 +214,6 @@ export type BecketContrastReport = {
   failures: BecketContrastResult[];
   /** Failing known-gap pairs that are still tolerated. */
   knownGaps: Extract<BecketContrastResult, { level: 'known-gap' }>[];
-  /** @deprecated Use `knownGaps`. Removed in 1.0. */
-  advisories: Extract<BecketContrastResult, { level: 'known-gap' }>[];
   results: BecketContrastResult[];
 };
 

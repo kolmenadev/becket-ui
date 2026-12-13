@@ -141,6 +141,11 @@ passes unnoticed. `pnpm test:token-snapshots` then fails with a diff naming the 
 is intended, run `UPDATE_SNAPSHOTS=1 pnpm test:token-snapshots` and commit the diff together with
 the rebuilt `packages/tokens/index.css`: CI rebuilds it and fails when the committed file differs.
 
+The token values in `DESIGN.md`'s frontmatter and in `.impeccable/design.json` are generated from
+the built preset. After a token change, run `node scripts/design-md.mjs` (after `pnpm build`) and
+commit both files. `node scripts/design-md.mjs --check` fails in CI with a diff naming the stale
+file. The prose, the `components` block and each `tonalRamp` stay hand-written.
+
 `pnpm size:check` (after a build) measures `packages/tokens/index.css` (raw and gzip) and the react,
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
 summary) and fails when a measure is over its budget. Each budget is the measurement on the day
@@ -251,9 +256,26 @@ Becket follows semver, `major.minor.patch`:
 | `minor` | New features, or changes an existing app would notice | new component or token, new prop, a size or spacing change, a renamed token while below 1.0 |
 | `major` | Breaking API changes once at 1.0 or later             | removed component or prop, renamed export                                                   |
 
-A changeset names the one package it describes. The `fixed` group still bumps all three. A breaking
-change starts with `Breaking:`. The first line starts with `Components: X, Y`, so the per-component
-changelog stays complete. `.changeset/README.md` has the format.
+A changeset names the one package it describes. The `fixed` group still bumps all three. Its text
+starts with `Components: X, Y`, so the per-component changelog stays complete. A breaking change is
+the one exception: it starts with a `Breaking:` paragraph that says what to migrate, and the
+`Components:` line comes right after it.
+
+```md
+---
+"@becket-ui/tokens": minor
+---
+
+Breaking: the off-scale gaps 4 and 6 are gone. Replace `gap="4"` or `gap="6"` with `"3"` or `"5"`.
+
+Components: Stack, Flex, Grid, SimpleGrid.
+```
+
+`.changeset/README.md` has the full format.
+
+Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned to exact versions;
+only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and
+`pnpm test:pins` fails on any range.
 
 Below 1.0, breaking changes ship as `minor` (`^0.3.0` never installs 0.4.0) and the changeset says
 what to migrate. Releases group every pending changeset, and the largest bump wins. Docs, test and
@@ -273,9 +295,10 @@ changeset.
 
 Two periods, two rules:
 
-- **Before 1.0.** Anything deprecated in a 0.x release says `Removed in 1.0.` and is deleted by the
-  alias-removal pull request in 1.0-rc.1. 0.x carries no stability promise, so the alias doesn't
-  have to outlive it.
+- **Before 1.0.** Anything deprecated in a 0.x release is deleted in a later 0.x minor, shipped as a
+  breaking `minor` whose changeset says what to migrate: the 0.10 and 0.11 aliases go in 0.12.0. Its
+  note says `Removed in 1.0.` until that release is set. 0.x carries no stability promise, so the
+  alias doesn't have to outlive it.
 - **From 1.0 on.** Anything deprecated in a 1.x release lives until the next major and says
   `Removed in 2.0.` Nothing is removed without one major of warnings.
 

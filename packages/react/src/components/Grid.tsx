@@ -1,7 +1,7 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { css } from '@becket-ui/tokens/css';
 
-import { normalizeGapValue, normalizeResponsiveValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
+import { normalizeGapValue, type GapValue, type ResponsiveValue } from '../helpers/responsive';
 
 /** @public */
 type Columns = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
@@ -40,7 +40,7 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
           display: 'grid',
           // A value or a breakpoint object, mapped through toTemplate. The prebuilt CSS ships every 1–12 count at every
           // breakpoint (panda.config staticCss), so these classes exist in apps that don't run Panda.
-          // as never: Panda's gridTemplateColumns type doesn't take the mapped shape; as unknown: normalizeResponsiveValue is typed for one value but passes a breakpoint object or array through.
+          // as never: Panda's gridTemplateColumns type doesn't take the mapped shape.
           gridTemplateColumns: ((resolved: unknown) => {
             if (resolved == null) return undefined;
             if (Array.isArray(resolved))
@@ -55,7 +55,7 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
               );
             // as: not null, array or object, so it is the single column count.
             return toTemplate(resolved as Columns);
-          })(normalizeResponsiveValue(columns as never) as unknown) as never,
+          })(columns) as never,
           // as never: normalizeGapValue returns a loose type that Panda's gap type doesn't accept.
           gap: normalizeGapValue(gap) as never,
         }),
@@ -79,7 +79,7 @@ export const GridItem = forwardRef<HTMLDivElement, GridItemProps>(
         css({
           minWidth: '0',
           ...(colSpan != null && {
-            // The same mapping as Grid's columns, through toSpan; as never and as unknown for the same reasons.
+            // The same mapping as Grid's columns, through toSpan; as never for the same reason.
             gridColumn: ((resolved: unknown) => {
               if (resolved == null) return undefined;
               if (Array.isArray(resolved))
@@ -94,7 +94,7 @@ export const GridItem = forwardRef<HTMLDivElement, GridItemProps>(
                 );
               // as: not null, array or object, so it is the single span.
               return toSpan(resolved as Span);
-            })(normalizeResponsiveValue(colSpan as never) as unknown) as never,
+            })(colSpan) as never,
           }),
         }),
         className,

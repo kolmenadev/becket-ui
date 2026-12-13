@@ -55,7 +55,7 @@ describe('Drawer', () => {
     ],
     [
       'a DrawerTitle child',
-      <Drawer open>
+      <Drawer titleFromChild open>
         <DrawerHeader>
           <DrawerTitle>T</DrawerTitle>
         </DrawerHeader>
@@ -72,6 +72,8 @@ describe('Drawer', () => {
 
   it('does not warn about the name while closed', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Drawer>x</Drawer>);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -81,10 +83,65 @@ describe('Drawer', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     // A blank aria-label names nothing, so it warns like no label at all.
     render(<Drawer open aria-label="">x</Drawer>);
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Drawer open>x</Drawer>);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
     warn.mockRestore();
+  });
+
+  it('renders no empty title for a boolean title from untyped code', () => {
+    // style-check keep: the spy silences the name warning, so it is installed before the render and restored after.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // as: plain JavaScript can pass `false`, which the props type rejects.
+    render(<Drawer open title={false as unknown as string}>x</Drawer>);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('dialog').hasAttribute('aria-labelledby')).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('keeps a typed value when a conditional title turns on and off', () => {
+    // as: `title={showHeading && 'Edit'}` is `false` while hidden, which the props type rejects; the casts stand in for it.
+    const { rerender } = render(
+      <Drawer open aria-label="Edit" title={false as unknown as string}>
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Ada' } });
+    rerender(
+      <Drawer open aria-label="Edit" title="Edit">
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    // as: the heading is hidden again, so the title is `false` once more.
+    rerender(
+      <Drawer open aria-label="Edit" title={false as unknown as string}>
+        <input aria-label="Name" />
+      </Drawer>,
+    );
+    // as: getByRole returns HTMLElement, and this textbox is the <input> above.
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Ada');
+  });
+
+  it('requires a name source in its props type', () => {
+    // Compile-time checks: these lines fail `tsc` if the props type stops requiring a name.
+    expect(
+      <>
+        <Drawer title="T">x</Drawer>
+        <Drawer aria-label="T">x</Drawer>
+        <Drawer aria-labelledby="t">x</Drawer>
+        <Drawer titleFromChild>
+          <DrawerTitle>T</DrawerTitle>
+        </Drawer>
+        {/* @ts-expect-error no title, aria-label, aria-labelledby or titleFromChild */}
+        <Drawer open>x</Drawer>
+        {/* @ts-expect-error a title that can be undefined does not promise a name */}
+        <Drawer title={undefined}>x</Drawer>
+        {/* @ts-expect-error `false` renders nothing, so `cond && 'x'` does not promise a name */}
+        <Drawer title={Math.random() < 0.5 && 'Edit'}>x</Drawer>
+      </>,
+    ).toBeTruthy();
   });
 
   it('sets no aria-modal: jsdom opens without showModal, where the drawer is not modal', () => {
@@ -171,7 +228,7 @@ describe('Drawer', () => {
 
   it('names a close button from its visible text, not Close', () => {
     render(
-      <Drawer open>
+      <Drawer titleFromChild open>
         <DrawerHeader>
           <DrawerTitle>T</DrawerTitle>
         </DrawerHeader>
@@ -348,7 +405,7 @@ describe('Drawer', () => {
   describe('a consumer id on a part', () => {
     it('keeps it on DrawerTitle and names the dialog through it', () => {
       render(
-        <Drawer open>
+        <Drawer titleFromChild open>
           <DrawerTitle id="mine">Rename</DrawerTitle>
         </Drawer>,
       );
@@ -357,7 +414,7 @@ describe('Drawer', () => {
 
     it('keeps it on DrawerBody, which does not describe the dialog', () => {
       render(
-        <Drawer open>
+        <Drawer titleFromChild open>
           <DrawerTitle>Rename</DrawerTitle>
           <DrawerBody id="mine">Links to the old name keep working.</DrawerBody>
         </Drawer>,

@@ -1,4 +1,6 @@
 import { defineRecipe } from '@pandacss/dev';
+
+import { focusRing, focusRingVisible } from './controlStyles';
 import { visuallyHiddenStyles } from './visually-hidden.recipe';
 
 export const skipLink: ReturnType<typeof defineRecipe> = defineRecipe({
@@ -6,6 +8,7 @@ export const skipLink: ReturnType<typeof defineRecipe> = defineRecipe({
   description: 'Skip-to-content link, visible only when focused',
   base: {
     ...visuallyHiddenStyles,
+    ...focusRing,
     _focusVisible: {
       position: 'fixed',
       top: 'md',
@@ -24,9 +27,7 @@ export const skipLink: ReturnType<typeof defineRecipe> = defineRecipe({
       fontWeight: 'bold',
       borderRadius: 'md',
       textDecoration: 'none',
-      outline: '2px solid transparent',
-      outlineOffset: '2px',
-      boxShadow: 'outline',
+      ...focusRingVisible,
     },
   },
 });
