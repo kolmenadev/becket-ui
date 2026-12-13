@@ -30,6 +30,13 @@ updates:
       changesets:
         patterns:
           - '@changesets/*'
+      # MAV-406. react-dom throws at load unless react is the exact same version, so one alone fails CI.
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
     ignore:
       # Node 22 is the floor (.nvmrc, engines); newer types would allow APIs it doesn't have.
       - dependency-name: '@types/node'
@@ -37,6 +44,9 @@ updates:
       # unpdf 2 needs Node 24.
       - dependency-name: unpdf
         versions: ['>=2']
+      # MAV-407, review by 2027-03-15. jsdom 29 needs Node 22.13 and 30+ needs 22.22.2; .nvmrc is 22.12.0.
+      - dependency-name: jsdom
+        versions: ['>=29']
 
   # Not in the pnpm workspace: the example installs from its own package-lock.json.
   - package-ecosystem: npm
@@ -47,6 +57,14 @@ updates:
     cooldown:
       default-days: 7
     versioning-strategy: increase
+    groups:
+      # npm refuses a react-dom whose react peer isn't the same version (MAV-406).
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
     ignore:
       # CI builds the example on the .nvmrc Node, 22.
       - dependency-name: '@types/node'
