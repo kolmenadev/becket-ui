@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'breadcrumb',
   description: 'The trail of pages leading to the current one',
@@ -23,11 +25,8 @@ export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       textDecoration: 'none',
       borderRadius: 'sm',
       _hover: { color: 'text', textDecoration: 'underline' },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       '&[aria-current="page"]': { color: 'text', fontWeight: 'medium' },
     },
   },

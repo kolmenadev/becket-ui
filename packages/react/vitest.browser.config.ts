@@ -41,6 +41,15 @@ export default defineConfig({
             });
           }
         },
+        // Chrome only as well, with no Firefox preference to fall back on, so
+        // forced-colors.browser.test.tsx runs in Chrome alone.
+        emulateForcedColors: async ({ browser }, value: 'active' | '') => {
+          if (browser.capabilities.browserName?.includes('chrome')) {
+            await browser.sendCommandAndGetResult('Emulation.setEmulatedMedia', {
+              features: [{ name: 'forced-colors', value }],
+            });
+          }
+        },
       },
       instances: [
         {

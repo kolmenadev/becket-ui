@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'drawer',
   description: 'Side overlay built on native dialog',
@@ -62,11 +64,8 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       p: '1',
       borderRadius: 'sm',
       _hover: { color: 'text' },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
   },
   variants: {

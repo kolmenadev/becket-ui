@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'dialog',
   description: 'Native dialog overlay with header, body, and footer slots',
@@ -71,11 +73,8 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       p: '1',
       borderRadius: 'sm',
       _hover: { color: 'text' },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
   },
 });
