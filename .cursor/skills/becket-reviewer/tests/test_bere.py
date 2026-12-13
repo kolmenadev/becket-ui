@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from itertools import zip_longest
 from pathlib import Path
 
 BERE = Path(__file__).resolve().parents[1] / "scripts" / "bere.py"
@@ -56,6 +57,24 @@ def run(*args):
     if r.returncode != 0:
         raise AssertionError(r.stdout + r.stderr)
     return r.stdout
+
+
+def workflow_drift(workflow, doc):
+    # Dependabot moves a `uses:` pin and its version comment in the workflow only, so ci.md's copy may keep the old
+    # ones (MAV-409). Every other line has to match. The copy is the yaml block with the workflow's `name:` line.
+    # style-check keep: read once, not once per block in the search below
+    name = re.search(r"^name: .*$", workflow, re.M).group(0)
+    copy = next(
+        (block for block in re.findall(r"^```yaml\n(.*?)^```$", doc, re.M | re.S) if name in block.split("\n")), ""
+    )
+    ours, copied = (
+        [re.sub(r"^(\s*(?:- )?uses: [^@\s]+)@\S+(?:\s+#.*)?$", r"\1", line) for line in text.split("\n")]
+        for text in (workflow, copy)
+    )
+    for number, (line, shown) in enumerate(zip_longest(ours, copied), start=1):
+        if line != shown:
+            return f"line {number} of the workflow is {line!r}, ci.md's copy has {shown!r}"
+    return None
 
 
 class Case:
@@ -1540,10 +1559,31 @@ class MoreChecks(unittest.TestCase):
         self.assertEqual(json.loads(run("next", "--ws", str(tmp / "b")))["state"], "skipped")
         self.assertIn("Review skipped", (tmp / "b/out/skip.md").read_text())
 
+    def test_ci_md_may_lag_on_an_action_pin_but_on_no_other_line(self):
+        prep = (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text()
+        doc = (BERE.parents[1] / "references/ci.md").read_text()
+        # What Dependabot changes (#295, #297): the SHA and its version comment, never the action.
+        bumped = re.sub(
+            r"actions/setup-node@\S+ # v\S+",
+            "actions/setup-node@0123456789abcdef0123456789abcdef01234567 # v6.0.0",
+            prep,
+        )
+        self.assertNotEqual(bumped, prep)
+        self.assertIsNone(workflow_drift(bumped, doc))
+        swapped = prep.replace("- uses: actions/setup-node@", "- uses: someone/setup-node@")
+        self.assertIn("someone/setup-node", workflow_drift(swapped, doc))
+        loosened = prep.replace("statuses: read", "statuses: write", 1)
+        self.assertEqual(
+            workflow_drift(loosened, doc),
+            f"line {prep[: prep.index('statuses: read')].count(chr(10)) + 1} of the workflow is "
+            "'      statuses: write', ci.md's copy has '      statuses: read'",
+        )
+        self.assertIn("'      - run: echo more'", workflow_drift(prep + "      - run: echo more\n", doc))
+
     def test_the_workflow_waits_and_reviews_only_when_intake_did_not_skip(self):
         # No YAML parser in the standard library: the order of the step names and the line after each is enough.
         wf = (BERE.parents[4] / ".github/workflows/bere.yml").read_text()
-        self.assertIn(wf, (BERE.parents[1] / "references/ci.md").read_text(), "ci.md shows the workflow as it is")
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
         self.assertIn("cancel-in-progress: true", wf.split("\n  send:")[0])
         self.assertLess(wf.index("id: intake"), wf.index("name: Wait for more pushes"))
         self.assertLess(wf.index("name: Wait for more pushes"), wf.index("name: Review (dry run"))
@@ -1561,9 +1601,7 @@ class MoreChecks(unittest.TestCase):
     def test_the_key_stays_in_a_job_a_pr_cannot_edit_and_that_runs_no_pr_code(self):
         wfs = BERE.parents[4] / ".github/workflows"
         keyed, prep = (wfs / "bere.yml").read_text(), (wfs / "bere-prep.yml").read_text()
-        self.assertIn(
-            prep, (BERE.parents[1] / "references/ci.md").read_text(), "ci.md shows the prep workflow as it is"
-        )
+        self.assertIsNone(workflow_drift(prep, (BERE.parents[1] / "references/ci.md").read_text()))
         # Comments say what the steps don't do; only the steps themselves count.
         code = "\n".join(line for line in keyed.split("\n") if not line.strip().startswith("#"))
         trigger, jobs = code.split("\njobs:\n")

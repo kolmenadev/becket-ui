@@ -64,7 +64,8 @@ CodeRabbit's free tier allows about one review an hour, so the ask follows its y
 ## 2. The workflows
 
 They live at `.github/workflows/bere-prep.yml` and `.github/workflows/bere.yml`. Their text is below so this page
-stays the reference.
+stays the reference. Only the `uses:` pins may lag behind the files: Dependabot moves them there, and Bere's tests
+let a copy differ from its workflow in a pin and its version comment, on no other line (MAV-409).
 
 Setup, once:
 
