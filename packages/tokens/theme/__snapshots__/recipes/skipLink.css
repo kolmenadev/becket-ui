@@ -7,6 +7,10 @@
   position: absolute;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   width: 1px;
   height: 1px;
 }
@@ -19,7 +23,6 @@
   padding-block: var(--beckui--spacing-sm);
   border-radius: var(--beckui--radii-md);
   text-decoration: none;
-  outline: 2px solid transparent;
   inset-inline-start: var(--beckui--spacing-md);
   position: fixed;
   z-index: 1000;
@@ -27,8 +30,8 @@
   white-space: normal;
   color: var(--beckui--colors-text-on-brand);
   font-weight: var(--beckui--font-weights-bold);
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
   top: var(--beckui--spacing-md);
   width: auto;
   height: auto;

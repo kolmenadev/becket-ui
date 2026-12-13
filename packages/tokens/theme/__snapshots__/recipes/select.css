@@ -5,13 +5,16 @@
   border-style: solid;
   border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-md);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease;
   background-position: calc(100% - var(--beckui--spacing-3) - var(--beckui-select-arrow)) center, calc(100% - var(--beckui--spacing-3)) center;
   padding-inline-end: var(--beckui--spacing-8);
   font-family: var(--beckui--fonts-sans);
   color: var(--beckui--colors-text);
   background-color: var(--beckui--colors-surface);
-  outline-style: none;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
@@ -36,14 +39,18 @@
 @layer recipes > @layer base
 .beckui--select:is(:focus-visible, [data-focus-visible]) {
   border-color: var(--beckui--colors-focus-ring);
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes > @layer base
 .beckui--select::placeholder, .beckui--select[data-placeholder] {
   color: var(--beckui--colors-muted);
+}
+
+@layer recipes > @layer base > @media (prefers-reduced-motion: reduce)
+.beckui--select {
+  transition: border-color 0.15s ease;
 }
 
 @layer recipes > @layer variants
@@ -70,13 +77,5 @@
 @layer recipes > @layer variants
 .beckui--select--invalid_true {
   border-color: var(--beckui--colors-danger);
-}
-
-@layer recipes > @layer variants
-.beckui--select--invalid_true:is(:focus-visible, [data-focus-visible]) {
-  border-color: var(--beckui--colors-danger);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
