@@ -197,16 +197,8 @@ export const contrastPairs = [
     level: 'required',
     use: 'switch thumb on its off track',
   },
-  {
-    foreground: 'muted',
-    background: 'text',
-    minimum: 3,
-    level: 'known-gap',
-    issue: 'MAV-201',
-    until: '0.13.0',
-    note: 'A muted Link barely differs from body text in dark; in running text it keeps its underline as the second cue (WCAG 1.4.1).',
-    use: 'muted link against body text',
-  },
+  // No muted-against-text pair: a muted Link in running text keeps its underline as the non-color cue (WCAG 1.4.1, G183),
+  // so the 3:1 link-against-text pair doesn't apply. Guarded by "keeps the underline inside a paragraph" in Link.browser.test.tsx.
   // The Heading gradient runs from `link` (required at 4.5:1 on both canvases above) to `tertiary`,
   // and only at large bold sizes, so the end stop needs 3:1 (WCAG 1.4.3).
   ...canvases.map((background) => ({
