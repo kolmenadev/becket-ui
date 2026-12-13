@@ -28,7 +28,7 @@ const meta: Meta<typeof Drawer> = {
     docs: {
       description: {
         component:
-          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Without one, the drawer has no description: the body never describes it (MAV-355).',
+          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Without one, the drawer has no description: the body never describes it (MAV-355).\n\nFocus: Tab past the last control, or Shift+Tab past the first, moves to the browser\'s own interface, and the next Tab comes back to the drawer. That is what native `showModal()` does: the page behind stays inert, so there is no trap, and Becket doesn\'t wrap focus in JS the way the APG modal pattern does (MAV-269).',
       },
     },
     controls: { include: ['placement'] },
@@ -185,7 +185,9 @@ export const Controlled: Story = {
             </>
           }
         >
-          <Text>{isConfirming ? 'Discard changes?' : 'Press Escape: the drawer asks before it closes.'}</Text>
+          <Text>
+            {isConfirming ? 'Discard changes?' : 'Press Escape: the drawer asks before it closes.'}
+          </Text>
         </Drawer>
       </>
     );
