@@ -30,11 +30,13 @@ export const colors = {
   // The `deprecated` note shows in the CSS variable API report and the MCP's get_theme (MAV-364, D19 B).
   lightBackground: {
     value: '{colors.neutral.50}',
-    deprecated: 'Use `background`, whose light value is the same. Removed in 1.0.',
+    deprecated:
+      'Use `background`, whose light value is the same. Removed in the last breaking 0.x release before 1.0-rc.1.',
   },
   lightText: {
     value: '{colors.neutral.900}',
-    deprecated: 'Use `text`, whose light value is the same. Removed in 1.0.',
+    deprecated:
+      'Use `text`, whose light value is the same. Removed in the last breaking 0.x release before 1.0-rc.1.',
   },
 };
 
@@ -365,7 +367,8 @@ export const shadows = {
   // recipes/controlStyles.ts); the token stays only for apps that still read it.
   outline: {
     value: '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}',
-    deprecated: 'Build the focus ring from the `focusRing` color (THEMING.md). Removed in 1.0.',
+    deprecated:
+      'Build the focus ring from the `focusRing` color (THEMING.md). Removed in the last breaking 0.x release before 1.0-rc.1.',
   },
 };
 
