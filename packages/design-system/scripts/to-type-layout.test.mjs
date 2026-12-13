@@ -427,6 +427,15 @@ describe('--check rules', () => {
         })
       ).includes('components/Field/preview.html: mounts the story "Missing", which _preview/Field.js does not export (it exports Invalid, Required)'),
     );
+    // The producer writes "<" in a story name as \u003c, so the check still reads the name instead of reporting no mount.
+    assert.ok(
+      (
+        await failuresAfter(async (project) => {
+          const path = join(project, 'components', 'Field', 'preview.html');
+          await writeFile(path, (await readFile(path, 'utf8')).replace('var storyName = "Invalid";', 'var storyName = "\\u003c/script>";'));
+        })
+      ).includes('components/Field/preview.html: mounts the story "\\u003c/script>", which _preview/Field.js does not export (it exports Invalid, Required)'),
+    );
   });
 
   it('fails a README over 200 KB, with the converter paragraph, or naming something that does not exist', async () => {

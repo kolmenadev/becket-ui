@@ -201,7 +201,10 @@ for (const name of names) {
 ${script.replace(/<\/(script)/gi, '<\\/$1')}
 </script>
 <script>
-var storyName = ${JSON.stringify(overrides[name]?.primaryStory ?? (stories.includes('Default') ? 'Default' : (stories[0] ?? 'Default')))};
+var storyName = ${
+    // JSON.stringify leaves "<" alone, so a primaryStory holding "</script>" would end this script early.
+    JSON.stringify(overrides[name]?.primaryStory ?? (stories.includes('Default') ? 'Default' : (stories[0] ?? 'Default'))).replaceAll('<', '\\u003c')
+  };
 var story = window.__dsPreview && window.__dsPreview[storyName];
 if (typeof story === 'function') ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(story));
 else document.getElementById('root').textContent = '_preview/${name}.js exports no story named "' + storyName + '", so this card has nothing to show.';
