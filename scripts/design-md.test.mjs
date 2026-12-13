@@ -179,12 +179,17 @@ test('hand-copied values are corrected, and everything else stays byte for byte'
         `var(--beckui--colors-accent, ${formatOklch(colors.dark.accent)})`,
         'var(--beckui--colors-accent, #00ff00)',
       ],
-      [`"value": "${becketPreset.theme.extend.breakpoints.md}"`, '"value": "50rem"'],
+      // Each stale value is built from the baseline it replaces and can't equal it, so no retune
+      // turns these edits into no-ops: the length goes up by one, and the shadow gains a layer.
+      [
+        `"value": "${becketPreset.theme.extend.breakpoints.md}"`,
+        (baseline) => baseline.replace(/[\d.]+/, (amount) => `${Number(amount) + 1}`),
+      ],
       [
         JSON.parse(generated.sidecar)
           .extensions.shadows.find(({ name }) => name === 'raised')
           .purpose.match(/Light theme: .*\.$/)[0],
-        'Light theme: 0 3px 6px 0 oklch(0% 0 0 / 0.1).',
+        (baseline) => baseline.replace(/\.$/, ', 0 0 0 1px oklch(0% 0 0 / 0.1).'),
       ],
     ]),
   };
@@ -247,7 +252,11 @@ test('--check accepts CRLF, and names a stale DESIGN.md or sidecar', (test) => {
   writeFileSync(
     join(repo, '.impeccable', 'design.json'),
     replaceEach(generated.sidecar, [
-      [`"value": "${becketPreset.theme.extend.breakpoints.md}"`, '"value": "50rem"'],
+      [
+        `"value": "${becketPreset.theme.extend.breakpoints.md}"`,
+        // One more than the baseline's length, so a retune can't make the two equal.
+        (baseline) => baseline.replace(/[\d.]+/, (amount) => `${Number(amount) + 1}`),
+      ],
     ]),
   );
   // style-check keep: its status, its message and its diff are all asserted.
