@@ -20,7 +20,6 @@ export {
   FieldHelper,
   FieldError,
   FieldInput,
-  FieldControl,
   FieldSelect,
   FieldTextarea,
   useField,
@@ -165,11 +164,10 @@ export type { AspectRatioProps } from './components/AspectRatio';
 export type { ProseProps } from './components/Prose';
 export { Separator } from './components/Separator';
 export type { SeparatorProps } from './components/Separator';
-export type { LabelCustomColors, LabelVariant, LabelVisual } from './helpers/labelColors';
+export type { LabelCustomColors, LabelVariant } from './helpers/labelColors';
 export type { Radius } from './helpers/radius';
 export type {
   Breakpoint,
-  BreakpointAlias,
   BreakpointMap,
   ResponsiveValue,
   GapValue,
@@ -177,16 +175,5 @@ export type {
   SpacingScale,
   SpacingStep,
   SpacingSemantic,
-  SemanticBreakpoint,
 } from './helpers/responsive';
-export {
-  breakpointNames,
-  BREAKPOINTS,
-  SEMANTIC_BREAKPOINTS,
-  SEMANTIC_TO_BREAKPOINT,
-  spacingSteps,
-  SPACING_SCALE,
-  normalizeResponsiveValue,
-  normalizeGapValue,
-  resolveBreakpointAlias,
-} from './helpers/responsive';
+export { breakpointNames, spacingSteps } from './helpers/responsive';

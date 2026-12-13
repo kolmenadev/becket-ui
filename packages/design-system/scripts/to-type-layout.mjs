@@ -93,7 +93,8 @@ for (const name of names) {
   const folder = join(inDir, 'components', groupOfCard.get(name), name);
   sources.set(name, {
     declaration: await read(join(folder, `${name}.d.ts`)),
-    readme: await read(join(folder, `${name}.prompt.md`)),
+    // Story comments carry repo tickets (keep reasons, TODOs); the repo is public, its tickets aren't.
+    readme: (await read(join(folder, `${name}.prompt.md`))).replace(/^[ \t]*\/\/ style-check keep:.*\n/gm, '').replace(/ \(MAV-\d+\)/g, ''),
   });
 }
 

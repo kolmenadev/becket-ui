@@ -32,13 +32,6 @@ export type LabelVariant =
   | 'danger'
   | 'info';
 
-/**
- * @deprecated Use `LabelVariant`. Removed in 1.0.
- * @public
- */
-// style-check keep: public API alias, removed in MAV-288
-export type LabelVisual = LabelVariant;
-
 // style-check keep: inlined, the table would be rebuilt on every render
 const variantDefaults: Record<LabelVariant, LabelCustomColors> = {
   primary: {

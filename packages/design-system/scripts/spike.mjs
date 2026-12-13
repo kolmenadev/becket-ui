@@ -133,7 +133,7 @@ const previews = {
 \`\`\`tsx
 import { Button } from '@becket-ui/react';
 
-<Button visual="primary">Save</Button>
+<Button variant="primary">Save</Button>
 \`\`\`
 
 Visuals: primary, secondary, neutral, outline. Sizes: sm, md.`,
@@ -154,7 +154,7 @@ import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } f
 <Dialog open={open} onOpenChange={setOpen}>
   <DialogHeader><DialogTitle>Delete project?</DialogTitle></DialogHeader>
   <DialogBody>This cannot be undone.</DialogBody>
-  <DialogFooter><Button visual="neutral">Cancel</Button></DialogFooter>
+  <DialogFooter><Button variant="neutral">Cancel</Button></DialogFooter>
 </Dialog>
 \`\`\``,
     script: `h(function Demo() {
@@ -175,22 +175,22 @@ import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } f
     readme: `Labels a form control and wires helper and error text to it.
 
 \`\`\`tsx
-import { Field, FieldControl, FieldHelper, FieldLabel } from '@becket-ui/react';
+import { Field, FieldInput, FieldHelper, FieldLabel } from '@becket-ui/react';
 
 <Field>
   <FieldLabel>Email</FieldLabel>
-  <FieldControl placeholder="you@example.com" />
+  <FieldInput placeholder="you@example.com" />
   <FieldHelper>We never share it.</FieldHelper>
 </Field>
 \`\`\``,
     script: `h('div', { style: { display: 'grid', gap: '1.25rem', padding: '1rem', maxWidth: '22rem' } },
       h(B.Field, null,
         h(B.FieldLabel, null, 'Email'),
-        h(B.FieldControl, { placeholder: 'you@example.com' }),
+        h(B.FieldInput, { placeholder: 'you@example.com' }),
         h(B.FieldHelper, null, 'We never share it.')),
       h(B.Field, { invalid: true },
         h(B.FieldLabel, null, 'Project name'),
-        h(B.FieldControl, { defaultValue: 'x' }),
+        h(B.FieldInput, { defaultValue: 'x' }),
         h(B.FieldError, null, 'Use at least 3 characters.')))`,
   },
 };

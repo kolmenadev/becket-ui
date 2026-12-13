@@ -144,6 +144,27 @@ describe('to-type-layout output', () => {
       assert.doesNotMatch(await readFile(join(out, 'project', 'components', name, 'README.md'), 'utf8'), /## Variants/, name);
   });
 
+  it('drops story keep comments and ticket parentheticals from a component README, and the check still fails any other ticket', async () => {
+    const copy = join(work, 'input-tickets');
+    await cp(fixture, copy, { recursive: true });
+    const prompt = join(copy, 'components', 'forms', 'Field', 'Field.prompt.md');
+    await writeFile(
+      prompt,
+      `${await readFile(prompt, 'utf8')}\n\`\`\`jsx\n  // style-check keep: MAV-218 names this story RTL.\n// Field takes no width prop (MAV-194), so a Box sets it.\n// TODO (MAV-90): drop the Box.\n\`\`\`\n`,
+    );
+    const out = join(work, 'tickets');
+    assert.equal(run(['--in', copy, '--out', out, '--check']).status, 0);
+    const readme = await readFile(join(out, 'project', 'components', 'Field', 'README.md'), 'utf8');
+    assert.doesNotMatch(readme, /MAV-|style-check/);
+    assert.match(readme, /^\/\/ Field takes no width prop, so a Box sets it\.$/m);
+    assert.match(readme, /^\/\/ TODO: drop the Box\.$/m);
+
+    await writeFile(prompt, `${await readFile(prompt, 'utf8')}\nSee MAV-106 for why.\n`);
+    const result = run(['--in', copy, '--out', out, '--check']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /components\/Field\/README\.md: names the private ticket MAV-106/);
+  });
+
   it('points docs.readme at the README, relative to the folder holding the index', async () => {
     await readFile(join(built, 'project', (await readJSON(join(built, 'project', 'design-system.json'))).docs.readme), 'utf8');
   });
@@ -344,11 +365,39 @@ describe('--check rules', () => {
     const edit = (change) => (project) => readFile(join(project, 'README.md'), 'utf8').then((readme) => writeFile(join(project, 'README.md'), change(readme)));
     assert.ok((await failuresAfter(edit((readme) => readme + 'x'.repeat(200 * 1024)))).includes('README.md: is larger than 200 KB'));
     assert.ok((await failuresAfter(edit((readme) => `${readme}\ntheme/i18n providers`))).some((line) => line.includes('"theme/i18n providers"')));
-    assert.ok((await failuresAfter(edit((readme) => `${readme}\nUse \`Carousel\`.`))).includes('README.md: names "Carousel", which index.d.ts does not export'));
+    assert.ok(
+      (await failuresAfter(edit((readme) => `${readme}\nUse \`Carousel\`.`))).includes('README.md: names "Carousel", which neither index.d.ts nor bundle.js exports'),
+    );
     assert.ok(
       (await failuresAfter(edit((readme) => `${readme}\nPaint with \`var(--beckui--colors-nope)\`.`))).includes(
-        "README.md: names --beckui--colors-nope, which no token's usage defines",
+        "README.md: names --beckui--colors-nope, which neither a token's usage nor bundle.css defines",
       ),
+    );
+  });
+
+  it('passes a README naming a part, alias or icon the bundle exports, or a font variable bundle.css declares', async () => {
+    assert.deepEqual(
+      await failuresAfter((project) =>
+        readFile(join(project, 'README.md'), 'utf8').then((readme) =>
+          writeFile(
+            join(project, 'README.md'),
+            `${readme}\nUse \`CardHeader\`, \`HStack\`, \`Thead\` and \`ChevronDownIcon\`, set in \`var(--beckui--fonts-sans)\`.\n`,
+          ),
+        ),
+      ),
+      [],
+    );
+  });
+
+  it('fails a bundle that throws when it runs', async () => {
+    assert.ok(
+      (
+        await failuresAfter((project) =>
+          readFile(join(project, 'components', 'bundle.js'), 'utf8').then((bundle) =>
+            writeFile(join(project, 'components', 'bundle.js'), `${bundle}\nthrow new Error("boom");\n`),
+          ),
+        )
+      ).includes('components/bundle.js: throws when it runs: boom'),
     );
   });
 
@@ -359,7 +408,7 @@ describe('--check rules', () => {
       );
     assert.ok(
       (await failuresAfter(edit((readme) => `${readme}\nWrap it in \`FieldBogus\`.\n`))).includes(
-        'components/Field/README.md: names "FieldBogus", which index.d.ts does not export',
+        'components/Field/README.md: names "FieldBogus", which neither index.d.ts nor bundle.js exports',
       ),
     );
     assert.ok(
