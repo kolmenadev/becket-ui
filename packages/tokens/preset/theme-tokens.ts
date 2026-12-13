@@ -361,7 +361,8 @@ export const shadows = {
   elevated: {
     value: '0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)',
   },
-  // The recipes still read it until MAV-185 moves their focus styles onto `focusRing`.
+  // Becket's recipes draw focus with a native outline in `focusRing` instead (`focusRing` in
+  // recipes/controlStyles.ts); the token stays only for apps that still read it.
   outline: {
     value: '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}',
     deprecated: 'Build the focus ring from the `focusRing` color (THEMING.md). Removed in 1.0.',

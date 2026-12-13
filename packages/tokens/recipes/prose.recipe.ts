@@ -1,5 +1,7 @@
 import { defineRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 // Select descendant elements with zero specificity, so consumer classes always win. Skipped:
 // - any element inside the article that carries a Becket class, and everything inside it, so an
 //   embedded component (Card, Alert, Code…) keeps its own styles with no wrapper (MAV-112);
@@ -35,7 +37,8 @@ const elementRules = {
     textDecoration: 'underline',
     textUnderlineOffset: '{spacing.text-1}',
     _hover: { color: 'linkHover' },
-    _focusVisible: { outline: '2px solid transparent', outlineOffset: '2px', boxShadow: 'outline', borderRadius: 'sm' },
+    ...focusRing,
+    _focusVisible: { ...focusRingVisible, borderRadius: 'sm' },
   },
   [el('strong')]: { fontWeight: 'bold', color: 'text' },
   [el('ul, ol')]: { marginBlock: 'text-5', paddingInlineStart: 'text-5' },

@@ -419,7 +419,7 @@
     .beckui--button {
       padding-inline: var(--beckui-button-px-md);
       padding-block: var(--beckui-button-py-md);
-      transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s, outline-width 0.2s, outline-offset 0.2s;
       gap: var(--beckui--spacing-sm);
       display: inline-flex;
       align-items: center;
@@ -427,6 +427,10 @@
       cursor: pointer;
       font-weight: var(--beckui--font-weights-bold);
       box-sizing: border-box;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       width: auto;
       max-width: 100%;
       min-width: 24px;
@@ -437,9 +441,8 @@
       cursor: not-allowed;
     }
     .beckui--button:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--center {
       display: flex;
@@ -505,15 +508,18 @@
       color: var(--beckui--colors-link);
       text-underline-offset: var(--beckui--spacing-text-1);
       cursor: pointer;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
     }
     .beckui--link:is(:hover, [data-hover]) {
       color: var(--beckui--colors-link-hover);
     }
     .beckui--link:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
       border-radius: var(--beckui--radii-sm);
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--list {
       margin: var(--beckui--spacing-0);
@@ -545,15 +551,18 @@
       text-decoration: underline;
       color: var(--beckui--colors-link);
       text-underline-offset: var(--beckui--spacing-text-1);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
     }
     .beckui--prose :where(a):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)):is(:hover, [data-hover]) {
       color: var(--beckui--colors-link-hover);
     }
     .beckui--prose :where(a):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)):is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
       border-radius: var(--beckui--radii-sm);
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--prose :where(blockquote):not(:where([data-not-prose], [data-not-prose] *, .beckui--prose [class*="beckui--"], .beckui--prose [class*="beckui--"] *)) {
       margin-block: var(--beckui--spacing-text-8);
@@ -726,13 +735,16 @@
       border-style: solid;
       border-color: var(--beckui--colors-border-control);
       border-radius: var(--beckui--radii-md);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease;
       background-position: calc(100% - var(--beckui--spacing-3) - var(--beckui-select-arrow)) center, calc(100% - var(--beckui--spacing-3)) center;
       padding-inline-end: var(--beckui--spacing-8);
       font-family: var(--beckui--fonts-sans);
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
-      outline-style: none;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       -webkit-appearance: none;
       appearance: none;
       cursor: pointer;
@@ -751,9 +763,8 @@
     }
     .beckui--select:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--select::placeholder, .beckui--select[data-placeholder] {
       color: var(--beckui--colors-muted);
@@ -772,6 +783,10 @@
       position: absolute;
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       width: 1px;
       height: 1px;
     }
@@ -782,7 +797,6 @@
       padding-block: var(--beckui--spacing-sm);
       border-radius: var(--beckui--radii-md);
       text-decoration: none;
-      outline: 2px solid transparent;
       inset-inline-start: var(--beckui--spacing-md);
       position: fixed;
       z-index: 1000;
@@ -790,8 +804,8 @@
       white-space: normal;
       color: var(--beckui--colors-text-on-brand);
       font-weight: var(--beckui--font-weights-bold);
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
       top: var(--beckui--spacing-md);
       width: auto;
       height: auto;
@@ -835,11 +849,14 @@
       border-style: solid;
       border-color: var(--beckui--colors-border-control);
       border-radius: var(--beckui--radii-md);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease;
       font-family: var(--beckui--fonts-sans);
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
-      outline-style: none;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       width: 100%;
       min-height: 24px;
     }
@@ -849,9 +866,8 @@
     }
     .beckui--textField:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--textField::placeholder, .beckui--textField[data-placeholder] {
       color: var(--beckui--colors-muted);
@@ -861,11 +877,14 @@
       border-style: solid;
       border-color: var(--beckui--colors-border-control);
       border-radius: var(--beckui--radii-md);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease;
       font-family: var(--beckui--fonts-sans);
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
-      outline-style: none;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       box-sizing: border-box;
       resize: vertical;
       line-height: var(--beckui--line-heights-normal);
@@ -878,9 +897,8 @@
     }
     .beckui--textarea:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--textarea::placeholder, .beckui--textarea[data-placeholder] {
       color: var(--beckui--colors-muted);
@@ -916,8 +934,17 @@
       height: 1px;
     }
     @media (prefers-reduced-motion: reduce) {
+      .beckui--button {
+        transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+      }
+      .beckui--select {
+        transition: border-color 0.15s ease;
+      }
       .beckui--spinner {
         animation-name: none;
+      }
+      .beckui--textField, .beckui--textarea {
+        transition: border-color 0.15s ease;
       }
     }
   }
@@ -1047,12 +1074,10 @@
     .beckui--button--variant_neutral {
       background-color: var(--beckui--colors-fill-neutral);
       color: var(--beckui--colors-text-on-neutral);
+      box-shadow: inset 0 0 0 2px var(--beckui--colors-border-control);
     }
     .beckui--button--variant_neutral:is(:hover, [data-hover]) {
       background-color: var(--beckui--colors-fill-neutral-hover);
-    }
-    .beckui--button--variant_neutral:not(:focus-visible, [data-focus-visible]) {
-      box-shadow: inset 0 0 0 2px var(--beckui--colors-border-control);
     }
     .beckui--button--variant_outline {
       border-width: 2px;
@@ -1257,12 +1282,6 @@
     .beckui--select--invalid_true {
       border-color: var(--beckui--colors-danger);
     }
-    .beckui--select--invalid_true:is(:focus-visible, [data-focus-visible]) {
-      border-color: var(--beckui--colors-danger);
-      outline: 2px solid transparent;
-      outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
-    }
     .beckui--separator--orientation_horizontal {
       width: 100%;
       height: 1px;
@@ -1336,12 +1355,6 @@
     .beckui--textField--invalid_true {
       border-color: var(--beckui--colors-danger);
     }
-    .beckui--textField--invalid_true:is(:focus-visible, [data-focus-visible]) {
-      border-color: var(--beckui--colors-danger);
-      outline: 2px solid transparent;
-      outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
-    }
     .beckui--textarea--size_sm {
       padding-inline: var(--beckui-field-px-sm);
       padding-block: var(--beckui-field-py-sm);
@@ -1365,12 +1378,6 @@
     }
     .beckui--textarea--invalid_true {
       border-color: var(--beckui--colors-danger);
-    }
-    .beckui--textarea--invalid_true:is(:focus-visible, [data-focus-visible]) {
-      border-color: var(--beckui--colors-danger);
-      outline: 2px solid transparent;
-      outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
   }
   @layer compound_variants {
@@ -1649,6 +1656,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       min-width: 24px;
       min-height: 24px;
     }
@@ -1656,9 +1667,8 @@
       color: var(--beckui--colors-text);
     }
     .beckui--alert__dismiss:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--avatar__root {
       background: var(--beckui--colors-fill-neutral);
@@ -1729,6 +1739,10 @@
       text-decoration: none;
       border-radius: var(--beckui--radii-sm);
       color: var(--beckui--colors-muted);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
     }
     .beckui--breadcrumb__link[aria-current="page"] {
       color: var(--beckui--colors-text);
@@ -1739,9 +1753,8 @@
       color: var(--beckui--colors-text);
     }
     .beckui--breadcrumb__link:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--card__root {
       border-radius: var(--beckui--radii-md);
@@ -1828,9 +1841,8 @@
       height: 100%;
     }
     .beckui--checkbox__control:is(:focus-visible, [data-focus-visible]) + * {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--checkbox__indicator {
       border-width: 2px;
@@ -1838,6 +1850,10 @@
       border-color: var(--beckui--colors-border-control);
       border-radius: var(--beckui--radii-sm);
       background-position: center;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       flex-shrink: 0;
       box-sizing: border-box;
       background-color: var(--beckui--colors-surface-raised);
@@ -2054,6 +2070,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       min-width: 24px;
       min-height: 24px;
     }
@@ -2061,9 +2081,8 @@
       color: var(--beckui--colors-text);
     }
     .beckui--dialog__close:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--drawer__root {
       padding: var(--beckui--spacing-md);
@@ -2119,6 +2138,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       min-width: 24px;
       min-height: 24px;
     }
@@ -2126,9 +2149,8 @@
       color: var(--beckui--colors-text);
     }
     .beckui--drawer__close:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--field__root {
       gap: var(--beckui--spacing-1);
@@ -2221,6 +2243,10 @@
       font-weight: var(--beckui--font-weights-bold);
       font-size: var(--beckui--font-sizes-sm);
       cursor: pointer;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
     }
     input:disabled + .beckui--fileUpload__trigger {
       cursor: not-allowed;
@@ -2229,9 +2255,8 @@
       background-color: transparent;
     }
     input:focus-visible + .beckui--fileUpload__trigger {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
       background-color: var(--beckui--colors-surface-hover);
@@ -2289,6 +2314,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       min-width: 24px;
       min-height: 24px;
     }
@@ -2300,9 +2329,8 @@
       color: var(--beckui--colors-text);
     }
     .beckui--fileUpload__remove:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--fileUpload__errors {
       margin: var(--beckui--spacing-0);
@@ -2333,13 +2361,16 @@
       font-size: var(--beckui--font-sizes-sm);
       background-color: var(--beckui--colors-surface);
       color: var(--beckui--colors-text);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       min-width: 24px;
       min-height: 24px;
     }
     .beckui--menu__trigger:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--menu__trigger::-webkit-details-marker {
       display: none;
@@ -2374,6 +2405,10 @@
       font-family: var(--beckui--fonts-sans);
       font-size: var(--beckui--font-sizes-sm);
       cursor: pointer;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       width: 100%;
       min-height: 24px;
     }
@@ -2385,9 +2420,8 @@
       background-color: var(--beckui--colors-surface-hover);
     }
     .beckui--menu__item:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--pagination__list {
       margin: var(--beckui--spacing-0);
@@ -2412,6 +2446,10 @@
       font-weight: var(--beckui--font-weights-medium);
       line-height: var(--beckui--line-heights-normal);
       font-variant-numeric: tabular-nums;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       min-width: calc(1lh + 2 * var(--beckui-pagination-py));
       min-height: 24px;
     }
@@ -2430,9 +2468,8 @@
       background-color: var(--beckui--colors-surface-hover);
     }
     .beckui--pagination__link:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--pagination__ellipsis {
       display: inline-flex;
@@ -2493,9 +2530,8 @@
       border-color: var(--beckui--colors-danger);
     }
     .beckui--radio__control:is(:focus-visible, [data-focus-visible]) + * {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--radio__indicator {
       border-width: 2px;
@@ -2503,6 +2539,10 @@
       border-color: var(--beckui--colors-border-control);
       border-radius: var(--beckui--radii-full);
       background-position: center;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       flex-shrink: 0;
       box-sizing: border-box;
       background-color: var(--beckui--colors-surface-raised);
@@ -2599,6 +2639,10 @@
       align-items: center;
       flex-shrink: 0;
       cursor: pointer;
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       height: var(--beckui-switch-height);
       min-height: 24px;
     }
@@ -2607,9 +2651,8 @@
       cursor: not-allowed;
     }
     .beckui--switch__root:is(:focus-visible, [data-focus-visible]) {
-      outline: 2px solid transparent;
+      outline-width: 2px;
       outline-offset: 2px;
-      box-shadow: var(--beckui--shadows-outline);
     }
     .beckui--switch__track {
       background: var(--beckui--colors-border-control);
@@ -4950,10 +4993,10 @@
   }
 
   /*
-   * Forced colors drop every box-shadow, and Becket draws focus rings with one. Recipes add a
-   * transparent outline that the system repaints; this covers focusable elements that set no
-   * outline of their own. It sits in the base layer, so an explicit `outline: none` in a recipe
-   * override or app CSS still wins: that's the author's call, not something Becket forces.
+   * Becket's recipes draw focus with an outline, which forced colors keep and repaint; this covers
+   * focusable elements that set no outline of their own. It sits in the base layer, so an explicit
+   * `outline: none` in a recipe override or app CSS still wins: that's the author's call, not
+   * something Becket forces.
    */
   @media (forced-colors: active) {
     :focus-visible {

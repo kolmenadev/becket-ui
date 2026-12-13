@@ -216,7 +216,12 @@ test('a focus ring too light for the light canvas fails the check', () => {
   assert.equal(lowered.passes, false);
   assert.deepEqual(
     lowered.failures.map((result) => `${result.theme}:${result.foreground}/${result.background}`),
-    ['light:focusRing/background', 'light:focusRing/surface'],
+    [
+      'light:focusRing/background',
+      'light:focusRing/surface',
+      'light:focusRing/surfaceRaised',
+      'light:focusRing/surfaceSubtle',
+    ],
   );
 });
 

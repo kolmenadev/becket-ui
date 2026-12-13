@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 // The status shows as a border and an icon (non-text, 3:1 on surface); the message stays in `text`,
 // so it reads the same in every status. The icon's shape differs per status, so color is never the
 // only cue, and the border survives forced colors.
@@ -69,11 +71,8 @@ export const alert: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       p: '1',
       borderRadius: 'sm',
       _hover: { color: 'text' },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
   },
   variants: {
