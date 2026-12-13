@@ -156,7 +156,7 @@ describe('tools', () => {
     );
     expect(theme(data, 'shadows')).toMatch(/\| raised \| /);
     expect(theme(data, 'colors')).toContain(
-      '| light-background (**deprecated**: Use `background`, whose light value is the same. Removed in 1.0.) |',
+      '| light-background (**deprecated**: Use `background`, whose light value is the same. Removed in the last breaking 0.x release before 1.0-rc.1.) |',
     );
     expect(theme(data, 'colors')).toContain('| light-text (**deprecated**: Use `text`');
     expect(theme(data, 'shadows')).toContain('| outline (**deprecated**: Build the focus ring');

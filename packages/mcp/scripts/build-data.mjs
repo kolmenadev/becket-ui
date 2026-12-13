@@ -280,7 +280,7 @@ writeFileSync(
             const [groupKey, tokenKey] = [group, name.replace(`--beckui--${group}-`, '')].map(
               (part) => part.replace(/-(\w)/g, (_, char) => char.toUpperCase()),
             );
-            // The preset's `deprecated` note, so agents see the replacement before 1.0 removes it (MAV-364).
+            // The preset's `deprecated` note, so agents see the replacement before its removal (MAV-364).
             const deprecated =
               presetTheme.tokens[groupKey]?.[tokenKey]?.deprecated ??
               presetTheme.semanticTokens[groupKey]?.[tokenKey]?.deprecated;
