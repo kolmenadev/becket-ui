@@ -17,9 +17,8 @@
 }
 
 @layer recipes > @layer base
-.beckui--textField:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
-  opacity: 0.6;
-  cursor: not-allowed;
+.beckui--textField::placeholder, .beckui--textField[data-placeholder] {
+  color: var(--beckui--colors-muted);
 }
 
 @layer recipes > @layer base
@@ -30,8 +29,9 @@
 }
 
 @layer recipes > @layer base
-.beckui--textField::placeholder, .beckui--textField[data-placeholder] {
-  color: var(--beckui--colors-muted);
+.beckui--textField:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @layer recipes > @layer base > @media (prefers-reduced-motion: reduce)

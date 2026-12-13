@@ -115,8 +115,8 @@
   "devDependencies": {
     "@fontsource/inter": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
-    "@pandacss/dev": "2.3.0",
-    "@pandacss/preset-base": "2.3.0",
+    "@pandacss/dev": "2.6.0",
+    "@pandacss/preset-base": "2.6.0",
     "@typescript/typescript6": "6.0.2",
     "rollup": "4.63.2",
     "rollup-plugin-dts": "6.5.1",

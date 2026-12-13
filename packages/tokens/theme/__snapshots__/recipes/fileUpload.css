@@ -21,11 +21,6 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--fileUpload__dropzone[data-disabled] {
-  opacity: 0.6;
-}
-
-@layer recipes.slots > @layer base
 .beckui--fileUpload__dropzone[data-dragging] {
   border-style: solid;
   border-color: var(--beckui--colors-indicator);
@@ -36,6 +31,11 @@
 @layer recipes.slots > @layer base
 .beckui--fileUpload__dropzone[data-invalid] {
   border-color: var(--beckui--colors-danger);
+}
+
+@layer recipes.slots > @layer base
+.beckui--fileUpload__dropzone[data-disabled] {
+  opacity: 0.6;
 }
 
 @layer recipes.slots > @layer base
@@ -73,13 +73,8 @@
 }
 
 @layer recipes.slots > @layer base
-input:disabled + .beckui--fileUpload__trigger {
-  cursor: not-allowed;
-}
-
-@layer recipes.slots > @layer base
-input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
-  background-color: transparent;
+.beckui--fileUpload__trigger:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-surface-hover);
 }
 
 @layer recipes.slots > @layer base
@@ -89,8 +84,13 @@ input:focus-visible + .beckui--fileUpload__trigger {
 }
 
 @layer recipes.slots > @layer base
-.beckui--fileUpload__trigger:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-surface-hover);
+input:disabled + .beckui--fileUpload__trigger {
+  cursor: not-allowed;
+}
+
+@layer recipes.slots > @layer base
+input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
+  background-color: transparent;
 }
 
 @layer recipes.slots > @layer base
@@ -166,12 +166,6 @@ input:focus-visible + .beckui--fileUpload__trigger {
 }
 
 @layer recipes.slots > @layer base
-.beckui--fileUpload__remove:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-@layer recipes.slots > @layer base
 .beckui--fileUpload__remove:is(:hover, [data-hover]) {
   color: var(--beckui--colors-text);
 }
@@ -180,6 +174,12 @@ input:focus-visible + .beckui--fileUpload__trigger {
 .beckui--fileUpload__remove:is(:focus-visible, [data-focus-visible]) {
   outline-width: 2px;
   outline-offset: 2px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--fileUpload__remove:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @layer recipes.slots > @layer base

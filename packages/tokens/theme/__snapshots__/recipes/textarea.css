@@ -20,9 +20,8 @@
 }
 
 @layer recipes > @layer base
-.beckui--textarea:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
-  opacity: 0.6;
-  cursor: not-allowed;
+.beckui--textarea::placeholder, .beckui--textarea[data-placeholder] {
+  color: var(--beckui--colors-muted);
 }
 
 @layer recipes > @layer base
@@ -33,8 +32,9 @@
 }
 
 @layer recipes > @layer base
-.beckui--textarea::placeholder, .beckui--textarea[data-placeholder] {
-  color: var(--beckui--colors-muted);
+.beckui--textarea:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @layer recipes > @layer variants
