@@ -183,7 +183,7 @@ describe('set_theme', () => {
     expect(design).toContain(
       `  sans: ${JSON.stringify(data.theme.fonts.find(({ token }) => token === 'sans')?.value)}`,
     );
-    // A new theme shouldn't reach for a token 1.0 removes (MAV-364).
+    // A new theme shouldn't reach for a deprecated token (MAV-364).
     expect(design).not.toMatch(/light-background|light-text/);
     expect(data.theme.shadows.find(({ token }) => token === 'outline')?.deprecated).toBeTruthy();
     expect(design).not.toMatch(/^ {2}outline:|^- outline:/m);
