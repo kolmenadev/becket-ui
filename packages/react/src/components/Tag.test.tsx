@@ -1,14 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
 import { Tag } from './Tag';
 
 describe('Tag', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('fills status visuals with their status token and canvas-colored ink', async () => {
     const { container } = render(
       <>
@@ -70,45 +66,4 @@ describe('Tag', () => {
     );
   });
 
-  it('renders `withGradient` like `gradient` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <Tag variant="primary" withGradient>Old</Tag>
-        <Tag variant="primary" withGradient>Again</Tag>
-        <Tag variant="primary" gradient>New</Tag>
-      </>,
-    );
-    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
-
-  it('renders `visual` like `variant` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <Tag visual="success">Old</Tag>
-        <Tag visual="success">Again</Tag>
-        <Tag variant="success">New</Tag>
-      </>,
-    );
-    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
-
-  it('renders `borderRadius` like `radius` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <Tag borderRadius="sm">Old</Tag>
-        <Tag borderRadius="sm">Again</Tag>
-        <Tag radius="sm">New</Tag>
-      </>,
-    );
-    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
 });

@@ -151,6 +151,16 @@ export const contrastPairs = [
       use: `${foreground} (focus ring, or a checked or selected mark) on ${background}`,
     })),
   ),
+  // The ring is an outline with a transparent gap, so it meets whatever fill the control sits on,
+  // Card and Dialog included.
+  ...['surfaceRaised', 'surfaceSubtle'].map((background) => ({
+    foreground: 'focusRing',
+    background,
+    // Non-text: the focus indicator (WCAG 1.4.11).
+    minimum: 3,
+    level: 'required',
+    use: `focus ring on ${background}`,
+  })),
   // The raised and subtle surfaces too: Card and Dialog put neutral Buttons on them (MAV-72).
   ...[...canvases, 'surfaceRaised', 'surfaceSubtle'].map((background) => ({
     foreground: 'borderControl',
@@ -311,8 +321,6 @@ export function checkBecketThemeContrast(theme = {}, { version } = {}) {
     passes: results.every((result) => result.passes || knownGaps.includes(result)),
     failures: results.filter((result) => !result.passes && !knownGaps.includes(result)),
     knownGaps,
-    // style-check keep: public alias of knownGaps until 1.0 (CONTRIBUTING "Deprecations").
-    advisories: knownGaps,
     results,
   };
 }

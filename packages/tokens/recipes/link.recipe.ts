@@ -1,5 +1,7 @@
 import { defineRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const link: ReturnType<typeof defineRecipe> = defineRecipe({
   className: 'link',
   description: 'Inline link',
@@ -9,12 +11,8 @@ export const link: ReturnType<typeof defineRecipe> = defineRecipe({
     textUnderlineOffset: '{spacing.text-1}',
     cursor: 'pointer',
     _hover: { color: 'linkHover' },
-    _focusVisible: {
-      outline: '2px solid transparent',
-      outlineOffset: '2px',
-      boxShadow: 'outline',
-      borderRadius: 'sm',
-    },
+    ...focusRing,
+    _focusVisible: { ...focusRingVisible, borderRadius: 'sm' },
   },
   variants: {
     variant: {

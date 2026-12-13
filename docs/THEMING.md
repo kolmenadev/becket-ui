@@ -48,7 +48,7 @@ Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` o
 
 Public names: `primary` / `secondary` / `tertiary` / `primaryHover` / `secondaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, the [semantic tokens](#semantic-tokens) below, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
-Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass; until 1.0-rc.1 the recipe still reads the old name when you set it:
+Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass, and the old `--becket-*` name is no longer read:
 
 | Variable | Was | Sets |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Components color themselves through semantic tokens only, never through a neutra
 | `textOnNeutral` | Label on `fillNeutral` and `fillNeutralHover`, and Avatar initials | `neutral.50` | `neutral.900` | yes |
 | `textOnBrand` | Label on a `primary` or `secondary` fill: filled Button, Pagination current page, Steps, Mark, Skip link | `neutral.900` | `neutral.900` | yes |
 | `backdrop` | The scrim behind Dialog and Drawer | `oklch(0 0 0 / 0.55)` | `oklch(0 0 0 / 0.55)` | yes |
-| `focusRing` | The 4px focus ring, and the focused text input border | `primary` | `oklch(0.54 0.12 70)` | yes |
+| `focusRing` | The 2px focus ring outline, and the focused text input border | `primary` | `oklch(0.54 0.12 70)` | yes |
 | `indicator` | Checkbox and Radio checked fills, Switch track and checked border, Tabs underline, Steps current ring, Spinner arc | `primary` | `oklch(0.54 0.12 70)` | yes |
 | `textOnIndicator` | Check mark, radio dot and switch thumb on an `indicator` fill | `neutral.900` | `white` | no |
 
@@ -94,13 +94,13 @@ Two shadows follow the theme too. Black shadows wash out on dark surfaces, so da
 
 ### Deprecations and migration
 
-Each deprecated name still works until 1.0. The CSS variable API report and the MCP's `get_theme` mark them.
+Each deprecated name still works until the last breaking 0.x release before 1.0-rc.1, which removes it. The CSS variable API report and the MCP's `get_theme` mark them.
 
 | Deprecated | Removed in | Migrate to |
 | --- | --- | --- |
-| `colors.lightBackground` (`--beckui--colors-light-background`) | 1.0 | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
-| `colors.lightText` (`--beckui--colors-light-text`) | 1.0 | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
-| `shadows.outline` (`--beckui--shadows-outline`) | 1.0 | Build the ring from `focusRing`: `box-shadow: 0 0 0 2px var(--beckui--colors-background), 0 0 0 4px var(--beckui--colors-focus-ring)`. Becket's own recipes move off it in MAV-185 |
+| `colors.lightBackground` (`--beckui--colors-light-background`) | Last breaking 0.x | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
+| `colors.lightText` (`--beckui--colors-light-text`) | Last breaking 0.x | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
+| `shadows.outline` (`--beckui--shadows-outline`) | Last breaking 0.x | An outline in `focusRing`, as Becket's own recipes draw it: `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px`. The gap stays transparent on any surface, and forced colors keep the outline |
 
 The dark `border` changed from `neutral.200` to `neutral.700` in 0.12.0. It's for decorative lines, which need no contrast, so dark dividers and card outlines now sit a step from the canvas instead of glowing. If your own CSS used `--beckui--colors-border` to outline a control, switch it to `--beckui--colors-border-control`, which keeps 3:1. To keep the old line, set `border: { dark: '<your color>' }` in `defineBecketTheme`.
 

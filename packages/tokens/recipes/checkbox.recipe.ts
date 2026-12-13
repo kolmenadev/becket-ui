@@ -1,6 +1,6 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
-import { checkedHighContrast } from './controlStyles';
+import { checkedHighContrast, focusRing, focusRingVisible } from './controlStyles';
 
 export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'checkbox',
@@ -63,14 +63,12 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       },
       _focusVisible: {
         // The native input is clipped to 1px, so the outline goes on the drawn box next to it.
-        '& + *': {
-          outline: '2px solid transparent',
-          outlineOffset: '2px',
-          boxShadow: 'outline',
-        },
+        '& + *': focusRingVisible,
       },
     },
     indicator: {
+      // At rest here, on the element the focus rule above widens.
+      ...focusRing,
       flexShrink: 0,
       boxSizing: 'border-box',
       borderWidth: '2px',

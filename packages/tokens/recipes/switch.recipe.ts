@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 /** Generic on/off switch (track + thumb). No product-domain naming. */
 export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'switch',
@@ -27,11 +29,8 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       border: 'none',
       padding: 0,
       background: 'transparent',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       _disabled: {
         opacity: 0.6,
         cursor: 'not-allowed',
@@ -69,10 +68,9 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
   variants: {
     // Each size sets the track height on the type scale; the rest is Fibonacci proportion.
     size: {
-      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
-      sm: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.lg})' } },
-      md: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.xl})' } },
-      lg: { root: { '--beckui-switch-height': 'var(--becket-switch-height, {fontSizes.2xl})' } },
+      sm: { root: { '--beckui-switch-height': '{fontSizes.lg}' } },
+      md: { root: { '--beckui-switch-height': '{fontSizes.xl}' } },
+      lg: { root: { '--beckui-switch-height': '{fontSizes.2xl}' } },
     },
     checked: {
       true: {

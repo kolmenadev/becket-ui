@@ -66,6 +66,10 @@
   font-weight: var(--beckui--font-weights-bold);
   font-size: var(--beckui--font-sizes-sm);
   cursor: pointer;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
 }
 
 @layer recipes.slots > @layer base
@@ -80,9 +84,8 @@ input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
 
 @layer recipes.slots > @layer base
 input:focus-visible + .beckui--fileUpload__trigger {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base
@@ -154,6 +157,10 @@ input:focus-visible + .beckui--fileUpload__trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   min-width: 24px;
   min-height: 24px;
 }
@@ -171,9 +178,8 @@ input:focus-visible + .beckui--fileUpload__trigger {
 
 @layer recipes.slots > @layer base
 .beckui--fileUpload__remove:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base
