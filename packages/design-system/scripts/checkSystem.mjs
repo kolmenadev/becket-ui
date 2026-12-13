@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+
+import React from 'react';
+import ReactDOM from 'react-dom';
 
 // CSS named colors plus transparent and currentcolor: the page's validator rejects them in token values.
 // style-check keep: building this pattern once, not for every token value
@@ -119,6 +123,21 @@ export async function checkSystem(outDir) {
 
   for (const match of ((await readOptional(join(project, 'components', 'index.d.ts'))) ?? '').matchAll(/\bexport\s+(?:declare\s+)?(?:const|function|class|interface|type|enum)\s+([A-Za-z0-9_]+)/g))
     exportedNames.add(match[1]);
+  // The converter's .d.ts files declare only each card's own component, so compound parts
+  // (CardHeader), aliases (Thead) and icons are read from what the bundle puts on window.Becket.
+  if (bundle !== undefined) {
+    const page = { React, ReactDOM };
+    page.window = page;
+    try {
+      runInNewContext(bundle, page);
+      for (const name of Object.keys(page.Becket ?? {})) exportedNames.add(name);
+    } catch (error) {
+      fail('components/bundle.js', `throws when it runs: ${error.message}`);
+    }
+  }
+  // tokens.json's type family has no usage strings, so the font variables are only declared here.
+  for (const [, name] of ((await readOptional(join(project, 'components', 'bundle.css'))) ?? '').matchAll(/(--beckui--[a-z0-9-]+)\s*:/g))
+    cssVariables.add(name);
 
   const readmes = [];
   const readme = await readOptional(join(project, 'README.md'));
@@ -128,7 +147,7 @@ export async function checkSystem(outDir) {
     if (Buffer.byteLength(readme) > 200 * 1024) fail('README.md', 'is larger than 200 KB');
     if (readme.includes('theme/i18n providers')) fail('README.md', 'still has the converter paragraph ("theme/i18n providers")');
     for (const [name] of readme.matchAll(/--beckui--[a-z0-9-]+/g)) {
-      if (tokens && !cssVariables.has(name)) fail('README.md', `names ${name}, which no token's usage defines`);
+      if (tokens && !cssVariables.has(name)) fail('README.md', `names ${name}, which neither a token's usage nor bundle.css defines`);
     }
   }
 
@@ -156,7 +175,7 @@ export async function checkSystem(outDir) {
 
   for (const [file, text] of readmes) {
     for (const [, span] of text.replace(/```[\s\S]*?```/g, '').matchAll(/`([^`\n]+)`/g)) {
-      if (/^[A-Z][A-Za-z0-9]*$/.test(span) && !exportedNames.has(span)) fail(file, `names "${span}", which index.d.ts does not export`);
+      if (/^[A-Z][A-Za-z0-9]*$/.test(span) && !exportedNames.has(span)) fail(file, `names "${span}", which neither index.d.ts nor bundle.js exports`);
     }
   }
 
