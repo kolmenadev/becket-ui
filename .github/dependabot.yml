@@ -30,6 +30,13 @@ updates:
       changesets:
         patterns:
           - '@changesets/*'
+      # MAV-406. react-dom throws at load unless react is the exact same version, so one alone fails CI.
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
     ignore:
       # Node 22 is the floor (.nvmrc, engines); newer types would allow APIs it doesn't have.
       - dependency-name: '@types/node'
@@ -47,6 +54,14 @@ updates:
     cooldown:
       default-days: 7
     versioning-strategy: increase
+    groups:
+      # npm refuses a react-dom whose react peer isn't the same version (MAV-406).
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
     ignore:
       # CI builds the example on the .nvmrc Node, 22.
       - dependency-name: '@types/node'
