@@ -175,7 +175,9 @@ describe('Combobox', () => {
   it('names two-line options with both lines', async () => {
     render(<Combobox label="Fruit" options={products} />);
     await userEvent.setup().type(input(), 'washer');
-    expect(screen.getByRole('option', { name: 'WSH-M6 Flat washer, M6' })).toBeTruthy();
+    // A browser adds the space because the recipe's flex column blockifies both lines; jsdom 28
+    // loads no stylesheet, so the spans stay inline and the name has none.
+    expect(screen.getByRole('option', { name: /^WSH-M6 ?Flat washer, M6$/ })).toBeTruthy();
   });
 
   it('shows suggestions in a labelled group above the results', async () => {
