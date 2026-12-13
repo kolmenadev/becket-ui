@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { button } from '@becket-ui/tokens/recipes';
+import { JSDOM, VirtualConsole } from 'jsdom';
 
 import { checkSystem } from './checkSystem.mjs';
 
@@ -81,6 +82,43 @@ describe('to-type-layout output', () => {
         await readFile(join(built, 'project', 'components', name, 'preview.html'), 'utf8'),
         /<html lang="en">/,
       );
+  });
+
+  it('mounts one story per card: the config override, else Default, else the first PascalCase function export', async () => {
+    // Open is Dialog's primaryStory in .design-sync/config.json; Field's fixture has no Default.
+    for (const [name, story] of [
+      ['Button', 'Default'],
+      ['Dialog', 'Open'],
+      ['Field', 'Invalid'],
+    ])
+      assert.match(await readFile(join(built, 'project', 'components', name, 'preview.html'), 'utf8'), new RegExp(`^var storyName = "${story}";$`, 'm'), name);
+  });
+
+  it("renders the story into #root, or says in the card which story it can't find", async () => {
+    const copy = await mkdtemp(join(work, 'render-'));
+    await cp(built, copy, { recursive: true });
+    const missing = join(copy, 'project', 'components', 'Button', 'preview.html');
+    await writeFile(missing, (await readFile(missing, 'utf8')).replace('var storyName = "Default";', 'var storyName = "Missing";'));
+    for (const [path, text] of [
+      [join(built, 'project', 'components', 'Button', 'preview.html'), 'Save'],
+      [join(built, 'project', 'components', 'Dialog', 'preview.html'), 'Delete project?'],
+      [join(built, 'project', 'components', 'Field', 'preview.html'), 'Email'],
+      [missing, '_preview/Button.js exports no story named "Missing", so this card has nothing to show.'],
+    ]) {
+      const errors = [];
+      const { window } = await JSDOM.fromFile(path, {
+        runScripts: 'dangerously',
+        resources: 'usable',
+        pretendToBeVisual: true,
+        virtualConsole: new VirtualConsole().on('jsdomError', (error) => errors.push(error.message)).on('error', (message) => errors.push(String(message))),
+      });
+      await new Promise((resolve) => window.addEventListener('load', resolve));
+      // createRoot renders on a later task, so wait for it rather than for a fixed time.
+      for (let tries = 0; tries < 50 && !window.document.getElementById('root').textContent; tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.equal(window.document.getElementById('root').textContent, text, path);
+      assert.deepEqual(errors, [], path);
+      window.close();
+    }
   });
 
   it('puts the @ds-bundle header on line 1 of bundle.js, listing the three components', async () => {
@@ -203,6 +241,17 @@ describe('to-type-layout exit codes', () => {
     );
     assert.equal(result.status, 1);
     assert.match(result.stderr, new RegExp(`tokens.json: spacing token "${tokens.spacing.tokens[0].name}" uses var\\(\\)`));
+  });
+
+  it('exits 1 and names the component when its _preview script exports no story to mount, or throws', async () => {
+    const copy = join(work, 'input-no-stories');
+    await cp(fixture, copy, { recursive: true });
+    await writeFile(join(copy, '_preview', 'Button.js'), 'var __dsPreview = {};\n');
+    await writeFile(join(copy, '_preview', 'Field.js'), "throw new Error('no DOM here');\n");
+    const result = run(['--in', copy, '--out', join(work, 'no-stories'), '--check']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /components\/Button\/preview\.html: mounts the story "Default", which _preview\/Button\.js does not export \(it exports no stories\)/);
+    assert.match(result.stderr, /components\/Field\/preview\.html: its _preview script throws when it runs: no DOM here/);
   });
 
   it('exits 2 when --in does not exist, a required flag is missing or --sha is not 40 hex', () => {
@@ -358,6 +407,25 @@ describe('--check rules', () => {
       (await failuresAfter((project) => writeFile(join(project, 'components', 'Dialog', 'preview.html'), '<!doctype html>'))).includes(
         'components/Dialog/preview.html: line 1 is not the "@dsCard" marker',
       ),
+    );
+  });
+
+  it('fails a preview that mounts no story, or mounts one its _preview script does not export, and names the component', async () => {
+    assert.ok(
+      (
+        await failuresAfter(async (project) => {
+          const path = join(project, 'components', 'Button', 'preview.html');
+          await writeFile(path, (await readFile(path, 'utf8')).replace(/<script>\nvar storyName[\s\S]*?<\/script>\n/, ''));
+        })
+      ).includes('components/Button/preview.html: mounts no story into #root'),
+    );
+    assert.ok(
+      (
+        await failuresAfter(async (project) => {
+          const path = join(project, 'components', 'Field', 'preview.html');
+          await writeFile(path, (await readFile(path, 'utf8')).replace('var storyName = "Invalid";', 'var storyName = "Missing";'));
+        })
+      ).includes('components/Field/preview.html: mounts the story "Missing", which _preview/Field.js does not export (it exports Invalid, Required)'),
     );
   });
 
