@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.24.2"
+VERSION = "0.24.3"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -4367,10 +4367,10 @@ def becket_checks(ws):
     if base:
         r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
         base = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
-    # A package.json edit limited to `scripts` changes nothing a consumer installs, except the lifecycle hooks:
-    # install hooks run in the consumer's project, and pack and publish hooks decide what goes into the
-    # tarball. Without a checkout to compare, the file counts as consumer-facing.
-    scripts_only = set()
+    # A package.json edit limited to `scripts` and `devDependencies` (MAV-410) changes nothing a consumer installs,
+    # except the lifecycle hooks: install hooks run in the consumer's project, and pack and publish hooks decide what
+    # goes into the tarball. Without a checkout to compare, the file counts as consumer-facing.
+    dev_only = set()
     for f in files:
         if not (base and re.fullmatch(r"packages/(react|tokens|mcp)/package\.json", f["path"])):
             continue
@@ -4381,6 +4381,7 @@ def becket_checks(ws):
         except (OSError, ValueError):
             continue
         for pkg in (old_pkg, new_pkg):
+            pkg.pop("devDependencies", None)
             pkg["scripts"] = {
                 k: v
                 for k, v in pkg.get("scripts", {}).items()
@@ -4399,12 +4400,12 @@ def becket_checks(ws):
                 )
             }
         if old_pkg == new_pkg:
-            scripts_only.add(f["path"])
+            dev_only.add(f["path"])
     cons = [
         f["path"]
         for f in files
         if re.match(r"^packages/(react|tokens|mcp)/", f["path"])
-        and f["path"] not in scripts_only
+        and f["path"] not in dev_only
         and not re.search(
             r"/(?:__markup__|__snapshots__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
             f["path"],

@@ -105,7 +105,9 @@ failed `error` check sets the `bere` commit status to failure (`fail_status_on_e
 | `bere_version` | error | a file under `.cursor/skills/becket-reviewer/` changes, other than its tests, evals or `learnings.md`, and the `VERSION` value in `scripts/bere.py` doesn't go up: the minor for a change to what Bere posts or reads, the patch for a fix | Bere's own versioning (0.x) |
 
 "Consumer-facing" excludes tests, stories, examples, visual tests, `__markup__`, `dist`, package `scripts/`
-and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts.
+and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts, unless, compared with the
+merge base, only its `devDependencies` (MAV-410) and its `scripts` other than the install, `prepare`, pack and
+publish hooks change.
 
 ## 5. Merge risk (step 18.17)
 
