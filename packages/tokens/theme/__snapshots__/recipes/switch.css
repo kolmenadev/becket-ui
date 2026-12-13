@@ -7,6 +7,10 @@
   align-items: center;
   flex-shrink: 0;
   cursor: pointer;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   height: var(--beckui-switch-height);
   min-height: 24px;
 }
@@ -19,9 +23,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--switch__root:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base

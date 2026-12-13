@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'pagination',
   description: 'Page links for a paged list, with previous and next',
@@ -32,11 +34,8 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       lineHeight: 'normal',
       fontVariantNumeric: 'tabular-nums',
       textDecoration: 'none',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       // Hover is scoped to plain page links: Panda 2 sorts selectors, so a later override on the
       // current or unavailable link can't be relied on to win.
       '&[href]:not([aria-current="page"])': {
