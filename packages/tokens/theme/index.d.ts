@@ -107,17 +107,6 @@ export const becketPublicColorKeys: readonly string[];
 export const becketPublicNeutralSteps: readonly string[];
 
 /**
- * @deprecated Use `becketPublicColorKeys`. Removed in 1.0.
- * @public
- */
-export const BECKET_PUBLIC_COLOR_KEYS: readonly string[];
-/**
- * @deprecated Use `becketPublicNeutralSteps`. Removed in 1.0.
- * @public
- */
-export const BECKET_PUBLIC_NEUTRAL_STEPS: readonly string[];
-
-/**
  * A color in OKLCH: lightness 0–1, chroma 0–~0.4, hue in degrees.
  * @public
  */
@@ -225,8 +214,6 @@ export type BecketContrastReport = {
   failures: BecketContrastResult[];
   /** Failing known-gap pairs that are still tolerated. */
   knownGaps: Extract<BecketContrastResult, { level: 'known-gap' }>[];
-  /** @deprecated Use `knownGaps`. Removed in 1.0. */
-  advisories: Extract<BecketContrastResult, { level: 'known-gap' }>[];
   results: BecketContrastResult[];
 };
 

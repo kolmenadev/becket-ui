@@ -42,21 +42,6 @@ function findDeprecatedUses({ conventions, apiReport, sources }) {
         ([old, replacement]) =>
           `conventions.md:${index + 1}: the ${old} prop is deprecated. Use ${replacement}.`,
       ),
-    // The API report lists deprecated exports but not deprecated prop values, so the device words
-    // are written out here. MAV-288 removes them, and this list, in rc.1.
-    ...Object.entries({ mobile: 'base', tablet: 'md', desktop: 'lg', largeDesktop: 'xl' })
-      // Hide's `below` and `from` take a breakpoint, and so does a key in a responsive object
-      // (`{ base: 1, tablet: 2 }`). Elsewhere a device word is prose or a free string
-      // (`<Radio value="mobile">`).
-      .filter(([word]) =>
-        new RegExp(
-          `\\b(?:below|from)\\s*=\\s*\\{?\\s*["']${word}["']|[{,]\\s*["']?${word}["']?\\s*:`,
-        ).test(line),
-      )
-      .map(
-        ([word, breakpoint]) =>
-          `conventions.md:${index + 1}: the breakpoint "${word}" is deprecated. Use "${breakpoint}".`,
-      ),
   ]);
 }
 
@@ -105,30 +90,14 @@ test('the word "visual" in prose and a borderRadius style key are not props', ()
 });
 
 test('a deprecated export prints the note from its JSDoc', () => {
-  assert.deepEqual(findDeprecatedUses({ ...repo, conventions: '`Field` + `FieldControl`' }), [
-    'conventions.md:1: FieldControl is deprecated. Use `FieldInput`. Removed in 1.0.',
-  ]);
-});
-
-test('a device-word breakpoint, quoted or as a responsive key, prints the token breakpoint to use', () => {
   assert.deepEqual(
     findDeprecatedUses({
-      ...repo,
-      conventions: [
-        '`Hide below="desktop"`',
-        "`Hide from='tablet'`",
-        '`SimpleGrid columns={{ base: 1, largeDesktop: 4 }}`',
-        'On a tablet: two columns. On mobile, one.',
-        '`<Radio value=\'mobile\' label="Phone" />`',
-        "`Hide from={'tablet'}`",
-      ].join('\n'),
+      conventions: '`Field` + `OldField`',
+      apiReport: '// @public @deprecated\nexport const OldField: string;\n',
+      sources:
+        '/**\n * @deprecated Use `NewField`. Removed in 2.0.\n */\nexport const OldField = NewField;\n',
     }),
-    [
-      'conventions.md:1: the breakpoint "desktop" is deprecated. Use "lg".',
-      'conventions.md:2: the breakpoint "tablet" is deprecated. Use "md".',
-      'conventions.md:3: the breakpoint "largeDesktop" is deprecated. Use "xl".',
-      'conventions.md:6: the breakpoint "tablet" is deprecated. Use "md".',
-    ],
+    ['conventions.md:1: OldField is deprecated. Use `NewField`. Removed in 2.0.'],
   );
 });
 

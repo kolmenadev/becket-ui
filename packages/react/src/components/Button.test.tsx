@@ -87,34 +87,6 @@ describe('Button', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('renders `visual` like `variant` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <Button visual="primary">Old</Button>
-        <Button visual="primary">Again</Button>
-        <Button variant="primary">New</Button>
-      </>,
-    );
-    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
-
-  it('renders `borderRadius` like `radius` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <Button borderRadius="full">Old</Button>
-        <Button borderRadius="full">Again</Button>
-        <Button radius="full">New</Button>
-      </>,
-    );
-    expect(screen.getByText('Old').className).toBe(screen.getByText('New').className);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
-
   it('warns once when rendered as an element that is not keyboard-operable', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { rerender } = render(<Button as="div">Go</Button>);
@@ -146,19 +118,4 @@ describe('Button', () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
-  it('renders `withGradient` like `gradient` and warns once', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <>
-        <Button variant="primary" withGradient>Old</Button>
-        <Button variant="primary" withGradient>Again</Button>
-        <Button variant="primary" gradient>New</Button>
-      </>,
-    );
-    expect(screen.getByRole('button', { name: 'Old' }).className).toBe(
-      screen.getByRole('button', { name: 'New' }).className,
-    );
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Removed in 1.0'));
-  });
 });

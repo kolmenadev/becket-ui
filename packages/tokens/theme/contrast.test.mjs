@@ -146,7 +146,7 @@ test('the default theme passes every pair, with no known gaps left', () => {
   assert.equal(report.passes, true);
   assert.deepEqual(report.failures, []);
   assert.deepEqual(report.knownGaps, []);
-  assert.deepEqual(report.advisories, report.knownGaps);
+  assert.equal('advisories' in report, false);
 });
 
 test('every known-gap pair names its MAV issue and the version it must be fixed by', () => {
