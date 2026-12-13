@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import { becketPreset } from '../packages/tokens/dist/preset.js';
-import { parseColor } from '../packages/tokens/theme/color.mjs';
+import { formatOklch, parseColor } from '../packages/tokens/theme/color.mjs';
 import { resolveBecketColors } from '../packages/tokens/theme/contrast.mjs';
 import { generateDesignFiles } from './design-md.mjs';
 
@@ -37,6 +37,17 @@ const keyTree = (value) =>
   value && typeof value === 'object'
     ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, keyTree(inner)]))
     : null;
+
+// style-check keep: builds the four stale copies in the stale-input and --check tests.
+// Each target comes from the baseline, so a retune moves it too; an edit that still changes nothing
+// would leave its test checking nothing, so it fails here instead.
+const replaceEach = (text, edits) =>
+  edits.reduce((edited, [from, to]) => {
+    // style-check keep: compared with the text before the edit, then returned.
+    const next = edited.replace(from, to);
+    assert.notEqual(next, edited, `${from} changed nothing`);
+    return next;
+  }, text);
 
 // Blanks every generated value, so what's left is the hand-written part of each file.
 const handWritten = ({ design, sidecar }) => {
@@ -109,7 +120,7 @@ test('retuning primary changes only its color, its canonical value and the fallb
     components: before.components.map((component) => ({
       ...component,
       css: component.css.replaceAll(
-        'var(--beckui--colors-primary, oklch(0.75 0.15 78))',
+        `var(--beckui--colors-primary, ${before.extensions.colorMeta.primary.canonical})`,
         'var(--beckui--colors-primary, oklch(0.7 0.2 30))',
       ),
     })),
@@ -158,22 +169,25 @@ test('retuning the md shadow changes its value and the light value quoted in rai
 
 test('hand-copied values are corrected, and everything else stays byte for byte', () => {
   const stale = {
-    design: fixtures.design.replace(/^ {2}primary: .*$/m, '  primary: "#ffcc00"'),
-    sidecar: fixtures.sidecar
-      .replace('"canonical": "oklch(0.75 0.15 78)"', '"canonical": "#ffcc00"')
-      .replace(
-        'var(--beckui--colors-accent, oklch(0.86 0.12 125))',
+    design: replaceEach(fixtures.design, [[/^ {2}primary: .*$/m, '  primary: "#ffcc00"']]),
+    sidecar: replaceEach(fixtures.sidecar, [
+      [
+        `"canonical": "${JSON.parse(generated.sidecar).extensions.colorMeta.primary.canonical}"`,
+        '"canonical": "#ffcc00"',
+      ],
+      [
+        `var(--beckui--colors-accent, ${formatOklch(colors.dark.accent)})`,
         'var(--beckui--colors-accent, #00ff00)',
-      )
-      .replace('"value": "48rem"', '"value": "50rem"')
-      .replace(
-        'Light theme: 0 3px 6px 0 oklch(0% 0 0 / 0.12).',
+      ],
+      [`"value": "${becketPreset.theme.extend.breakpoints.md}"`, '"value": "50rem"'],
+      [
+        JSON.parse(generated.sidecar)
+          .extensions.shadows.find(({ name }) => name === 'raised')
+          .purpose.match(/Light theme: .*\.$/)[0],
         'Light theme: 0 3px 6px 0 oklch(0% 0 0 / 0.1).',
-      ),
+      ],
+    ]),
   };
-  assert.match(stale.design, /primary: "#ffcc00"/);
-  for (const edit of ['"canonical": "#ffcc00"', '#00ff00)', '"50rem"', '/ 0.1).'])
-    assert.ok(stale.sidecar.includes(edit), edit);
   const out = generateDesignFiles({ ...stale, preset: becketPreset, colors });
   assert.deepEqual(out, generated);
   assert.deepEqual(handWritten(out), handWritten(stale));
@@ -221,7 +235,7 @@ test('--check accepts CRLF, and names a stale DESIGN.md or sidecar', (test) => {
 
   writeFileSync(
     join(repo, 'DESIGN.md'),
-    generated.design.replace(/^ {2}primary: .*$/m, '  primary: "#ffcc00"'),
+    replaceEach(generated.design, [[/^ {2}primary: .*$/m, '  primary: "#ffcc00"']]),
   );
   // style-check keep: its status and its message are both asserted.
   const staleDesign = check();
@@ -232,11 +246,18 @@ test('--check accepts CRLF, and names a stale DESIGN.md or sidecar', (test) => {
   writeFileSync(join(repo, 'DESIGN.md'), generated.design);
   writeFileSync(
     join(repo, '.impeccable', 'design.json'),
-    generated.sidecar.replace('"value": "48rem"', '"value": "50rem"'),
+    replaceEach(generated.sidecar, [
+      [`"value": "${becketPreset.theme.extend.breakpoints.md}"`, '"value": "50rem"'],
+    ]),
   );
   // style-check keep: its status, its message and its diff are all asserted.
   const staleSidecar = check();
   assert.equal(staleSidecar.status, 1);
   assert.match(staleSidecar.stderr, /^\.impeccable\/design\.json is out of date/m);
-  assert.match(staleSidecar.stdout, /^\+\s+"value": "48rem"/m);
+  // A CSS length holds no regex characters but ".", and a "." that matches any character still
+  // matches itself.
+  assert.match(
+    staleSidecar.stdout,
+    new RegExp(`^\\+\\s+"value": "${becketPreset.theme.extend.breakpoints.md}"$`, 'm'),
+  );
 });
