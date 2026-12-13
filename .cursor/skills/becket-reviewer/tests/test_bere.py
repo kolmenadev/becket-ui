@@ -4757,6 +4757,48 @@ class LearnFromCodeRabbit(unittest.TestCase):
             (found[("scripts/x.mjs", 5)]["head"], found[("scripts/x.mjs", 5)]["reasons"]), ("c" * 40, ["tooling"])
         )
 
+    def test_a_head_reviewed_again_after_another_is_the_newest_row(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        # CodeRabbit reviewed eeee, then cccc, then eeee again.
+        pr["reviews"]["nodes"][0]["commit"] = {"oid": "e" * 40}
+        pr["reviews"]["nodes"][0]["submittedAt"] = "2026-12-10T10:00:00Z"
+        pr["reviews"]["nodes"].append(
+            dict(pr["reviews"]["nodes"][0], body="", submittedAt="2026-12-10T14:00:00Z", url="https://x/9003")
+        )
+        # A CodeRabbit thread on a commit it has no review of goes with the newest row.
+        unreviewed = next(t for t in pr["reviewThreads"]["nodes"] if t["path"] == "scripts/x.mjs" and t["line"] == 5)
+        unreviewed["comments"]["nodes"][0]["originalCommit"] = {"oid": "a" * 40}
+        pr["comments"]["nodes"].append(
+            {
+                "body": "<!-- bere:second-opinion-skip:tooling:code -->",
+                "author": {"login": "github-actions", "__typename": "Bot"},
+            }
+        )
+        tmp, r = self.lessons(
+            "--prs", "260", pr=pr, compare={"e" * 40: ["docs/a.md"], "c" * 40: ["docs/a.md", "scripts/x.mjs"]}
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ledger = [
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        self.assertEqual(
+            [(x["head"], x["reviewed_at"], x["skipped"]) for x in ledger if x["kind"] == "review"],
+            [
+                ("c" * 40, "2026-12-10T12:00:00Z", []),
+                ("e" * 40, "2026-12-10T14:00:00Z", [["tooling", "code"]]),
+            ],
+        )
+        self.assertEqual(
+            next(
+                x["head"] for x in ledger if x["kind"] == "finding" and (x["path"], x["line"]) == ("scripts/x.mjs", 5)
+            ),
+            "e" * 40,
+        )
+
     def test_a_reviewed_head_with_300_files_or_more_is_left_out_whole(self):
         tmp, r = self.lessons("--prs", "260", compare={"c" * 40: [f"docs/{i:d}.md" for i in range(300)]})
         self.assertEqual(r.returncode, 0, r.stderr)

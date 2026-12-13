@@ -8131,17 +8131,19 @@ def coderabbit_lessons(args):
         # style-check keep: read four times below: the heads, when each was reviewed, whether any was, the body findings
         reviews = [r for r in pr["reviews"]["nodes"] if r["login"] == "coderabbitai[bot]"]
         asked = bool(coderabbit or reviews)
-        # One review row per head CodeRabbit reviewed, oldest first (MAV-399): a file pushed after the last review was
-        # never reviewed, so each row's groups and reasons come from its own head. A PR CodeRabbit never reviewed gets
-        # one row, on its merged head.
+        # One review row per head CodeRabbit reviewed (MAV-399): a file pushed after the last review was never
+        # reviewed, so each row's groups and reasons come from its own head. A PR CodeRabbit never reviewed gets one
+        # row, on its merged head. Rows are ordered by each head's latest review, so the last row is the newest review
+        # even when a head was reviewed again after another (A, B, then A again): the newest-first pass keeps each
+        # head's latest review, and the reversal puts the oldest first.
         # style-check keep: inlined, every row's reasons would sort the reviews again
         heads = list(
             dict.fromkeys(
                 (r.get("commit") or {}).get("oid")
-                for r in sorted(reviews, key=lambda r: str(r.get("submittedAt") or ""))
+                for r in sorted(reviews, key=lambda r: str(r.get("submittedAt") or ""), reverse=True)
                 if (r.get("commit") or {}).get("oid")
             )
-        )
+        )[::-1]
         # Each head's diff from the PR's base, as the PR's file list showed it then. GitHub's compare lists at most
         # 300 files, so a longer one is cut, and the PR is left out whole, as below.
         # style-check keep: read twice; inlined, every head's diff would be fetched again
