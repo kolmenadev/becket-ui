@@ -15,7 +15,7 @@
     "@becket-ui/react": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
     "esbuild": "0.28.2",
-    "jsdom": "26.1.0",
+    "jsdom": "28.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   }
