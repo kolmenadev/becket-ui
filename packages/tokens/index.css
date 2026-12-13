@@ -2892,19 +2892,19 @@
       color: var(--beckui--colors-danger);
     }
     .beckui--avatar__root--size_sm {
-      --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-5));
+      --beckui-avatar-size: var(--beckui--sizes-5);
     }
     .beckui--avatar__initials--size_sm {
       display: none;
     }
     .beckui--avatar__root--size_md {
-      --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-8));
+      --beckui-avatar-size: var(--beckui--sizes-8);
     }
     .beckui--avatar__root--size_lg {
-      --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-13));
+      --beckui-avatar-size: var(--beckui--sizes-13);
     }
     .beckui--avatar__root--size_xl {
-      --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-21));
+      --beckui-avatar-size: var(--beckui--sizes-21);
     }
     .beckui--breadcrumb__list--size_sm {
       font-size: var(--beckui--font-sizes-sm);
@@ -3037,13 +3037,13 @@
       max-width: 100%;
     }
     .beckui--pagination__root--size_sm {
-      --beckui-pagination-py: var(--becket-pagination-py, var(--beckui-button-py-sm));
+      --beckui-pagination-py: var(--beckui-button-py-sm);
     }
     .beckui--pagination__link--size_sm, .beckui--pagination__ellipsis--size_sm {
       font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--pagination__root--size_md {
-      --beckui-pagination-py: var(--becket-pagination-py, var(--beckui-button-py-md));
+      --beckui-pagination-py: var(--beckui-button-py-md);
     }
     .beckui--pagination__link--size_md, .beckui--pagination__ellipsis--size_md {
       font-size: var(--beckui--font-sizes-md);
@@ -3114,21 +3114,21 @@
       border-color: var(--beckui--colors-primary);
     }
     .beckui--steps__root--size_sm {
-      --beckui-steps-marker: var(--becket-steps-marker, var(--beckui--sizes-5));
+      --beckui-steps-marker: var(--beckui--sizes-5);
       font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--steps__root--size_md {
-      --beckui-steps-marker: var(--becket-steps-marker, var(--beckui--sizes-8));
+      --beckui-steps-marker: var(--beckui--sizes-8);
       font-size: var(--beckui--font-sizes-md);
     }
     .beckui--switch__root--size_sm {
-      --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-lg));
+      --beckui-switch-height: var(--beckui--font-sizes-lg);
     }
     .beckui--switch__root--size_md {
-      --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-xl));
+      --beckui-switch-height: var(--beckui--font-sizes-xl);
     }
     .beckui--switch__root--size_lg {
-      --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-2xl));
+      --beckui-switch-height: var(--beckui--font-sizes-2xl);
     }
     .beckui--switch__track--checked_true {
       background: var(--beckui--colors-indicator);

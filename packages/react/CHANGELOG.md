@@ -1,5 +1,159 @@
 # @becket-ui/react
 
+## 0.12.0
+
+### Minor Changes
+
+- 38f08fb: Components: Card. Renders without client JS (`runtime:none`): the parts no longer read
+  the size from React context, and `'use client'` is gone, so Card and its parts work in a Server
+  Component. The parts' size and variant modifier classes now always carry the defaults
+  (`--size_md`, `--variant_subtle`); target `.beckui--card__root--size_sm .beckui--card__title`
+  rather than `.beckui--card__title--size_sm` (MAV-82).
+- 45f1841: Components: Dialog, Drawer. Add `DialogDescription` and `DrawerDescription`. When one is
+  rendered, it describes the dialog instead of the whole body, so a form body is no longer read
+  aloud as the description when the dialog opens (MAV-223).
+- be38fd7: Components: Dialog, Drawer.
+
+  Breaking: a Dialog or Drawer is no longer described by its body (MAV-355). Only a
+  `DialogDescription` or `DrawerDescription` sets `aria-describedby`, so a screen reader doesn't
+  read a whole form aloud when the dialog opens. To migrate, put a short `<DialogDescription>` (or
+  `<DrawerDescription>`) first in the body if the dialog needs a description. `DialogBody` and
+  `DrawerBody` keep a consumer `id` but no longer generate one.
+
+- d94ebe5: Components: Dialog, Drawer.
+
+  Breaking: `DialogProps` and `DrawerProps` require an accessible name, so a Dialog or Drawer
+  without one no longer typechecks. Pass `title`, `aria-label` or `aria-labelledby`, or the new
+  `titleFromChild` when a `DialogTitle` or `DrawerTitle` child names it (MAV-344). To migrate, run
+  the codemod, then name any dialog it reports:
+  `npx jscodeshift --parser=tsx -t scripts/codemods/dialog-name.mjs <paths>` in the Becket UI repo.
+  It adds `titleFromChild` where a title part is inside, and lists every Dialog or Drawer with no
+  name source. The development warning stays for code without TypeScript.
+
+- 83b4a7e: Breaking: style props take only the values `index.css` ships a class for, so a value that
+  rendered nothing in an app without Panda is now a type error (MAV-194). To migrate, replace each
+  value the compiler flags as below, or move it to `className` or `style` with a token variable
+  (THEMING.md, "Style props").
+
+  Components: Stack, HStack, VStack, Flex, Grid, SimpleGrid, Text.
+
+  - `SpacingScale` and `GapValue` (`gap`, and SimpleGrid `rowGap` and `columnGap`):
+    `0 1 2 3 5 8 13 21 34` as a string or a number, or `xs sm md lg xl 2xl`. Any other string or
+    number no longer compiles. `gap="4"` and `gap="6"` have no class any more: use `"3"` or `"5"`,
+    chosen by eye, since a codemod can't tell which one the layout wants.
+  - `FlexProps['direction']` and `StackProps['direction']`: `row column row-reverse column-reverse`,
+    alone or in a breakpoint object.
+  - `FlexProps['align']` and `StackProps['align']`: the same five values as before, now read from
+    `alignValues`.
+  - `FlexProps['justify']` and `StackProps['justify']`: the same six values as before, now read from
+    `justifyValues`.
+  - `FlexProps['wrap']`: `wrap nowrap wrap-reverse`, alone or in a breakpoint object.
+  - `FlexProps['grow']` and `FlexProps['shrink']`: `0` or `1`, as a string or a number, with no
+    breakpoint object.
+  - `FlexProps['basis']`: `auto`, `0` or `full`, with no breakpoint object. For another basis, use
+    `style={{ flexBasis: 'var(--beckui--sizes-21)' }}`.
+  - `FlexProps['order']` and `StackProps['order']`: `-1`, `0` or `1`, as a string or a number, with
+    no breakpoint object.
+  - `FlexProps['border']` and `StackProps['border']`: a gradient token, `primary`, `secondary` or
+    `neutral`. A CSS border such as `1px solid` moves to `className` or `style`.
+  - `SimpleGridProps['minChildWidth']`: `8rem`, `10rem`, `12rem` or `16rem`.
+  - `TextProps`: `fontSize` takes `xs` to `2xl` and `color` takes `muted`. The other Panda style
+    props (`fontWeight`, `lineHeight`, `truncate`, `maxW`, `css` and the rest) leave the type: use
+    `Heading` for larger sizes, and `className` or `style` with a token variable for the rest. At
+    runtime they still reach the class name, so apps on Panda that cast keep working.
+
+- 5aaa1ad: Components: Tag, Badge. The neutral (default) variant has a 1px `borderControl` border
+  instead of a transparent one, so it shows on a surface of its own color. `customColors.border`
+  still wins (MAV-72).
+- e8ac779: Components: Button, Badge, Tag, Box, Image, Card, Link, Radio. Exports the
+  `ButtonVariant`, `ButtonSize`, `CardVariant`, `LinkVariant` and `RadioSize` types, and one shared
+  `Radius` type that every `radius` prop now uses. Accepted values don't change (MAV-365).
+- b24dad5: Breaking: 0.12.0 removes the aliases deprecated in 0.10.0 and 0.11.0 (MAV-288, D19 B).
+  Run the rename codemod before you upgrade to 0.12.0, then fix what it can't rewrite by hand. The
+  migration guide, `docs/migrate/0.8-to-1.0.md`, has the codemod command under "Automated migration"
+  and every name under "When each deprecated name is removed".
+
+  Components: Badge, Button, Card, Field, Heading, Hide, Icon, Link, Tag, Flex, Grid, SimpleGrid,
+  Stack.
+
+  | Removed                                                                                       | Use instead                                       | Codemod |
+  | --------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------- |
+  | `visual` prop on `Button`, `Tag`, `Badge`, `Card`, `Link`                                     | `variant`                                         | Yes     |
+  | `borderRadius` prop on `Button`, `Tag`, `Badge`                                               | `radius`                                          | Yes     |
+  | `withGradient` prop on `Button`, `Tag`, `Badge`, `Heading`                                    | `gradient`                                        | Yes     |
+  | `label` prop on `Icon` and every glyph                                                        | `aria-label`                                      | Yes     |
+  | `asContents` prop on `Hide`                                                                   | `contents`                                        | Yes     |
+  | `FieldControl`                                                                                | `FieldInput`                                      | Yes     |
+  | `LabelVisual` type                                                                            | `LabelVariant`                                    | No      |
+  | `BREAKPOINTS`                                                                                 | `breakpointNames`                                 | No      |
+  | `SPACING_SCALE`                                                                               | `spacingSteps`                                    | No      |
+  | `SEMANTIC_BREAKPOINTS`, `SEMANTIC_TO_BREAKPOINT`                                              | The breakpoints `base`, `md`, `lg`, `xl`          | No      |
+  | `SemanticBreakpoint`, `BreakpointAlias` types                                                 | `Breakpoint`                                      | No      |
+  | Breakpoint words `mobile`, `tablet`, `desktop`, `largeDesktop` in responsive props and `Hide` | `base`, `md`, `lg`, `xl`                          | No      |
+  | `resolveBreakpointAlias`, `normalizeResponsiveValue`, `normalizeGapValue` (internal)          | The responsive props of `Stack`, `Flex` or `Grid` | No      |
+
+- 85b722d: Breaking: a responsive prop's object form takes only breakpoint keys (`base`, `sm`, `md`,
+  `lg`, `xl`, `2xl`, and the device words until 1.0). `index.css` ships no class for Panda's other
+  conditions, so `gap={{ _hover: '3' }}` or `direction={{ _dark: 'row' }}` typechecked and did
+  nothing (MAV-395). To migrate, drop the condition key, or style the state with `className` or
+  `style` and a token variable. `ResponsiveValue`, `GapValue` and SimpleGrid's `columns` change; the
+  single value and the array form are unchanged.
+
+  Components: Stack, HStack, VStack, Flex, Grid, GridItem, SimpleGrid.
+
+### Patch Changes
+
+- 1feaa24: Components: Badge, Box, Button, Card, Center, Checkbox, Container, Dialog, Drawer, Field,
+  Flex, Glyphs, Heading, Icon, Link, List, Menu, Radio, Select, Separator, Spinner, Stack, Tabs,
+  Table, Tag, Text, Textarea, TextField, ToastProvider, Tooltip, Switch. Each one's JSDoc now opens
+  with one sentence on what it's for and which neighbour to use instead, shown in editors and by
+  `list_components`. Nine longer summaries (Avatar, Blockquote, Breadcrumb, Combobox, FileUpload,
+  Pagination, SimpleGrid, SkipLink, Steps) put their first sentence on its own line, so
+  `list_components` no longer cuts it mid-sentence (MAV-368).
+- afdc49d: Components: Alert, Breadcrumb, FileUpload, Spinner, Steps, Toast. The JSDoc of every
+  default accessible string now says the defaults are English and names the prop that overrides them
+  (MAV-227). No rendered output changes.
+- 74c5f56: Components: Dialog, Drawer. A consumer `id` on `DialogTitle`, `DialogBody`,
+  `DialogDescription` (or the Drawer parts) is kept, and the dialog's `aria-labelledby` or
+  `aria-describedby` now points at it. Before, it replaced the generated id and left the dialog with
+  no accessible name or description (MAV-356).
+- 8fc579e: Components: Dialog, Drawer. No longer set `aria-modal`: a `<dialog>` opened with
+  `showModal()` is already modal to assistive technology, and the fallback without `showModal()` is
+  not modal, so the attribute must not claim it (MAV-354).
+- 2ac5e87: Components: Dialog, Drawer. They warn once in development when they open with no
+  accessible name: pass `title`, `aria-label` or `aria-labelledby`, or render a
+  `DialogTitle`/`DrawerTitle`.
+- 608eeea: Components: Field, TextField, Select, Textarea, Combobox, FileUpload. Helper and error
+  text are linked to the control (`aria-describedby`) in server-rendered HTML, so the link is there
+  before JavaScript runs or without it. A `FieldHelper` or `FieldError` nested deeper than a direct
+  child of `Field` still links after hydration.
+- f9a117f: Components: Badge, Tag. The neutral, primary and secondary variants color their label
+  through `fillNeutral`, `textOnNeutral` and `textOnBrand`, so the neutral chip follows the theme:
+  light `neutral.200` with `neutral.900` ink (MAV-363).
+- e46199d: Components: none. The responsive-props notes in the published types (`Breakpoint`,
+  `ResponsiveValue`) now say what the values are instead of naming another library (MAV-375).
+- e46199d: Components: none. The responsive-props note in the published types no longer links to
+  another library's docs or cites it: it now says why object syntax is preferred (each value names
+  its breakpoint) and that arrays are supported but harder to read. The package ships no external
+  URL there anymore (MAV-374).
+- Updated dependencies [af6ddae]
+- Updated dependencies [38f08fb]
+- Updated dependencies [fc62f04]
+- Updated dependencies [dcb3cfc]
+- Updated dependencies [5462e7c]
+- Updated dependencies [5aaa1ad]
+- Updated dependencies [62bee07]
+- Updated dependencies [e45070a]
+- Updated dependencies [a53b8b0]
+- Updated dependencies [f9a117f]
+- Updated dependencies [b24dad5]
+- Updated dependencies [83b4a7e]
+- Updated dependencies [dbf1148]
+- Updated dependencies [c08c417]
+- Updated dependencies [c45057a]
+- Updated dependencies [73c09dc]
+  - @becket-ui/tokens@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

@@ -104,6 +104,7 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 | "Try this check: …" | `python3 -I K run --ws <workspace> 17.7 --name "…" --instructions "…"`, dispatch the task, report `checks/dryrun-<name>.json`. Nothing saved or posted. |
 | "Run only step 20.3" | `python3 -I K run --ws <workspace> <step>` |
 | "Stop flagging X", "Bere is wrong about Y" | Offer the line for `.cursor/skills/becket-reviewer/learnings.md` (`references/config.md` §3). The user adds it. If the finding came from the guides checker, the fix is in the code or a `// style-check keep:` reason, not a learning. |
+| "What did CodeRabbit catch that Bere missed?", "learn from CodeRabbit" | Locally, never in CI: `python3 -I K lessons --coderabbit --repo kolmenadev/becket-ui` appends merged PRs' CodeRabbit findings to the ledger and prints proposed "Look for" lines; `--report` shows the yield per file group. The user writes each check in their own words (`references/config.md` §3) and sends the ledger and learnings in a PR. |
 | "Check only the style of these files" | That's the becket-guides skill, not a PR review. |
 
 ## 4. What makes Bere Becket's reviewer

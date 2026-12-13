@@ -25,8 +25,10 @@ Contents
   files.json             every changed file: kind, guide group, size, risk, skip reason
   hunks.json             the hunks of every file
   patches/<file>.patch   one patch per file, for the summary step
-  context/               guides/<group>.md (guide sections per file group), scripted-rules.md, learnings.md,
-                         threads.json, checks.json, issues.json, rules-src.md (extra guideline files, if any)
+  context/               guides/<group>.md (guide sections per file group), scripted-rules.md, learnings.md
+                         (the "don't comment on" lines), look-for.json (the "Look for" checks and their globs),
+                         coderabbit-ledger.jsonl (from the base, for the second-opinion yield), threads.json,
+                         checks.json, issues.json, rules-src.md (extra guideline files, if any)
   guides.json            20.1: the becket-guides checker's findings, counts and kept list
   summaries/<file>.md    13.1
   triage.json            13.2      budget.json  13.3      similar.json  13.4

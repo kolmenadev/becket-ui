@@ -35,8 +35,8 @@ function checkTokensWith(edit) {
   }
 }
 
-// The gap cases add one that fails in both themes (no canvas text reaches 21:1), on top of the
-// default theme's own known gap (MAV-201).
+// The default theme has no known gap left, so the gap cases add one that fails in both themes (no
+// canvas text reaches 21:1).
 function withSyntheticGap(fields) {
   return {
     file: 'theme/contrast.mjs',
@@ -45,24 +45,21 @@ function withSyntheticGap(fields) {
   };
 }
 
-test('the default theme passes, and its known gaps name the tickets that close them by 0.13.0', () => {
+test('the default theme passes with no known gaps', () => {
   const run = checkTokensWith();
   assert.equal(run.status, 0, run.stderr);
-  for (const row of run.stdout.match(/^.* known gap$/gm) ?? [])
-    assert.match(row, /known-gap MAV-201 until 0\.13\.0/);
   // Every pair is checked in dark and light; counted from the table so a new pair doesn't break this.
   assert.match(
     run.stdout,
-    new RegExp(`${contrastPairs.length * 2} contrast rows: 0 failures, \\d+ known gaps\\.`),
+    new RegExp(`${contrastPairs.length * 2} contrast rows: 0 failures, 0 known gaps\\.`),
   );
 });
 
 test('a known gap before its until is tolerated in both themes', () => {
-  const own = checkTokensWith().stdout.match(/ known gap$/gm)?.length ?? 0;
   const run = checkTokensWith(withSyntheticGap("minimum: 21, issue: 'MAV-1', until: '99.0.0'"));
   assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.stdout.match(/ known gap$/gm)?.length, own + 2);
-  assert.ok(run.stdout.includes(`0 failures, ${own + 2} known gaps.`), run.stdout);
+  assert.equal(run.stdout.match(/ known gap$/gm)?.length, 2);
+  assert.ok(run.stdout.includes('0 failures, 2 known gaps.'), run.stdout);
 });
 
 test('a known gap without an issue fails the build and names the pair', () => {

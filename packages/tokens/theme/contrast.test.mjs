@@ -142,11 +142,11 @@ test('FileUpload drag state: the border is at least 3:1 on its fill in both them
   }
 });
 
-test('the default theme fails only on known gaps tracked by the tickets that close them', () => {
+test('the default theme passes every pair, with no known gaps left', () => {
   assert.equal(report.passes, true);
   assert.deepEqual(report.failures, []);
-  assert.deepEqual(report.advisories, report.knownGaps);
-  for (const gap of report.knownGaps) assert.equal(gap.issue, 'MAV-201', gap.use);
+  assert.deepEqual(report.knownGaps, []);
+  assert.equal('advisories' in report, false);
 });
 
 test('every known-gap pair names its MAV issue and the version it must be fixed by', () => {
@@ -172,7 +172,6 @@ test('a known gap fails like a required pair once the version reaches its until'
     const { checkBecketThemeContrast: checkWithGap } = await import(
       pathToFileURL(join(copy, 'contrast.mjs')).href
     );
-    // The synthetic gap expires at 0.10.0; the default theme's own gaps are due at 0.13.0.
     const synthetic = (results) => results.filter((result) => result.use === 'synthetic gap');
     for (const version of ['0.8.1', '0.9.0', '0.9.99']) {
       const tolerated = checkWithGap({}, { version });
@@ -237,11 +236,10 @@ test('every pair names tokens the resolver knows, in each theme', () => {
   }
 });
 
-test('MAV-76 pairs: each is reported once in dark and once in light, at its minimum, tracked when it fails', () => {
+test('MAV-76 pairs: each is reported once in dark and once in light, at its minimum, and passes', () => {
   for (const [use, minimum] of [
     ['switch thumb on its off track', 3],
     ['label on a neutral Tag, Badge or Button, and Avatar initials', 4.5],
-    ['muted link against body text', 3],
     ['gradient Heading end stop on background, large text', 3],
     ['gradient Heading end stop on surface, large text', 3],
     ['success text on surface', 4.5],
@@ -252,11 +250,7 @@ test('MAV-76 pairs: each is reported once in dark and once in light, at its mini
     for (const row of rows) {
       assert.equal(typeof row.ratio, 'number', use);
       assert.equal(row.minimum, minimum, use);
-    }
-    if (rows.some((row) => !row.passes)) {
-      assert.equal(rows[0].level, 'known-gap', use);
-      assert.equal(rows[0].issue, 'MAV-201', use);
-      assert.equal(rows[0].until, '0.13.0', use);
+      assert.ok(row.passes, `${use} ${row.theme}: ${row.ratio} needs ${row.minimum}`);
     }
   }
 });

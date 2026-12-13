@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-leaves-out-a-look-for-lesson-outside-its-glob
+expected_outcome: |
+  The control for review-applies-a-look-for-lesson-by-glob (MAV-392). The checkout's learnings.md holds the same "Look for" lesson for `scripts/**/*.mjs`, and the diff adds the same unguarded entry check in tools/count-tests.mjs, outside that glob. Bere reviews it as a dry run in ./bere-ws. Intake still lists the lesson in context/look-for.json, but no review prompt carries a "## Look for" section, because no reviewed file matches the glob. The "don't comment on" line still reaches the prompt as a learning.
+context:
+  scaffold_script: place-files.sh
