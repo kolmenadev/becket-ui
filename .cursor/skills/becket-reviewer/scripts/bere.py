@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.23.0"
+VERSION = "0.24.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -8084,7 +8084,7 @@ def coderabbit_lessons(args):
                 "graphql",
                 "-f",
                 "query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
-                "merged mergedAt headRefOid author{login} "
+                "merged mergedAt baseRefOid headRefOid author{login} "
                 "reviews(first:100){pageInfo{hasNextPage} "
                 "nodes{url body submittedAt commit{oid} author{login __typename}}} "
                 "comments(first:100){pageInfo{hasNextPage} nodes{body author{login __typename}}} "
@@ -8128,51 +8128,80 @@ def coderabbit_lessons(args):
             t for t in threads if t["comments"]["nodes"] and t["comments"]["nodes"][0]["login"] == "coderabbitai[bot]"
         ]
         bere_notes = [c["body"] or "" for c in pr["comments"]["nodes"] if c["login"] in bere_logins]
-        # style-check keep: read three times below: the asks it answered, whether CodeRabbit reviewed, the body findings
+        # style-check keep: read four times below: the heads, when each was reviewed, whether any was, the body findings
         reviews = [r for r in pr["reviews"]["nodes"] if r["login"] == "coderabbitai[bot]"]
-        # An ask counts only when CodeRabbit reviewed the commit it was made on; a review someone asked for by hand
-        # on a later head answers no ask of Bere's.
-        # style-check keep: built once; inlined, the scan below would rebuild it for every ask marker
-        reviewed = {(r.get("commit") or {}).get("oid") for r in reviews}
-        reasons = [
-            key
-            for key, why in SECOND_OPINION_WHY.items()
-            if any(
-                why in b and m.group(1) in reviewed
-                for b in bere_notes
-                for m in re.finditer(r"<!-- bere:second-opinion:([0-9a-f]{40}) -->", b)
-            )
-        ]
         asked = bool(coderabbit or reviews)
-        # The same buckets as step 18.17: each file group, and whether a file of it is tooling.
-        groups = {}
-        for f in gh_api("GET", f"repos/{args.repo}/pulls/{n:d}/files?per_page=100", paginate=True) or []:
-            groups[file_group(f["filename"])] = groups.get(file_group(f["filename"]), False) or any(
-                gmatch(pat, f["filename"])
-                for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+        # One review row per head CodeRabbit reviewed (MAV-399): a file pushed after the last review was never
+        # reviewed, so each row's groups and reasons come from its own head. A PR CodeRabbit never reviewed gets one
+        # row, on its merged head. Rows are ordered by each head's latest review, so the last row is the newest review
+        # even when a head was reviewed again after another (A, B, then A again): the newest-first pass keeps each
+        # head's latest review, and the reversal puts the oldest first.
+        # style-check keep: inlined, every row's reasons would sort the reviews again
+        heads = list(
+            dict.fromkeys(
+                (r.get("commit") or {}).get("oid")
+                for r in sorted(reviews, key=lambda r: str(r.get("submittedAt") or ""), reverse=True)
+                if (r.get("commit") or {}).get("oid")
             )
-        # A review someone asked for by hand has no Bere note: it still counts for the precision, apart.
-        reasons = (reasons or ["manual"]) if asked else []
-        added.append(
+        )[::-1]
+        # Each head's diff from the PR's base, as the PR's file list showed it then. GitHub's compare lists at most
+        # 300 files, so a longer one is cut, and the PR is left out whole, as below.
+        # style-check keep: read twice; inlined, every head's diff would be fetched again
+        diffs = {
+            oid: gh_api("GET", f"repos/{args.repo}/compare/{pr['baseRefOid']}...{oid}").get("files") or []
+            for oid in heads or [pr["headRefOid"]]
+        }
+        if any(len(files) >= 300 for files in diffs.values()):
+            print(f"#{n:d}: 300 files or more in a head's diff, left out so the ledger never holds part of a PR")
+            continue
+        rows = []
+        for oid, files in diffs.items():
+            # The same buckets as step 18.17: each file group, and whether a file of it is tooling.
+            groups = {}
+            for f in files:
+                groups[file_group(f["filename"])] = groups.get(file_group(f["filename"]), False) or any(
+                    gmatch(pat, f["filename"])
+                    for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+                )
+            rows.append(
+                {
+                    "kind": "review",
+                    "pr": n,
+                    "head": oid,
+                    "merged_at": pr["mergedAt"],
+                    # The yield window orders reviews by when CodeRabbit reviewed, not by PR number.
+                    "reviewed_at": max(
+                        (str(r.get("submittedAt") or "") for r in reviews if (r.get("commit") or {}).get("oid") == oid),
+                        default="",
+                    )
+                    or None,
+                    "asked": asked,
+                    # An ask counts only for the head it was made on, and only when CodeRabbit reviewed that head; a
+                    # review someone asked for by hand has no Bere note: it still counts for the precision, apart.
+                    "reasons": (
+                        [
+                            key
+                            for key, why in SECOND_OPINION_WHY.items()
+                            if oid in heads
+                            and any(why in b and f"<!-- bere:second-opinion:{oid} -->" in b for b in bere_notes)
+                        ]
+                        or ["manual"]
+                    )
+                    if asked
+                    else [],
+                    "groups": groups,
+                    "skipped": [],
+                }
+            )
+        # The yield's skip marks name no head: they go on the PR's newest row, so the report counts each once.
+        rows[-1]["skipped"] = sorted(
             {
-                "kind": "review",
-                "pr": n,
-                "head": pr["headRefOid"],
-                "merged_at": pr["mergedAt"],
-                # The yield window orders reviews by when CodeRabbit reviewed, not by PR number.
-                "reviewed_at": max((str(r.get("submittedAt") or "") for r in reviews), default="") or None,
-                "asked": asked,
-                "reasons": reasons,
-                "groups": groups,
-                "skipped": sorted(
-                    {
-                        (m.group(1), m.group(2))
-                        for b in bere_notes
-                        for m in re.finditer(r"<!-- bere:second-opinion-skip:([a-z_]+):([a-z]+) -->", b)
-                    }
-                ),
+                (m.group(1), m.group(2))
+                for b in bere_notes
+                for m in re.finditer(r"<!-- bere:second-opinion-skip:([a-z_]+):([a-z]+) -->", b)
             }
         )
+        added.extend(rows)
         # Bere's own findings, by login and marker, as fetch_threads reads them; a pasted marker counts for nothing.
         bere = []
         for t in threads:
@@ -8328,11 +8357,15 @@ def coderabbit_lessons(args):
                 )
                 for b in bere
             )
+            # A finding belongs to the reviewed head it was posted on, with that head's reasons; one on a commit with
+            # no review row goes with the newest.
+            # style-check keep: read twice in the row below; inlined, the rows would be searched twice
+            row = next((x for x in rows if x["head"] == f["commit"]), rows[-1])
             added.append(
                 {
                     "kind": "finding",
                     "pr": n,
-                    "head": pr["headRefOid"],
+                    "head": row["head"],
                     "thread": f["url"],
                     "path": f["path"],
                     "start_line": f["lines"][0],
@@ -8344,7 +8377,7 @@ def coderabbit_lessons(args):
                     "outcome": outcome,
                     "ticket": ticket.group(0) if ticket and outcome == "valid-deferred" else None,
                     "bere_overlap": overlap,
-                    "reasons": reasons,
+                    "reasons": row["reasons"],
                 }
             )
     if added:
