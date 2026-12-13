@@ -7,6 +7,7 @@ import http.server
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -4532,7 +4533,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
         verdicts = {v["path"]: v["verdict"] for v in json.loads((c.ws / "triage.json").read_text()).values()}
         self.assertEqual(verdicts, {"scripts/entry.mjs": "NEEDS_REVIEW", "docs/guide.md": "APPROVED"})
 
-    def lessons(self, *extra, env=None, pr=None, compare=None):
+    def lessons(self, *extra, env=None, pr=None, compare=None, merged=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-learn-", dir=ROOT.name))
         fixtures = Path(__file__).resolve().parent / "fixtures/coderabbit"
         if pr is not None:
@@ -4540,9 +4541,15 @@ class LearnFromCodeRabbit(unittest.TestCase):
         # Each head's diff from the base, by head; by default the fixture's one reviewed head.
         for oid, names in (compare or {}).items():
             (tmp / f"compare-{oid}.json").write_text(json.dumps({"files": [{"filename": x} for x in names]}))
+        # What `gh pr list` says merged, as {number: mergedAt}; every number is served the fixture's PR.
+        (tmp / "merged.json").write_text(
+            json.dumps([{"number": k, "mergedAt": v} for k, v in (merged or {260: "2026-12-11T00:00:00Z"}).items()])
+        )
         (tmp / "bin").mkdir()
         (tmp / "bin/gh").write_text(
             "#!/bin/sh\n"
+            # Every call is logged, so a test can tell which PRs were read.
+            f"printf '%s\\n' \"$*\" >> {shlex.quote(str(tmp / 'gh-calls.log'))}\n"
             'case "$*" in\n'
             # Quoted: a checkout under a folder with a space would split the path.
             f"  *graphql*) cat {shlex.quote(str((tmp if pr is not None else fixtures) / 'pr-260.json'))} ;;\n"
@@ -4551,7 +4558,7 @@ class LearnFromCodeRabbit(unittest.TestCase):
                 for oid in compare or {}
             )
             + f"  *compare/{'b' * 40}...{'c' * 40}*) cat {shlex.quote(str(fixtures / 'compare-260.json'))} ;;\n"
-            '  *\'pr list\'*) echo \'[{"number": 260, "mergedAt": "2026-12-11T00:00:00Z"}]\' ;;\n'
+            f"  *'pr list'*) cat {shlex.quote(str(tmp / 'merged.json'))} ;;\n"
             "  *) exit 1 ;;\n"
             "esac\n"
         )
@@ -4901,6 +4908,53 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
         self.assertEqual(len([json.loads(line) for line in ledger.read_text().splitlines()]), 18)
+
+    def test_a_pr_merged_between_two_in_the_ledger_is_read_by_the_next_default_run(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-gap-", dir=ROOT.name)) / "ledger.jsonl"
+        # #258 from a default run, #263 from a `--prs` run; #260 merged between them, and no run has read it.
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 258, "asked": False, "merged_at": "2026-12-10T00:00:00Z"})
+            + "\n"
+            + json.dumps({"kind": "review", "pr": 263, "asked": False, "merged_at": "2026-12-12T00:00:00Z"})
+            + "\n"
+        )
+        tmp, r = self.lessons(
+            "--ledger",
+            str(ledger),
+            merged={
+                257: "2026-12-09T00:00:00Z",
+                258: "2026-12-10T00:00:00Z",
+                260: "2026-12-11T00:00:00Z",
+                263: "2026-12-12T00:00:00Z",
+                264: "2026-12-13T00:00:00Z",
+            },
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # #257 merged before the ledger's oldest PR, so no run was meant to read it.
+        self.assertEqual(re.findall(r"\bn=(\d+)", (tmp / "gh-calls.log").read_text()), ["260", "264"])
+
+    def test_a_ledger_written_by_default_runs_only_reads_the_same_prs_as_before(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-same-", dir=ROOT.name)) / "ledger.jsonl"
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 258, "asked": False, "merged_at": "2026-12-10T00:00:00Z"})
+            + "\n"
+            + json.dumps({"kind": "review", "pr": 259, "asked": False, "merged_at": "2026-12-11T00:00:00Z"})
+            + "\n"
+        )
+        tmp, r = self.lessons(
+            "--ledger",
+            str(ledger),
+            merged={
+                257: "2026-12-09T00:00:00Z",
+                258: "2026-12-10T00:00:00Z",
+                259: "2026-12-11T00:00:00Z",
+                260: "2026-12-12T00:00:00Z",
+            },
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # From the newest PR on, as before MAV-404: only #260 is new.
+        self.assertEqual(re.findall(r"\bn=(\d+)", (tmp / "gh-calls.log").read_text()), ["260"])
+        self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
 
     def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
         ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"

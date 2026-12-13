@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.24.0"
+VERSION = "0.24.1"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -8045,9 +8045,13 @@ def coderabbit_lessons(args):
             }
         )
     else:
-        # Merged at or after the newest PR in the ledger: another PR merged in the same second may not be in it yet,
-        # and one that is is skipped below, never read twice.
-        since = max((str(x.get("merged_at") or "") for x in ledger if x.get("kind") == "review"), default="")
+        # Every merged PR the ledger lacks, from its oldest PR on (MAV-404). Its newest PR is no start: a `--prs` run
+        # can add a PR merged after others no run has read, and starting there would skip them for good. A ledger
+        # written by default runs only holds every PR from its oldest on, so those runs read what they always did.
+        # style-check keep: inlined, the oldest merge time would be looked up again for every merged PR
+        since = min(
+            (str(x["merged_at"]) for x in ledger if x.get("kind") == "review" and x.get("merged_at")), default=""
+        )
         numbers = sorted(
             p["number"]
             for p in json.loads(
@@ -8066,7 +8070,8 @@ def coderabbit_lessons(args):
                     ]
                 )
             )
-            if str(p.get("mergedAt") or "") >= since
+            # Inclusive: a PR merged in the same second as the oldest may not be in the ledger.
+            if str(p.get("mergedAt") or "") >= since and p["number"] not in done
         )
     bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
     trusted = set(cfg["follow_up"].get("trusted_associations") or [])
@@ -8595,7 +8600,9 @@ def main():
     )
     p.add_argument("--repo", help="with --coderabbit: owner/name")
     p.add_argument(
-        "--prs", help="with --coderabbit: PR numbers, as 256-266 or 256,260 (default: merged since the ledger)"
+        "--prs",
+        help="with --coderabbit: PR numbers, as 256-266 or 256,260 "
+        "(default: the merged PRs the ledger lacks, from its oldest on)",
     )
     p.add_argument("--ledger", help="with --coderabbit: the ledger file (default: coderabbit_ledger in the checkout)")
     p.add_argument("--repo-dir", help="with --coderabbit: the checkout whose config and ledger are used (default: .)")
