@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'menu',
   description: 'Disclosure menu using details/summary',
@@ -25,11 +27,8 @@ export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderRadius: 'md',
       backgroundColor: 'surface',
       color: 'text',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       '&::-webkit-details-marker': { display: 'none' },
       '&::marker': { content: '""' },
     },
@@ -62,11 +61,8 @@ export const menu: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderRadius: 'sm',
       cursor: 'pointer',
       _hover: { backgroundColor: 'surfaceHover' },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       _disabled: {
         opacity: 0.6,
         cursor: 'not-allowed',

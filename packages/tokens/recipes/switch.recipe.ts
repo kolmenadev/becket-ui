@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 /** Generic on/off switch (track + thumb). No product-domain naming. */
 export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'switch',
@@ -27,11 +29,8 @@ export const switchRecipe: ReturnType<typeof defineSlotRecipe> = defineSlotRecip
       border: 'none',
       padding: 0,
       background: 'transparent',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       _disabled: {
         opacity: 0.6,
         cursor: 'not-allowed',
