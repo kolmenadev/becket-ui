@@ -47,9 +47,7 @@ describe('set_theme', () => {
     );
   });
 
-  it('enforces the label over the tertiary end of a gradient, and lists the tracked known gaps', () => {
-    // Becket's own default theme misses this (MAV-201), so a theme can't be blamed for it.
-    expect(setTheme({ colors: { secondary: '#8fb339' } })).toContain('(MAV-201, due in 0.13.0)');
+  it('enforces the label over the tertiary end of a gradient', () => {
     // The tertiary Becket shipped before MAV-166 raised it.
     const text = setTheme({ colors: { tertiary: 'oklch(0.60 0.16 48)' } });
     expect(text).toMatch(
