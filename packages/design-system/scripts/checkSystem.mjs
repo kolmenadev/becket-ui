@@ -1,10 +1,20 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runInNewContext } from 'node:vm';
+import { runInContext } from 'node:vm';
 
+import { JSDOM } from 'jsdom';
 import React from 'react';
 import ReactDOM from 'react-dom';
+
+// One fresh page per call, as each card is its own document: a story module can change globals the next one would read.
+export function loadBundle(bundle) {
+  const dom = new JSDOM('', { runScripts: 'outside-only' });
+  Object.assign(dom.window, { React, ReactDOM });
+  const page = dom.getInternalVMContext();
+  runInContext(bundle, page);
+  return page;
+}
 
 // CSS named colors plus transparent and currentcolor: the page's validator rejects them in token values.
 // style-check keep: building this pattern once, not for every token value
@@ -125,12 +135,11 @@ export async function checkSystem(outDir) {
     exportedNames.add(match[1]);
   // The converter's .d.ts files declare only each card's own component, so compound parts
   // (CardHeader), aliases (Thead) and icons are read from what the bundle puts on window.Becket.
+  let bundleRuns = false;
   if (bundle !== undefined) {
-    const page = { React, ReactDOM };
-    page.window = page;
     try {
-      runInNewContext(bundle, page);
-      for (const name of Object.keys(page.Becket ?? {})) exportedNames.add(name);
+      for (const name of Object.keys(runInContext('window.Becket', loadBundle(bundle)) ?? {})) exportedNames.add(name);
+      bundleRuns = true;
     } catch (error) {
       fail('components/bundle.js', `throws when it runs: ${error.message}`);
     }
@@ -171,6 +180,24 @@ export async function checkSystem(outDir) {
     if (preview === undefined) continue;
     if (Buffer.byteLength(preview) > 256 * 1024) fail(file, 'is larger than 256 KB');
     if (!/^<!-- @dsCard group="[^"]+" height=\d+ -->\n/.test(preview)) fail(file, 'line 1 is not the "@dsCard" marker');
+    // The host doesn't mount window.__dsPreview, so without this script the card publishes blank.
+    const story = preview.match(
+      /<script>\nvar storyName = ("[^"\n]*");\nvar story = window\.__dsPreview && window\.__dsPreview\[storyName\];\nif \(typeof story === 'function'\) ReactDOM\.createRoot\(document\.getElementById\('root'\)\)\.render\(React\.createElement\(story\)\);\n/,
+    )?.[1];
+    if (story === undefined) fail(file, 'mounts no story into #root');
+    // A bundle that throws is already reported, and every preview would throw with it.
+    else if (bundleRuns) {
+      let stories;
+      try {
+        // The first inline script is the _preview file; the producer escaped its "</script", which runs the same.
+        const exports = runInContext(`${preview.split('<script>\n')[1].split('\n</script>')[0]}\n;window.__dsPreview`, loadBundle(bundle)) ?? {};
+        stories = Object.keys(exports).filter((key) => /^[A-Z]/.test(key) && typeof exports[key] === 'function');
+      } catch (error) {
+        fail(file, `its _preview script throws when it runs: ${error.message}`);
+      }
+      if (stories && !stories.includes(JSON.parse(story)))
+        fail(file, `mounts the story ${story}, which _preview/${name}.js does not export (it exports ${stories.join(', ') || 'no stories'})`);
+    }
   }
 
   for (const [file, text] of readmes) {
