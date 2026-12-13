@@ -28,6 +28,6 @@
     "@becket-ui/react": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.1"
   }
 }
