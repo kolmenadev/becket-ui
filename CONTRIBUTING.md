@@ -283,9 +283,13 @@ actions each come as one grouped PR. It waits until a release is 7 days old, bec
 release is usually found and pulled within days; a security update comes right away. A Dependabot PR
 merges only by review, like any other: CI, Bere and, when asked, CodeRabbit. Nothing merges it
 automatically. pnpm holds you to the same week: `minimumReleaseAge` in `pnpm-workspace.yaml` makes
-`pnpm add` and `pnpm update` refuse a younger version. A dependency's install script runs only when
-`allowBuilds` in `pnpm-workspace.yaml` sets it to `true`, and `strictDepBuilds` fails the install on
-any script not listed there, so a new one needs a reviewed line.
+`pnpm add` and `pnpm update` refuse a younger version. `trustPolicy: no-downgrade` fails any
+install, frozen ones included, on a version with less trust evidence (trusted publisher, provenance)
+than the package's earlier releases, the usual mark of a stolen token; the only way past it is an
+exact `name@version` in `trustPolicyExclude`, with a `TODO (MAV-…)` above it. A dependency's install
+script runs only when `allowBuilds` in `pnpm-workspace.yaml` sets it to `true`, and
+`strictDepBuilds` fails the install on any script not listed there, so a new one needs a reviewed
+line.
 
 The `check` job runs `pnpm audit --prod --audit-level=high`: a high or critical advisory in any
 package's `dependencies` fails it (devDependencies aren't audited). Fix it by moving the pin, or
