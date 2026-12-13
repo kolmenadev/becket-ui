@@ -278,14 +278,14 @@ only `peerDependencies` take ranges. An update is a reviewed PR that moves the p
 `pnpm test:pins` fails on any range.
 
 Dependabot (`.github/dependabot.yml`) opens those PRs every Monday, for the workspace,
-`apps/next-example` and the GitHub Actions, with Storybook, Vitest, Panda and Changesets each
-grouped into one PR. It waits until a release is 7 days old, because a hijacked release is usually
-found and pulled within days; a security update comes right away. A Dependabot PR merges only by
-review, like any other: CI, Bere and, when asked, CodeRabbit. Nothing merges it automatically. pnpm
-holds you to the same week: `minimumReleaseAge` in `pnpm-workspace.yaml` makes `pnpm add` and
-`pnpm update` refuse a younger version. A dependency's install script runs only when `allowBuilds`
-in `pnpm-workspace.yaml` sets it to `true`, and `strictDepBuilds` fails the install on any script
-not listed there, so a new one needs a reviewed line.
+`apps/next-example` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React and the
+actions each come as one grouped PR. It waits until a release is 7 days old, because a hijacked
+release is usually found and pulled within days; a security update comes right away. A Dependabot PR
+merges only by review, like any other: CI, Bere and, when asked, CodeRabbit. Nothing merges it
+automatically. pnpm holds you to the same week: `minimumReleaseAge` in `pnpm-workspace.yaml` makes
+`pnpm add` and `pnpm update` refuse a younger version. A dependency's install script runs only when
+`allowBuilds` in `pnpm-workspace.yaml` sets it to `true`, and `strictDepBuilds` fails the install on
+any script not listed there, so a new one needs a reviewed line.
 
 The `check` job runs `pnpm audit --prod --audit-level=high`: a high or critical advisory in any
 package's `dependencies` fails it (devDependencies aren't audited). Fix it by moving the pin, or

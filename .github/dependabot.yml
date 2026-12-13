@@ -77,3 +77,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      # MAV-409. A PR that touches .github/workflows always asks CodeRabbit, which reviews about once an hour.
+      github-actions:
+        patterns:
+          - '*'
