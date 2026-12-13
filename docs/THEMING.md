@@ -94,13 +94,13 @@ Two shadows follow the theme too. Black shadows wash out on dark surfaces, so da
 
 ### Deprecations and migration
 
-Each deprecated name still works until 1.0. The CSS variable API report and the MCP's `get_theme` mark them.
+Each deprecated name still works until the last breaking 0.x release before 1.0-rc.1, which removes it. The CSS variable API report and the MCP's `get_theme` mark them.
 
 | Deprecated | Removed in | Migrate to |
 | --- | --- | --- |
-| `colors.lightBackground` (`--beckui--colors-light-background`) | 1.0 | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
-| `colors.lightText` (`--beckui--colors-light-text`) | 1.0 | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
-| `shadows.outline` (`--beckui--shadows-outline`) | 1.0 | An outline in `focusRing`, as Becket's own recipes draw it: `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px`. The gap stays transparent on any surface, and forced colors keep the outline |
+| `colors.lightBackground` (`--beckui--colors-light-background`) | Last breaking 0.x | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
+| `colors.lightText` (`--beckui--colors-light-text`) | Last breaking 0.x | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
+| `shadows.outline` (`--beckui--shadows-outline`) | Last breaking 0.x | An outline in `focusRing`, as Becket's own recipes draw it: `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px`. The gap stays transparent on any surface, and forced colors keep the outline |
 
 The dark `border` changed from `neutral.200` to `neutral.700` in 0.12.0. It's for decorative lines, which need no contrast, so dark dividers and card outlines now sit a step from the canvas instead of glowing. If your own CSS used `--beckui--colors-border` to outline a control, switch it to `--beckui--colors-border-control`, which keeps 3:1. To keep the old line, set `border: { dark: '<your color>' }` in `defineBecketTheme`.
 
