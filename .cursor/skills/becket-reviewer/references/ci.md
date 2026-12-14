@@ -756,12 +756,15 @@ jobs:
 
       # Nothing leaves this job carrying an API key or a subscription token: both start sk-ant-. It looks only for
       # the pattern, holds neither, and prints file names, never their lines. The uploads below go only when it passed.
+      # Real keys and tokens carry about 100 characters after sk-ant- (api03-…, oat01-…), and the docs and tests quote
+      # at most 17 (MAV-440). 40 is well clear of both: a quoted prefix no longer fails the run, and a key cut to under
+      # half its length still does.
       - name: Check the uploads hold no key
         id: nokey
         if: always()
         working-directory: ${{ runner.temp }}
         run: |
-          if grep -rlE 'sk-ant-[A-Za-z0-9_-]+' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
+          if grep -rlE 'sk-ant-[A-Za-z0-9_-]{40,}' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
             echo "::error::Something shaped like an API key is in the files above, so nothing is uploaded."
             exit 1
           fi
@@ -852,7 +855,7 @@ Every step of the keyed jobs, and why none of them runs PR-controlled code:
 | `review` · Usage | `python3 -I bere.py usage` in `$RUNNER_TEMP` | parses the transcript as JSON |
 | `review` · Check the reviewer is unchanged | `find`, `sha256sum`, `diff` | over the default branch's Bere |
 | `review` · Check the review finished | `python3 -I bere.py next --finished` in `$RUNNER_TEMP` | Bere's own scripts; 20.1 reads the prep result as above |
-| `review` · Check the uploads hold no key | `grep -rlE 'sk-ant-…'` over the transcript and the workspace, in `$RUNNER_TEMP` | holds no key and prints file names only; the uploads run only if it found nothing |
+| `review` · Check the uploads hold no key | `grep -rlE 'sk-ant-[A-Za-z0-9_-]{40,}'` over the transcript and the workspace, in `$RUNNER_TEMP` | holds no key and prints file names only; a quoted prefix such as `sk-ant-oat` is too short to match, a real key is not; the uploads run only if it found nothing |
 | `review` · uploads (transcript, usage, workspace) | actions/upload-artifact | they read files |
 | `send` · all | checkout of the same default-branch commit, download of this run's workspace, `bere.py send` | no key in this job. The target comes from `target`, the config from the default branch's checkout |
 
