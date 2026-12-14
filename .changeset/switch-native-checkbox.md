@@ -11,7 +11,7 @@ tests use `toBeChecked()`. Enter no longer toggles a Switch. Inside a form, Ente
 as it does from a Checkbox. Space toggles it. With `name`, it submits with its form (`on`, or its
 `value`, when checked), so server code that reads the form sees a new field. Button-only props
 (`formAction`, `formMethod` and the like) are gone; native input props such as `required` and `form`
-work, and native `onChange` fires before `onCheckedChange`. `className` lands on the label root,
-which always renders, with or without `label`.
+work, and native `onChange` fires before `onCheckedChange`. `className` and `style` land on the
+label root, which always renders, with or without `label`.
 
 Components: Switch.

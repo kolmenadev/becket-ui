@@ -20,7 +20,7 @@ const meta: Meta<typeof Switch> = {
     docs: {
       description: {
         component:
-          'A native `<input type="checkbox" role="switch">` inside a `<label>`: it toggles and submits its `name` with a form with no JS. The ref is the input; `className` lands on the label. Accessibility: WCAG 2.5.8 target size. The label is at least 24px high at every size and is the target, so `sm` still measures 24px. Keyboard: Space toggles; Enter does not. RTL: inside `dir="rtl"` the thumb starts on the right and moves left when checked.',
+          'A native `<input type="checkbox" role="switch">` inside a `<label>`: it toggles and submits its `name` with a form with no JS. The ref is the input; `className` and `style` land on the label. Accessibility: WCAG 2.5.8 target size. The label is at least 24px high at every size and is the target, so `sm` still measures 24px. Keyboard: Space toggles; Enter does not. RTL: inside `dir="rtl"` the thumb starts on the right and moves left when checked.',
       },
     },
     controls: { include: ['size', 'checked', 'disabled', 'label'] },

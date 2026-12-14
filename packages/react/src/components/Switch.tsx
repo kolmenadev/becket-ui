@@ -22,11 +22,12 @@ export type SwitchProps = Omit<
  * @public
  */
 export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
-  ({ size = 'md', className, label, onChange, onCheckedChange, ...props }, ref) => {
+  ({ size = 'md', className, style, label, onChange, onCheckedChange, ...props }, ref) => {
     const styles = switchRecipe({ size });
 
     return (
-      <label className={mergeClassName(styles.root, className)}>
+      // style with className: on the input it would move the hit area off the track.
+      <label className={mergeClassName(styles.root, className)} style={style}>
         <input
           ref={ref}
           {...props}

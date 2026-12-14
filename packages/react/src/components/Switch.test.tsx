@@ -25,6 +25,16 @@ describe('Switch', () => {
     expect(control.classList.contains('custom')).toBe(false);
   });
 
+  it('puts style on the label root with className, so the input keeps the track box', () => {
+    render(
+      <Switch label="Notifications" className="custom" style={{ marginInlineStart: '8px' }} />,
+    );
+    const control = screen.getByRole('switch', { name: 'Notifications' });
+
+    expect(control.closest('label')?.style.marginInlineStart).toBe('8px');
+    expect(control.getAttribute('style')).toBeNull();
+  });
+
   it('keeps the label root and className without a label', () => {
     render(<Switch aria-label="Alerts" className="custom" />);
     expect(screen.getByRole('switch', { name: 'Alerts' }).closest('label.custom')).not.toBeNull();
