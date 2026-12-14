@@ -1,4 +1,4 @@
-// tsup 8.5.1 inlines rollup-plugin-dts 6.1.1, which cannot load TypeScript 7.
+// rollup-plugin-dts 6.1.1, as tsup 8.5.1 inlined it, cannot load TypeScript 7.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { rollup } from 'rollup';
 import { dts } from 'rollup-plugin-dts';
