@@ -269,11 +269,12 @@ describe('Menu', () => {
         y: menu.getBoundingClientRect().top + 3,
       });
       expect(menu.matches(':popover-open')).toBe(true);
-      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      // aria-expanded follows the queued toggle event, so it can lag :popover-open.
+      await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true');
 
       await userEvent.click(outside);
       await expect.poll(() => menu.matches(':popover-open')).toBe(false);
-      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false');
     },
   );
 
