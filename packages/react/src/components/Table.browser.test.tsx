@@ -27,7 +27,7 @@ describe('TableContainer', () => {
 
     await userEvent.tab();
     await expect.element(page.getByRole('region', { name: 'Invoices' })).toHaveFocus();
-    expect(getComputedStyle(region).boxShadow).not.toBe('none');
+    expect(getComputedStyle(region).outlineWidth).toBe('2px');
     await userEvent.keyboard('{ArrowRight}');
     // Keyboard scrolling can animate, so wait for it.
     await expect.poll(() => region.scrollLeft).toBeGreaterThan(0);

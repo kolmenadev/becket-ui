@@ -19,9 +19,7 @@ test('no recipe draws focus with the shadows.outline box-shadow or a transparent
       .filter(([, , declarations]) =>
         /--beckui--shadows-outline\)|outline:[^;]*transparent/.test(declarations),
       )
-      .map(([, selector]) => selector.trim())
-      // TODO (MAV-400): the tab and panel rings move to an outline once the scrolling tab list is on main.
-      .filter((selector) => !/^\.beckui--tabs__(tab|panel):is\(:focus-visible/.test(selector)),
+      .map(([, selector]) => selector.trim()),
     [],
   );
 });
@@ -47,7 +45,13 @@ test('every focus-visible rule that widens the outline gives it the 2px gap', ()
   );
   assert.ok(widening.length >= 18, `${widening.length} focus rules widen the outline`);
   for (const [, selector, declarations] of widening) {
-    assert.match(declarations, /outline-offset: 2px;/, selector.trim());
+    // The tab's gap is inside it: the scrolling tab list clips anything outside a tab, so the ring
+    // sits its own 2px plus the 2px gap in from the edge.
+    assert.match(
+      declarations,
+      /^\.beckui--tabs__tab:/.test(selector.trim()) ? /outline-offset: -4px;/ : /outline-offset: 2px;/,
+      selector.trim(),
+    );
   }
 });
 

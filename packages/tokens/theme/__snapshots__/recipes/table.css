@@ -1,13 +1,16 @@
 @layer recipes.slots > @layer base
 .beckui--table__container {
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   overflow-x: auto;
 }
 
 @layer recipes.slots > @layer base
 .beckui--table__container:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base

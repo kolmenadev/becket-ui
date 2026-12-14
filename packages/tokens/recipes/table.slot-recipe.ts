@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'table',
   description: 'Semantic table slots',
@@ -9,11 +11,8 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     // doesn't. Focusable, so keyboard users can scroll it; the ring is the tab panel's.
     container: {
       overflowX: 'auto',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
     root: {
       width: '100%',

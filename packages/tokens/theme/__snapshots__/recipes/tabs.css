@@ -29,6 +29,10 @@
   font-weight: var(--beckui--font-weights-medium);
   font-size: var(--beckui--font-sizes-sm);
   cursor: pointer;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   min-height: 24px;
   border-bottom-width: 2px;
   border-bottom-style: solid;
@@ -49,8 +53,6 @@
 @layer recipes.slots > @layer base
 .beckui--tabs__tab:is(:focus-visible, [data-focus-visible]) {
   outline-width: 2px;
-  outline-style: solid;
-  outline-color: var(--beckui--colors-focus-ring);
   outline-offset: -4px;
 }
 
@@ -65,13 +67,16 @@
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);
   color: var(--beckui--colors-text);
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
 }
 
 @layer recipes.slots > @layer base
 .beckui--tabs__panel:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)

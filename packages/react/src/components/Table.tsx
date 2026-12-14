@@ -19,7 +19,7 @@ export type TableContainerProps = ComponentPropsWithoutRef<'div'> &
  */
 export const TableContainer = forwardRef<HTMLDivElement, TableContainerProps>(({ className, ...props }, ref) => (
   // A region that scrolls has to take focus, or keyboard users can't scroll it (axe scrollable-region-focusable).
-  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+  // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
   <div ref={ref} role="region" tabIndex={0} {...props} className={mergeClassName(tableRecipe().container, className)} />
 ));
 TableContainer.displayName = 'TableContainer';

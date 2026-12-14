@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'tabs',
   description: 'ARIA tabs with list, tab, and panel slots',
@@ -48,14 +50,10 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           borderBottomColor: 'Highlight',
         },
       },
+      ...focusRing,
       // Inside the tab, because the scrolling list clips anything outside it: a 2px ring with a 2px
-      // canvas gap to the tab's edge, clear of the underline. An outline, so forced colors keep it.
-      _focusVisible: {
-        outlineWidth: '2px',
-        outlineStyle: 'solid',
-        outlineColor: 'focusRing',
-        outlineOffset: '-4px',
-      },
+      // canvas gap to the tab's edge, clear of the underline.
+      _focusVisible: { ...focusRingVisible, outlineOffset: '-4px' },
       _disabled: {
         opacity: 0.6,
         cursor: 'not-allowed',
@@ -65,11 +63,8 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontFamily: 'sans',
       fontSize: 'md',
       color: 'text',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
   },
 });
