@@ -51,6 +51,10 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
           outline: '2px solid Highlight',
           outlineOffset: '-2px',
           textDecoration: 'underline',
+          // The inset outline matches the base focus rule's specificity and comes later, so focus
+          // would change nothing (WCAG 2.4.7). On focus the outline moves out to the ring's offset;
+          // the underline still marks the page.
+          _focusVisible: { outlineOffset: '2px' },
         },
       },
       // Previous on the first page and Next on the last render without an href.

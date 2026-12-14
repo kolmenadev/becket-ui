@@ -7,6 +7,7 @@ import '@becket-ui/tokens/index.css';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Link } from './Link';
+import { Pagination } from './Pagination';
 import { Switch } from './Switch';
 import { TextField } from './TextField';
 
@@ -52,5 +53,23 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       expect(getComputedStyle(ring).outlineStyle).toBe('solid');
       expect(getComputedStyle(ring).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
     }
+  });
+
+  it('moves the current page link outline on keyboard focus', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(<Pagination page={1} pageCount={3} href={(number) => `#page-${number}`} />);
+    // style-check keep: read at rest and again after Tab.
+    const current = page.getByRole('link', { name: 'Page 1' }).element();
+    // The current page is marked with an inset Highlight outline at rest, so focus has to change it.
+    expect(getComputedStyle(current).outlineWidth).toBe('2px');
+    expect(getComputedStyle(current).outlineOffset).toBe('-2px');
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(current);
+    expect(getComputedStyle(current).outlineWidth).toBe('2px');
+    expect(getComputedStyle(current).outlineOffset).toBe('2px');
+    expect(getComputedStyle(current).outlineStyle).toBe('solid');
+    expect(getComputedStyle(current).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 });

@@ -2839,6 +2839,9 @@
         text-decoration: underline;
         outline-offset: -2px;
       }
+      .beckui--pagination__link[aria-current="page"]:is(:focus-visible, [data-focus-visible]) {
+        outline-offset: 2px;
+      }
       .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
         border-color: Highlight;
         display: inline-flex;
