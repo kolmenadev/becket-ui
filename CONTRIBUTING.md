@@ -223,7 +223,7 @@ integrity changes on every build. To bump `next` or another dependency, edit
 Example app: `http://localhost:3002`.
 
 Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on
-`packages/react/src` (React hooks and `jsx-a11y` rules); findings that predate it are listed in
+`packages/react/src` (React hooks and `jsx-a11y-x` rules); findings that predate it are listed in
 `packages/react/eslint-suppressions.json`, and CI fails only on new ones.
 
 Format: Prettier is a root devDependency (`pnpm prettier --write .`).
