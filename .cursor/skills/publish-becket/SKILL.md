@@ -66,15 +66,19 @@ name: Publish
 on:
   push:
     branches: [main]
+  # A canary of main: snapshot versions under the `canary` dist-tag, after the same approval.
+  workflow_dispatch:
 
 permissions: {}
 
+# The event is in the group, so a canary waiting for approval never holds up a push run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   select-mode:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.select-mode.outputs.mode }}
@@ -166,6 +170,83 @@ jobs:
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+
+  canary-pack:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # A canary ships only a commit that CI passed: a dispatch can name any ref.
+      - run: >-
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check&filter=latest"
+          --jq '.check_runs[0].conclusion' | grep -x success
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Versions like 0.12.0-canary-abc1234, in the working tree only: nothing is committed or tagged.
+      - run: pnpm exec changeset version --snapshot canary
+      - run: pnpm build
+      - run: pnpm pack:check
+      - run: >-
+          pnpm --filter @becket-ui/tokens --filter @becket-ui/react --filter @becket-ui/mcp
+          pack --pack-destination "$GITHUB_WORKSPACE/packs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-packs
+          path: packs/
+          if-no-files-found: error
+
+  canary-publish:
+    needs: canary-pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The same approval and npm trusted publisher as `publish`.
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          # The current LTS and no cache, as in `publish`: this job holds the identity (MAV-17).
+          node-version: lts/*
+          package-manager-cache: false
+      - run: npm install -g npm@11.21.0 --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: canary-packs
+          path: packs
+      # Tokens first: react's peer names the exact tokens snapshot, and mcp comes last as in a release.
+      # A re-run skips what an earlier attempt published. Those packages come first in this order, so
+      # they're all checked before anything new goes out.
+      - run: |
+          for package in tokens react mcp; do
+            tarball=$(echo packs/becket-ui-"$package"-*.tgz)
+            [ -f "$tarball" ] || { echo "no packed tarball for $package"; exit 1; }
+            version=${tarball#packs/becket-ui-"$package"-}
+            version=${version%.tgz}
+            if [ -n "$(npm view "@becket-ui/$package@$version" version 2>/dev/null)" ]; then
+              # If a newer canary took the tag since, finishing this one would split `canary` across commits.
+              if [ "$(npm view "@becket-ui/$package" dist-tags.canary)" != "$version" ]; then
+                echo "a newer canary replaced @becket-ui/$package@$version; dispatch a new one instead"
+                exit 1
+              fi
+              echo "@becket-ui/$package@$version is already on npm"
+              continue
+            fi
+            npm publish "$tarball" --tag canary
+          done
 ```
 
 Leave `create-github-releases` at its default (`true`). That is what fills the Releases sidebar.
@@ -184,3 +265,25 @@ After the workflow file is on `main` and the human steps above are done (wheneve
 If publish fails on auth, the trusted publisher is missing, the workflow filename on npm or in the repo is not `publish.yml`, the `publish` job in the repo doesn't name `environment: npm-publish`, the trusted publisher's environment does not read `npm-publish`, or it expired before its first publish. If the workflow file in the repo was renamed, or the job's `environment:` was changed or removed, rename it back to `publish.yml` or restore `environment: npm-publish` and merge that, which starts a new Publish run. If the package isn't on npm at all (a new package merged before its manual publish), npm can't take a trusted publisher for it: publish that version once from `main` as in "Add a new published package" step 2, then re-run the failed Publish run. For every other cause, create the missing trusted publisher, or delete the wrong or expired one and create it again, as in One-time setup step 2's npm item (npm can't edit one), then re-run the failed Publish run. If none of those is the cause and it fails on OIDC on the first release after the environment was set, delete each package's trusted publisher, create it again with no environment, and re-run the failed Publish run right away, so they publish before they expire. Then investigate. As soon as the cause is fixed, delete those three trusted publishers: while the environment is blank, npm accepts a publish from any job of the workflow. Create them again with `npm-publish` just before the next release, as in One-time setup step 2. Never republish a version number. Do not `npm publish` from a laptop, except for a new package's first version (above).
 
 If publish fails with `409 Conflict ... Cannot publish over previously staged version`, a push landed within minutes of a release and npm hadn't shown the new version yet. Check `npm view <package> versions`. If the version is there, re-run the failed Publish run; it publishes nothing and passes.
+
+## Publish a canary
+
+A canary lets a first-party app try what's on `main` before it ships, a breaking minor included. It publishes `<next>-canary-<sha7>` (for example `0.12.0-canary-c661de1`) under the `canary` dist-tag: `latest` doesn't move, and a prerelease never satisfies a range like `^0.11.0`, so only `@canary` or the exact version installs it. React's `@becket-ui/tokens` peer names the exact tokens canary.
+
+It uses the release's trusted publishers and approval, so the checks under "Cut a release" step 2 apply. Dispatch it only when `.changeset/` holds a pending changeset: with none, `canary-pack` stops at `changeset version --snapshot` ("No unreleased changesets found") and nothing is published.
+
+1. Actions → Publish → **Run workflow**, on `main`. The `npm-publish` Environment deploys only from `main`, so a run from another branch packs and then can't publish.
+2. `canary-pack` fails unless CI's `check` run on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
+3. `canary-publish` waits for review: approve `npm-publish` as in "Cut a release" step 3. It publishes tokens, then react, then mcp with `npm publish --tag canary`, skipping any of the three npm already has.
+4. Confirm with `npm view @becket-ui/react dist-tags` (and the same for tokens and mcp), then tell the app to install `@becket-ui/react@canary` and `@becket-ui/tokens@canary` together.
+
+Each commit gets its own version, and npm never takes a version twice. If `canary-publish` fails partway, after tokens is on npm but before mcp, re-run the failed job: it skips what's already published and publishes the rest. If another canary went out in between, the re-run stops before publishing anything, because finishing the old one would point `canary` at two commits: dispatch a new canary instead. Auth failures have the same causes and fixes as a release's, above.
+
+## Release candidates
+
+The 1.0 release candidates go out on the normal release path under the `rc` dist-tag.
+
+1. When the rc starts, open a PR that runs `pnpm exec changeset pre enter rc` and commits the `.changeset/pre.json` it writes. Merge it.
+2. From then on, each Version Packages PR versions `x.y.z-rc.N`, and its release publishes under `rc`, with `latest` left alone. Cut each one as in "Cut a release".
+3. While pre mode is on, merge only what belongs in the rc: every changeset that reaches `main` ships in the next rc.
+4. To ship the stable version, open a PR that runs `pnpm exec changeset pre exit` and merge it. The next Version Packages PR versions `x.y.z` and publishes it under `latest`.

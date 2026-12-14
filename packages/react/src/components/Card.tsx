@@ -1,7 +1,6 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType, type ReactNode } from 'react';
 import { card } from '@becket-ui/tokens/recipes';
 
-import { warnDeprecated } from '../helpers/deprecate';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 /** @public */
@@ -11,9 +10,6 @@ export type CardVariant = 'outline' | 'subtle' | 'elevated';
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
   size?: 'sm' | 'md' | 'lg';
   variant?: CardVariant;
-  /** @deprecated Use `variant`. Removed in 1.0. */
-  // style-check keep: public API alias, removed in MAV-288
-  visual?: CardVariant;
   /** Stretch to the parent width. Default wraps to content (`fit-content`). */
   fullWidth?: boolean;
   as?: ElementType;
@@ -28,7 +24,6 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     {
       size = 'md',
       variant,
-      visual,
       fullWidth = false,
       as: Component = 'div',
       className,
@@ -37,12 +32,6 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     },
     ref,
   ) => {
-    if (visual !== undefined) {
-      warnDeprecated(
-        'Card.visual',
-        '`Card` prop `visual` is deprecated; use `variant`. Removed in 1.0.',
-      );
-    }
     // The size reaches the parts as CSS custom properties set on the root (card recipe), not
     // through context, so Card renders without client JS (MAV-82).
     return (
@@ -50,7 +39,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
         ref={ref}
         {...props}
         className={mergeClassName(
-          card({ size, variant: variant ?? visual ?? 'subtle', fullWidth }).root,
+          card({ size, variant: variant ?? 'subtle', fullWidth }).root,
           className,
         )}
       >

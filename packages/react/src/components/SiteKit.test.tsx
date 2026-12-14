@@ -104,7 +104,9 @@ describe('accessibility helpers', () => {
       </>,
     );
     expect(screen.getByRole('link', { name: 'Skip to content' }).getAttribute('href')).toBe('#main');
-    expect(screen.getByRole('button', { name: 'Close dialog ×' })).toBeTruthy();
+    // A browser adds the space because VisuallyHidden's absolute position blockifies it; jsdom 28
+    // loads no stylesheet, so the span stays inline and the name has none.
+    expect(screen.getByRole('button', { name: /^Close dialog ?×$/ })).toBeTruthy();
     await assertNoAxeViolations(container);
   });
 });

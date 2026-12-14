@@ -80,7 +80,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--card__root--variant_outline {
-  background: var(--beckui--colors-transparent);
+  background: transparent;
   border-width: 1px;
   border-style: solid;
   border-color: var(--beckui--colors-border);

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { drawer as drawerRecipe } from '@becket-ui/tokens/recipes';
 import { Button } from './Button';
 import { CloseIcon } from './Glyphs';
@@ -28,7 +28,7 @@ const meta: Meta<typeof Drawer> = {
     docs: {
       description: {
         component:
-          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Until 1.0 the body describes the drawer when there is none; from 1.0 it no longer does (MAV-355).',
+          'RTL: inside `dir="rtl"` `placement="start"` sits on the right edge and `"end"` on the left.\n\nDescription: put a short `DrawerDescription` first when the drawer needs one. Without one, the drawer has no description: the body never describes it (MAV-355).\n\nFocus: Tab past the last control, or Shift+Tab past the first, moves to the browser\'s own interface, and the next Tab comes back to the drawer. That is what native `showModal()` does: the page behind stays inert, so there is no trap, and Becket doesn\'t wrap focus in JS the way the APG modal pattern does (MAV-269).',
       },
     },
     controls: { include: ['placement'] },
@@ -65,7 +65,7 @@ export const Default: Story = {
 };
 
 export const ForcedColors: Story = {
-  render: (args) => (
+  render: (args: DrawerProps) => (
     <Drawer {...args} defaultOpen title="Filters">
       <Text>Close keeps a visible focus outline in a contrast theme.</Text>
     </Drawer>
@@ -135,7 +135,7 @@ export const WithDescription: Story = {
 
 export const CloseNaming: Story = {
   render: () => (
-    <Drawer defaultOpen>
+    <Drawer titleFromChild defaultOpen>
       <DrawerHeader>
         <DrawerTitle>Discard draft?</DrawerTitle>
         <DrawerClose aria-label="Close">
@@ -185,7 +185,9 @@ export const Controlled: Story = {
             </>
           }
         >
-          <Text>{isConfirming ? 'Discard changes?' : 'Press Escape: the drawer asks before it closes.'}</Text>
+          <Text>
+            {isConfirming ? 'Discard changes?' : 'Press Escape: the drawer asks before it closes.'}
+          </Text>
         </Drawer>
       </>
     );
@@ -197,7 +199,8 @@ export const RTL: Story = {
   ...Open,
   args: { placement: 'start' },
   decorators: [
-    (Story) => (
+    // Typed by hand: DrawerProps is a union, so Story is too, and TypeScript can't infer the parameter.
+    (Story: ComponentType) => (
       <div dir="rtl">
         <Story />
       </div>

@@ -89,6 +89,13 @@ test('tokens a target cannot hold have no name there', () => {
   }
 });
 
+test('the off-scale spacing steps gap took until 0.12 reach no target', () => {
+  assert.deepEqual(
+    manifest.filter(({ panda }) => panda === 'spacing.4' || panda === 'spacing.6'),
+    [],
+  );
+});
+
 test('calc and color-mix values are resolved', () => {
   const spacing = manifest.find((entry) => entry.panda === 'spacing.3');
   assert.deepEqual([spacing.dark, spacing.source], ['0.75rem', 'calc({spacing.unit} * 3)']);

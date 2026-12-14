@@ -11,7 +11,6 @@ import {
   growValues,
   justifyValues,
   minChildWidthValues,
-  offScaleGapValues,
   orderValues,
   shrinkValues,
   textColorValues,
@@ -41,12 +40,13 @@ describe('every listed style-prop value has a class in the prebuilt index.css', 
           <div key={gap}>
             <Stack gap={everyBreakpoint(gap)} />
             <Flex gap={everyBreakpoint(gap)} />
-            <SimpleGrid gap={everyBreakpoint(gap)} />
+            <SimpleGrid
+              gap={everyBreakpoint(gap)}
+              rowGap={everyBreakpoint(gap)}
+              columnGap={everyBreakpoint(gap)}
+            />
             <Grid gap={everyBreakpoint(gap)} />
           </div>
-        ))}
-        {offScaleGapValues.map((gap) => (
-          <Stack key={gap} gap={gap} />
         ))}
         {directionValues.map((direction) => (
           <Flex key={direction} direction={everyBreakpoint(direction)} />
@@ -71,7 +71,7 @@ describe('every listed style-prop value has a class in the prebuilt index.css', 
           <Flex key={basis} basis={basis} />
         ))}
         {orderValues.map((order) => (
-          <Flex key={order} order={Number(order)} />
+          <Flex key={order} order={order} />
         ))}
         {minChildWidthValues.map((width) => (
           <SimpleGrid key={width} minChildWidth={width} />

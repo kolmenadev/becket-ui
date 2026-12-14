@@ -73,7 +73,7 @@ A risk file is reviewed on the risk setting (Opus at medium effort on a standard
 routing profile `deep`.
 
 - **Public API:** `packages/react/src/index.ts`, `packages/tokens/recipes/index.ts`, `packages/tokens/index.{d.ts,mjs}`,
-  every `packages/*/package.json` and `tsup.config.ts`.
+  every `packages/*/package.json` and `scripts/build.mjs`.
 - **APG widgets:** `<Name>.tsx` or a `<Name>/` folder for Dialog, Drawer, Menu, Tabs, Tooltip, Switch, Popover,
   Combobox, Select, Listbox, Toast, Accordion, Disclosure.
 - **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.
@@ -105,7 +105,9 @@ failed `error` check sets the `bere` commit status to failure (`fail_status_on_e
 | `bere_version` | error | a file under `.cursor/skills/becket-reviewer/` changes, other than its tests, evals or `learnings.md`, and the `VERSION` value in `scripts/bere.py` doesn't go up: the minor for a change to what Bere posts or reads, the patch for a fix | Bere's own versioning (0.x) |
 
 "Consumer-facing" excludes tests, stories, examples, visual tests, `__markup__`, `dist`, package `scripts/`
-and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts.
+and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts, unless, compared with the
+merge base, only its `devDependencies` (MAV-410) and its `scripts` other than the install, `prepare`, pack and
+publish hooks change.
 
 ## 5. Merge risk (step 18.17)
 
@@ -123,7 +125,7 @@ With `request_changes_at` at `major`, the default, every High or Moderate item b
 
 Findings outside the diff are named on their own line, "Outside the diff, unrated", and neither set the level nor block: no thread can track their fix, so a later run couldn't tell when they're gone.
 
-A High risk, a major finding verification couldn't settle, a reply on a blocking thread Bere couldn't judge, or a change to CI, scripts or Python tooling (`second_opinion_paths`) also asks CodeRabbit for a second opinion by labelling the PR `coderabbit-review` (`second_opinion`, step 18.17). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off and tells it to leave the guides, accessibility, public API and changesets to Bere. A point CodeRabbit already raised on the same lines isn't posted again (step 16.2).
+A High risk, a major finding verification couldn't settle, a reply on a blocking thread Bere couldn't judge, or a change to CI, scripts or Python tooling (`second_opinion_paths`) also asks CodeRabbit for a second opinion by labelling the PR `coderabbit-review` (`second_opinion`, step 18.17), where its yield says it still finds what Bere misses: a reason whose last 10 reviews in a file group found nothing Bere missed is skipped, except on 1 PR in 5, a High risk, a security finding or a workflow file (`second_opinion_yield`, MAV-392). The valid findings Bere missed become "Look for" learnings through `lessons --coderabbit` (`config.md` §3). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off and tells it to leave the guides, accessibility, public API and changesets to Bere. A point CodeRabbit already raised on the same lines isn't posted again (step 16.2).
 
 ## 6. Never reviewed (`BUILTIN_EXCLUDES`)
 

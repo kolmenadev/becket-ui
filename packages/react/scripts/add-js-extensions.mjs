@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// tsup runs with `bundle: false` and tsc emits declarations, so dist keeps extensionless
+// esbuild runs with `bundle: false` and tsc emits declarations, so dist keeps extensionless
 // specifiers, which bundlers resolve and plain Node ESM doesn't.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

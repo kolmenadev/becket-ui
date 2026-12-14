@@ -48,7 +48,7 @@ Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` o
 
 Public names: `primary` / `secondary` / `tertiary` / `primaryHover` / `secondaryHover`, neutrals 50–900, `background` / `text` / `muted` / `border` / `danger` / `accent` / `surface` / `link` / `linkHover` / `linkVisited`, status, the [semantic tokens](#semantic-tokens) below, `radii.*`, `fontSizes.base` + `xs–6xl`, `spacing.unit` / `textUnit` + `xs–xl` (layout / Stack gap), `sizes.field`, `fonts.sans` / `mono`, plus component density `--beckui-button-px-md` / `--beckui-field-*` / `--beckui-tag-*`.
 
-Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass; until 1.0-rc.1 the recipe still reads the old name when you set it:
+Component geometry variables follow the same `--beckui-<component>-<property>` grammar. Each was renamed in the 1.0 rename pass, and the old `--becket-*` name is no longer read:
 
 | Variable | Was | Sets |
 | --- | --- | --- |
@@ -77,9 +77,11 @@ Components color themselves through semantic tokens only, never through a neutra
 | `textOnNeutral` | Label on `fillNeutral` and `fillNeutralHover`, and Avatar initials | `neutral.50` | `neutral.900` | yes |
 | `textOnBrand` | Label on a `primary` or `secondary` fill: filled Button, Pagination current page, Steps, Mark, Skip link | `neutral.900` | `neutral.900` | yes |
 | `backdrop` | The scrim behind Dialog and Drawer | `oklch(0 0 0 / 0.55)` | `oklch(0 0 0 / 0.55)` | yes |
-| `focusRing` | The 4px focus ring, and the focused text input border | `primary` | `oklch(0.54 0.12 70)` | yes |
+| `focusRing` | The 2px focus ring outline, and the focused text input border | `primary` | `oklch(0.54 0.12 70)` | yes |
 | `indicator` | Checkbox and Radio checked fills, Switch track and checked border, Tabs underline, Steps current ring, Spinner arc | `primary` | `oklch(0.54 0.12 70)` | yes |
 | `textOnIndicator` | Check mark, radio dot and switch thumb on an `indicator` fill | `neutral.900` | `white` | no |
+
+Every color token's dark and light value, and the contrast of every pair Becket checks, is listed on [Foundations/Color](https://kolmenadev.github.io/becket-ui/?path=/docs/foundations-color--docs), generated from the tokens package.
 
 `focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes; `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light, and at least 4.7:1 on the `borderControl` off track. `checkBecketThemeContrast` measures every text pair on these surfaces at 4.5:1.
 
@@ -92,13 +94,13 @@ Two shadows follow the theme too. Black shadows wash out on dark surfaces, so da
 
 ### Deprecations and migration
 
-Each deprecated name still works until 1.0. The CSS variable API report and the MCP's `get_theme` mark them.
+Each deprecated name still works until the last breaking 0.x release before 1.0-rc.1, which removes it. The CSS variable API report and the MCP's `get_theme` mark them.
 
 | Deprecated | Removed in | Migrate to |
 | --- | --- | --- |
-| `colors.lightBackground` (`--beckui--colors-light-background`) | 1.0 | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
-| `colors.lightText` (`--beckui--colors-light-text`) | 1.0 | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
-| `shadows.outline` (`--beckui--shadows-outline`) | 1.0 | Build the ring from `focusRing`: `box-shadow: 0 0 0 2px var(--beckui--colors-background), 0 0 0 4px var(--beckui--colors-focus-ring)`. Becket's own recipes move off it in MAV-185 |
+| `colors.lightBackground` (`--beckui--colors-light-background`) | Last breaking 0.x | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
+| `colors.lightText` (`--beckui--colors-light-text`) | Last breaking 0.x | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
+| `shadows.outline` (`--beckui--shadows-outline`) | Last breaking 0.x | An outline in `focusRing`, as Becket's own recipes draw it: `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px`. The gap stays transparent on any surface, and forced colors keep the outline |
 
 The dark `border` changed from `neutral.200` to `neutral.700` in 0.12.0. It's for decorative lines, which need no contrast, so dark dividers and card outlines now sit a step from the canvas instead of glowing. If your own CSS used `--beckui--colors-border` to outline a control, switch it to `--beckui--colors-border-control`, which keeps 3:1. To keep the old line, set `border: { dark: '<your color>' }` in `defineBecketTheme`.
 
@@ -144,7 +146,7 @@ Becket UI is designed toward WCAG 2.2 AA and the ARIA Authoring Practices. Confo
 
 - One to three brand colors, most important first: hex, `rgb()`, `hsl()` or `oklch()`. Only lightness moves; the hue never does. A color that already passes is used exactly.
 - `pinned: { background: { dark: '…', light: '…' } }` keeps colors you must match. They're checked and never shaded (defineBecketTheme writes them in OKLCH, the same color within rounding), and anything on them is shaded to fit.
-- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. A known-gap row, a pair Becket's own default theme misses too, is reported in `knownGaps` but not enforced until the release it's due in (`until`), and names the issue that fixes it. The default theme has one failing result, due in 0.13.0 and listed below: the muted link against body text in dark (MAV-201). `advisories` is a deprecated name for `knownGaps`, removed in 1.0.
+- `checkBecketThemeContrast(theme)` checks any theme, hand-written ones included. A known-gap row, a pair Becket's own default theme misses too, is reported in `knownGaps` but not enforced until the release it's due in (`until`), and names the issue that fixes it. The default theme has none. `advisories`, the old name for `knownGaps`, was removed in 0.12.0.
 
 A pair can name different tokens per theme (`foregroundByTheme`, `backgroundByTheme`). Beyond text, these pairs are measured in both themes:
 
@@ -155,7 +157,8 @@ A pair can name different tokens per theme (`foregroundByTheme`, `backgroundByTh
 | Label on a neutral Tag, Badge or Button, and Avatar initials (`textOnNeutral` on `fillNeutral`) | 4.5:1 | passes |
 | Gradient Heading end stop (`tertiary`) on `background`, as large text | 3:1 | passes |
 | `success` and `warning` text on `surface` | 4.5:1 | passes |
-| Muted link against body text, without an underline (MAV-201) | 3:1 | known gap: dark |
+
+A muted link isn't measured against body text: in running text it keeps its underline, so color isn't its only cue (WCAG 1.4.1) and the 3:1 link-against-text minimum doesn't apply.
 
 With an agent, the Becket MCP does this for you: `suggest_theme` reads a logo or brand manual PDF and asks you one decision at a time; `set_theme` returns the CSS. See the [MCP README](../packages/mcp/README.md#brand-themes).
 
@@ -168,6 +171,8 @@ Every length in Becket comes from a token (`pnpm -F @becket-ui/tokens test` enfo
 | `--beckui--spacing-unit` | `0.25rem` | Fibonacci spacing (`gap`, padding) and sizes (avatar, textarea) and component padding (button, field, tag) |
 | `--beckui--spacing-text-unit` | `0.25em` | Spacing inside running text: Prose rhythm, inline code, kbd, list indent. In em, so it also follows the text size |
 | `--beckui--font-sizes-base` | `1rem` | Every font size (`xs`–`6xl` are ratios of it) |
+
+The spacing steps these units produce by default are listed on [Foundations/Spacing](https://kolmenadev.github.io/becket-ui/?path=/docs/foundations-spacing--docs), generated from the tokens package.
 
 A full rebrand fits in a few lines:
 
@@ -189,29 +194,28 @@ Keep units in `rem` (and the text unit in `em`) so browser font-size settings st
 ## Fonts
 
 `--beckui--fonts-sans` leads with Inter and `--beckui--fonts-mono` with JetBrains Mono, each followed by
-system fallbacks. The packages ship no font files, so an app that loads neither renders the fallback
-(Roboto, Helvetica Neue or Arial, whichever the OS has first), and text widths, wrapping and
+system fallbacks. `index.css` loads no font file, so an app that loads neither face renders the
+fallback (Roboto, Helvetica Neue or Arial, whichever the OS has first), and text widths, wrapping and
 button sizes differ from Storybook.
 
-Load the four faces Becket uses: Inter at 400 (body), 500 (`medium`) and 700 (`bold`), and
-JetBrains Mono at 400 (Code, Kbd, Prose code):
-
-```bash
-pnpm add @fontsource/inter @fontsource/jetbrains-mono
-```
+`@becket-ui/tokens/fonts.css` loads the four faces Becket uses: Inter at 400 (body), 500 (`medium`)
+and 700 (`bold`), and JetBrains Mono at 400 (Code, Kbd, Prose code). It's opt-in, one import next to
+`index.css`:
 
 ```ts
-// next to @becket-ui/tokens/index.css
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/jetbrains-mono/400.css';
+import '@becket-ui/tokens/index.css';
+import '@becket-ui/tokens/fonts.css';
 ```
 
-Each file covers every script Inter has, and the browser downloads only the ranges the page uses.
-A brand font replaces the stack instead: `--beckui--fonts-sans: Satoshi, system-ui, sans-serif;`
-or `defineBecketTheme({ fonts: { sans: 'Satoshi, system-ui, sans-serif' } })` (font names for
-`defineBecketTheme` are ASCII). Load its 400, 500 and 700 weights the same way.
+The font files ship in the package (`fonts/`, with each family's SIL Open Font License), so there's
+nothing else to install. They cover every script Inter and JetBrains Mono have, with `unicode-range`
+and `font-display: swap`, and the browser downloads only the weights and ranges the page uses. Your
+bundler copies the files it needs into the build.
+
+A brand font replaces the stack instead: skip `fonts.css`, set
+`--beckui--fonts-sans: Satoshi, system-ui, sans-serif;` or
+`defineBecketTheme({ fonts: { sans: 'Satoshi, system-ui, sans-serif' } })` (font names for
+`defineBecketTheme` are ASCII), and load its 400, 500 and 700 weights yourself.
 
 ## Motion
 
@@ -228,6 +232,35 @@ Hover and focus feedback stays for everyone else. Your own CSS in the document i
 ```
 
 `className` merges after the recipe. Prefer brand tokens for product-wide color.
+
+## Style props
+
+Layout and text components take style props whose values have a class in the prebuilt `index.css`, so they work in apps that don't run Panda. The prop types accept these values and no others; the lists are exported from `@becket-ui/tokens/style-values`.
+
+| Component | Prop | Values | Breakpoint object |
+| --- | --- | --- | --- |
+| Stack, Flex, Grid, SimpleGrid | `gap` (and SimpleGrid `rowGap`, `columnGap`) | `0 1 2 3 5 8 13 21 34`, as a string or a number, or `xs sm md lg xl 2xl` | yes |
+| Stack, Flex | `direction` | `row column row-reverse column-reverse` | yes |
+| Stack, Flex | `align` | `start center end stretch baseline` | no |
+| Stack, Flex | `justify` | `start center end between around evenly` | no |
+| Stack, Flex | `order` | `-1 0 1` | no |
+| Stack, Flex | `border` | the gradient tokens `primary secondary neutral` | no |
+| Flex | `wrap` | `wrap nowrap wrap-reverse` | yes |
+| Flex | `grow`, `shrink` | `0 1` | no |
+| Flex | `basis` | `auto 0 full` | no |
+| SimpleGrid | `minChildWidth` | `8rem 10rem 12rem 16rem` | no |
+| Text | `fontSize` | `xs sm md lg xl 2xl`; larger sizes are `Heading`'s | no |
+| Text | `color` | `muted` | no |
+
+For any other value, set `className` or `style` with a token variable:
+
+```tsx
+<Text style={{ fontWeight: 'var(--beckui--font-weights-bold)', maxWidth: 'var(--beckui--sizes-34)' }}>
+  One-off
+</Text>
+```
+
+Apps on Panda can still pass other style props from JavaScript; the class only exists if their own Panda build generates it.
 
 ## Power path (optional)
 

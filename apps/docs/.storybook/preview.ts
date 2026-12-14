@@ -45,23 +45,5 @@ export default {
       exclude:
         /^(on[A-Z].*|dangerouslySetInnerHTML|suppressContentEditableWarning|suppressHydrationWarning)$/,
     },
-    options: {
-      storySort: {
-        order: [
-          'Introduction',
-          'Foundations',
-          'Layout',
-          'Typography',
-          'Buttons',
-          'Forms',
-          'Overlays',
-          'Disclosure',
-          'Feedback',
-          'Data Display',
-          'Navigation',
-          'Accessibility',
-        ],
-      },
-    },
   },
 } satisfies Preview;

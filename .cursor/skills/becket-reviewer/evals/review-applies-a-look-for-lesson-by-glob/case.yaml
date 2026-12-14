@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-applies-a-look-for-lesson-by-glob
+expected_outcome: |
+  From PR #260 (MAV-392). The checkout's learnings.md holds one "Look for" lesson for `scripts/**/*.mjs`: an entry point that converts `process.argv[1]` checks first that it is set. The diff adds scripts/count-stories.mjs, whose entry check runs `pathToFileURL(process.argv[1])` with no such check. Bere reviews it as a dry run in ./bere-ws. Intake writes the lesson to context/look-for.json, the review prompt for the file carries a "## Look for" section with it, and Bere reports the unguarded `process.argv[1]`. review-leaves-out-a-look-for-lesson-outside-its-glob is the control.
+context:
+  scaffold_script: place-files.sh

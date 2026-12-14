@@ -69,8 +69,9 @@ describe('stdio server', () => {
     const text = textOf(
       await client.callTool({ name: 'set_theme', arguments: { fonts: { sans: 'Inter' } } }),
     );
-    expect(text).toContain('All 96 required pairs reach their threshold in dark and light.');
-    expect(text).toMatch(/known gap/i);
+    expect(text).toContain('All 100 required pairs reach their threshold in dark and light.');
+    // The default theme has no known gap left (MAV-401), so a font-only theme lists none.
+    expect(text).not.toMatch(/known gap/i);
     expect(text).toContain('--beckui--fonts-sans: Inter, system-ui');
     expect(text).toContain('## DESIGN.md');
     expect(text).toContain('```md\n---\nname: Becket UI theme');

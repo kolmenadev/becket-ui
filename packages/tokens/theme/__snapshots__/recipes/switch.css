@@ -1,27 +1,30 @@
 @layer recipes.slots > @layer base
 .beckui--switch__root {
-  border: var(--beckui--borders-none);
+  border: none;
   padding: var(--beckui--spacing-0);
-  background: var(--beckui--colors-transparent);
+  background: transparent;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   cursor: pointer;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   height: var(--beckui-switch-height);
   min-height: 24px;
+}
+
+@layer recipes.slots > @layer base
+.beckui--switch__root:is(:focus-visible, [data-focus-visible]) {
+  outline-width: 2px;
+  outline-offset: 2px;
 }
 
 @layer recipes.slots > @layer base
 .beckui--switch__root:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-@layer recipes.slots > @layer base
-.beckui--switch__root:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base
@@ -69,17 +72,17 @@
 
 @layer recipes.slots > @layer variants
 .beckui--switch__root--size_sm {
-  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-lg));
+  --beckui-switch-height: var(--beckui--font-sizes-lg);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--switch__root--size_md {
-  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-xl));
+  --beckui-switch-height: var(--beckui--font-sizes-xl);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--switch__root--size_lg {
-  --beckui-switch-height: var(--becket-switch-height, var(--beckui--font-sizes-2xl));
+  --beckui-switch-height: var(--beckui--font-sizes-2xl);
 }
 
 @layer recipes.slots > @layer variants

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const fibonacci = ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55'];
 
 // Recipes stay on Becket's scales (see "Sizing and spacing" in .cursor-config/becket.mdc).
-// Panda's default preset still defines off-scale keys such as sizes-10 or spacing-6, so they
-// compile silently; this reads the built recipe CSS and finds them and raw lengths. It's
+// An off-scale key such as sizes-10 or spacing-6 compiles silently once a preset declares it;
+// this reads the built recipe CSS and finds them and raw lengths. It's
 // exported because scripts/check-tokens.mjs runs the same checks at the end of every build.
 export function findScaleProblems(css) {
   // The first `@layer recipes {` is the layer-order statement at the top of the file; the last
@@ -47,6 +47,19 @@ export function findScaleProblems(css) {
   };
   // style-check keep: built once; inlined into the filter, the set would be rebuilt for every name.
   const defined = new Set([...css.matchAll(/(--beckui--[\w-]+):/g)].map(([, name]) => name));
+  // The CSS properties Becket's utility classes set: the style props whose values
+  // preset/style-values.ts lists (plus Grid's templates and Text's truncate), and the css() calls in
+  // components and stories. The lists hold values, not properties, so the properties are named here.
+  // style-check keep: built once; inlined into the filter, the set would be rebuilt for every rule.
+  const utilityProperties = new Set([
+    ...['display', 'gap', 'row-gap', 'column-gap', 'order', 'font-size', 'color'],
+    ...['flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis'],
+    ...['align-items', 'justify-content', 'justify-items', 'grid-template-columns', 'grid-column'],
+    ...['overflow', 'text-overflow', 'white-space'],
+    ...['border', 'border-width', 'border-style', 'border-color', 'border-radius'],
+    ...['background', 'background-image', 'background-origin', 'background-clip'],
+    ...['-webkit-background-clip', 'width', 'min-width', 'max-width', 'height', 'padding'],
+  ]);
   return {
     offScaleKeys: [
       ...new Set(
@@ -64,7 +77,7 @@ export function findScaleProblems(css) {
       ),
     ],
     // A utility class can exist and still render nothing when the variable it reads is gone:
-    // gap_4 and gap_6 read spacing variables that only Panda's preset declares (MAV-123).
+    // gap_4 and gap_6 read spacing variables that only Panda's preset declared (MAV-123).
     // A var() with a fallback still renders, so only bare ones count.
     undeclaredInUtilities: [
       ...new Set(
@@ -74,6 +87,20 @@ export function findScaleProblems(css) {
               .filter(([, name]) => !defined.has(name))
               .map(([, name]) => `${selector.trim()}: ${name}`),
         ),
+      ),
+    ],
+    // Panda's extractor reads JSX props that share a CSS property's name as style props, so
+    // Pagination's `page` and SimpleGrid's `columns` once shipped as utilities (MAV-177).
+    strayUtilities: [
+      ...new Set(
+        [...css.slice(utilitiesStart).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+          .filter(([, selector]) => selector.includes('beckui--'))
+          .flatMap(([, selector, declarations]) =>
+            [...declarations.matchAll(/(?:^|;)\s*([\w-]+)\s*:/g)]
+              .map(([, property]) => property)
+              .filter((property) => !property.startsWith('--') && !utilityProperties.has(property))
+              .map((property) => `${property} (${selector.trim()})`),
+          ),
       ),
     ],
     rawLengths: [
@@ -197,6 +224,24 @@ if (import.meta.main !== false) {
 
   test('every variable a utility class reads is declared', () => {
     assert.deepEqual(problems.undeclaredInUtilities, []);
+  });
+
+  test('utility classes only set the properties Becket styles with', () => {
+    assert.deepEqual(problems.strayUtilities, []);
+  });
+
+  test('the utility check names a property a component prop leaked into the CSS', () => {
+    assert.deepEqual(
+      findScaleProblems(`@layer recipes {}
+@layer utilities {
+  .beckui--gap_sm { gap: var(--beckui--spacing-sm); }
+  .beckui--page_5 { page: 5 }
+  @media screen and (min-width: 48rem) {
+    .md\\:beckui--columns_2 { --beckui-x: 1; columns: 2; }
+  }
+}`).strayUtilities,
+      ['page (.beckui--page_5)', 'columns (.md\\:beckui--columns_2)'],
+    );
   });
 
   test('the utility check names the class whose bare variable is missing', () => {

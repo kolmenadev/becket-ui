@@ -79,9 +79,10 @@ describe('neutral Button ring', () => {
     },
   );
 
-  it('swaps the ring for the focus ring that every variant shows', () => {
+  it('keeps the inset ring under the focus outline that every variant shows', () => {
     render(
       <>
+        <span data-testid="probe" style={{ color: 'var(--beckui--colors-border-control)' }} />
         <Button variant="neutral" data-focus-visible>
           Neutral
         </Button>
@@ -91,8 +92,14 @@ describe('neutral Button ring', () => {
       </>,
     );
 
-    expect(getComputedStyle(page.getByRole('button', { name: 'Neutral' }).element()).boxShadow).toBe(
-      getComputedStyle(page.getByRole('button', { name: 'Primary' }).element()).boxShadow,
-    );
+    const neutral = getComputedStyle(page.getByRole('button', { name: 'Neutral' }).element());
+    const primary = getComputedStyle(page.getByRole('button', { name: 'Primary' }).element());
+    expect(neutral.boxShadow).toBe(`${getComputedStyle(page.getByTestId('probe').element()).color} 0px 0px 0px 2px inset`);
+    expect([neutral.outlineStyle, neutral.outlineWidth, neutral.outlineOffset, neutral.outlineColor]).toEqual([
+      primary.outlineStyle,
+      '2px',
+      '2px',
+      primary.outlineColor,
+    ]);
   });
 });

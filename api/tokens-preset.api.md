@@ -12,9 +12,6 @@ export const alignValues: readonly ["start", "center", "end", "stretch", "baseli
 // @public
 export const basisValues: readonly ["auto", "0", "full"];
 
-// @public @deprecated (undocumented)
-export const BECKET_PREFIX = "beckui-";
-
 // @public
 export const becketPrefix = "beckui-";
 
@@ -38,9 +35,6 @@ export const justifyValues: readonly ["start", "center", "end", "space-between",
 
 // @public
 export const minChildWidthValues: readonly ["8rem", "10rem", "12rem", "16rem"];
-
-// @public
-export const offScaleGapValues: readonly ["4", "6"];
 
 // @public
 export const orderValues: readonly ["-1", "0", "1"];

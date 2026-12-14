@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Extractor, ExtractorConfig } from '@microsoft/api-extractor';
 
 function checkFixture(fixture) {
   const folder = mkdtempSync(join(tmpdir(), 'becket-api-fixture-'));
@@ -200,4 +201,53 @@ for (const [name, head] of [
       /removed API without a minor\/major changeset for @becket-ui\/tokens/,
     );
   });
+}
+
+for (const config of ['react', 'tokens-preset', 'tokens-theme']) {
+  for (const [declaration, isTagged] of [
+    ['export declare const untagged: number;\n', false],
+    ['/** @public */\nexport declare const tagged: number;\n', true],
+  ]) {
+    test(`api/config/${config}.json ${isTagged ? 'passes a tagged export' : 'fails an export without a release tag'}`, () => {
+      const folder = mkdtempSync(join(tmpdir(), 'becket-api-tag-'));
+      try {
+        writeFileSync(join(folder, 'index.d.ts'), declaration);
+        writeFileSync(
+          join(folder, 'package.json'),
+          `${JSON.stringify({ name: 'fixture', version: '0.0.0' })}\n`,
+        );
+        // The real config with only its paths moved, so the fixture meets its message rules.
+        const loaded = ExtractorConfig.loadFile(
+          join(dirname(fileURLToPath(import.meta.url)), `../api/config/${config}.json`),
+        );
+        loaded.projectFolder = folder;
+        loaded.mainEntryPointFilePath = join(folder, 'index.d.ts');
+        loaded.compiler = { overrideTsconfig: { files: [join(folder, 'index.d.ts')] } };
+        loaded.apiReport.reportFolder = folder;
+        loaded.apiReport.reportTempFolder = folder;
+        const messageIDs = [];
+        assert.equal(
+          Extractor.invoke(
+            ExtractorConfig.prepare({
+              configObject: loaded,
+              configObjectFullPath: join(folder, 'api-extractor.json'),
+              packageJsonFullPath: join(folder, 'package.json'),
+            }),
+            {
+              localBuild: true,
+              messageCallback: (message) => {
+                messageIDs.push(message.messageId);
+                // The error is counted before this runs; handling it only keeps it off the test output.
+                message.handled = true;
+              },
+            },
+          ).succeeded,
+          isTagged,
+        );
+        assert.equal(messageIDs.includes('ae-missing-release-tag'), !isTagged);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    });
+  }
 }

@@ -38,14 +38,14 @@ model-and-effort rules, the return block) is in `steps/00-shared-rules.md`, whic
 | Step | Skill | Runs as | Stage | Reads | Writes |
 |---|---|---|---|---|---|
 | 13.1 Per-file summary | `becket-reviewer-13-1-file-summary` | model | summarise | the patch files named in the brief (`patches/<file id>.patch`); the PR title and description in the brief | `summaries/<file id>.md`, one file per patch |
-| 13.2 Triage verdict | `becket-reviewer-13-2-triage-verdict` | script | summarise, then group | `files.json`, `hunks.json`, `summaries/*.md` | `summaries/<file id>.md` for rule-approved files, `triage.json`, cleaned summaries |
+| 13.2 Triage verdict | `becket-reviewer-13-2-triage-verdict` | script | summarise, then group | `files.json`, `hunks.json`, `summaries/*.md`, `context/look-for.json` | `summaries/<file id>.md` for rule-approved files, `triage.json`, cleaned summaries |
 | 13.3 Budget guard | `becket-reviewer-13-3-budget-guard` | script | summarise | `files.json`, the `budgets` block of `config.json` | `files.json` (skip reasons), `budget.json` |
 | 13.4 Similar-change skip | `becket-reviewer-13-4-similar-change-skip` | script | summarise | `files.json`, `hunks.json` | `files.json` (skip reasons), `similar.json` |
 | 13.5 Changeset grouping | `becket-reviewer-13-5-changeset-grouping` | mixed | group | `summaries-all.md` (path, then summary, entries separated by `---`) | `changesets.md`, in the same format |
 | 13.6 PR-level artefacts | `becket-reviewer-13-6-pr-artefacts` | mixed | review | `changesets.md`, `short-summary.md`, the switches in `config.json` | `artefacts/walkthrough.md`, `artefacts/pr-summary.md`, `artefacts/changes-table.md`, `artefacts/effort.json`, and when switched on `artefacts/diagrams.md` and `artefacts/labels.json` |
 | 13.7 Short summary for the reviewer | `becket-reviewer-13-7-short-summary` | mixed | brief | `changesets.md` | `short-summary.md` |
 | 14.1 Work list | `becket-reviewer-14-1-work-list` | script | review | `files.json`, `triage.json` | `worklist.json` |
-| 14.2 Prompt assembly | `becket-reviewer-14-2-prompt-assembly` | script | review | `batches.json`, `formatted.json`, `short-summary.md`, `context/rules.md` or `context/rules-src.md`, `context/learnings.md`, `context/checks.json`, `config.json`, `pr.json` | `prompts/<batch id>.md` and its `.system.md` and `.user.md` split, token counts in `batches.json` |
+| 14.2 Prompt assembly | `becket-reviewer-14-2-prompt-assembly` | script | review | `batches.json`, `formatted.json`, `short-summary.md`, `context/rules.md` or `context/rules-src.md`, `context/learnings.md`, `context/look-for.json`, `context/checks.json`, `config.json`, `pr.json` | `prompts/<batch id>.md` and its `.system.md` and `.user.md` split, token counts in `batches.json` |
 | 14.3 Hunk packing | `becket-reviewer-14-3-hunk-packing` | script | review | `worklist.json`, `formatted.json`, `files.json`, `context/threads.json`, `budget.json` | `batches.json` |
 | 14.4 Hunk format | `becket-reviewer-14-4-hunk-format` | script | review | `hunks.json`, `worklist.json` | `formatted.json` |
 | 14.5 Review model call | `becket-reviewer-14-5-model-call` | model | review | one `prompts/<batch id>.md`: rules, context, output contract and hunks | `raw/<batch id>.txt` |
@@ -87,7 +87,7 @@ model-and-effort rules, the return block) is in `steps/00-shared-rules.md`, whic
 | 18.14 Inline comment layout | `becket-reviewer-18-14-inline-comment-layout` | script | post | `findings.json` | `out/comments/<finding id>.md` |
 | 18.15 Review body | `becket-reviewer-18-15-review-body` | script | post | `filtered.json`, `findings.json` | `out/review-body.md` |
 | 18.16 Review details | `becket-reviewer-18-16-review-details` | script | post | `files.json`, `triage.json`, `verify-plan.json`, `config.json`, the usage log | `out/review-details.md` |
-| 18.17 Review event | `becket-reviewer-18-17-review-event` | script | post | `filtered.json`, `enforcement.json`, `request_changes_workflow`, the author and the signed-in user in `pr.json` | `out/review-event.json` |
+| 18.17 Review event | `becket-reviewer-18-17-review-event` | script | post | `filtered.json`, `enforcement.json`, `context/coderabbit-ledger.jsonl`, `request_changes_workflow`, the author and the signed-in user in `pr.json` | `out/review-event.json`, `out/merge-risk.json` and `.md` (with the second-opinion yield) |
 | 18.18 Merge effect | `becket-reviewer-18-18-merge-effect` | script | post | branch protection of the base branch, through the GitHub CLI | `out/merge-effect.json` |
 | 18.19 Failure fallback | `becket-reviewer-18-19-failure-fallback` | script | post | `out/review.json` | `out/fallback-*.json` |
 | 18.20 Labels and reviewers | `becket-reviewer-18-20-labels-and-reviewers` | script | post | `artefacts/labels.json`, `out/reviewers.json`, `auto_apply_labels`, `labeling_instructions`, `auto_assign_reviewers` | `out/apply-labels.json`, `out/request-reviewers.json` |

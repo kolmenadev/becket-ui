@@ -1,6 +1,6 @@
 @layer recipes > @layer base
 .beckui--separator {
-  border: var(--beckui--borders-none);
+  border: none;
   margin: var(--beckui--spacing-0);
   background-color: var(--beckui--colors-border);
   flex-shrink: 0;

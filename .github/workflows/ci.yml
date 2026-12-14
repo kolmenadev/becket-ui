@@ -31,6 +31,9 @@ jobs:
           cache: pnpm
       - run: node -v
       - run: pnpm install --frozen-lockfile
+      # Only `dependencies`: that tree is what installs and runs with a package. An advisory with no
+      # fix yet gets `--ignore GHSA-…` here, with a comment naming its MAV ticket and a review date.
+      - run: pnpm audit --prod --audit-level=high
       - run: pnpm test:prepare
       - run: pnpm lint
       # Blocks the PR on any finding. Keep a name on purpose with "// style-check keep: <reason>" on the line above it.
@@ -43,7 +46,13 @@ jobs:
       - run: node scripts/check-example-themes.mjs
       - run: node scripts/check-story-tags.mjs
       - run: pnpm build
+      - run: pnpm --filter @becket-ui/design-system test
+      # Off until MAV-237 commits .design-sync/sync-state.json; that file turns it on.
+      - if: hashFiles('.design-sync/sync-state.json') != ''
+        run: node packages/design-system/scripts/check-cards.mjs
       - run: git diff --exit-code -- packages/tokens/index.css
+      # After the build: it reads packages/tokens/dist/preset.js.
+      - run: node scripts/design-md.mjs --check
       - run: pnpm api:check
       - run: pnpm typecheck
       - run: pnpm --filter @becket-ui/a11y test
@@ -61,7 +70,9 @@ jobs:
       - run: pnpm test:api-freeze-list
       - run: pnpm test:wcag-claims
       - run: pnpm test:package-readmes
+      - run: pnpm test:design-md
       - run: pnpm test:conventions
+      - run: pnpm test:pins
       - run: pnpm test:size-budget
       - run: pnpm pack:check
       - run: pnpm size:check
@@ -72,7 +83,9 @@ jobs:
   # The floor claim is about install, import and types, so each leg runs pack:check, not the tests.
   # `lts/*` resolves the current LTS; a failing 22.12.0 leg is fixed in the code, the floor stays.
   compat:
-    runs-on: ubuntu-latest
+    # An explicit name, so the Linux legs keep the names they had before the `os` key: compat (22.12.0, installed).
+    name: compat (${{ matrix.os || format('{0}, {1}', matrix.node, matrix.react) }})
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -85,6 +98,8 @@ jobs:
           - { node: '22.12.0', react: '19.0.0' }
           # '19' is npm's range for the newest 19.x: pack-check installs it as react@19.
           - { node: 'lts/*', react: '19' }
+          # Contributors and MCP users on native Windows (MAV-384): install runs `prepare`, and pack:check starts the MCP server from its tarball.
+          - { os: windows-latest, node: 'lts/*', react: installed }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

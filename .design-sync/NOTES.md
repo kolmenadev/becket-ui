@@ -8,7 +8,7 @@
 - 2026-11-30: Route decision: `route: C` (decision D8, Miguel, 2026-11-07). Becket's own producer, `packages/design-system/scripts/to-type-layout.mjs`, builds the Design System type's files from `main`, and Claude publishes them into the existing artifact `f734fe9a-4941-49c2-a7da-9eb79c8858cc`. Publish with `via` "Claude Code · kolmenadev/becket-ui@<sha>", never a "CI" prefix (the page then shows an overwrite banner). Golden prompts and scorer: `.design-sync/golden/`.
 
 ## Repo facts
-- Monorepo (pnpm). DS package `packages/react` (@becket-ui/react); `main`/`exports` point at `src/index.ts` in the workspace, so the converter uses `--entry packages/react/dist/index.js` (unbundled ESM from tsup; tokens/recipes resolve from `@becket-ui/tokens`).
+- Monorepo (pnpm). DS package `packages/react` (@becket-ui/react); `main`/`exports` point at `src/index.ts` in the workspace, so the converter uses `--entry packages/react/dist/index.js` (unbundled ESM from esbuild; tokens/recipes resolve from `@becket-ui/tokens`).
 - Storybook config lives in `apps/docs/.storybook` (not next to the package); stories are `packages/react/src/components/*.stories.tsx`.
 - React 19.3. Styles are compiled Panda CSS in `@becket-ui/tokens/index.css`; dark is default via `data-theme` on `<html>`.
 - [GENERAL] Contributors sync into their own Claude Design project (guide: `docs/CLAUDE-DESIGN.md`). They delete `projectId` locally and mark `config.json` skip-worktree, so a run with no `projectId` here is a first sync into a new project, not a lost pin. Never commit a contributor's `projectId`; the committed one is Kolmena's project.
@@ -17,13 +17,13 @@
 - Always fetch `_ds_sync.json` from the project right before running the driver; a stale `.cache/remote-sync.json` makes unchanged components look changed.
 
 ## Fixes
-- [GENERAL] `[FONT_MISSING]` Inter / JetBrains Mono -> Becket's font stacks name them but no package ships font files (Storybook didn't load them either) -> Miguel chose to ship them for the sync: `@fontsource/inter` + `@fontsource/jetbrains-mono` are devDependencies of `apps/docs`, loaded by Storybook via `apps/docs/.storybook/fonts.ts` (`previewAnnotations` in main.ts). The converter harvests them from the reference Storybook's CSS (`[CSS_FROM_STORYBOOK]`). Becket's npm packages stay font-free.
+- [GENERAL] `[FONT_MISSING]` Inter / JetBrains Mono -> Becket's font stacks name them but no package ships font files (Storybook didn't load them either) -> `@becket-ui/tokens` ships them as the opt-in `@becket-ui/tokens/fonts.css` (MAV-391), and Storybook loads that file via `apps/docs/.storybook/fonts.ts` (`previewAnnotations` in main.ts). The converter harvests them from the reference Storybook's CSS (`[CSS_FROM_STORYBOOK]`).
 - [GENERAL] **Build sb-reference with `STORYBOOK_BASE=./`** (relative asset URLs). With the default `/` base the scraped CSS has `url(/assets/...)` font paths the converter can't resolve, so it ships dead @font-face rules (Claude Design's checker flags them). Do NOT also set `cfg.extraFonts` - that ships a second copy of every face.
-- `_ds_bundle.css` keeps its own copy of the 4 @font-face rules (rewritten to `./fonts/`) alongside `fonts/fonts.css` - converter behavior; identical rules, harmless. Claude Design's checker may still list them as duplicates.
+- `_ds_bundle.css` keeps its own copy of the @font-face rules (27 since MAV-391: every script of the four faces) (rewritten to `./fonts/`) alongside `fonts/fonts.css` - converter behavior; identical rules, harmless. Claude Design's checker may still list them as duplicates.
 - Claude Design's checker also lists custom properties under `::placeholder` and ~66 "unsorted" tokens: both come from Panda's generated CSS (`tokens/index.css`); not fixable without editing generated output. Advisory only.
 - [GENERAL] `! preview decorator bundle failed: No loader ... .woff2` -> font CSS imported from `preview.ts` pulls woff2 binaries into the converter's decorator bundle -> keep font imports in `.storybook/fonts.ts`, never in `preview.ts`.
 - [GENERAL] Storybook decorator forced `data-theme="dark"` whenever no background global was selected, which would override the Claude Design card's own theme switch -> decorator now sets `data-theme` only when a background is explicitly picked; `:root` is dark by default anyway.
-- `[FONT_MISSING]` "Cambria" (`--beckui--fonts-serif`) is left over from `@pandacss/preset-panda`; no Becket recipe or component uses the serif stack. Substitute accepted by Miguel 2026-10-13.
+- `[FONT_MISSING]` "Cambria" (`--beckui--fonts-serif`) came from `@pandacss/preset-panda`, which MAV-123 removed; `index.css` no longer declares the serif stack, so the next re-sync should not report it.
 - `[CSS_FROM_STORYBOOK]`: `_ds_bundle.css` is scraped from sb-reference (minified Panda output). The real stylesheet `@becket-ui/tokens/index.css` also ships via `[TOKENS_PKG]` as `tokens/index.css`, first in `styles.css`. `cfg.cssEntry` can't point at it (bounded to packages/react).
 - [GENERAL] Preview cards paint `body{background:#fff}` (converter card chrome, app-contract - not forkable), so dark-theme text (labels, helper text) was white-on-white -> the Storybook decorator in `apps/docs/.storybook/preview.ts` now wraps every story in a div painted with `--beckui--colors-background` / `--beckui--colors-text` (+0.75rem padding). Do NOT switch to `cfg.provider` for this: it would write "Wrap the tree in <X>" into every prompt.md, and Becket needs no provider.
 - Sheet thumbnails downscale 1px borders and can make them look brighter - check raw/ PNGs before grading a border as a mismatch.
@@ -45,6 +45,6 @@
 - No owned previews. Every new component graded from the generated story wrappers.
 - No accepted `close`s.
 - Card "elevated" shadows spill outside the decorator surface onto white card chrome (framing, graded match).
-- Fonts come from `@fontsource/*@5.3.0` devDeps of apps/docs; bumping them changes shipped font bytes (zero-regrade, re-upload).
-- Cambria serif substitute accepted by Miguel 2026-10-13 (unused by Becket).
+- Fonts come from `@becket-ui/tokens/fonts.css`, copied from the exact-pinned `@fontsource/*@5.3.0` devDeps of packages/tokens by `pnpm -F @becket-ui/tokens fonts:update`; bumping them changes shipped font bytes (zero-regrade, re-upload).
+- Cambria serif substitute accepted by Miguel 2026-10-13; moot since MAV-123 removed the serif stack.
 - Converter toolchain: design-sync skill bundled with Claude Code 2.1.309; Storybook 10; React 19.3.
