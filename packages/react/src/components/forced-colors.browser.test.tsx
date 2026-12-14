@@ -7,6 +7,7 @@ import '@becket-ui/tokens/index.css';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Link } from './Link';
+import { Pagination } from './Pagination';
 import { Switch } from './Switch';
 import { TextField } from './TextField';
 
@@ -52,5 +53,62 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       expect(getComputedStyle(ring).outlineStyle).toBe('solid');
       expect(getComputedStyle(ring).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
     }
+  });
+
+  it('fills the current page link and rings it on keyboard focus', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Pagination page={1} pageCount={3} href={(number) => `#page-${number}`} />
+        {/* Resolves the Highlight system color of the emulated palette. */}
+        <span data-testid="highlight" style={{ color: 'Highlight' }} />
+      </>,
+    );
+    // style-check keep: compared four times.
+    const highlight = getComputedStyle(page.getByTestId('highlight').element()).color;
+    // style-check keep: read at rest and again after Tab.
+    const current = page.getByRole('link', { name: 'Page 1' }).element();
+    expect(getComputedStyle(current).backgroundColor).toBe(highlight);
+    expect(getComputedStyle(current).outlineWidth).toBe('0px');
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(current);
+    expect(getComputedStyle(current).backgroundColor).toBe(highlight);
+    expect(getComputedStyle(current).outlineWidth).toBe('2px');
+    expect(getComputedStyle(current).outlineStyle).toBe('solid');
+    expect(getComputedStyle(current).outlineOffset).toBe('2px');
+    // Same ring color as the other links, which forced colors repaint to Highlight.
+    expect(getComputedStyle(current).outlineColor).toBe(highlight);
+  });
+
+  it('keeps the current page filled while another page link has focus', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Pagination page={1} pageCount={3} href={(number) => `#page-${number}`} />
+        <span data-testid="highlight" style={{ color: 'Highlight' }} />
+      </>,
+    );
+    // style-check keep: compared three times.
+    const highlight = getComputedStyle(page.getByTestId('highlight').element()).color;
+    // style-check keep: checked three times.
+    const second = page.getByRole('link', { name: 'Page 2' }).element();
+
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(second);
+    expect(getComputedStyle(page.getByRole('link', { name: 'Page 1' }).element())).toMatchObject({
+      backgroundColor: highlight,
+      outlineWidth: '0px',
+    });
+    expect(getComputedStyle(second).backgroundColor).not.toBe(highlight);
+    expect(getComputedStyle(second)).toMatchObject({
+      outlineWidth: '2px',
+      outlineStyle: 'solid',
+      outlineOffset: '2px',
+      outlineColor: highlight,
+    });
   });
 });
