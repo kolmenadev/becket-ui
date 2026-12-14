@@ -58,7 +58,9 @@ step from the recipe to the Claude Design re-sync, in order.
 - **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when
   the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or
   Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit
-  has reviewed. Anyone with triage access or higher can add the label too; a fork's author can't.
+  has reviewed. When CodeRabbit's free plan answers "Review limit reached", Bere asks again once the
+  stated wait has passed, at most once an hour across all PRs. Anyone with triage access or higher
+  can add the label too; a fork's author can't.
 - Answer each review thread with the verdict and the reason: `Valid` or `Invalid`, then the commit
   or the evidence. Don't resolve it yourself. The reviewer resolves a thread once it has confirmed
   your reply (Bere and CodeRabbit both do, and only after you replied), so a reply that arrives
