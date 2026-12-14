@@ -85,7 +85,9 @@ export const Menu = forwardRef<HTMLButtonElement, MenuProps>(
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const [isOpen, setOpen] = useState(false);
-    const id = useId();
+    // Only word characters and hyphens: the anchor name below is a CSS dashed ident built from it,
+    // and React 19.0's ids (`:r0:`) or an identifierPrefix can hold characters an ident can't.
+    const id = useId().replace(/[^\w-]/g, '');
     // Which item gets focus once the menu has opened: ArrowUp asks for the last, anything else the first.
     const openFocusIndexRef = useRef(0);
     // style-check keep: set by Escape's keydown and read by the toggle event that the close request fires later.

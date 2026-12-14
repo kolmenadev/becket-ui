@@ -112,6 +112,26 @@ describe('Menu', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  // React 19.0 ids look like `:r0:`; a prefix with colons stands in for them here.
+  it('names its anchor with a valid CSS dashed ident, whatever characters the id has', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(
+      <Menu label="Actions">
+        <MenuItem>Edit</MenuItem>
+      </Menu>,
+      { identifierPrefix: ':app.1:' },
+    );
+    const trigger = container.querySelector('button');
+    const menu = container.querySelector<HTMLElement>('[role="menu"]');
+
+    expect(trigger?.style.getPropertyValue('anchor-name')).toMatch(/^--[\w-]+$/);
+    expect(menu?.style.getPropertyValue('position-anchor')).toBe(
+      trigger?.style.getPropertyValue('anchor-name'),
+    );
+    expect(trigger?.getAttribute('popovertarget')).toBe(menu?.id);
+    expect(menu?.getAttribute('aria-labelledby')).toBe(trigger?.id);
+  });
+
   // Runtime tier enhanced: with no JS the trigger opens the popover natively, so nothing in the
   // server HTML may say it's collapsed, and the items have to be reachable with Tab.
   it('renders no aria-expanded and focusable items in the server HTML', () => {
