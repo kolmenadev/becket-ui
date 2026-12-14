@@ -46,11 +46,20 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
         backgroundColor: 'primary',
         color: 'textOnBrand',
         _hover: { backgroundColor: 'primaryHover' },
-        // The fill disappears in forced colors. An inset outline and an underline don't.
+        // Forced colors drop the brand fill. A Highlight fill is how Windows marks the selected or
+        // current item, and it leaves the outline free for the focus ring (WCAG 2.4.7). The
+        // underline marks the page without color.
         _highContrast: {
-          outline: '2px solid Highlight',
-          outlineOffset: '-2px',
+          forcedColorAdjust: 'none',
+          backgroundColor: 'Highlight',
+          color: 'HighlightText',
           textDecoration: 'underline',
+          // forced-color-adjust: none also keeps the ring's token color, so this names the system
+          // color Chrome repaints the other links' ring to. The 2px offset leaves a Canvas gap
+          // between the ring and the fill.
+          outlineColor: 'Highlight',
+          // The brand hover fill above would show through, since nothing repaints it here.
+          _hover: { backgroundColor: 'Highlight' },
         },
       },
       // Previous on the first page and Next on the last render without an href.

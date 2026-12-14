@@ -2835,9 +2835,14 @@
         height: auto;
       }
       .beckui--pagination__link[aria-current="page"] {
-        outline: 2px solid Highlight;
         text-decoration: underline;
-        outline-offset: -2px;
+        forced-color-adjust: none;
+        background-color: Highlight;
+        color: HighlightText;
+        outline-color: Highlight;
+      }
+      .beckui--pagination__link[aria-current="page"]:is(:hover, [data-hover]) {
+        background-color: Highlight;
       }
       .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
         border-color: Highlight;
