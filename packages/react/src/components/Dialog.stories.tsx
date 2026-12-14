@@ -24,7 +24,7 @@ const meta: Meta<typeof Dialog> = {
     docs: {
       description: {
         component:
-          "Description: put a short `DialogDescription` first when the dialog needs one. Without one, the dialog has no description: the body never describes it (MAV-355).\n\nFocus: Tab past the last control, or Shift+Tab past the first, moves to the browser's own interface, and the next Tab comes back to the dialog. That is what native `showModal()` does: the page behind stays inert, so there is no trap, and Becket doesn't wrap focus in JS the way the APG modal pattern does (MAV-269).",
+          "Description: put a short `DialogDescription` first when the dialog needs one. Without one, the dialog has no description: the body never describes it (MAV-355).\n\nFocus: Tab past the last control, or Shift+Tab past the first, either moves to the browser's own interface, with the next Tab back in the dialog, or wraps inside the dialog; the browser decides. That is what native `showModal()` does: the page behind stays inert, so focus never reaches it and there is no trap, and Becket doesn't wrap focus in JS the way the APG modal pattern does (MAV-269).",
       },
     },
   },

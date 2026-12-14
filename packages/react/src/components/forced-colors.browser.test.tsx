@@ -42,7 +42,8 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       page.getByRole('link', { name: 'Docs' }).element(),
       // as: the input is clipped to 1px and always renders the drawn box after it, which carries the ring.
       page.getByRole('checkbox', { name: 'Agree' }).element().nextElementSibling as Element,
-      page.getByRole('switch', { name: 'Alerts' }).element(),
+      // as: the input is transparent and always renders the track after it, which carries the ring.
+      page.getByRole('switch', { name: 'Alerts' }).element().nextElementSibling as Element,
     ];
 
     expect(rings.map((ring) => getComputedStyle(ring).outlineWidth)).toEqual(Array(5).fill('0px'));
@@ -110,5 +111,43 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       outlineOffset: '2px',
       outlineColor: highlight,
     });
+  });
+
+  it('draws the Switch with system colors and keeps the track border', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Switch label="Off" />
+        <Switch label="On" defaultChecked />
+        {/* System colors compute to the active palette, so compare against spans painted with them. */}
+        {['Canvas', 'CanvasText', 'Highlight', 'HighlightText'].map((keyword) => (
+          <span key={keyword} data-testid={keyword} style={{ backgroundColor: keyword }} />
+        ))}
+      </>,
+    );
+    const systemColor = (keyword: string) =>
+      getComputedStyle(page.getByTestId(keyword).element()).backgroundColor;
+    // Distinct pairs, so a palette that forced every fill to Canvas can't pass below. HighlightText
+    // can equal Canvas, so it's checked against Highlight only.
+    expect(new Set(['Canvas', 'CanvasText', 'Highlight'].map(systemColor)).size).toBe(3);
+    expect(systemColor('HighlightText')).not.toBe(systemColor('Highlight'));
+
+    expect(
+      ['Off', 'On'].map((name) => {
+        const track = page.getByRole('switch', { name }).element().nextElementSibling;
+        // style-check keep: the null check narrows thumb for TypeScript, which an inline optional chain can't.
+        const thumb = track?.firstElementChild;
+        if (!track || !thumb) throw new Error('The switch track and thumb did not render');
+        return {
+          track: getComputedStyle(track).backgroundColor,
+          border: `${getComputedStyle(track).borderTopStyle} ${getComputedStyle(track).borderTopWidth}`,
+          thumb: getComputedStyle(thumb).backgroundColor,
+        };
+      }),
+    ).toEqual([
+      { track: systemColor('Canvas'), border: 'solid 1px', thumb: systemColor('CanvasText') },
+      { track: systemColor('Highlight'), border: 'solid 1px', thumb: systemColor('HighlightText') },
+    ]);
   });
 });

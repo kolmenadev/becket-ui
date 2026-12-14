@@ -60,9 +60,10 @@ checker loads `@typescript/typescript6`) and the base fetched.
   checklist that carry the ⚙ mark. That covers every level, so `prefer` and `review` findings reach the PR only
   as counts and CI annotations unless `guides_check.inline` lists them. When the check didn't run, that block is
   left out and the prompts cover the rules.
-- It is not run when the PR changes the checker, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` or
-  `packages/tokens/package.json` (that would run the PR's code; CI runs it), and it runs with only `PATH`,
-  `HOME` and `LC_ALL` in its environment. A crash (no report line) is `failed`, never a clean run.
+- It is not run when the PR changes the checker (its script, its code in `packages/cli/` or its rules in
+  `becket.config.json`), `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `packages/tokens/package.json`
+  or `.npmrc` (that would run the PR's code; CI runs it), and it runs with only `PATH`, `HOME` and `LC_ALL` in
+  its environment. A crash (no report line) is `failed`, never a clean run.
 - It is not run when the checkout tracks files under any `node_modules` folder, or when
   `packages/tokens/node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
   load the first one it finds up the tree, including one the PR committed).
@@ -79,8 +80,8 @@ routing profile `deep`.
 - **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.
 - **MCP server:** `packages/mcp/src/**`, because agents read and act on its text.
 - **Release and gates:** `.github/workflows/**`, `.changeset/config.json`, `scripts/check-publishable.mjs`,
-  `scripts/pack-check.mjs`, `.githooks/**`, the becket-guides checker, `.claude/settings*.json`, the root
-  `package.json` and `pnpm-workspace.yaml`.
+  `scripts/pack-check.mjs`, `.githooks/**`, the becket-guides checker (its scripts, `packages/cli/**` and
+  `becket.config.json`), `.claude/settings*.json`, the root `package.json` and `pnpm-workspace.yaml`.
 - **Content, any file:** secrets and tokens (`NPM_TOKEN`, `api_key`…), `dangerouslySetInnerHTML`, `innerHTML`,
   `eval(`, process spawning.
 - **Content, library code only:** `as any`, `@ts-ignore`, `tabIndex={-1}`, `outline: none`.
