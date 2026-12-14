@@ -500,7 +500,7 @@ describe('Tooltip', () => {
     }
   });
 
-  it('hydrates server markup without a mismatch and mounts the hidden tip afterwards', async () => {
+  it('hydrates server markup, closed tip included, without a mismatch', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.createElement('div');
     document.body.append(container);
