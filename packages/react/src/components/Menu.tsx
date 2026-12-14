@@ -222,7 +222,7 @@ export const Menu = forwardRef<HTMLButtonElement, MenuProps>(
             // Inline, because the name has to be unique per menu; the recipe can't know it.
             style={{ ...triggerProps?.style, anchorName: `--${id}` }}
             aria-haspopup="menu"
-            // TODO (MAV-196): drop aria-expanded once Safari is shown to expose the expanded state of a popovertarget invoker, as Chrome and Firefox do.
+            // TODO (MAV-433): drop aria-expanded once Safari is shown to expose the expanded state of a popovertarget invoker, as Chrome and Firefox do. The safari CI job can't show it: WebDriver reads no accessibility state.
             // Not in the server HTML, where "false" would be announced while a no-JS menu is open:
             // the store says false there and while hydrating, and true on every render after.
             aria-expanded={
