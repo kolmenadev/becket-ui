@@ -22,7 +22,7 @@ workflow is the boundary, not the process (MAV-296, MAV-313).
 |---|---|---|---|
 | Prep | `bere-prep.yml` · `prep`, on `pull_request` | intake and the guides checker (step 20.1) on the PR's checkout, after `pnpm install` of its lockfile | a read-only token, no secret |
 | Target | `bere.yml` · `target`, on `workflow_run` | reads the PR number and head commit from the event and checks them against the API | a read-only token |
-| Review | `bere.yml` · `review` | intake again, then Claude Code with this skill as a **dry run**, started by the Agent SDK | the API key (one step), a read-only token, the PR head as data |
+| Review | `bere.yml` · `review` | intake again, then Claude Code with this skill as a **dry run**, started by the Agent SDK | the API key or the subscription token (one step, one of the two), a read-only token, the PR head as data |
 | Send | `bere.yml` · `send` | `bere.py send`, from the default branch's copy | `GH_TOKEN` with write access to the PR |
 
 Two things keep the key away from PR code, and each needs the other:
@@ -31,9 +31,10 @@ Two things keep the key away from PR code, and each needs the other:
   jobs, and they run nothing the PR controls (the table under the workflows lists every step). Its other trigger,
   `workflow_dispatch`, can run from any branch, so its `target` job stops a manual run that isn't on `main`, or
   that someone outside its list started, before any job with the key.
-- `ANTHROPIC_API_KEY` is a secret of the `bere` and `bere-manual` environments, which deploy only from `main`. Repository secrets
-  reach every workflow a same-repo PR adds or edits, so with a repository secret any branch could add a
-  `pull_request` workflow that prints the key, split or not.
+- `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` are secrets of the `bere` and `bere-manual` environments, which
+  deploy only from `main`. Repository secrets reach every workflow a same-repo PR adds or edits, so with a
+  repository secret any branch could add a `pull_request` workflow that prints the key, split or not. Everything
+  this page says about the key holds for the token too.
 
 `pull_request_target` was the alternative. It runs the workflow file of the PR's base branch, which anyone who
 can push could have made, and a `main`-only environment would then leave every PR into another branch without a
@@ -73,15 +74,32 @@ Setup, once:
 2. Create an API key in the Claude Console, ideally in a workspace of its own with a monthly spend limit. In the
    repository's Settings → Environments, create `bere`, set its deployment branches to `main` only, and save the
    key there as `ANTHROPIC_API_KEY` (`gh secret set ANTHROPIC_API_KEY --env bere`). Keep no repository secret
-   of that name. To bill a Claude subscription instead, run `claude setup-token` while signed in to it, save the
-   token in the same environment as `CLAUDE_CODE_OAUTH_TOKEN`, and name it in the Review step's env in place of
-   `ANTHROPIC_API_KEY`.
+   of that name.
    For manual runs (fork PRs, section 3), also create `bere-manual`: deployment branches `main` only, the
    maintainers who may approve a run as required reviewers, "Allow administrators to bypass" off, and the same
    `ANTHROPIC_API_KEY`.
-3. Merge both workflow files in a second PR. `bere.yml` runs from the default branch only, so that PR isn't
+3. To bill a Claude subscription instead of the key (MAV-436), add a subscription token. Only the maintainer
+   whose subscription pays creates it, and no agent handles it:
+   - Create: run `claude setup-token` on your own machine while signed in to the subscription (Pro, Max, Ultra,
+     Team or Enterprise). It opens the browser sign-in, prints a one-year token starting `sk-ant-oat`, and saves
+     it nowhere.
+   - Store: paste it straight into both environments, as `CLAUDE_CODE_OAUTH_TOKEN`
+     (`gh secret set CLAUDE_CODE_OAUTH_TOKEN --env bere`, then `--env bere-manual`; `gh` reads it from the
+     prompt, so it stays out of your shell history). Keep no repository secret of that name, and no copy of it
+     anywhere else.
+   - Use: the Review step takes the token whenever the environment has it, and the key only when it doesn't. The
+     key stays empty in that case and the script drops it before Claude Code starts, because Claude Code would
+     otherwise prefer the key. Keep the key in the environments as the fallback, or delete it. The step's log line
+     and `Usage`'s report say "subscription" instead of a dollar amount, since the run is billed to no one in
+     dollars and draws on the subscription's usage limits, shared with your own Claude use.
+   - Revoke: delete the secret from both environments
+     (`gh secret delete CLAUDE_CODE_OAUTH_TOKEN --env bere`, and `--env bere-manual`); the next run uses the key
+     again. That stops Bere using it but doesn't end the token. To end it, sign out of all sessions in your
+     Claude account's settings, which also signs out your own devices. A run with a revoked or expired token fails
+     with "OAuth token revoked" or "401 OAuth access token has expired". Replace the token before its year is up.
+4. Merge both workflow files in a second PR. `bere.yml` runs from the default branch only, so that PR isn't
    reviewed by it; the next one is.
-4. After a few good reviews, make `bere` a required status check on `main` if a failed `error` check should block
+5. After a few good reviews, make `bere` a required status check on `main` if a failed `error` check should block
    merging.
 
 ```yaml
@@ -320,9 +338,9 @@ jobs:
       (github.event_name != 'workflow_dispatch' || contains(fromJSON('["mkolmena"]'), github.triggering_actor))
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # ANTHROPIC_API_KEY is a secret of these environments, which deploy only from main. A workflow a PR adds or edits
-    # runs on the PR's ref, so it can't read the key. A manual run uses bere-manual, which also waits for a
-    # maintainer's approval (ci.md, section 3).
+    # ANTHROPIC_API_KEY and CLAUDE_CODE_OAUTH_TOKEN are secrets of these environments, which deploy only from main. A
+    # workflow a PR adds or edits runs on the PR's ref, so it can't read either. A manual run uses bere-manual, which
+    # also waits for a maintainer's approval (ci.md, section 3).
     environment: ${{ needs.target.outputs.manual == 'true' && 'bere-manual' || 'bere' }}
     # A new push cancels the review it makes stale. Only this job: send is never cut off mid-post.
     concurrency:
@@ -525,13 +543,16 @@ jobs:
             -r "$RUNNER_TEMP/agent-sdk.txt"
 
       # A skipped intake (no new commits, a `wip` title, an opt-out) needs no model: `next` below still reports it.
-      # The only step that sees the API key. `-I` and the temp folder keep the working directory and PYTHON*
+      # The only step that sees a Claude credential. `-I` and the temp folder keep the working directory and PYTHON*
       # variables out of the interpreter that holds it.
       - name: Review (dry run, read-only token)
         if: steps.wait.outputs.go == 'true'
         working-directory: ${{ runner.temp }}
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # One credential, never both (MAV-436): the subscription token when the environment has one, else the API
+          # key. The script drops the empty one before Claude Code starts.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
           # This job's read-only token, so nothing the review runs can post.
           GH_TOKEN: ${{ github.token }}
           PROMPT: |
@@ -564,6 +585,10 @@ jobs:
           # command files, so a redirect can't reach the environment, path or outputs of the steps after this one.
           for name in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_STEP_SUMMARY"):
               os.environ.pop(name, None)
+          # The credential the env block left empty goes too: Claude Code could read an empty key as a key it must use.
+          for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
+              if not os.environ.get(name):
+                  os.environ.pop(name, None)
 
 
           # style-check keep: the SDK calls it before every Bash command, so it must be a named coroutine.
@@ -599,6 +624,18 @@ jobs:
               # One JSON line per message, flushed as it arrives: a run cut off by the timeout or by a newer push
               # still leaves what it spent for `usage`, and what the model saw for the artifact.
               with open(os.path.join(temp, "transcript.jsonl"), "w") as transcript:
+                  # The credential's name, never its value: `usage` reports a subscription run as billing no dollars.
+                  transcript.write(
+                      json.dumps(
+                          {
+                              "type": "Credential",
+                              "name": "CLAUDE_CODE_OAUTH_TOKEN"
+                              if "CLAUDE_CODE_OAUTH_TOKEN" in os.environ
+                              else "ANTHROPIC_API_KEY",
+                          }
+                      )
+                      + "\n"
+                  )
                   try:
                       # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
                       # prompt, which the SDK otherwise replaces with an empty one. Only user settings load: the
@@ -662,12 +699,14 @@ jobs:
                               cwd=os.environ["GITHUB_WORKSPACE"],
                           ),
                       ):
-                          # Each message as its dataclass, named by its class: the shape `usage` reads. The key and
-                          # anything shaped like one are blanked out before the line is written, so an exception
-                          # or a cut-off run can't leave one in the artifact.
+                          # Each message as its dataclass, named by its class: the shape `usage` reads. The key or
+                          # token, and anything shaped like either (sk-ant-api…, sk-ant-oat…), are blanked out
+                          # before the line is written, so an exception or a cut-off run can't leave one in the
+                          # artifact.
                           line = json.dumps({"type": type(message).__name__, **dataclasses.asdict(message)}, default=str)
-                          if os.environ.get("ANTHROPIC_API_KEY"):
-                              line = line.replace(os.environ["ANTHROPIC_API_KEY"], "[redacted]")
+                          for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
+                              if os.environ.get(name):
+                                  line = line.replace(os.environ[name], "[redacted]")
                           transcript.write(re.sub(r"sk-ant-[\w-]+", "[redacted]", line) + "\n")
                           transcript.flush()
                           if isinstance(message, ResultMessage):
@@ -686,7 +725,15 @@ jobs:
           # whether is_error is set for it has changed between CLI versions. It must fail, not send.
           if outcome is None or outcome.is_error or outcome.subtype != "success":
               sys.exit(f"The review run failed: {(outcome.result or outcome.subtype) if outcome else 'no result message'}")
-          print(f"Review run finished: {outcome.num_turns} turns, ${outcome.total_cost_usd or 0:.2f}")
+          # A subscription run bills no dollars: the CLI's figure prices it at API rates, which nobody pays.
+          print(
+              f"Review run finished: {outcome.num_turns} turns, "
+              + (
+                  "subscription"
+                  if "CLAUDE_CODE_OAUTH_TOKEN" in os.environ
+                  else f"${outcome.total_cost_usd or 0:.2f}"
+              )
+          )
           EOF
 
       # What the review really cost, read from the transcript offline. It never fails the review.
@@ -707,8 +754,8 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python3 -I "$BERE" next --ws "$WS" --finished > "$RUNNER_TEMP/next.json"
 
-      # Nothing leaves this job carrying an API key. It looks only for the pattern, holds no key, and prints file
-      # names, never their lines. The uploads below go only when it passed.
+      # Nothing leaves this job carrying an API key or a subscription token: both start sk-ant-. It looks only for
+      # the pattern, holds neither, and prints file names, never their lines. The uploads below go only when it passed.
       - name: Check the uploads hold no key
         id: nokey
         if: always()
@@ -801,7 +848,7 @@ Every step of the keyed jobs, and why none of them runs PR-controlled code:
 | `review` · download of the guides result | actions/download-artifact | automatic runs only; writes `guides.json` into `$RUNNER_TEMP/prep`; Bere only parses it |
 | `review` · Wait for more pushes | `sleep 60`, then `gh api` for the PR's head | the model starts only if the head is still the commit prep ran on |
 | `review` · Install the Agent SDK | `python3 -I -m venv`, then the venv's `pip install --isolated --require-hashes --no-deps --only-binary=:all:`, in `$RUNNER_TEMP` | the package list is a heredoc in this file, so the default branch's; only wheels with the hashes it names install, and nothing from the PR or the prep artifact reaches pip, the venv or its path. No key in this step |
-| `review` · Review | the Agent SDK script in this file, run by the venv's `python -I -` in `$RUNNER_TEMP`; the only step with the key | `-I` and the temp folder keep `PYTHON*` variables and the working directory off the interpreter's path. Claude Code starts in the default branch's checkout with user settings only. Its tools are limited to what a review uses, with Bash the only one that runs commands, and a hook denies every Bash command but `python3 -I <the default branch's bere.py> plan\|next\|run\|check --ws <this workspace>` with plain arguments, including the read-only commands Claude Code would otherwise run unasked. Read covers Bere and the workspace, Edit the workspace except the files only scripts write, and `/proc`, `/sys`, `/dev` and the web are denied. Step 20.1 reads the prep result instead of starting node, and never starts it where the key is. Verification scripts must be in the workspace and go through Bere's read-only runner, rooted at `BERE_REPO_DIR` whatever the workspace says, whose git also opens no bare repository and whose commands get neither the key nor the token. The PR tree is outside Claude Code's working folder and its `Read` rules: the model sees the PR through the workspace and the runner, not by reading its files. The transcript is written with the key and anything shaped like one blanked out |
+| `review` · Review | the Agent SDK script in this file, run by the venv's `python -I -` in `$RUNNER_TEMP`; the only step with a Claude credential: the subscription token when the environment has one, else the API key, never both | `-I` and the temp folder keep `PYTHON*` variables and the working directory off the interpreter's path. Claude Code starts in the default branch's checkout with user settings only. Its tools are limited to what a review uses, with Bash the only one that runs commands, and a hook denies every Bash command but `python3 -I <the default branch's bere.py> plan\|next\|run\|check --ws <this workspace>` with plain arguments, including the read-only commands Claude Code would otherwise run unasked. Read covers Bere and the workspace, Edit the workspace except the files only scripts write, and `/proc`, `/sys`, `/dev` and the web are denied. Step 20.1 reads the prep result instead of starting node, and never starts it where the key is. Verification scripts must be in the workspace and go through Bere's read-only runner, rooted at `BERE_REPO_DIR` whatever the workspace says, whose git also opens no bare repository and whose commands get neither the key nor the token. The PR tree is outside Claude Code's working folder and its `Read` rules: the model sees the PR through the workspace and the runner, not by reading its files. The transcript is written with the key or token and anything shaped like either blanked out |
 | `review` · Usage | `python3 -I bere.py usage` in `$RUNNER_TEMP` | parses the transcript as JSON |
 | `review` · Check the reviewer is unchanged | `find`, `sha256sum`, `diff` | over the default branch's Bere |
 | `review` · Check the review finished | `python3 -I bere.py next --finished` in `$RUNNER_TEMP` | Bere's own scripts; 20.1 reads the prep result as above |
@@ -855,18 +902,21 @@ Check before relying on it:
   default branch's sparse checkout: Bere's folder plus the root's files (cone mode), with no `.claude` or
   `CLAUDE.md`. The PR head is in `~/bere-pr`, where Claude Code never starts and no rule lets it read.
 - The SDK starts Claude Code with the step's whole environment, and its Bash tool passes that on: this is how
-  `BERE`, `WS`, `BERE_GUIDES_FROM` and the read-only `GH_TOKEN` reach Bere. `ANTHROPIC_API_KEY` reaches Bere's
-  process too, and the `git` and `gh` it starts, none of them PR code; the hook keeps every other command out.
-  Bere's read-only runner and the guides checker build a minimal environment for their commands, without the key
-  or the token, and step 20.1 never starts node while the key is in the environment. Before it starts Claude
-  Code, the script drops `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_OUTPUT`, `GITHUB_STATE` and `GITHUB_STEP_SUMMARY`,
+  `BERE`, `WS`, `BERE_GUIDES_FROM` and the read-only `GH_TOKEN` reach Bere. The Claude credential
+  (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`) reaches Bere's process too, and the `git` and `gh` it starts,
+  none of them PR code; the hook keeps every other command out. Bere's read-only runner and the guides checker
+  build a minimal environment for their commands, without the credential or `GH_TOKEN`, and step 20.1 never
+  starts node while either credential is in the environment. Before it starts Claude Code, the script drops the
+  credential the env block left empty, and `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_OUTPUT`, `GITHUB_STATE` and `GITHUB_STEP_SUMMARY`,
   so no command the model runs knows where to write the environment or outputs of the steps after it.
 - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is not set. It would strip the key from Bash commands' environment, but
   what it does besides is not settled for the bundled CLI (2.1.326): the docs describe a credential scrub and,
   on Linux, a separate process namespace, while a later CLI's own messages tie it to a subprocess sandbox pinned
   to the launch directory and a forced permission mode, which could stop Bere writing its workspace in
   `$RUNNER_TEMP`. Try it on a throwaway run before turning it on.
-- The transcript is written with the key, and anything shaped like `sk-ant-…`, replaced by `[redacted]`. Then
+- The transcript is written with the key or token in use, and anything shaped like `sk-ant-…` (keys are
+  `sk-ant-api…`, subscription tokens `sk-ant-oat…`), replaced by `[redacted]`. Its first line names which of the
+  two ran, never its value, so `Usage` can report a subscription run without a dollar bill. Then
   `Check the uploads hold no key` greps the transcript and the workspace for that shape. It prints file names
   only, holds no key, and fails the job before any upload if it finds one.
 - The SDK and its dependencies install from the hashed list in this file into a venv in `$RUNNER_TEMP`, before
