@@ -482,7 +482,7 @@ Components rely on three platform features:
   `togglePopover()`), required, with no polyfill or fallback.
 - CSS anchor positioning, with a JavaScript fallback in a browser that doesn't have it yet.
 
-The README's "Browser support" says the same: change both together. A component calls `showModal()`, `showPopover()` or `togglePopover()` directly, with no feature check and no fallback for a browser without them. That is not a finding in review. Anchor positioning is the one feature that needs a fallback, so a component that positions with it and has none is a finding.
+The README's "Browser support" says the same: change both together. A component calls `showModal()`, `showPopover()` or `togglePopover()` directly, with no feature check and no fallback for a browser without them. That is not a finding in review. Anchor positioning is the one feature that needs a fallback: a component that sets `anchor-name`, `position-anchor` or `position-area` and has no JS placement for a browser without them is a finding. This rule doesn't decide whether a panel should be anchored at all.
 
 ---
 
