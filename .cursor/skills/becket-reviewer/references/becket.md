@@ -30,12 +30,17 @@ the becket-guides checklist (`checklist.md` § docs/CODING-STYLE.md), added to e
 | test | `*.test.*`, `*.spec.*`, `packages/a11y/**` | becket.mdc § Accessibility tests | yes |
 | app | `*.examples.tsx`, `apps/next-example/**` | checklist § building-with-becket · building-with-becket § 11. Before you finish | yes |
 | recipe | `packages/tokens/recipes/**`, `preset/**`, `*.recipe.ts` | becket.mdc § Sizing and spacing · § Brand vs status colors | yes |
-| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist | yes |
-| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper | yes |
+| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist, § Browser support | yes |
+| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper · § Browser support | yes |
 | tokens | rest of `packages/tokens/**` | becket.mdc § Brand vs status colors | yes |
 | mcp | `packages/mcp/**` | checklist § building-with-becket (the code its tools suggest) | yes |
 | storybook | `apps/docs/**` | becket.mdc § Storybook rules | yes |
 | code | anything else | — | yes |
+
+Component and helper calls carry [becket.mdc § Browser support](../../../../.cursor-config/becket.mdc#browser-support):
+current stable Chrome, Edge, Firefox and Safari, no minimum versions. `<dialog>` and the Popover API are required
+with no fallback, so a direct `showModal()`, `showPopover()` or `togglePopover()` is not a finding. CSS anchor
+positioning is the one feature that needs a JS fallback. Cite the section as `becket.mdc § Browser support`.
 
 A section is found by the start of its heading (case and a leading number ignored) and runs to the next heading
 of the same or a higher level, so sub-sections come along. A heading that no longer exists shows as
