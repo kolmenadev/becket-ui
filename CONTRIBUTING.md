@@ -160,17 +160,19 @@ Keyboard and focus behavior that jsdom can't run (a modal `<dialog>`, real key e
 a real browser, in `*.browser.test.tsx` files next to each component's test.
 
 `vitest.browser.config.ts` runs every file in two instances, `chrome` and `firefox`, through
-WebdriverIO. A new browser test file runs in both with no config change. The one exception is
-`reduced-motion.browser.test.tsx`: it runs only in `firefox-reduced-motion`, which launches with the
-preference set, so `--project firefox` skips it. Locally the config installs a pinned
-chrome-headless-shell, ChromeDriver and Firefox into `packages/react/.visual-browsers`, and
-WebdriverIO downloads geckodriver, so the first run needs network. CI uses the runner's own Chrome,
-Firefox and drivers. On macOS the config adds a `safari` instance through the system `safaridriver`
-(run `sudo safaridriver --enable` once). Linux and Windows don't register it. The `safari` CI job
-runs it on `macos-15-intel`, non-blocking for now. Safari's automation session skips buttons on Tab
-(its "Press Tab to highlight each item" setting is not honored there), so a test that Tabs to a
-button is skipped in Safari with a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab
-behavior stays a manual pass.
+WebdriverIO. A new browser test file runs in both with no config change. There are two exceptions,
+each in a Firefox instance of its own that `--project firefox` skips.
+`reduced-motion.browser.test.tsx` runs in `firefox-reduced-motion`, which launches with the
+preference set. `Menu.browser.test.tsx` runs in `firefox-menu`, because the pages of one Firefox
+share a pointer, and its presses hovered the controls of other files' tests running beside it.
+Locally the config installs a pinned chrome-headless-shell, ChromeDriver and Firefox into
+`packages/react/.visual-browsers`, and WebdriverIO downloads geckodriver, so the first run needs
+network. CI uses the runner's own Chrome, Firefox and drivers. On macOS the config adds a `safari`
+instance through the system `safaridriver` (run `sudo safaridriver --enable` once). Linux and
+Windows don't register it. The `safari` CI job runs it on `macos-15-intel`, non-blocking for now.
+Safari's automation session skips buttons on Tab (its "Press Tab to highlight each item" setting is
+not honored there), so a test that Tabs to a button is skipped in Safari with a comment
+(`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
 
 `test:browser` also runs browser axe over every story, dark and light: critical and serious
 violations fail, and each story's `violations` and `incomplete` results go to

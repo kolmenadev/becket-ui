@@ -20,6 +20,28 @@ if (!process.env.CI) {
   );
 }
 
+// Each instance that calls this launches its own Firefox, with its own pointer.
+async function launchFirefox(prefs?: Record<string, number>) {
+  return webdriverio({
+    capabilities: {
+      'moz:firefoxOptions': {
+        prefs,
+        // Pinned like Chrome, into the same cache; CI uses the runner's Firefox for the same
+        // reason it uses the runner's Chrome.
+        binary: process.env.CI
+          ? '/usr/bin/firefox'
+          : (await install({ browser: Browser.FIREFOX, ...chrome, buildId: 'stable_160.0' }))
+              .executablePath,
+      },
+      // The runner image sets GECKOWEBDRIVER to the folder of its geckodriver. Locally
+      // WebdriverIO downloads this version.
+      'wdio:geckodriverOptions': process.env.CI
+        ? { binary: `${process.env.GECKOWEBDRIVER}/geckodriver` }
+        : { geckoDriverVersion: '0.37.1' },
+    },
+  });
+}
+
 export default defineConfig({
   // Same reason as vitest.config.ts: Panda's jsx factory in @becket-ui/tokens imports react.
   resolve: { dedupe: ['react', 'react-dom'] },
@@ -73,29 +95,20 @@ export default defineConfig({
         // MAV-188 asks for the key sequence in Firefox too.
         {
           browser: 'firefox',
-          exclude: [...configDefaults.exclude, 'src/**/reduced-motion.browser.test.tsx'],
-          provider: webdriverio({
-            capabilities: {
-              'moz:firefoxOptions': {
-                // Pinned like Chrome, into the same cache; CI uses the runner's Firefox for the same
-                // reason it uses the runner's Chrome.
-                binary: process.env.CI
-                  ? '/usr/bin/firefox'
-                  : (
-                      await install({
-                        browser: Browser.FIREFOX,
-                        ...chrome,
-                        buildId: 'stable_160.0',
-                      })
-                    ).executablePath,
-              },
-              // The runner image sets GECKOWEBDRIVER to the folder of its geckodriver. Locally
-              // WebdriverIO downloads this version.
-              'wdio:geckodriverOptions': process.env.CI
-                ? { binary: `${process.env.GECKOWEBDRIVER}/geckodriver` }
-                : { geckoDriverVersion: '0.37.1' },
-            },
-          }),
+          exclude: [
+            ...configDefaults.exclude,
+            'src/**/reduced-motion.browser.test.tsx',
+            'src/components/Menu.browser.test.tsx',
+          ],
+          provider: await launchFirefox(),
+        },
+        // The pages of one Firefox share its pointer: Menu's presses hovered the trigger of a
+        // Tooltip test running beside them, which kept its tip open after Escape (MAV-196).
+        {
+          browser: 'firefox',
+          name: 'firefox-menu',
+          include: ['src/components/Menu.browser.test.tsx'],
+          provider: await launchFirefox(),
         },
         // Safari exists only on macOS, through the system safaridriver (`sudo safaridriver --enable`
         // once). No Linux or Windows runner has it, so the instance is not registered there and the
@@ -121,31 +134,9 @@ export default defineConfig({
           browser: 'firefox',
           name: 'firefox-reduced-motion',
           include: ['src/**/reduced-motion.browser.test.tsx'],
-          provider: webdriverio({
-            capabilities: {
-              'moz:firefoxOptions': {
-                // The preference can't change per test, so only this instance sets it. The test
-                // asserts the feature matches, so a dropped preference fails it.
-                prefs: { 'ui.prefersReducedMotion': 1 },
-                // Pinned like Chrome, into the same cache; CI uses the runner's Firefox for the same
-                // reason it uses the runner's Chrome.
-                binary: process.env.CI
-                  ? '/usr/bin/firefox'
-                  : (
-                      await install({
-                        browser: Browser.FIREFOX,
-                        ...chrome,
-                        buildId: 'stable_160.0',
-                      })
-                    ).executablePath,
-              },
-              // The runner image sets GECKOWEBDRIVER to the folder of its geckodriver. Locally
-              // WebdriverIO downloads this version.
-              'wdio:geckodriverOptions': process.env.CI
-                ? { binary: `${process.env.GECKOWEBDRIVER}/geckodriver` }
-                : { geckoDriverVersion: '0.37.1' },
-            },
-          }),
+          // The preference can't change per test, so only this instance sets it. The test asserts
+          // the feature matches, so a dropped preference fails it.
+          provider: await launchFirefox({ 'ui.prefersReducedMotion': 1 }),
         },
       ],
     },
