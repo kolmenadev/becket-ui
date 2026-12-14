@@ -15,21 +15,20 @@ afterEach(async () => {
   await page.viewport(1024, 768);
 });
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 it.each([
   ['default', {}, {}],
-  ['list overflow visible', { overflowX: 'visible', overflowY: 'visible' }, {}],
-  ['list align start', { alignItems: 'flex-start' }, {}],
-  ['tab min-height auto', {}, { minHeight: 'auto' }],
-] satisfies [string, CSSProperties, CSSProperties][])('probe tabs %s', async (label, listStyle, tabStyle) => {
+  ['root grid', { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }, {}],
+  ['root block', { display: 'block' }, {}],
+  ['list flex none', {}, { flex: 'none' }],
+  ['list min-height min-content', {}, { minHeight: 'min-content' }],
+] satisfies [string, CSSProperties, CSSProperties][])('probe tabs %s', async (label, rootStyle, listStyle) => {
   await page.viewport(320, 568);
   render(
-    <Tabs defaultValue="Overview">
+    <Tabs defaultValue="Overview" style={rootStyle}>
       <TabList aria-label="Project" style={listStyle}>
         {['Overview', 'Activity', 'Members', 'Billing', 'Usage', 'Security', 'Integrations', 'Settings'].map(
           (name) => (
-            <Tab key={name} value={name} style={tabStyle}>
+            <Tab key={name} value={name}>
               {name}
             </Tab>
           ),
@@ -40,53 +39,40 @@ it.each([
   );
   // The locator types the element as Element; the probe reads HTMLElement metrics.
   const list = page.getByRole('tablist', { name: 'Project' }).element() as HTMLElement;
-  const samples: string[] = [];
-  const sample = (when: string) => {
-    // The first child of the tab list is a tab button.
-    samples.push(`${when}: tab ${(list.firstElementChild as HTMLElement).offsetHeight} list ${list.offsetHeight}/${list.clientHeight}/${list.scrollHeight}`);
-  };
-  sample('sync');
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  sample('1 frame');
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  sample('2 frames');
-  await wait(300);
-  sample('300ms');
-  console.log(`PROBE ${server.browser} tabs ${label}`, JSON.stringify(samples));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  console.log(
+    `PROBE ${server.browser} tabs ${label}`,
+    JSON.stringify({
+      // The first child of the tab list is a tab button.
+      tab: (list.firstElementChild as HTMLElement).offsetHeight,
+      list: [list.offsetHeight, list.clientHeight, list.scrollHeight, list.scrollWidth, list.clientWidth],
+      page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+      panelTop: page.getByRole('tabpanel').element().getBoundingClientRect().top,
+    }),
+  );
 });
 
-it.each(['tab + press', 'tab + hold 300ms', 'tab + settle 500ms + press', 'script focus + press', 'tab + press + press'])(
-  'probe table %s',
-  async (label) => {
-    await page.viewport(320, 568);
-    render(createElement(composeStory(Overflow, meta)));
-    // The locator types the element as Element; the probe reads scrollLeft.
-    const region = page.getByRole('region', { name: 'Invoices' }).element() as HTMLElement;
-    const timeline: number[] = [];
-    if (label.startsWith('script')) region.focus();
-    else await userEvent.tab();
-    if (label.includes('settle')) await wait(500);
-    if (label.includes('hold')) {
-      await userEvent.keyboard('{ArrowRight>}');
-      await wait(300);
-      await userEvent.keyboard('{/ArrowRight}');
-    } else {
-      await userEvent.keyboard('{ArrowRight}');
-    }
-    for (let step = 0; step < 8; step += 1) {
-      await wait(100);
-      timeline.push(Math.round(region.scrollLeft));
-    }
-    if (label.endsWith('press + press')) {
-      await userEvent.keyboard('{ArrowRight}');
-      for (let step = 0; step < 8; step += 1) {
-        await wait(100);
-        timeline.push(Math.round(region.scrollLeft));
-      }
-    }
-    console.log(
-      `PROBE ${server.browser} table ${label}`,
-      JSON.stringify({ active: document.activeElement?.getAttribute('role'), timeline }),
+it('probe table ring', async () => {
+  await page.viewport(320, 568);
+  render(createElement(composeStory(Overflow, meta)));
+  // The locator types the element as Element; the probe reads scrollLeft.
+  const region = page.getByRole('region', { name: 'Invoices' }).element() as HTMLElement;
+  const rings: string[] = [];
+  await userEvent.tab();
+  for (let step = 0; step < 6; step += 1) {
+    const style = getComputedStyle(region);
+    rings.push(
+      `${step * 100}ms fv=${region.matches(':focus-visible')} ${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset} ${style.outlineColor} t=${style.transitionProperty}`,
     );
-  },
-);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  await userEvent.keyboard('{ArrowRight>}');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await userEvent.keyboard('{/ArrowRight}');
+  const timeline: number[] = [];
+  for (let step = 0; step < 6; step += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    timeline.push(Math.round(region.scrollLeft));
+  }
+  console.log(`PROBE ${server.browser} table`, JSON.stringify({ rings, holdTimeline100ms: timeline }));
+});
