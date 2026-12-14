@@ -228,6 +228,11 @@ describe('Menu', () => {
     expect(document.activeElement).not.toBe(
       page.getByRole('button', { name: 'Actions' }).element(),
     );
+    // In full Chrome (CI's, not the pinned headless shell), a light dismiss by a press on content
+    // that takes no focus stays in the tab's state into the next test file, where Tab from a modal
+    // Dialog's or Drawer's last control then wraps inside it. A plain popover does it too, so it
+    // isn't Menu's. A second press there, with no popover open, clears it.
+    await userEvent.click(page.getByText('Outside'));
   });
 
   it('closes on a press on its trigger while open', async () => {
@@ -274,6 +279,8 @@ describe('Menu', () => {
       await userEvent.click(outside);
       await expect.poll(() => menu.matches(':popover-open')).toBe(false);
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      // Clears the light dismiss from the tab's state; see the press-outside test above.
+      await userEvent.click(outside);
     },
   );
 
@@ -430,7 +437,7 @@ describe('Menu', () => {
   it('opens again when open stays true and nothing handles onOpenChange', async () => {
     render(
       <>
-        <p>Outside</p>
+        <button type="button">Elsewhere</button>
         <Actions open />
       </>,
     );
@@ -445,9 +452,12 @@ describe('Menu', () => {
 
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => states).toEqual(['closed', 'open']);
-    await userEvent.click(page.getByText('Outside'));
+    // Focus moving away rather than a press outside, which would leave a light dismiss in the tab's
+    // state (see the press-outside test) with no way to clear it: the next press dismisses again.
+    screen.getByRole('button', { name: 'Elsewhere' }).focus();
     await expect.poll(() => states).toEqual(['closed', 'open', 'closed', 'open']);
     expect(menu.matches(':popover-open')).toBe(true);
+    await expect.element(page.getByRole('menuitem', { name: 'Edit' })).toHaveFocus();
   });
 
   it('closes again when open stays false and nothing handles onOpenChange', async () => {
