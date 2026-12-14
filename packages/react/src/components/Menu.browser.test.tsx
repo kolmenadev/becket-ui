@@ -640,6 +640,7 @@ describe.each([
     snap('raf2');
     await new Promise((resolve) => setTimeout(resolve, 200));
     snap('200ms');
+    console.error(`MAV196DIAG ${server.browser}\n${diag.join('\n')}`);
 
     const menu = menuNamed('Actions');
     // flip-block moves the recipe's start margin to the end; the JS placement keeps it at the start.
