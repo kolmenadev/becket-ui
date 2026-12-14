@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.27.0"
+VERSION = "0.28.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -278,13 +278,20 @@ GUIDE_GROUPS = [
     (
         "component",
         ["packages/react/src/components/**"],
-        [(CHECKLIST, MDC), (MDC, "Golden rules"), (MDC, "Component API rules"), (MDC, "Accessibility & UX checklist")],
+        [
+            (CHECKLIST, MDC),
+            (MDC, "Golden rules"),
+            (MDC, "Component API rules"),
+            (MDC, "Accessibility & UX checklist"),
+            # Without the supported range, a review asks for a Popover API fallback the range doesn't need (MAV-435).
+            (MDC, "Browser support"),
+        ],
         True,
     ),
     (
         "helper",
         ["packages/react/src/helpers/**"],
-        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper")],
+        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper"), (MDC, "Browser support")],
         True,
     ),
     ("tokens", ["packages/tokens/**"], [(MDC, "Brand vs status colors")], True),

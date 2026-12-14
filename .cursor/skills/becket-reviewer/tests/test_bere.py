@@ -336,6 +336,25 @@ class Routing(unittest.TestCase):
             "a short gear sentence brings the next one",
         )
 
+    def test_component_and_helper_calls_carry_the_browser_support_section(self):
+        mdc = (
+            "## Runtime tiers\n\nNative first.\n\n## Browser support\n\nCurrent stable Chrome, Edge, Firefox and "
+            "Safari. The Popover API is required, with no fallback.\n\n## Storybook rules\n\nvariantMap.\n"
+        )
+        c = Case(
+            [
+                file_diff("packages/react/src/components/Tooltip.tsx", ["el.togglePopover();"]),
+                file_diff("packages/react/src/helpers/position.ts", ["el.showPopover();"]),
+            ],
+            files={".cursor-config/becket.mdc": mdc},
+        )
+        for group in ("component", "helper"):
+            with self.subTest(group=group):
+                g = (c.ws / f"context/guides/{group}.md").read_text()
+                self.assertIn("### From `.cursor-config/becket.mdc` § Browser support", g)
+                self.assertIn("The Popover API is required, with no fallback.", g)
+                self.assertNotIn("Native first.", g, "only the section the group lists")
+
 
 class Checkout(unittest.TestCase):
     def test_a_checkout_without_the_diff_counts_as_none(self):
