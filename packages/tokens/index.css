@@ -2742,9 +2742,7 @@
       padding-block: var(--beckui--spacing-2);
     }
     .beckui--tabs__root {
-      gap: var(--beckui--spacing-md);
-      display: flex;
-      flex-direction: column;
+      display: flow-root;
     }
     .beckui--tabs__list {
       gap: var(--beckui--spacing-1);
@@ -2792,6 +2790,7 @@
       cursor: not-allowed;
     }
     .beckui--tabs__panel {
+      margin-block-start: var(--beckui--spacing-md);
       font-family: var(--beckui--fonts-sans);
       font-size: var(--beckui--font-sizes-md);
       color: var(--beckui--colors-text);

@@ -7,10 +7,11 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   description: 'ARIA tabs with list, tab, and panel slots',
   slots: ['root', 'list', 'tab', 'panel'],
   base: {
+    // A block, not a flex column: Safari sizes a flex or grid item that scrolls sideways without its
+    // classic horizontal scrollbar, which then covers the bottom of every tab until something lays
+    // the page out again. The panel's top margin stands in for the gap.
     root: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 'md',
+      display: 'flow-root',
     },
     list: {
       display: 'flex',
@@ -60,6 +61,7 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       },
     },
     panel: {
+      marginBlockStart: 'md',
       fontFamily: 'sans',
       fontSize: 'md',
       color: 'text',

@@ -27,8 +27,14 @@ describe('TableContainer', () => {
 
     await userEvent.tab();
     await expect.element(page.getByRole('region', { name: 'Invoices' })).toHaveFocus();
-    expect(getComputedStyle(region).outlineWidth).toBe('2px');
-    await userEvent.keyboard('{ArrowRight}');
+    // Safari applies the :focus-visible ring a beat after focus moves (0px right after Tab, 2px by 100ms).
+    await expect.poll(() => getComputedStyle(region).outlineWidth).toBe('2px');
+    // Held for 100ms, as a person presses a key. WebDriver releases a key the instant it presses it,
+    // and Safari drops a press that short when it comes right after focus moves: it scrolled 0px,
+    // where a 100ms hold scrolled 125px.
+    await userEvent.keyboard('{ArrowRight>}');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await userEvent.keyboard('{/ArrowRight}');
     // Keyboard scrolling can animate, so wait for it.
     await expect.poll(() => region.scrollLeft).toBeGreaterThan(0);
   });

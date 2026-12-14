@@ -1,8 +1,6 @@
 @layer recipes.slots > @layer base
 .beckui--tabs__root {
-  gap: var(--beckui--spacing-md);
-  display: flex;
-  flex-direction: column;
+  display: flow-root;
 }
 
 @layer recipes.slots > @layer base
@@ -64,6 +62,7 @@
 
 @layer recipes.slots > @layer base
 .beckui--tabs__panel {
+  margin-block-start: var(--beckui--spacing-md);
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);
   color: var(--beckui--colors-text);
