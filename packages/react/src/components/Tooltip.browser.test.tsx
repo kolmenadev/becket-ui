@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { composeStories } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
@@ -218,6 +218,7 @@ describe('Tooltip', () => {
     const plain = document.createElement('span');
     plain.className = 'beckui--tooltip';
     document.body.append(plain);
+    onTestFinished(() => plain.remove());
 
     await expect.element(page.getByRole('tooltip')).toBeVisible();
     for (const property of [
@@ -236,11 +237,11 @@ describe('Tooltip', () => {
     }
     expect(getComputedStyle(page.getByRole('tooltip').element()).textTransform).toBe('none');
     expect(getComputedStyle(page.getByRole('tooltip').element()).fontWeight).not.toBe('800');
-    plain.remove();
   });
 
   it("paints the open tip in the theme of its trigger's region", async () => {
     document.documentElement.setAttribute('data-theme', 'dark');
+    onTestFinished(() => document.documentElement.removeAttribute('data-theme'));
     const { ThemeScope } = composeStories(stories);
     render(<ThemeScope />);
     // The expected fill comes from an element right under <body> in the light theme, so it is what
@@ -250,6 +251,7 @@ describe('Tooltip', () => {
     probe.setAttribute('data-theme', 'light');
     probe.style.background = 'var(--beckui--colors-surface-subtle)';
     document.body.append(probe);
+    onTestFinished(() => probe.remove());
 
     await expect.element(page.getByRole('tooltip')).toBeVisible();
     expect(getComputedStyle(page.getByRole('tooltip').element()).backgroundColor).toBe(
@@ -259,8 +261,6 @@ describe('Tooltip', () => {
     expect(getComputedStyle(page.getByRole('tooltip').element()).backgroundColor).not.toBe(
       getComputedStyle(probe).backgroundColor,
     );
-    probe.remove();
-    document.documentElement.removeAttribute('data-theme');
   });
 });
 
