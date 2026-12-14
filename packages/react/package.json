@@ -49,7 +49,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && tsc --emitDeclarationOnly -p tsconfig.build.json && node scripts/add-js-extensions.mjs",
+    "build": "node scripts/build.mjs &&tsc --emitDeclarationOnly -p tsconfig.build.json && node scripts/add-js-extensions.mjs",
     "prepack": "node ../../scripts/assert-built.mjs dist/index.js dist/index.d.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -79,11 +79,11 @@
     "@types/react-dom": "19.3.0",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-webdriverio": "5.0.0",
+    "esbuild": "0.28.2",
     "jsdom": "28.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "storybook": "11.0.2",
-    "tsup": "8.5.1",
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2",

@@ -73,7 +73,7 @@ A risk file is reviewed on the risk setting (Opus at medium effort on a standard
 routing profile `deep`.
 
 - **Public API:** `packages/react/src/index.ts`, `packages/tokens/recipes/index.ts`, `packages/tokens/index.{d.ts,mjs}`,
-  every `packages/*/package.json` and `tsup.config.ts`.
+  every `packages/*/package.json` and `scripts/build.mjs`.
 - **APG widgets:** `<Name>.tsx` or a `<Name>/` folder for Dialog, Drawer, Menu, Tabs, Tooltip, Switch, Popover,
   Combobox, Select, Listbox, Toast, Accordion, Disclosure.
 - **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.

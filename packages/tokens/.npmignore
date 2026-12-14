@@ -3,7 +3,6 @@
 
 *.tsbuildinfo
 tsconfig.json
-tsup.config.ts
 panda.config.ts
 scripts/
 theme-base.css

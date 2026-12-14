@@ -8,7 +8,7 @@
 - 2026-11-30: Route decision: `route: C` (decision D8, Miguel, 2026-11-07). Becket's own producer, `packages/design-system/scripts/to-type-layout.mjs`, builds the Design System type's files from `main`, and Claude publishes them into the existing artifact `f734fe9a-4941-49c2-a7da-9eb79c8858cc`. Publish with `via` "Claude Code · kolmenadev/becket-ui@<sha>", never a "CI" prefix (the page then shows an overwrite banner). Golden prompts and scorer: `.design-sync/golden/`.
 
 ## Repo facts
-- Monorepo (pnpm). DS package `packages/react` (@becket-ui/react); `main`/`exports` point at `src/index.ts` in the workspace, so the converter uses `--entry packages/react/dist/index.js` (unbundled ESM from tsup; tokens/recipes resolve from `@becket-ui/tokens`).
+- Monorepo (pnpm). DS package `packages/react` (@becket-ui/react); `main`/`exports` point at `src/index.ts` in the workspace, so the converter uses `--entry packages/react/dist/index.js` (unbundled ESM from esbuild; tokens/recipes resolve from `@becket-ui/tokens`).
 - Storybook config lives in `apps/docs/.storybook` (not next to the package); stories are `packages/react/src/components/*.stories.tsx`.
 - React 19.3. Styles are compiled Panda CSS in `@becket-ui/tokens/index.css`; dark is default via `data-theme` on `<html>`.
 - [GENERAL] Contributors sync into their own Claude Design project (guide: `docs/CLAUDE-DESIGN.md`). They delete `projectId` locally and mark `config.json` skip-worktree, so a run with no `projectId` here is a first sync into a new project, not a lost pin. Never commit a contributor's `projectId`; the committed one is Kolmena's project.
