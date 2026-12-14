@@ -278,13 +278,20 @@ GUIDE_GROUPS = [
     (
         "component",
         ["packages/react/src/components/**"],
-        [(CHECKLIST, MDC), (MDC, "Golden rules"), (MDC, "Component API rules"), (MDC, "Accessibility & UX checklist")],
+        [
+            (CHECKLIST, MDC),
+            (MDC, "Golden rules"),
+            (MDC, "Component API rules"),
+            (MDC, "Accessibility & UX checklist"),
+            # Without the supported range, a review asks for a Popover API fallback the range doesn't need (MAV-435).
+            (MDC, "Browser support"),
+        ],
         True,
     ),
     (
         "helper",
         ["packages/react/src/helpers/**"],
-        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper")],
+        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper"), (MDC, "Browser support")],
         True,
     ),
     ("tokens", ["packages/tokens/**"], [(MDC, "Brand vs status colors")], True),
