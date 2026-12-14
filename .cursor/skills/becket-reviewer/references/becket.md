@@ -64,7 +64,7 @@ checker loads `@typescript/typescript6`) and the base fetched.
   `packages/tokens/package.json` (that would run the PR's code; CI runs it), and it runs with only `PATH`,
   `HOME` and `LC_ALL` in its environment. A crash (no report line) is `failed`, never a clean run.
 - It is not run when the checkout tracks files under any `node_modules` folder, or when
-  `packages/tokens/node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
+  the root's `node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
   load the first one it finds up the tree, including one the PR committed).
 
 ## 3. Risk files (`risk_paths`, `RISK_CONTENT`, `RISK_CONTENT_LIB`)
@@ -79,7 +79,7 @@ routing profile `deep`.
 - **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.
 - **MCP server:** `packages/mcp/src/**`, because agents read and act on its text.
 - **Release and gates:** `.github/workflows/**`, `.changeset/config.json`, `scripts/check-publishable.mjs`,
-  `scripts/pack-check.mjs`, `.githooks/**`, the becket-guides checker, `.claude/settings*.json`, the root
+  `scripts/pack-check.mjs`, `scripts/api-report.mjs`, `.githooks/**`, the becket-guides checker, `.claude/settings*.json`, the root
   `package.json` and `pnpm-workspace.yaml`.
 - **Content, any file:** secrets and tokens (`NPM_TOKEN`, `api_key`…), `dangerouslySetInnerHTML`, `innerHTML`,
   `eval(`, process spawning.

@@ -229,15 +229,17 @@ for (const pair of pairs) {
   if (pair.before !== pair.after) {
     const folder = mkdtempSync(join(tmpdir(), 'becket-diff-'));
     // A review compares API, not docs: adding JSDoc only drops API Extractor's " (undocumented)" note.
-    // A stale check compares the files exactly.
-    writeFileSync(
-      join(folder, 'before'),
-      pair.kind === 'review' ? pair.before.replaceAll(' (undocumented)', '') : pair.before,
-    );
-    writeFileSync(
-      join(folder, 'after'),
-      pair.kind === 'review' ? pair.after.replaceAll(' (undocumented)', '') : pair.after,
-    );
+    // Nor quote style: TypeScript 7 keeps a literal's source quotes ('start') where TypeScript 6
+    // printed "start", the same type (MAV-425). A literal holding `"` or `\` stays as written, so a
+    // change there still counts. A stale check compares the files exactly.
+    for (const side of ['before', 'after']) {
+      writeFileSync(
+        join(folder, side),
+        pair.kind === 'review'
+          ? pair[side].replaceAll(' (undocumented)', '').replace(/(?<!\\)'([^'"\\\n]*)'/g, '"$1"')
+          : pair[side],
+      );
+    }
     // The acknowledgement rule is defined on unified-diff lines, and Node has no unified diff.
     const diff = spawnSync(
       'git',
