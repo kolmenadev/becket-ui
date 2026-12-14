@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from itertools import product, zip_longest
 from pathlib import Path
@@ -5181,6 +5182,263 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertIn("code | 4 | 2 | 50% | 1 | 1 | 3", out)
         self.assertIn("docs | 0 | 0 | - | 0 | 0 | 0", out)
         self.assertIn("Quota saved: 3 CodeRabbit reviews", out)
+
+
+def minutes_ago(minutes):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - minutes * 60))
+
+
+def rate_limited(pr, *, head, asked, notice, wait="59 minutes"):
+    # The shape #339 had on 2026-12-14: Bere's note, then CodeRabbit's summary comment edited into the notice.
+    return {
+        "number": pr,
+        "head": head,
+        "comments": [
+            {
+                "user": {"login": "github-actions[bot]"},
+                "created_at": minutes_ago(asked),
+                "body": f"🐝 Bere asked CodeRabbit for a second opinion on `{head[:10]}`: the PR changes CI, scripts "
+                f"or Python tooling.\n\n<!-- bere:second-opinion:{head} -->",
+            },
+            {
+                "user": {"login": "coderabbitai[bot]"},
+                "created_at": minutes_ago(asked + 5),
+                "updated_at": minutes_ago(notice),
+                "body": "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->\n\n> [!WARNING]\n"
+                "> ## Review limit reached\n>\n> You've used all free OSS reviews for now.\n>\n"
+                f"> **Next included review available in {wait}.**\n",
+            },
+        ],
+        "reviews": [],
+    }
+
+
+class CodeRabbitRetry(unittest.TestCase):
+    def world(self, prs, *, labelled=90, config=None):
+        # Writes land in world.json too, so a label or note one run posts shows on the next, as on GitHub.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-retry-", dir=ROOT.name))
+        (tmp / "bin").mkdir()
+        if config is not None:
+            (tmp / ".bere.json").write_text(json.dumps(config))
+        (tmp / "world.json").write_text(
+            json.dumps(
+                {
+                    "prs": {str(p["number"]): p for p in prs},
+                    "events": [
+                        {
+                            "event": "labeled",
+                            "label": {"name": "coderabbit-review"},
+                            "created_at": minutes_ago(labelled),
+                        }
+                    ],
+                }
+            )
+        )
+        (tmp / "bin/gh").write_text(
+            f"""#!/usr/bin/env python3
+import json, re, sys, time
+from pathlib import Path
+world_file, a = Path({str(tmp / "world.json")!r}), sys.argv[1:]
+world = json.loads(world_file.read_text())
+now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+if a[:2] == ["api", "user"]:
+    print("github-actions[bot]")
+    sys.exit()
+method, path = a[2], a[3]
+if method != "GET":
+    payload = json.loads(sys.stdin.read() or "null")
+    with open({str(tmp / "writes.jsonl")!r}, "a") as log:
+        log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
+    n = re.search(r"/issues/(\\d+)/", path).group(1)
+    if method == "POST" and path.endswith("/labels") and world["prs"][n].get("label_fails", 0) > 0:
+        world["prs"][n]["label_fails"] -= 1
+        world_file.write_text(json.dumps(world))
+        sys.exit(1)
+    if method == "POST" and path.endswith("/labels"):
+        world["events"].insert(0, {{"event": "labeled", "label": {{"name": "coderabbit-review"}}, "created_at": now}})
+    if path.endswith("/comments"):
+        world["prs"][n]["comments"].append(
+            {{"user": {{"login": "github-actions[bot]"}}, "created_at": now, "body": payload["body"]}}
+        )
+    world_file.write_text(json.dumps(world))
+    print("{{}}")
+    sys.exit()
+m = re.match(r"repos/o/r/(issues|pulls)(?:/(\\d+))?(/\\w+)?", path)
+n, tail = m.group(2), m.group(3) or ""
+if path.startswith("repos/o/r/issues/events"):
+    out = world["events"] if path.endswith("page=1") else []
+elif n is None:
+    out = [{{"number": int(k), "pull_request": {{}}}} for k in world["prs"]]
+elif tail == "/comments":
+    out = world["prs"][n]["comments"]
+elif tail == "/reviews":
+    out = world["prs"][n]["reviews"]
+else:
+    # A push between the scan and the write: the PR's second read shows the new head.
+    reads = world["prs"][n]["reads"] = world["prs"][n].get("reads", 0) + 1
+    sha = world["prs"][n].get("pushed") if reads > 1 else None
+    out = {{"state": "open", "head": {{"sha": sha or world["prs"][n]["head"]}}}}
+    world_file.write_text(json.dumps(world))
+if "--paginate" in a:
+    for x in out:
+        print(json.dumps(x))
+else:
+    print(json.dumps(out))
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        return tmp
+
+    def retry(self, tmp, *, dry_run=False, fails=False):
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "coderabbit-retry", "--repo", "o/r", "--repo-dir", str(tmp)]
+            + (["--dry-run"] if dry_run else []),
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"], GITHUB_ACTIONS="true"),
+        )
+        self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
+        writes = tmp / "writes.jsonl"
+        return r.stdout + r.stderr, [
+            json.loads(line) for line in writes.read_text().splitlines()
+        ] if writes.exists() else []
+
+    def test_once_the_stated_wait_has_passed_bere_takes_the_label_off_puts_it_back_and_says_so(self):
+        out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]))
+        self.assertIn("#339 at aaaaaaaaaa: waiting since", out)
+        self.assertEqual(
+            [(w["method"], w["path"]) for w in writes],
+            [
+                ("DELETE", "repos/o/r/issues/339/labels/coderabbit-review"),
+                ("POST", "repos/o/r/issues/339/labels"),
+                ("POST", "repos/o/r/issues/339/comments"),
+            ],
+        )
+        self.assertEqual(writes[1]["payload"], {"labels": ["coderabbit-review"]})
+        self.assertEqual(
+            writes[2]["payload"],
+            {
+                "body": "🐝 Bere asked CodeRabbit again for a second opinion on `aaaaaaaaaa`: its review limit has "
+                "reset.\n\n<!-- bere:second-opinion-retry:" + "a" * 40 + " -->"
+            },
+        )
+        # CodeRabbit ignores bot commands, and a command here would be one more way to spend the quota.
+        self.assertNotIn("@", writes[2]["payload"]["body"])
+
+    def test_the_wait_is_read_in_hours_and_minutes_and_is_an_hour_when_no_number_is_given(self):
+        for wait, minutes in (("59 minutes", 59), ("1 hour and 5 minutes", 65), ("2 hours", 120), ("a while", 60)):
+            for notice, asks in ((minutes - 1, False), (minutes + 1, True)):
+                out, writes = self.retry(
+                    self.world([rate_limited(7, head="b" * 40, asked=300, notice=notice, wait=wait)])
+                )
+                self.assertEqual(bool(writes), asks, (wait, notice, out))
+                if not asks:
+                    self.assertIn(f"CodeRabbit's wait of {minutes:d} minutes from", out, wait)
+
+    def test_two_waiting_prs_are_asked_at_least_an_hour_apart_the_longest_waiting_first(self):
+        tmp = self.world(
+            [
+                rate_limited(10, head="c" * 40, asked=300, notice=70),
+                rate_limited(11, head="d" * 40, asked=300, notice=90),
+            ],
+            labelled=59,
+        )
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [], "another label went on 59 minutes ago")
+        self.assertIn("under an hour ago: asking nothing yet", out)
+        world = json.loads((tmp / "world.json").read_text())
+        world["events"][0]["created_at"] = minutes_ago(61)
+        (tmp / "world.json").write_text(json.dumps(world))
+        writes = self.retry(tmp)[1]
+        self.assertEqual([w["path"] for w in writes][-1], "repos/o/r/issues/11/comments")
+        # The next run, 20 minutes on, finds the label Bere just put back, so #10 waits out the hour.
+        out, later = self.retry(tmp)
+        self.assertEqual(later, writes)
+        self.assertIn("#11 at dddddddddd: the notice predates Bere's latest ask", out)
+        self.assertIn("#10 at cccccccccc: waiting since", out)
+        self.assertIn("under an hour ago: asking nothing yet", out)
+        # An hour after the re-ask, #10's turn.
+        world = json.loads((tmp / "world.json").read_text())
+        world["events"][0]["created_at"] = minutes_ago(60.5)
+        (tmp / "world.json").write_text(json.dumps(world))
+        self.assertEqual([w["path"] for w in self.retry(tmp)[1]][-1], "repos/o/r/issues/10/comments")
+
+    def test_nothing_is_asked_for_a_reviewed_or_moved_head_an_older_notice_or_a_wait_still_running(self):
+        head = "e" * 40
+        reviewed = rate_limited(1, head=head, asked=300, notice=120)
+        reviewed["reviews"] = [{"user": {"login": "coderabbitai[bot]"}, "commit_id": head, "state": "COMMENTED"}]
+        moved = rate_limited(2, head=head, asked=300, notice=120)
+        moved["head"] = "f" * 40
+        pasted = rate_limited(5, head=head, asked=300, notice=120)
+        pasted["comments"][0]["user"]["login"] = "someone"
+        answered = rate_limited(6, head=head, asked=300, notice=120)
+        answered["comments"][1]["body"] = "Walkthrough of the changes."
+        for pr, why in (
+            (reviewed, "CodeRabbit already reviewed it"),
+            (moved, "Bere's latest ask is for another commit"),
+            (rate_limited(3, head=head, asked=100, notice=120), "the notice predates Bere's latest ask"),
+            (rate_limited(4, head=head, asked=300, notice=30), "CodeRabbit's wait of 59 minutes from"),
+            # Bere's marker counts only from a login Bere posts as.
+            (pasted, "Bere's latest ask is for another commit"),
+            (answered, "CodeRabbit's latest comment is no rate-limit notice"),
+        ):
+            out, writes = self.retry(self.world([pr]))
+            self.assertEqual(writes, [], why)
+            self.assertIn(why, out)
+            self.assertIn("Nothing to ask again.", out)
+
+    def test_the_workflow_holds_no_secret_checks_out_no_pr_and_may_write_only_issues(self):
+        wf = (BERE.parents[4] / ".github/workflows/bere-retry.yml").read_text()
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
+        # Comments say what the steps don't do; only the steps themselves count.
+        code = "\n".join(line.split(" #")[0] for line in wf.split("\n") if not line.strip().startswith("#"))
+        trigger, job = code.split("\njobs:\n")
+        self.assertIn('\n    - cron: "*/20 * * * *"\n  workflow_dispatch:\n', trigger)
+        self.assertNotIn("pull_request", trigger)
+        self.assertIn("\npermissions: {}\n", trigger)
+        self.assertNotIn("secrets.", code)
+        self.assertNotIn("environment:", code)
+        self.assertEqual(
+            re.findall(r"^      ([\w-]+): (read|write)$", job, re.M),
+            [("contents", "read"), ("issues", "write"), ("pull-requests", "read")],
+        )
+        # One action, pinned by SHA: the checkout of Bere's folder at main, with no token left in .git/config.
+        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"])
+        for line in ("ref: main", "persist-credentials: false", "sparse-checkout: .cursor/skills/becket-reviewer"):
+            self.assertIn(f"\n          {line}\n", job, line)
+        self.assertIn("python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry\n", job)
+        self.assertIn("cancel-in-progress: false", job)
+
+    def test_an_empty_second_opinion_setting_never_asks_again(self):
+        tmp = self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)], config={"second_opinion": []})
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [])
+        self.assertIn("`second_opinion` is empty", out)
+
+    def test_a_push_after_the_scan_stops_the_ask_before_any_write(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["pushed"] = "b" * 40
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(writes, [])
+        self.assertIn("#339 changed after it was read: nothing was sent.", out)
+
+    def test_a_failed_label_add_is_tried_again_then_fails_the_run_naming_the_pr(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["label_fails"] = 1
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(
+            [(w["method"], w["path"].rsplit("/", 1)[-1]) for w in writes],
+            [("DELETE", "coderabbit-review"), ("POST", "labels"), ("POST", "labels"), ("POST", "comments")],
+        )
+        pr["label_fails"] = 2
+        out, writes = self.retry(self.world([pr]), fails=True)
+        self.assertIn("#339 lost its `coderabbit-review` label and adding it back failed twice", out)
+        self.assertNotIn("comments", writes[-1]["path"], "no note without the label")
+
+    def test_a_dry_run_names_the_pr_and_sends_nothing(self):
+        out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]), dry_run=True)
+        self.assertEqual(writes, [])
+        self.assertIn("Would ask again on #339 at aaaaaaaaaa. Dry run: nothing was sent.", out)
 
 
 if __name__ == "__main__":
