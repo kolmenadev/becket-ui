@@ -5166,10 +5166,12 @@ def rate_limited(pr, *, head, asked, notice, wait="59 minutes"):
 
 
 class CodeRabbitRetry(unittest.TestCase):
-    def world(self, prs, *, labelled=90):
+    def world(self, prs, *, labelled=90, config=None):
         # Writes land in world.json too, so a label or note one run posts shows on the next, as on GitHub.
         tmp = Path(tempfile.mkdtemp(prefix="bere-retry-", dir=ROOT.name))
         (tmp / "bin").mkdir()
+        if config is not None:
+            (tmp / ".bere.json").write_text(json.dumps(config))
         (tmp / "world.json").write_text(
             json.dumps(
                 {
@@ -5200,6 +5202,10 @@ if method != "GET":
     with open({str(tmp / "writes.jsonl")!r}, "a") as log:
         log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
     n = re.search(r"/issues/(\\d+)/", path).group(1)
+    if method == "POST" and path.endswith("/labels") and world["prs"][n].get("label_fails", 0) > 0:
+        world["prs"][n]["label_fails"] -= 1
+        world_file.write_text(json.dumps(world))
+        sys.exit(1)
     if method == "POST" and path.endswith("/labels"):
         world["events"].insert(0, {{"event": "labeled", "label": {{"name": "coderabbit-review"}}, "created_at": now}})
     if path.endswith("/comments"):
@@ -5220,7 +5226,11 @@ elif tail == "/comments":
 elif tail == "/reviews":
     out = world["prs"][n]["reviews"]
 else:
-    out = {{"head": {{"sha": world["prs"][n]["head"]}}}}
+    # A push between the scan and the write: the PR's second read shows the new head.
+    reads = world["prs"][n]["reads"] = world["prs"][n].get("reads", 0) + 1
+    sha = world["prs"][n].get("pushed") if reads > 1 else None
+    out = {{"state": "open", "head": {{"sha": sha or world["prs"][n]["head"]}}}}
+    world_file.write_text(json.dumps(world))
 if "--paginate" in a:
     for x in out:
         print(json.dumps(x))
@@ -5231,7 +5241,7 @@ else:
         (tmp / "bin/gh").chmod(0o755)
         return tmp
 
-    def retry(self, tmp, *, dry_run=False):
+    def retry(self, tmp, *, dry_run=False, fails=False):
         r = subprocess.run(
             [sys.executable, "-I", str(BERE), "coderabbit-retry", "--repo", "o/r", "--repo-dir", str(tmp)]
             + (["--dry-run"] if dry_run else []),
@@ -5239,9 +5249,11 @@ else:
             text=True,
             env=dict(os.environ, PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"], GITHUB_ACTIONS="true"),
         )
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
         writes = tmp / "writes.jsonl"
-        return r.stdout, [json.loads(line) for line in writes.read_text().splitlines()] if writes.exists() else []
+        return r.stdout + r.stderr, [
+            json.loads(line) for line in writes.read_text().splitlines()
+        ] if writes.exists() else []
 
     def test_once_the_stated_wait_has_passed_bere_takes_the_label_off_puts_it_back_and_says_so(self):
         out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]))
@@ -5348,6 +5360,32 @@ else:
             self.assertIn(f"\n          {line}\n", job, line)
         self.assertIn("python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry\n", job)
         self.assertIn("cancel-in-progress: false", job)
+
+    def test_an_empty_second_opinion_setting_never_asks_again(self):
+        tmp = self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)], config={"second_opinion": []})
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [])
+        self.assertIn("`second_opinion` is empty", out)
+
+    def test_a_push_after_the_scan_stops_the_ask_before_any_write(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["pushed"] = "b" * 40
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(writes, [])
+        self.assertIn("#339 changed after it was read: nothing was sent.", out)
+
+    def test_a_failed_label_add_is_tried_again_then_fails_the_run_naming_the_pr(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["label_fails"] = 1
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(
+            [(w["method"], w["path"].rsplit("/", 1)[-1]) for w in writes],
+            [("DELETE", "coderabbit-review"), ("POST", "labels"), ("POST", "labels"), ("POST", "comments")],
+        )
+        pr["label_fails"] = 2
+        out, writes = self.retry(self.world([pr]), fails=True)
+        self.assertIn("#339 lost its `coderabbit-review` label and adding it back failed twice", out)
+        self.assertNotIn("comments", writes[-1]["path"], "no note without the label")
 
     def test_a_dry_run_names_the_pr_and_sends_nothing(self):
         out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]), dry_run=True)

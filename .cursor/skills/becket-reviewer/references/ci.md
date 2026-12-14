@@ -987,8 +987,11 @@ What the workflow can do:
 - It checks out only Bere's folder at `main`, with no token left behind, and checks out no PR. A schedule always runs
   the default branch's file; a dispatch from another branch runs that branch's file, which gets nothing a person with
   write access doesn't already have.
-- `bere.py` refuses to write unless the token's login is in `ci_post_as`, like `send`. Every write goes to the PR the
-  checks chose, through three calls: delete the label, add it, post the note. A failed call stops the run.
+- `bere.py` refuses to write unless the token's login is in `ci_post_as`, like `send`, and asks nothing when
+  `second_opinion` is `[]`. Every write goes to the PR the checks chose, through three calls: delete the label, add
+  it, post the note. Just before them it reads the PR again and stops if it closed or its head moved. A failed delete
+  stops the run; a failed add is tried once more and then fails the run, naming the PR, since a PR without the label
+  drops out of every later run.
 - One run at a time (`concurrency`), so two runs can't both find the hour free.
 
 ```yaml

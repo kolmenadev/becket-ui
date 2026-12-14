@@ -8524,6 +8524,10 @@ def cmd_coderabbit_retry(args):
     ok, _, why = poster(cfg)
     if not ok and not args.dry_run:
         sys.exit(f"REFUSED TO POST: {why.rstrip('.')}. Nothing was sent.")
+    # `second_opinion: []` never asks, and a retry is an ask, as in step 18.17 and send.
+    if not cfg.get("second_opinion"):
+        print("`second_opinion` is empty, so CodeRabbit is never asked.")
+        return
     label = cfg["second_opinion_label"]
     # style-check keep: one clock for the hour's cutoff and every PR's wait, so a slow run can't disagree with itself
     now = time.time()
@@ -8651,9 +8655,21 @@ def cmd_coderabbit_retry(args):
     if args.dry_run:
         print(f"Would ask again on #{n:d} at {head[:10]}. Dry run: nothing was sent.")
         return
+    # A push since the scan starts its own review, and a label now would spend the free one on it too. This narrows
+    # that window; it can't close it.
+    # style-check keep: one read for both checks, so they see the same PR
+    pr = gh_api("GET", f"repos/{args.repo}/pulls/{n:d}") or {}
+    if pr.get("state") != "open" or ((pr.get("head") or {}).get("sha") or "") != head:
+        print(f"#{n:d} changed after it was read: nothing was sent. The next run checks it again.")
+        return
     # Off first: adding a label that is already on starts nothing. A failed call stops the run before the next one.
     gh_api("DELETE", "repos/{}/issues/{:d}/labels/{}".format(args.repo, n, urllib.parse.quote(label, safe="")))
-    gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]})
+    # Without the label the PR drops out of every later run, so a failed add is tried once more, then fails the run
+    # loudly enough for a person to put it back.
+    if gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]}, ok_fail=True) is None:
+        print(f"Adding `{label}` back to #{n:d} failed once; trying again.")
+        if gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]}, ok_fail=True) is None:
+            sys.exit(f"#{n:d} lost its `{label}` label and adding it back failed twice: add it back by hand.")
     gh_api(
         "POST",
         f"repos/{args.repo}/issues/{n:d}/comments",
