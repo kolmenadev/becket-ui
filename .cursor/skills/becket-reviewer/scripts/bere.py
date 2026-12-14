@@ -4095,9 +4095,9 @@ def s_20_1(ws):
                         | ({"reason": str(g.get("reason") or "")[:300]} if section == "kept" else {})
                     )
     # Fails closed if the variable above is ever lost: the checker loads the PR's dependencies, which must never run
-    # next to the API key.
-    elif "ANTHROPIC_API_KEY" in os.environ:
-        res["reason"] = "the API key is in this environment, so the checker is not run here"
+    # next to the API key or the subscription token (MAV-436).
+    elif "ANTHROPIC_API_KEY" in os.environ or "CLAUDE_CODE_OAUTH_TOKEN" in os.environ:
+        res["reason"] = "a Claude API key or token is in this environment, so the checker is not run here"
     elif not repo or not pr.get("is_git"):
         res["reason"] = "no git checkout to run it in"
     elif pr.get("checkout_note"):
@@ -7783,7 +7783,11 @@ def usage_markdown(rec):
     lines += [
         "",
         "Billed: {}. Counted: {}. Prices checked {}.".format(
-            "-" if rec["billed_usd"] is None else f"${rec['billed_usd']:.4f}",
+            "subscription"
+            if rec["billing"] == "subscription"
+            else "-"
+            if rec["billed_usd"] is None
+            else f"${rec['billed_usd']:.4f}",
             "-" if rec["counted_usd"] is None else f"${rec['counted_usd']:.4f}",
             rec["prices_checked"],
         ),
@@ -7921,7 +7925,10 @@ def cmd_usage(args):
             "No result event (a cancelled or cut-short run): nothing to check the buckets against, and the last "
             "output tokens of each message are missing."
         )
-    billed = result.get("total_cost_usd") if result else None
+    # style-check keep: decided once over the whole transcript; inlined, the record below would scan it again
+    subscription = any(e.get("type") == "Credential" and e.get("name") == "CLAUDE_CODE_OAUTH_TOKEN" for e in events)
+    # A subscription run bills no dollars (MAV-436): the CLI still prices it at API rates, which nobody pays.
+    billed = result.get("total_cost_usd") if result and not subscription else None
     for model, mu in ((result or {}).get("modelUsage") or {}).items():
         # style-check keep: built once; inlined, the comprehension below would rebuild it for every class
         bill = {
@@ -7978,6 +7985,7 @@ def cmd_usage(args):
         "subagents": len(facts["dispatch"]),
         "escalations": len(facts["escalated"]),
         "prices_checked": (ws.cfg.get("prices") or DEFAULTS["prices"])["checked"],
+        "billing": "subscription" if subscription else "api",
         "billed_usd": billed,
         "counted_usd": counted_usd,
         # D1's measure: the orchestrator and subagent overhead, as a share of cost. The high end counts what the
