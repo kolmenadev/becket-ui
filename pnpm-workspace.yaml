@@ -25,7 +25,9 @@ strictDepBuilds: true
 allowBuilds:
   '@parcel/watcher': false
   edgedriver: false
-  esbuild: true
+  # MAV-420. esbuild's postinstall can download a binary from npm, outside the lockfile; its JS
+  # finds the binary in the optional platform package without the script.
+  esbuild: false
   geckodriver: false
 
 # Visual tests pin Vitest exactly (experimental screenshot API, MAV-145); keep the browser
