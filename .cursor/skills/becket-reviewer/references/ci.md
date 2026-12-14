@@ -60,11 +60,14 @@ It also refuses if the PR closed or got new commits meanwhile.
 
 Bere asks CodeRabbit for a second opinion by adding the `coderabbit-review` label (which `.coderabbit.yaml` lists under `reviews.auto_review.labels`), not by commenting `@coderabbitai review`: CodeRabbit ignores commands posted by bots. The `send` job's `issues: write` covers the label. `send` adds only that label, removes only that label, and posts a note with no command in it. It may also edit Bere's own earlier second-opinion note, only to put the one "Outdated" line in front of it.
 
+CodeRabbit's free plan often answers the label with "Review limit reached … Next included review available in N minutes", and Bere runs only on pushes, so an unchanged head would never be asked again. `bere-retry.yml` (section 2) asks again once the stated wait has passed, by taking the label off and putting it back (MAV-439).
+
 CodeRabbit's free tier allows about one review an hour, so the ask follows its yield (`second_opinion_yield`, MAV-392). Intake reads the ledger, `.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl`, at the base commit, so CI uses `main`'s copy with no extra secret. For each reason due and each file group it covers, step 18.17 counts the last 10 reviews asked for that reason there and the valid CodeRabbit findings in that group that no Bere finding overlapped. Where all 10 found nothing Bere missed, the reason is skipped: no label, no note, and the walkthrough's merge-risk block says so with the yield and a hidden `bere:second-opinion-skip:<reason>:<group>` mark. PR numbers divisible by 5 ask anyway, to notice drift. A High merge risk, an open security finding and a file under `.github/workflows/**` always ask, the last two even when no other reason holds. The ledger grows only through a pull request: a maintainer runs `bere.py lessons --coderabbit` locally (it refuses in Actions), which reads merged PRs with `gh`, appends their CodeRabbit findings and outcomes, and prints proposed "Look for" learnings for a person to write. No workflow reads CodeRabbit's comments into a prompt. The ledger holds numbers, outcomes and titles of at most 120 characters; step 18.17 reads only the numbers and outcomes, and no step reads a title.
 
 ## 2. The workflows
 
-They live at `.github/workflows/bere-prep.yml` and `.github/workflows/bere.yml`. Their text is below so this page
+They live at `.github/workflows/bere-prep.yml`, `.github/workflows/bere.yml` and
+`.github/workflows/bere-retry.yml`. Their text is below so this page
 stays the reference. Only the `uses:` pins may lag behind the files: Dependabot moves them there, and Bere's tests
 let a copy differ from its workflow in a pin and its version comment, on no other line (MAV-409).
 
@@ -955,6 +958,82 @@ Check before relying on it:
   on its own (`continue-on-error`) and says so, never a zero-cost review. On a skip there is no transcript, so
   it doesn't run.
 - Actions are pinned by SHA like ci.yml; update them together.
+
+### The CodeRabbit retry
+
+`bere-retry.yml` runs every 20 minutes and on a manual dispatch. It runs `bere.py coderabbit-retry`, which asks
+again on at most one open PR carrying the `coderabbit-review` label, and only when all of these hold:
+
+- Bere's latest `bere:second-opinion:<sha>` marker, in a comment by a login Bere posts as, is for the PR's current
+  head. A head that moved gets its own ask from its own review.
+- CodeRabbit (`coderabbitai[bot]` or `coderabbitai`) has no review on that head.
+- CodeRabbit's latest comment, which it edits in place, carries its rate-limit marker, was last edited after Bere's
+  latest ask on that head (the first ask or a retry), and the wait it states has passed. Only the numbers of the wait
+  are read, in hours and minutes; with none, the wait is an hour.
+- No `coderabbit-review` label went on anywhere in the repository in the last hour, by Bere or anyone. Each one
+  spends the same free review, so this also spaces retries after first asks. The time comes from the repository's
+  issue events, newest first, so no state is kept between runs.
+
+When several PRs are ready, the one waiting longest goes first. The ask is the label taken off and put back, since
+adding a label that is already on starts nothing and CodeRabbit ignores bot commands, then a note with no command in
+it and a `bere:second-opinion-retry:<sha>` marker. That marker counts as the latest ask for the checks above, so a PR
+is asked again only after CodeRabbit answers the retry with a new notice. Intake doesn't read it: the label still
+comes off on the next review once CodeRabbit has reviewed. `--dry-run` says which PR would be asked and sends nothing.
+
+What the workflow can do:
+
+- No secret and no environment. The job's token has `issues: write` for the label and the note, `pull-requests: read`
+  for the head and CodeRabbit's reviews, and `contents: read` for the checkout, like every checkout here.
+- It checks out only Bere's folder at `main`, with no token left behind, and checks out no PR. A schedule always runs
+  the default branch's file; a dispatch from another branch runs that branch's file, which gets nothing a person with
+  write access doesn't already have.
+- `bere.py` refuses to write unless the token's login is in `ci_post_as`, like `send`, and asks nothing when
+  `second_opinion` is `[]`. Every write goes to the PR the checks chose, through three calls: delete the label, add
+  it, post the note. Just before them it reads the PR again and stops if it closed or its head moved. A failed delete
+  stops the run; a failed add is tried once more and then fails the run, naming the PR, since a PR without the label
+  drops out of every later run.
+- One run at a time (`concurrency`), so two runs can't both find the hour free.
+
+```yaml
+# Bere asks CodeRabbit again once its free-plan review limit resets (MAV-439). Bere runs only on pushes, so a PR whose
+# head doesn't move would otherwise wait for a person. No secret, no PR code, and its only writes are one label and one
+# note. Why each line: .cursor/skills/becket-reviewer/references/ci.md
+name: Bere retry
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time: two could both find the hour free and ask twice.
+    concurrency:
+      group: bere-retry
+      cancel-in-progress: false
+    permissions:
+      contents: read # the checkout of main below; nothing else reads the repository
+      issues: write # the label off and on, and the note
+      pull-requests: read # each PR's head and CodeRabbit's reviews
+    steps:
+      # Bere as it is on main, whatever ref started the run. No PR is checked out.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .cursor/skills/becket-reviewer
+
+      - name: Ask CodeRabbit again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry
+          --repo "$GITHUB_REPOSITORY" --repo-dir "$GITHUB_WORKSPACE"
+```
 
 ## 3. Identity, permissions and forks
 

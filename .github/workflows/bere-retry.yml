@@ -1,0 +1,38 @@
+# Bere asks CodeRabbit again once its free-plan review limit resets (MAV-439). Bere runs only on pushes, so a PR whose
+# head doesn't move would otherwise wait for a person. No secret, no PR code, and its only writes are one label and one
+# note. Why each line: .cursor/skills/becket-reviewer/references/ci.md
+name: Bere retry
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time: two could both find the hour free and ask twice.
+    concurrency:
+      group: bere-retry
+      cancel-in-progress: false
+    permissions:
+      contents: read # the checkout of main below; nothing else reads the repository
+      issues: write # the label off and on, and the note
+      pull-requests: read # each PR's head and CodeRabbit's reviews
+    steps:
+      # Bere as it is on main, whatever ref started the run. No PR is checked out.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .cursor/skills/becket-reviewer
+
+      - name: Ask CodeRabbit again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry
+          --repo "$GITHUB_REPOSITORY" --repo-dir "$GITHUB_WORKSPACE"
