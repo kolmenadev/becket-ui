@@ -8,9 +8,9 @@ import { Dialog, DialogDescription } from './Dialog';
 
 afterEach(async () => {
   cleanup();
-  // Tab past the last control of a modal <dialog> hands focus to the browser's own UI, and Firefox
-  // keeps it there even after a click. Tab until the page has it back, so the next test's keys
-  // reach the page.
+  // Tab past the last control of a modal <dialog> can hand focus to the browser's own UI, and
+  // Firefox keeps it there even after a click. Tab until the page has it back, so the next test's
+  // keys reach the page.
   for (let press = 0; press < 12 && !document.hasFocus(); press++) await userEvent.tab();
 });
 
@@ -194,12 +194,14 @@ describe('Dialog', () => {
     });
   });
 
-  // Native showModal() doesn't wrap focus the way APG Dialog (Modal) does (MAV-269): Tab from the
-  // last control leaves the page for the browser's own UI, where <body> is the active element, and
-  // the next Tab comes back to the dialog. Safari's automation session skips buttons on Tab, and
-  // this dialog holds only buttons, so Safari stays a manual pass.
+  // Native showModal() doesn't wrap focus the way APG Dialog (Modal) does (MAV-269). Tab from the
+  // last control either leaves the page for the browser's own UI, where <body> is the active
+  // element, and the next Tab comes back to the dialog, or wraps inside the dialog. Headless Chrome
+  // wraps once a click in an earlier test file has given the page browser-level focus (MAV-434).
+  // Both keep focus off the inert page behind, so either passes. Safari's automation session skips
+  // buttons on Tab, and this dialog holds only buttons, so Safari stays a manual pass.
   it.skipIf(server.browser === 'safari')(
-    'hands Tab past the last control to the browser, then back to the dialog',
+    'moves Tab past the last control to the browser or back into the dialog, never behind it',
     async () => {
       render(<ConfirmDialog />);
       page.getByRole('button', { name: 'Open' }).element().focus();
@@ -225,13 +227,17 @@ describe('Dialog', () => {
       }
 
       expect(stops).not.toContain('page');
-      expect(stops.slice(0, 3)).toEqual(['dialog', 'browser', 'dialog']);
+      expect(stops.slice(0, 3)).toEqual([
+        'dialog',
+        expect.stringMatching(/^(browser|dialog)$/),
+        'dialog',
+      ]);
     },
   );
 
   // Skipped in Safari for the reason above.
   it.skipIf(server.browser === 'safari')(
-    'hands Shift+Tab past Close to the browser, then back to the dialog',
+    'moves Shift+Tab past Close to the browser or back into the dialog, never behind it',
     async () => {
       render(<ConfirmDialog />);
       page.getByRole('button', { name: 'Open' }).element().focus();
@@ -257,7 +263,11 @@ describe('Dialog', () => {
       }
 
       expect(stops).not.toContain('page');
-      expect(stops.slice(0, 3)).toEqual(['dialog', 'browser', 'dialog']);
+      expect(stops.slice(0, 3)).toEqual([
+        'dialog',
+        expect.stringMatching(/^(browser|dialog)$/),
+        'dialog',
+      ]);
     },
   );
 
