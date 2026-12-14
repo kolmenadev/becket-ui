@@ -48,7 +48,10 @@ describe('prefers-reduced-motion: reduce', () => {
     // span, so a missing track or thumb fails too.
     expect(
       Array.from(
-        screen.getByRole('switch', { name: 'Notifications' }).querySelectorAll('span'),
+        screen
+          .getByRole('switch', { name: 'Notifications' })
+          .closest('label')
+          ?.querySelectorAll('[aria-hidden="true"], [aria-hidden="true"] > span') ?? [],
         (span) => seconds(getComputedStyle(span).transitionDuration) <= 0.00001,
       ),
     ).toEqual([true, true]);

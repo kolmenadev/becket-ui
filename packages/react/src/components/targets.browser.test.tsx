@@ -18,7 +18,12 @@ afterEach(cleanup);
 
 describe('WCAG 2.5.8 target size under the tightest density', () => {
   it.each([
-    ['Switch sm', () => <Switch size="sm" aria-label="Alerts" />, () => screen.getByRole('switch')],
+    [
+      'Switch sm',
+      () => <Switch size="sm" aria-label="Alerts" />,
+      // The label wraps the track and is the target; the input only covers the track.
+      () => screen.getByRole('switch').closest('label'),
+    ],
     [
       'Checkbox',
       () => <Checkbox label="Updates" size="sm" />,

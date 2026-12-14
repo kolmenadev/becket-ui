@@ -446,12 +446,7 @@
     ]
   },
   "switchRecipe": {
-    "checked": [
-      "false",
-      "true"
-    ],
     "defaultVariants": {
-      "checked": false,
       "size": "md"
     },
     "size": [
