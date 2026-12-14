@@ -28,7 +28,7 @@ describe('every class a story renders ships in index.css', () => {
     for (const Story of Object.values<ReturnType<typeof composeStory>>(
       composeStories(storyFiles[path]),
     )) {
-      // baseElement, not container: Dialog, Drawer, Menu and Tooltip portal into document.body.
+      // baseElement, not container: Dialog, Drawer and Menu portal into document.body.
       const { baseElement } = render(<Story />);
       for (const element of baseElement.querySelectorAll('[class]')) {
         // Utility classes only (`beckui--h_13`, `md:beckui--gap_3`). A recipe variant class with no

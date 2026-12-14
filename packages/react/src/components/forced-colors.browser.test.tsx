@@ -10,6 +10,7 @@ import { Link } from './Link';
 import { Pagination } from './Pagination';
 import { Switch } from './Switch';
 import { TextField } from './TextField';
+import { Tooltip } from './Tooltip';
 
 declare module 'vitest/browser' {
   // style-check keep: module augmentation; TypeScript merges it into Vitest's type for `commands`.
@@ -149,5 +150,28 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       { track: systemColor('Canvas'), border: 'solid 1px', thumb: systemColor('CanvasText') },
       { track: systemColor('Highlight'), border: 'solid 1px', thumb: systemColor('HighlightText') },
     ]);
+  });
+
+  it('outlines the open tooltip with a system-color border on the system background', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Tooltip content="Short glossary hint." defaultOpen>
+          <Button>Save</Button>
+        </Tooltip>
+        {/* Resolves the CanvasText and Canvas system colors of the emulated palette. */}
+        <span data-testid="system" style={{ color: 'CanvasText', backgroundColor: 'Canvas' }} />
+      </>,
+    );
+
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+    expect(getComputedStyle(page.getByRole('tooltip').element())).toMatchObject({
+      borderTopWidth: '1px',
+      borderTopStyle: 'solid',
+      borderTopColor: getComputedStyle(page.getByTestId('system').element()).color,
+      color: getComputedStyle(page.getByTestId('system').element()).color,
+      backgroundColor: getComputedStyle(page.getByTestId('system').element()).backgroundColor,
+    });
   });
 });

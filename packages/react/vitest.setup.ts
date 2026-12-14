@@ -12,3 +12,19 @@ if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototy
     setTimeout(() => this.dispatchEvent(new Event('close')));
   };
 }
+
+// jsdom has no Popover API, and its `:popover-open` never matches, so its UA rule keeps every
+// popover at `display: none`. An attribute stands in for the open state, with a rule that shows it;
+// `!important`, because jsdom lets its more specific UA rule win over a plain author rule.
+if (
+  typeof HTMLElement !== 'undefined' &&
+  typeof HTMLElement.prototype.togglePopover !== 'function'
+) {
+  document.head.insertAdjacentHTML(
+    'beforeend',
+    '<style>[popover][data-jsdom-popover-open] { display: block !important; }</style>',
+  );
+  HTMLElement.prototype.togglePopover = function togglePopover(this: HTMLElement, force?: boolean) {
+    return this.toggleAttribute('data-jsdom-popover-open', force);
+  };
+}

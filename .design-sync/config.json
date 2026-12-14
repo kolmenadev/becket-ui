@@ -22,6 +22,10 @@
       "cardMode": "single",
       "primaryStory": "Open"
     },
+    "Tooltip": {
+      "cardMode": "single",
+      "primaryStory": "Open"
+    },
     "Box": {
       "cardMode": "column"
     },
