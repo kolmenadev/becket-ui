@@ -301,7 +301,11 @@ class Routing(unittest.TestCase):
         self.assertFalse(f["packages/react/src/components/Button.tsx"]["risk"])
 
     def test_the_guides_checker_s_code_and_rules_are_risk_files(self):
-        for path in ("packages/cli/src/rules/hasty-abstraction.mjs", "packages/cli/src/engine.mjs", "becket.config.json"):
+        for path in (
+            "packages/cli/src/rules/hasty-abstraction.mjs",
+            "packages/cli/src/engine.mjs",
+            "becket.config.json",
+        ):
             with self.subTest(path=path):
                 self.assertTrue(Case([file_diff(path, ['"rules": {},'])]).files()[path]["risk"])
 
