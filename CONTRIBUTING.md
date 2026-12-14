@@ -164,20 +164,20 @@ a real browser, in `*.browser.test.tsx` files next to each component's test.
 
 `vitest.browser.config.ts` runs every file in two instances, `chrome` and `firefox`, through
 WebdriverIO. A new browser test file runs in both with no config change. There are two exceptions,
-each in a Firefox instance of its own that `--project firefox` skips.
-`reduced-motion.browser.test.tsx` runs in `firefox-reduced-motion`, which launches with the
-preference set. `Menu.browser.test.tsx` runs in `firefox-menu`, because the pages of one Firefox
-share a pointer, and its presses hovered the controls of other files' tests running beside it.
-Locally the config installs a pinned full Chrome for Testing, its ChromeDriver and Firefox into
-`packages/react/.visual-browsers`, and WebdriverIO downloads geckodriver, so the first run needs
-network. CI uses the runner's own Google Chrome, Firefox and drivers. Both are full Chrome on
-purpose: chrome-headless-shell, which the visual tier below screenshots with, handles page focus
-differently, so a focus bug could pass locally on it and fail in CI (MAV-434). On macOS the config
-adds a `safari` instance through the system `safaridriver` (run `sudo safaridriver --enable` once).
-Linux and Windows don't register it. The `safari` CI job runs it on `macos-15-intel`, non-blocking
-for now. Safari's automation session skips buttons on Tab (its "Press Tab to highlight each item"
-setting is not honored there), so a test that Tabs to a button is skipped in Safari with a comment
-(`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
+in instances of their own that `--project chrome` or `--project firefox` skips.
+`reduced-motion.browser.test.tsx` runs in Firefox only in `firefox-reduced-motion`, which launches
+with the preference set. `Menu.browser.test.tsx` runs in `chrome-menu` and `firefox-menu`, because
+the pages of one browser share a pointer, and its presses hovered the controls of other files' tests
+running beside it. Locally the config installs a pinned full Chrome for Testing, its ChromeDriver
+and Firefox into `packages/react/.visual-browsers`, and WebdriverIO downloads geckodriver, so the
+first run needs network. CI uses the runner's own Google Chrome, Firefox and drivers. Both are full
+Chrome on purpose: chrome-headless-shell, which the visual tier below screenshots with, handles page
+focus differently, so a focus bug could pass locally on it and fail in CI (MAV-434). On macOS the
+config adds a `safari` instance through the system `safaridriver` (run `sudo safaridriver --enable`
+once). Linux and Windows don't register it. The `safari` CI job runs it on `macos-15-intel`,
+non-blocking for now. Safari's automation session skips buttons on Tab (its "Press Tab to highlight
+each item" setting is not honored there), so a test that Tabs to a button is skipped in Safari with
+a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
 
 `test:browser` also runs browser axe over every story, dark and light: critical and serious
 violations fail, and each story's `violations` and `incomplete` results go to

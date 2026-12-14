@@ -89,8 +89,16 @@ export default defineConfig({
         },
       },
       instances: [
-        {
-          browser: 'chrome',
+        // The pages of one browser share its pointer: Menu's presses hovered the trigger of a
+        // Tooltip test running beside them, which kept its tip open after Escape or Tab (MAV-196).
+        // So Menu.browser.test.tsx runs in a Chrome and a Firefox of its own.
+        ...[
+          { exclude: [...configDefaults.exclude, 'src/components/Menu.browser.test.tsx'] },
+          { name: 'chrome-menu', include: ['src/components/Menu.browser.test.tsx'] },
+        ].map((files) => ({
+          // as const: `browser` takes the literal union, and the mapped object would widen it to string.
+          browser: 'chrome' as const,
+          ...files,
           provider: webdriverio({
             capabilities: {
               'goog:chromeOptions': {
@@ -106,7 +114,7 @@ export default defineConfig({
               },
             },
           }),
-        },
+        })),
         // MAV-188 asks for the key sequence in Firefox too.
         {
           browser: 'firefox',
@@ -117,8 +125,6 @@ export default defineConfig({
           ],
           provider: await launchFirefox(),
         },
-        // The pages of one Firefox share its pointer: Menu's presses hovered the trigger of a
-        // Tooltip test running beside them, which kept its tip open after Escape (MAV-196).
         {
           browser: 'firefox',
           name: 'firefox-menu',
