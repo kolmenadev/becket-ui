@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.25.0"
+VERSION = "0.27.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -180,7 +180,10 @@ DEFAULTS = {
         "scripts/check-publishable.mjs",
         "scripts/pack-check.mjs",
         ".githooks/**",
+        # the guides checker: style-check.mjs only loads it, from packages/cli (code) and becket.config.json (rules)
         ".cursor/skills/becket-guides/scripts/**",
+        "packages/cli/**",
+        "becket.config.json",
         ".claude/settings*.json",
         "package.json",
         "pnpm-workspace.yaml",
@@ -4106,6 +4109,8 @@ def s_20_1(ws):
             fork = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else base
             paths = [
                 ".cursor/skills/becket-guides/",
+                "packages/cli/",
+                "becket.config.json",
                 str(Path(gc.get("script", "")).parent),
                 gc.get("script", ""),
                 "package.json",

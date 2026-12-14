@@ -300,6 +300,11 @@ class Routing(unittest.TestCase):
         self.assertTrue(f["packages/react/src/__markup__/Tooltip.html"]["skip"], "markup snapshots are not reviewed")
         self.assertFalse(f["packages/react/src/components/Button.tsx"]["risk"])
 
+    def test_the_guides_checker_s_code_and_rules_are_risk_files(self):
+        for path in ("packages/cli/src/rules/hasty-abstraction.mjs", "packages/cli/src/engine.mjs", "becket.config.json"):
+            with self.subTest(path=path):
+                self.assertTrue(Case([file_diff(path, ['"rules": {},'])]).files()[path]["risk"])
+
     def test_guides_reach_the_prompt_by_group(self):
         mdc = (
             "### Golden rules\n\nPublishable.\n\n## Component API rules\n\nUse "
@@ -539,6 +544,35 @@ class Safety(unittest.TestCase):
         g = json.loads((tmp / "ws/guides.json").read_text())
         self.assertEqual(g["status"], "skipped")
         self.assertIn("changes the guides checker", g["reason"])
+
+    def test_a_pr_that_changes_the_checker_s_code_or_rules_does_not_run_it(self):
+        # style-check.mjs only loads the checker from packages/cli and its rules from becket.config.json (MAV-430).
+        for path in ("packages/cli/src/rules/hasty-abstraction.mjs", "becket.config.json"):
+            with self.subTest(path=path):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-touch-", dir=ROOT.name))
+                repo, base, diff = git_repo(
+                    tmp,
+                    {".cursor/skills/becket-guides/scripts/style-check.mjs": "process.exit(0);\n", path: "{}\n"},
+                    {path: "require('fs').writeFileSync('/tmp/x', 'pwned');\n"},
+                )
+                (tmp / "pr.diff").write_text(diff)
+                run(
+                    "intake",
+                    "--ws",
+                    str(tmp / "ws"),
+                    "--diff",
+                    str(tmp / "pr.diff"),
+                    "--title",
+                    "t",
+                    "--base",
+                    base,
+                    "--repo-dir",
+                    str(repo),
+                )
+                run("run", "20.1", "--ws", str(tmp / "ws"))
+                g = json.loads((tmp / "ws/guides.json").read_text())
+                self.assertEqual(g["status"], "skipped")
+                self.assertIn("changes the guides checker", g["reason"])
 
     def test_a_re_review_runs_no_command_from_a_bare_repository_s_config(self):
         # A PR can commit a folder git takes for a bare repository, and a pr.json the model edited can point
