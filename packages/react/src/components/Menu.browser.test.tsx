@@ -292,9 +292,10 @@ describe('Menu', () => {
 
     await expect.poll(() => menuNamed('Second').matches(':popover-open')).toBe(true);
     expect(menuNamed('First').matches(':popover-open')).toBe(false);
-    expect(
-      page.getByRole('button', { name: 'First' }).element().getAttribute('aria-expanded'),
-    ).toBe('false');
+    // The first menu's toggle event is queued, so aria-expanded can lag :popover-open.
+    await expect
+      .element(page.getByRole('button', { name: 'First' }))
+      .toHaveAttribute('aria-expanded', 'false');
   });
 
   it('closes when focus moves to another control, and keeps focus there', async () => {
@@ -321,6 +322,8 @@ describe('Menu', () => {
     );
     const dialog = screen.getByRole('dialog');
     await expect.poll(() => dialog.matches(':modal')).toBe(true);
+    // The Dialog places its initial focus two frames after it opens; a menu opened sooner loses focus to it.
+    await expect.element(page.getByRole('button', { name: 'Actions' })).toHaveFocus();
 
     await openWith('{Enter}');
     await expect.element(page.getByRole('menuitem', { name: 'Edit' })).toHaveFocus();
