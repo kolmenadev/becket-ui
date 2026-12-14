@@ -614,44 +614,22 @@ describe.each([
       </div>,
     );
 
-    // TEMP MAV-196 diagnostics for Safari, removed before merge.
-    const diag: string[] = [];
-    const probe = menuNamed('Actions');
-    const snap = (label: string) => {
-      const r = probe.getBoundingClientRect();
-      const t = page.getByRole('button', { name: 'Actions' }).element().getBoundingClientRect();
-      diag.push(
-        `${label} t=${Math.round(performance.now())} open=${probe.matches(':popover-open')} style="${probe.getAttribute('style')}" menu=${r.top},${r.bottom},${r.height} trigger=${t.top},${t.bottom} cs.top=${getComputedStyle(probe).top} cs.pos=${getComputedStyle(probe).position} mt=${getComputedStyle(probe).marginBlockStart}`,
-      );
-    };
-    new MutationObserver(() => snap('mutation')).observe(probe, { attributeFilter: ['style'] });
-    probe.addEventListener('beforetoggle', () => snap('beforetoggle'));
-    probe.addEventListener('toggle', () => snap('toggle'));
-    diag.push(
-      `inner=${window.innerWidth}x${window.innerHeight} client=${document.documentElement.clientHeight} vv=${window.visualViewport?.height} supports=${CSS.supports('anchor-name: --a')} ua=${navigator.userAgent}`,
-    );
-
     await openWith('{Enter}');
-    snap('opened');
-    // The JS placement measures the open menu a frame after it shows.
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    snap('raf1');
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    snap('raf2');
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    snap('200ms');
-    console.error(`MAV196DIAG ${server.browser}\n${diag.join('\n')}`);
 
     const menu = menuNamed('Actions');
+    // The JS placement measures the open menu a frame after it shows, and Safari can still report
+    // the earlier inset for another frame after that write, so the box is polled rather than read once.
     // flip-block moves the recipe's start margin to the end; the JS placement keeps it at the start.
-    expect(menu.getBoundingClientRect().bottom, diag.join('\n')).toBeCloseTo(
-      page.getByRole('button', { name: 'Actions' }).element().getBoundingClientRect().top -
-        Math.max(
-          parseFloat(getComputedStyle(menu).marginBlockStart),
-          parseFloat(getComputedStyle(menu).marginBlockEnd),
-        ),
-      0,
-    );
+    await expect
+      .poll(() => menu.getBoundingClientRect().bottom)
+      .toBeCloseTo(
+        page.getByRole('button', { name: 'Actions' }).element().getBoundingClientRect().top -
+          Math.max(
+            parseFloat(getComputedStyle(menu).marginBlockStart),
+            parseFloat(getComputedStyle(menu).marginBlockEnd),
+          ),
+        0,
+      );
   });
 
   it('follows the trigger when the page scrolls', async () => {
