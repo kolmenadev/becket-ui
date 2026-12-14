@@ -254,7 +254,8 @@ jobs:
               echo "@becket-ui/$package@$version is already on npm"
               continue
             fi
-            npm publish "$tarball" --tag canary
+            # npm reads a bare `packs/…` as GitHub shorthand (owner/repo); `./` makes it a file (MAV-429).
+            npm publish "./$tarball" --tag canary
           done
 ```
 
