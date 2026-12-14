@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 await build({
@@ -12,7 +13,11 @@ await build({
   // leaves behind in dist, because this build doesn't clean it.
   splitting: false,
   mainFields: ['module', 'main'],
-  external: ['@pandacss/dev'],
+  // As tsup did: read from package.json, so a dependency added later stays external instead of
+  // being inlined into dist.
+  external: Object.entries(JSON.parse(readFileSync('package.json', 'utf8')))
+    .filter(([field]) => field === 'dependencies' || field === 'peerDependencies')
+    .flatMap(([, packages]) => Object.keys(packages)),
   plugins: [
     {
       name: 'strip-node-protocol',

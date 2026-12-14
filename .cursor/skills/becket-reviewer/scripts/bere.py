@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.24.3"
+VERSION = "0.25.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -163,7 +163,7 @@ DEFAULTS = {
         "packages/tokens/index.d.ts",
         "packages/tokens/index.mjs",
         "packages/*/package.json",
-        "packages/*/tsup.config.ts",
+        "packages/*/scripts/build.mjs",
         # APG widgets: keyboard and focus behaviour is where an accessibility regression hides
         "packages/react/src/components/{Dialog,Drawer,Menu,Tabs,Tooltip,Switch,Popover,Combobox,Select,Listbox,Toast,Accordion,Disclosure}.tsx",
         "packages/react/src/components/{Dialog,Drawer,Menu,Tabs,Tooltip,Switch,Popover,Combobox,Select,Listbox,Toast,Accordion,Disclosure}/**",

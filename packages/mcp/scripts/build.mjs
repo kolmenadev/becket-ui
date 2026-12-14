@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
 
 // Cleaned here because build-data.mjs writes dist/data after this runs.
@@ -15,8 +15,11 @@ await build({
   // The lazy extractPDF import() and the code shared with it each become a chunk in dist.
   splitting: true,
   mainFields: ['module', 'main'],
-  // Production dependencies stay external: the installed package resolves them, dist doesn't inline them.
-  external: ['@modelcontextprotocol/sdk', 'jpeg-js', 'pngjs', 'unpdf', 'zod'],
+  // As tsup did: read from package.json, so a dependency added later stays external instead of
+  // being inlined into dist.
+  external: Object.entries(JSON.parse(readFileSync('package.json', 'utf8')))
+    .filter(([field]) => field === 'dependencies' || field === 'peerDependencies')
+    .flatMap(([, packages]) => Object.keys(packages)),
   plugins: [
     {
       name: 'strip-node-protocol',
