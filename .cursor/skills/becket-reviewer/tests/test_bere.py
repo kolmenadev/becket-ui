@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from itertools import zip_longest
 from pathlib import Path
@@ -25,8 +26,10 @@ ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
 os.environ["BERE_HOME"] = os.path.join(ROOT.name, "home")
 # In CI, intake would append its step outputs to the test step's own; the test that checks them sets its own file.
 os.environ.pop("GITHUB_OUTPUT", None)
-# With a key in the environment the guides checker never starts (step 20.1), so a developer's own key would skip it.
+# With a key or token in the environment the guides checker never starts (step 20.1), so a developer's own would skip
+# it.
 os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
 
 # A child of a test hung a whole run twice (a `bere.py send` that never exited), outside CI and never reproduced. CI
 # gives its children /dev/null, so every child gets that here, plus a deadline: a hang then fails one test instead of
@@ -300,6 +303,15 @@ class Routing(unittest.TestCase):
         self.assertTrue(f["packages/react/src/__markup__/Tooltip.html"]["skip"], "markup snapshots are not reviewed")
         self.assertFalse(f["packages/react/src/components/Button.tsx"]["risk"])
 
+    def test_the_guides_checker_s_code_and_rules_are_risk_files(self):
+        for path in (
+            "packages/cli/src/rules/hasty-abstraction.mjs",
+            "packages/cli/src/engine.mjs",
+            "becket.config.json",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(Case([file_diff(path, ['"rules": {},'])]).files()[path]["risk"])
+
     def test_guides_reach_the_prompt_by_group(self):
         mdc = (
             "### Golden rules\n\nPublishable.\n\n## Component API rules\n\nUse "
@@ -326,6 +338,25 @@ class Routing(unittest.TestCase):
             "- No get prefix. Name what it does.",
             "a short gear sentence brings the next one",
         )
+
+    def test_component_and_helper_calls_carry_the_browser_support_section(self):
+        mdc = (
+            "## Runtime tiers\n\nNative first.\n\n## Browser support\n\nCurrent stable Chrome, Edge, Firefox and "
+            "Safari. The Popover API is required, with no fallback.\n\n## Storybook rules\n\nvariantMap.\n"
+        )
+        c = Case(
+            [
+                file_diff("packages/react/src/components/Tooltip.tsx", ["el.togglePopover();"]),
+                file_diff("packages/react/src/helpers/position.ts", ["el.showPopover();"]),
+            ],
+            files={".cursor-config/becket.mdc": mdc},
+        )
+        for group in ("component", "helper"):
+            with self.subTest(group=group):
+                g = (c.ws / f"context/guides/{group}.md").read_text()
+                self.assertIn("### From `.cursor-config/becket.mdc` § Browser support", g)
+                self.assertIn("The Popover API is required, with no fallback.", g)
+                self.assertNotIn("Native first.", g, "only the section the group lists")
 
 
 class Checkout(unittest.TestCase):
@@ -540,6 +571,35 @@ class Safety(unittest.TestCase):
         self.assertEqual(g["status"], "skipped")
         self.assertIn("changes the guides checker", g["reason"])
 
+    def test_a_pr_that_changes_the_checker_s_code_or_rules_does_not_run_it(self):
+        # style-check.mjs only loads the checker from packages/cli and its rules from becket.config.json (MAV-430).
+        for path in ("packages/cli/src/rules/hasty-abstraction.mjs", "becket.config.json"):
+            with self.subTest(path=path):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-touch-", dir=ROOT.name))
+                repo, base, diff = git_repo(
+                    tmp,
+                    {".cursor/skills/becket-guides/scripts/style-check.mjs": "process.exit(0);\n", path: "{}\n"},
+                    {path: "require('fs').writeFileSync('/tmp/x', 'pwned');\n"},
+                )
+                (tmp / "pr.diff").write_text(diff)
+                run(
+                    "intake",
+                    "--ws",
+                    str(tmp / "ws"),
+                    "--diff",
+                    str(tmp / "pr.diff"),
+                    "--title",
+                    "t",
+                    "--base",
+                    base,
+                    "--repo-dir",
+                    str(repo),
+                )
+                run("run", "20.1", "--ws", str(tmp / "ws"))
+                g = json.loads((tmp / "ws/guides.json").read_text())
+                self.assertEqual(g["status"], "skipped")
+                self.assertIn("changes the guides checker", g["reason"])
+
     def test_a_re_review_runs_no_command_from_a_bare_repository_s_config(self):
         # A PR can commit a folder git takes for a bare repository, and a pr.json the model edited can point
         # --repo-dir at it: the diff since the last review must not run that folder's diff.external.
@@ -659,15 +719,17 @@ class Safety(unittest.TestCase):
             self.assertFalse(marker.exists(), "node never starts where the API key is")
             self.assertEqual(g["status"], status, g["reason"])
         self.assertIn("prep job left no checker result", g["reason"])
-        # Without the variable but with the API key in the environment, it still fails closed.
-        subprocess.run(
-            [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
-            capture_output=True,
-            check=True,
-            env={**os.environ, "ANTHROPIC_API_KEY": "sk-ant-test"},
-        )
-        self.assertFalse(marker.exists(), "node never starts next to the API key")
-        self.assertIn("API key", json.loads((tmp / "ws/guides.json").read_text())["reason"])
+        # Without the variable but with the API key or the subscription token in the environment, it still fails
+        # closed (MAV-436).
+        for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+                capture_output=True,
+                check=True,
+                env={**os.environ, name: "sk-ant-test"},
+            )
+            self.assertFalse(marker.exists(), "node never starts next to " + name)
+            self.assertIn("API key or token", json.loads((tmp / "ws/guides.json").read_text())["reason"])
         run("run", "20.1", "--ws", str(tmp / "ws"))
         self.assertTrue(marker.exists(), "without the variable, this same checkout runs the checker")
         # The prep result is data from a job that ran PR code: only well-formed checker lines count, scoped again.
@@ -1630,16 +1692,23 @@ class MoreChecks(unittest.TestCase):
         self.assertIn("workflow_run:", trigger, "GitHub runs it from the default branch, never a PR's copy")
         self.assertNotIn("pull_request", trigger)
         self.assertNotIn("secrets.", prep)
-        self.assertEqual(code.count("secrets."), 1)
-        self.assertEqual(
-            code.split("secrets.")[0].rsplit("- name: ", 1)[1].split("\n")[0], "Review (dry run, read-only token)"
-        )
-        # The key is named only in that step, in its own env (no job-level env, no other step) and in the script that
-        # blanks it out of the transcript.
+        # The key and the subscription token are named only in that step, in its own env (no job-level env, no other
+        # step) and in the script that blanks them out of the transcript.
         step = code.split("- name: Review (dry run, read-only token)\n")[1].split("\n      - ")[0]
-        self.assertEqual(code.count("ANTHROPIC_API_KEY"), step.count("ANTHROPIC_API_KEY"))
-        self.assertLess(step.index("env:"), step.index("ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}"))
-        self.assertLess(step.index("ANTHROPIC_API_KEY:"), step.index("run: |"))
+        self.assertEqual(code.count("secrets."), 3)
+        self.assertEqual(step.count("secrets."), 3)
+        for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            self.assertEqual(code.count(name), step.count(name), name)
+            self.assertLess(step.index("env:"), step.index(f"\n          {name}: ${{{{ secrets."), name)
+            self.assertLess(step.index(f"{name}:"), step.index("run: |"), name)
+        # One credential reaches Claude Code, never both (MAV-436): the key only when the token is unset. Claude Code
+        # would pick the key over the token.
+        self.assertIn("\n          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n", step)
+        self.assertIn(
+            "\n          ANTHROPIC_API_KEY: "
+            "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}\n",
+            step,
+        )
         target, review = jobs.split("\n  review:\n")
         review, send = review.split("\n  send:\n")
         self.assertIn(
@@ -1784,7 +1853,7 @@ class MoreChecks(unittest.TestCase):
             "    with open(os.path.join(os.environ['RUNNER_TEMP'], 'started.json'), 'w') as file:\n"
             "        json.dump({'options': options, 'hook': [matcher.matcher, matcher.on_failure],\n"
             "                   'decisions': decisions, 'env': sorted(os.environ)}, file)\n"
-            "    key = os.environ['ANTHROPIC_API_KEY']\n"
+            "    key = os.environ.get('CLAUDE_CODE_OAUTH_TOKEN') or os.environ['ANTHROPIC_API_KEY']\n"
             "    yield ResultMessage(False, 'printed ' + key + ' and sk-ant-other-9', 3, 0.5)\n"
             "    if prompt == 'fail':\n"
             "        raise RuntimeError('Credit balance is too low')\n"
@@ -1798,86 +1867,107 @@ class MoreChecks(unittest.TestCase):
             .replace("\n          ", "\n")
             .removeprefix("          ")
         )
-        for prompt, code in (("review", 0), ("fail", 1)):
-            r = subprocess.run(
-                # Not -I here: the stand-in SDK sits next to the script.
-                [sys.executable, str(tmp / "review.py")],
-                capture_output=True,
-                text=True,
-                env={
-                    "PATH": os.environ["PATH"],
-                    "RUNNER_TEMP": str(tmp),
-                    "GITHUB_WORKSPACE": str(tmp / "default-branch"),
-                    "BERE": "/bere-base/bere.py",
-                    "WS": str(tmp / "bere"),
-                    "PROMPT": prompt,
-                    "ANTHROPIC_API_KEY": "sk-ant-api03-test",
-                    "GITHUB_ACTIONS": "true",
-                    "COMMANDS": json.dumps(allowed + denied),
-                }
-                | {name: str(tmp / name) for name in command_files},
-            )
-            self.assertEqual(r.returncode, code, r.stderr)
-            # A failure says why in the log, not only in the artifact.
-            self.assertIn(
-                "Review run finished: 3 turns, $0.50"
-                if code == 0
-                else "The review run failed: Credit balance is too low",
-                r.stdout + r.stderr,
-            )
-            started = json.loads((tmp / "started.json").read_text())
-            self.assertEqual(
-                started["options"],
-                {
-                    "model": "sonnet",
-                    "max_turns": 40,
-                    "permission_mode": "default",
-                    "system_prompt": {"type": "preset", "preset": "claude_code"},
-                    "setting_sources": ["user"],
-                    "skills": ["becket-reviewer"],
-                    "allowed_tools": [f"Bash({c})" for c in loop]
-                    + [f"Bash({c} *)" for c in loop]
-                    + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
-                    "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
-                    "disallowed_tools": ["WebFetch", "WebSearch"]
-                    + [
-                        f"Edit(/{tmp}/bere/{name})"
-                        for name in (
-                            "pr.json",
-                            "config.json",
-                            "state.json",
-                            "00_STATE.md",
-                            "usage-log.md",
-                            "usage.json",
-                            "pr.diff",
-                            "files.json",
-                            "hunks.json",
-                            "guides.json",
-                            "last-run.json",
-                            "patches/**",
-                            "context/**",
-                            "briefs/**",
-                            "verify/*/output-*",
-                            "verify/*/ran-*",
-                        )
-                    ]
-                    + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
-                    "cwd": str(tmp / "default-branch"),
-                },
-            )
-            self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
-            # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
-            self.assertEqual(started["hook"], ["Bash", "block"])
-            self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
-            self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
-            # Claude Code needs the key and Bere the Actions flag; no command it runs learns the runner's command files.
-            self.assertLessEqual({"ANTHROPIC_API_KEY", "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
-            self.assertFalse(set(command_files) & set(started["env"]))
-            # The transcript is written either way, also when the run raises, and holds no key.
-            self.assertEqual(
-                json.loads((tmp / "transcript.jsonl").read_text().splitlines()[0])["result"],
-                "printed [redacted] and [redacted]",
-            )
+        # As GitHub passes them: the env block's other credential is there, empty. The token here has no key's shape,
+        # so only its exact value can blank it out.
+        for credential, value, unused, cost in (
+            ("ANTHROPIC_API_KEY", "sk-ant-api03-test", "CLAUDE_CODE_OAUTH_TOKEN", "$0.50"),
+            ("CLAUDE_CODE_OAUTH_TOKEN", "oauth-token-of-any-shape", "ANTHROPIC_API_KEY", "subscription"),
+        ):
+            for prompt, code in (("review", 0), ("fail", 1)):
+                r = subprocess.run(
+                    # Not -I here: the stand-in SDK sits next to the script.
+                    [sys.executable, str(tmp / "review.py")],
+                    capture_output=True,
+                    text=True,
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "RUNNER_TEMP": str(tmp),
+                        "GITHUB_WORKSPACE": str(tmp / "default-branch"),
+                        "BERE": "/bere-base/bere.py",
+                        "WS": str(tmp / "bere"),
+                        "PROMPT": prompt,
+                        credential: value,
+                        unused: "",
+                        "GITHUB_ACTIONS": "true",
+                        "COMMANDS": json.dumps(allowed + denied),
+                    }
+                    | {name: str(tmp / name) for name in command_files},
+                )
+                self.assertEqual(r.returncode, code, r.stderr)
+                # A failure says why in the log, not only in the artifact.
+                self.assertIn(
+                    f"Review run finished: 3 turns, {cost}"
+                    if code == 0
+                    else "The review run failed: Credit balance is too low",
+                    r.stdout + r.stderr,
+                )
+                started = json.loads((tmp / "started.json").read_text())
+                self.assertEqual(
+                    started["options"],
+                    {
+                        "model": "sonnet",
+                        "max_turns": 40,
+                        "permission_mode": "default",
+                        "system_prompt": {"type": "preset", "preset": "claude_code"},
+                        "setting_sources": ["user"],
+                        "skills": ["becket-reviewer"],
+                        "allowed_tools": [f"Bash({c})" for c in loop]
+                        + [f"Bash({c} *)" for c in loop]
+                        + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
+                        "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
+                        "disallowed_tools": ["WebFetch", "WebSearch"]
+                        + [
+                            f"Edit(/{tmp}/bere/{name})"
+                            for name in (
+                                "pr.json",
+                                "config.json",
+                                "state.json",
+                                "00_STATE.md",
+                                "usage-log.md",
+                                "usage.json",
+                                "pr.diff",
+                                "files.json",
+                                "hunks.json",
+                                "guides.json",
+                                "last-run.json",
+                                "patches/**",
+                                "context/**",
+                                "briefs/**",
+                                "verify/*/output-*",
+                                "verify/*/ran-*",
+                            )
+                        ]
+                        + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
+                        "cwd": str(tmp / "default-branch"),
+                    },
+                )
+                self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
+                # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
+                self.assertEqual(started["hook"], ["Bash", "block"])
+                self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
+                self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
+                # Claude Code needs one credential and Bere the Actions flag. The empty one is gone, so Claude Code
+                # can't take it for the one to use, and no command it runs learns the runner's command files.
+                self.assertLessEqual({credential, "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
+                self.assertNotIn(unused, started["env"])
+                self.assertFalse(set(command_files) & set(started["env"]))
+                # The transcript is written either way, also when the run raises, and holds no key or token. Its first
+                # line names the credential, for `usage`, never its value.
+                self.assertNotIn(value, (tmp / "transcript.jsonl").read_text())
+                self.assertEqual(
+                    [json.loads(line) for line in (tmp / "transcript.jsonl").read_text().splitlines()],
+                    [
+                        {"type": "Credential", "name": credential},
+                        {
+                            "type": "ResultMessage",
+                            "is_error": False,
+                            "result": "printed [redacted] and [redacted]",
+                            "num_turns": 3,
+                            "total_cost_usd": 0.5,
+                            "subtype": "success",
+                        },
+                    ],
+                )
 
     def test_wip_is_a_whole_word(self):
         c = Case([file_diff("docs/x.md", ["x"])])
@@ -4157,6 +4247,24 @@ class Usage(unittest.TestCase):
         self.assertEqual((rec["path"], rec["cancelled"], rec["billed_usd"]), ("agent-sdk", True, None))
         self.assertGreater(rec["counted_usd"], 0)
 
+    def test_a_subscription_run_bills_no_dollars(self):
+        # The Review step's first line names the credential (MAV-436). The CLI still prices the run at API rates.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name))
+        for name, billing in (("CLAUDE_CODE_OAUTH_TOKEN", "subscription"), ("ANTHROPIC_API_KEY", "api")):
+            (tmp / "transcript.jsonl").write_text(
+                json.dumps({"type": "Credential", "name": name}) + "\n" + SDK_TRANSCRIPT.read_text()
+            )
+            run("usage", "--transcript", str(tmp / "transcript.jsonl"), "--ws", str(tmp / name))
+            rec = json.loads((tmp / name / "usage.json").read_text())
+            self.assertEqual((rec["billing"], rec["cancelled"]), (billing, False))
+            self.assertGreater(rec["counted_usd"], 0)
+            if billing == "subscription":
+                self.assertIsNone(rec["billed_usd"])
+                self.assertIn("Billed: subscription.", (tmp / name / "usage-actual.md").read_text())
+            else:
+                self.assertGreater(rec["billed_usd"], 0)
+                self.assertIn(f"Billed: ${rec['billed_usd']:.4f}.", (tmp / name / "usage-actual.md").read_text())
+
     def test_an_agent_sdk_run_that_failed_before_its_first_reply_is_an_error_not_a_free_review(self):
         path = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name)) / "transcript.jsonl"
         path.write_text(
@@ -5044,6 +5152,263 @@ class LearnFromCodeRabbit(unittest.TestCase):
         self.assertIn("code | 4 | 2 | 50% | 1 | 1 | 3", out)
         self.assertIn("docs | 0 | 0 | - | 0 | 0 | 0", out)
         self.assertIn("Quota saved: 3 CodeRabbit reviews", out)
+
+
+def minutes_ago(minutes):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - minutes * 60))
+
+
+def rate_limited(pr, *, head, asked, notice, wait="59 minutes"):
+    # The shape #339 had on 2026-12-14: Bere's note, then CodeRabbit's summary comment edited into the notice.
+    return {
+        "number": pr,
+        "head": head,
+        "comments": [
+            {
+                "user": {"login": "github-actions[bot]"},
+                "created_at": minutes_ago(asked),
+                "body": f"🐝 Bere asked CodeRabbit for a second opinion on `{head[:10]}`: the PR changes CI, scripts "
+                f"or Python tooling.\n\n<!-- bere:second-opinion:{head} -->",
+            },
+            {
+                "user": {"login": "coderabbitai[bot]"},
+                "created_at": minutes_ago(asked + 5),
+                "updated_at": minutes_ago(notice),
+                "body": "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->\n\n> [!WARNING]\n"
+                "> ## Review limit reached\n>\n> You've used all free OSS reviews for now.\n>\n"
+                f"> **Next included review available in {wait}.**\n",
+            },
+        ],
+        "reviews": [],
+    }
+
+
+class CodeRabbitRetry(unittest.TestCase):
+    def world(self, prs, *, labelled=90, config=None):
+        # Writes land in world.json too, so a label or note one run posts shows on the next, as on GitHub.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-retry-", dir=ROOT.name))
+        (tmp / "bin").mkdir()
+        if config is not None:
+            (tmp / ".bere.json").write_text(json.dumps(config))
+        (tmp / "world.json").write_text(
+            json.dumps(
+                {
+                    "prs": {str(p["number"]): p for p in prs},
+                    "events": [
+                        {
+                            "event": "labeled",
+                            "label": {"name": "coderabbit-review"},
+                            "created_at": minutes_ago(labelled),
+                        }
+                    ],
+                }
+            )
+        )
+        (tmp / "bin/gh").write_text(
+            f"""#!/usr/bin/env python3
+import json, re, sys, time
+from pathlib import Path
+world_file, a = Path({str(tmp / "world.json")!r}), sys.argv[1:]
+world = json.loads(world_file.read_text())
+now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+if a[:2] == ["api", "user"]:
+    print("github-actions[bot]")
+    sys.exit()
+method, path = a[2], a[3]
+if method != "GET":
+    payload = json.loads(sys.stdin.read() or "null")
+    with open({str(tmp / "writes.jsonl")!r}, "a") as log:
+        log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
+    n = re.search(r"/issues/(\\d+)/", path).group(1)
+    if method == "POST" and path.endswith("/labels") and world["prs"][n].get("label_fails", 0) > 0:
+        world["prs"][n]["label_fails"] -= 1
+        world_file.write_text(json.dumps(world))
+        sys.exit(1)
+    if method == "POST" and path.endswith("/labels"):
+        world["events"].insert(0, {{"event": "labeled", "label": {{"name": "coderabbit-review"}}, "created_at": now}})
+    if path.endswith("/comments"):
+        world["prs"][n]["comments"].append(
+            {{"user": {{"login": "github-actions[bot]"}}, "created_at": now, "body": payload["body"]}}
+        )
+    world_file.write_text(json.dumps(world))
+    print("{{}}")
+    sys.exit()
+m = re.match(r"repos/o/r/(issues|pulls)(?:/(\\d+))?(/\\w+)?", path)
+n, tail = m.group(2), m.group(3) or ""
+if path.startswith("repos/o/r/issues/events"):
+    out = world["events"] if path.endswith("page=1") else []
+elif n is None:
+    out = [{{"number": int(k), "pull_request": {{}}}} for k in world["prs"]]
+elif tail == "/comments":
+    out = world["prs"][n]["comments"]
+elif tail == "/reviews":
+    out = world["prs"][n]["reviews"]
+else:
+    # A push between the scan and the write: the PR's second read shows the new head.
+    reads = world["prs"][n]["reads"] = world["prs"][n].get("reads", 0) + 1
+    sha = world["prs"][n].get("pushed") if reads > 1 else None
+    out = {{"state": "open", "head": {{"sha": sha or world["prs"][n]["head"]}}}}
+    world_file.write_text(json.dumps(world))
+if "--paginate" in a:
+    for x in out:
+        print(json.dumps(x))
+else:
+    print(json.dumps(out))
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        return tmp
+
+    def retry(self, tmp, *, dry_run=False, fails=False):
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "coderabbit-retry", "--repo", "o/r", "--repo-dir", str(tmp)]
+            + (["--dry-run"] if dry_run else []),
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"], GITHUB_ACTIONS="true"),
+        )
+        self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
+        writes = tmp / "writes.jsonl"
+        return r.stdout + r.stderr, [
+            json.loads(line) for line in writes.read_text().splitlines()
+        ] if writes.exists() else []
+
+    def test_once_the_stated_wait_has_passed_bere_takes_the_label_off_puts_it_back_and_says_so(self):
+        out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]))
+        self.assertIn("#339 at aaaaaaaaaa: waiting since", out)
+        self.assertEqual(
+            [(w["method"], w["path"]) for w in writes],
+            [
+                ("DELETE", "repos/o/r/issues/339/labels/coderabbit-review"),
+                ("POST", "repos/o/r/issues/339/labels"),
+                ("POST", "repos/o/r/issues/339/comments"),
+            ],
+        )
+        self.assertEqual(writes[1]["payload"], {"labels": ["coderabbit-review"]})
+        self.assertEqual(
+            writes[2]["payload"],
+            {
+                "body": "🐝 Bere asked CodeRabbit again for a second opinion on `aaaaaaaaaa`: its review limit has "
+                "reset.\n\n<!-- bere:second-opinion-retry:" + "a" * 40 + " -->"
+            },
+        )
+        # CodeRabbit ignores bot commands, and a command here would be one more way to spend the quota.
+        self.assertNotIn("@", writes[2]["payload"]["body"])
+
+    def test_the_wait_is_read_in_hours_and_minutes_and_is_an_hour_when_no_number_is_given(self):
+        for wait, minutes in (("59 minutes", 59), ("1 hour and 5 minutes", 65), ("2 hours", 120), ("a while", 60)):
+            for notice, asks in ((minutes - 1, False), (minutes + 1, True)):
+                out, writes = self.retry(
+                    self.world([rate_limited(7, head="b" * 40, asked=300, notice=notice, wait=wait)])
+                )
+                self.assertEqual(bool(writes), asks, (wait, notice, out))
+                if not asks:
+                    self.assertIn(f"CodeRabbit's wait of {minutes:d} minutes from", out, wait)
+
+    def test_two_waiting_prs_are_asked_at_least_an_hour_apart_the_longest_waiting_first(self):
+        tmp = self.world(
+            [
+                rate_limited(10, head="c" * 40, asked=300, notice=70),
+                rate_limited(11, head="d" * 40, asked=300, notice=90),
+            ],
+            labelled=59,
+        )
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [], "another label went on 59 minutes ago")
+        self.assertIn("under an hour ago: asking nothing yet", out)
+        world = json.loads((tmp / "world.json").read_text())
+        world["events"][0]["created_at"] = minutes_ago(61)
+        (tmp / "world.json").write_text(json.dumps(world))
+        writes = self.retry(tmp)[1]
+        self.assertEqual([w["path"] for w in writes][-1], "repos/o/r/issues/11/comments")
+        # The next run, 20 minutes on, finds the label Bere just put back, so #10 waits out the hour.
+        out, later = self.retry(tmp)
+        self.assertEqual(later, writes)
+        self.assertIn("#11 at dddddddddd: the notice predates Bere's latest ask", out)
+        self.assertIn("#10 at cccccccccc: waiting since", out)
+        self.assertIn("under an hour ago: asking nothing yet", out)
+        # An hour after the re-ask, #10's turn.
+        world = json.loads((tmp / "world.json").read_text())
+        world["events"][0]["created_at"] = minutes_ago(60.5)
+        (tmp / "world.json").write_text(json.dumps(world))
+        self.assertEqual([w["path"] for w in self.retry(tmp)[1]][-1], "repos/o/r/issues/10/comments")
+
+    def test_nothing_is_asked_for_a_reviewed_or_moved_head_an_older_notice_or_a_wait_still_running(self):
+        head = "e" * 40
+        reviewed = rate_limited(1, head=head, asked=300, notice=120)
+        reviewed["reviews"] = [{"user": {"login": "coderabbitai[bot]"}, "commit_id": head, "state": "COMMENTED"}]
+        moved = rate_limited(2, head=head, asked=300, notice=120)
+        moved["head"] = "f" * 40
+        pasted = rate_limited(5, head=head, asked=300, notice=120)
+        pasted["comments"][0]["user"]["login"] = "someone"
+        answered = rate_limited(6, head=head, asked=300, notice=120)
+        answered["comments"][1]["body"] = "Walkthrough of the changes."
+        for pr, why in (
+            (reviewed, "CodeRabbit already reviewed it"),
+            (moved, "Bere's latest ask is for another commit"),
+            (rate_limited(3, head=head, asked=100, notice=120), "the notice predates Bere's latest ask"),
+            (rate_limited(4, head=head, asked=300, notice=30), "CodeRabbit's wait of 59 minutes from"),
+            # Bere's marker counts only from a login Bere posts as.
+            (pasted, "Bere's latest ask is for another commit"),
+            (answered, "CodeRabbit's latest comment is no rate-limit notice"),
+        ):
+            out, writes = self.retry(self.world([pr]))
+            self.assertEqual(writes, [], why)
+            self.assertIn(why, out)
+            self.assertIn("Nothing to ask again.", out)
+
+    def test_the_workflow_holds_no_secret_checks_out_no_pr_and_may_write_only_issues(self):
+        wf = (BERE.parents[4] / ".github/workflows/bere-retry.yml").read_text()
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
+        # Comments say what the steps don't do; only the steps themselves count.
+        code = "\n".join(line.split(" #")[0] for line in wf.split("\n") if not line.strip().startswith("#"))
+        trigger, job = code.split("\njobs:\n")
+        self.assertIn('\n    - cron: "*/20 * * * *"\n  workflow_dispatch:\n', trigger)
+        self.assertNotIn("pull_request", trigger)
+        self.assertIn("\npermissions: {}\n", trigger)
+        self.assertNotIn("secrets.", code)
+        self.assertNotIn("environment:", code)
+        self.assertEqual(
+            re.findall(r"^      ([\w-]+): (read|write)$", job, re.M),
+            [("contents", "read"), ("issues", "write"), ("pull-requests", "read")],
+        )
+        # One action, pinned by SHA: the checkout of Bere's folder at main, with no token left in .git/config.
+        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"])
+        for line in ("ref: main", "persist-credentials: false", "sparse-checkout: .cursor/skills/becket-reviewer"):
+            self.assertIn(f"\n          {line}\n", job, line)
+        self.assertIn("python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry\n", job)
+        self.assertIn("cancel-in-progress: false", job)
+
+    def test_an_empty_second_opinion_setting_never_asks_again(self):
+        tmp = self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)], config={"second_opinion": []})
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [])
+        self.assertIn("`second_opinion` is empty", out)
+
+    def test_a_push_after_the_scan_stops_the_ask_before_any_write(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["pushed"] = "b" * 40
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(writes, [])
+        self.assertIn("#339 changed after it was read: nothing was sent.", out)
+
+    def test_a_failed_label_add_is_tried_again_then_fails_the_run_naming_the_pr(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["label_fails"] = 1
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(
+            [(w["method"], w["path"].rsplit("/", 1)[-1]) for w in writes],
+            [("DELETE", "coderabbit-review"), ("POST", "labels"), ("POST", "labels"), ("POST", "comments")],
+        )
+        pr["label_fails"] = 2
+        out, writes = self.retry(self.world([pr]), fails=True)
+        self.assertIn("#339 lost its `coderabbit-review` label and adding it back failed twice", out)
+        self.assertNotIn("comments", writes[-1]["path"], "no note without the label")
+
+    def test_a_dry_run_names_the_pr_and_sends_nothing(self):
+        out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]), dry_run=True)
+        self.assertEqual(writes, [])
+        self.assertIn("Would ask again on #339 at aaaaaaaaaa. Dry run: nothing was sent.", out)
 
 
 if __name__ == "__main__":

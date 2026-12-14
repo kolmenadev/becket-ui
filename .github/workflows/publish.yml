@@ -30,7 +30,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # No cache, as in `publish`: a poisoned store could change the publish plan `pack` follows (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - id: select-mode
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
@@ -50,7 +51,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # No cache, as in `publish`: this job holds a token that pushes the Version Packages PR (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
@@ -73,7 +75,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # No cache, as in `publish`: this job builds the tarballs `publish` ships (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # This job doesn't wait for ci.yml on the same push, so it checks the tarballs itself.
@@ -134,7 +137,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # No cache, as in `publish`: this job builds the tarballs `canary-publish` ships (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       # Versions like 0.12.0-canary-abc1234, in the working tree only: nothing is committed or tagged.
       - run: pnpm exec changeset version --snapshot canary
@@ -187,5 +191,6 @@ jobs:
               echo "@becket-ui/$package@$version is already on npm"
               continue
             fi
-            npm publish "$tarball" --tag canary
+            # npm reads a bare `packs/…` as GitHub shorthand (owner/repo); `./` makes it a file (MAV-429).
+            npm publish "./$tarball" --tag canary
           done

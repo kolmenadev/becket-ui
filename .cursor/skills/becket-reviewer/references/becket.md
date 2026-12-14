@@ -30,12 +30,17 @@ the becket-guides checklist (`checklist.md` § docs/CODING-STYLE.md), added to e
 | test | `*.test.*`, `*.spec.*`, `packages/a11y/**` | becket.mdc § Accessibility tests | yes |
 | app | `*.examples.tsx`, `apps/next-example/**` | checklist § building-with-becket · building-with-becket § 11. Before you finish | yes |
 | recipe | `packages/tokens/recipes/**`, `preset/**`, `*.recipe.ts` | becket.mdc § Sizing and spacing · § Brand vs status colors | yes |
-| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist | yes |
-| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper | yes |
+| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist, § Browser support | yes |
+| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper · § Browser support | yes |
 | tokens | rest of `packages/tokens/**` | becket.mdc § Brand vs status colors | yes |
 | mcp | `packages/mcp/**` | checklist § building-with-becket (the code its tools suggest) | yes |
 | storybook | `apps/docs/**` | becket.mdc § Storybook rules | yes |
 | code | anything else | — | yes |
+
+Component and helper calls carry [becket.mdc § Browser support](../../../../.cursor-config/becket.mdc#browser-support):
+current stable Chrome, Edge, Firefox and Safari, no minimum versions. `<dialog>` and the Popover API are required
+with no fallback, so a direct `showModal()`, `showPopover()` or `togglePopover()` is not a finding. CSS anchor
+positioning is the one feature that needs a JS fallback. Cite the section as `becket.mdc § Browser support`.
 
 A section is found by the start of its heading (case and a leading number ignored) and runs to the next heading
 of the same or a higher level, so sub-sections come along. A heading that no longer exists shows as
@@ -60,9 +65,10 @@ checker loads `@typescript/typescript6`) and the base fetched.
   checklist that carry the ⚙ mark. That covers every level, so `prefer` and `review` findings reach the PR only
   as counts and CI annotations unless `guides_check.inline` lists them. When the check didn't run, that block is
   left out and the prompts cover the rules.
-- It is not run when the PR changes the checker, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` or
-  `packages/tokens/package.json` (that would run the PR's code; CI runs it), and it runs with only `PATH`,
-  `HOME` and `LC_ALL` in its environment. A crash (no report line) is `failed`, never a clean run.
+- It is not run when the PR changes the checker (its script, its code in `packages/cli/` or its rules in
+  `becket.config.json`), `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `packages/tokens/package.json`
+  or `.npmrc` (that would run the PR's code; CI runs it), and it runs with only `PATH`, `HOME` and `LC_ALL` in
+  its environment. A crash (no report line) is `failed`, never a clean run.
 - It is not run when the checkout tracks files under any `node_modules` folder, or when
   the root's `node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
   load the first one it finds up the tree, including one the PR committed).
@@ -79,8 +85,9 @@ routing profile `deep`.
 - **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.
 - **MCP server:** `packages/mcp/src/**`, because agents read and act on its text.
 - **Release and gates:** `.github/workflows/**`, `.changeset/config.json`, `scripts/check-publishable.mjs`,
-  `scripts/pack-check.mjs`, `scripts/api-report.mjs`, `.githooks/**`, the becket-guides checker, `.claude/settings*.json`, the root
-  `package.json` and `pnpm-workspace.yaml`.
+  `scripts/pack-check.mjs`, `scripts/api-report.mjs`, `.githooks/**`, the becket-guides checker (its scripts,
+  `packages/cli/**` and `becket.config.json`), `.claude/settings*.json`, the root `package.json` and
+  `pnpm-workspace.yaml`.
 - **Content, any file:** secrets and tokens (`NPM_TOKEN`, `api_key`…), `dangerouslySetInnerHTML`, `innerHTML`,
   `eval(`, process spawning.
 - **Content, library code only:** `as any`, `@ts-ignore`, `tabIndex={-1}`, `outline: none`.

@@ -43,8 +43,8 @@ test('a clickable div is an error', async () => {
   const ids = await findings(
     'export const Thing = ({ fn }: { fn: () => void }) => <div onClick={fn} />;',
   );
-  assert.ok(ids.includes('jsx-a11y/click-events-have-key-events error'));
-  assert.ok(ids.includes('jsx-a11y/no-static-element-interactions error'));
+  assert.ok(ids.includes('jsx-a11y-x/click-events-have-key-events error'));
+  assert.ok(ids.includes('jsx-a11y-x/no-static-element-interactions error'));
 });
 
 test('a native button passes', async () => {

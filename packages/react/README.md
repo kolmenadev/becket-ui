@@ -81,8 +81,7 @@ Numeric `gap` on layout primitives uses the Fibonacci spacing scale: `0, 1, 2, 3
 
 - React 19 or later (the peer range is `>=19`).
 - Node 22.12 or later for tooling (`engines`).
-- Safari 16.4 or later, for the media query ranges in the responsive styles. Other browser versions
-  are not yet stated.
+- A current stable Chrome, Edge, Firefox or Safari: see [Browser support](#browser-support).
 - Next.js App Router, in four lines:
   1. `import "@becket-ui/tokens/index.css"` in `app/layout.tsx`.
   2. Set `data-theme="dark"` (or `"light"`) on `<html>`.
@@ -90,6 +89,18 @@ Numeric `gap` on layout primitives uses the Fibonacci spacing scale: `0, 1, 2, 3
   4. Import components where you use them: those that need client JS carry their own `'use client'`.
 
   A working app is in [apps/next-example](https://github.com/kolmenadev/becket-ui/blob/main/apps/next-example).
+
+## Browser support
+
+Becket UI supports the current stable versions of Chrome, Edge, Firefox and Safari. There are no
+minimum version numbers: the supported version moves with each stable release.
+
+Components rely on three platform features:
+
+- `<dialog>`, required, with no polyfill or fallback.
+- The Popover API (the `popover` attribute, `showPopover()`, `hidePopover()` and
+  `togglePopover()`), required, with no polyfill or fallback.
+- CSS anchor positioning, with a JavaScript fallback in a browser that doesn't have it yet.
 
 ## Packages
 

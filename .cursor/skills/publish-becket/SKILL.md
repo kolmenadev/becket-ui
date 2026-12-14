@@ -86,14 +86,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
-          cache: pnpm
+          node-version-file: .nvmrc
+          # No cache, as in `publish`: a poisoned store could change the publish plan `pack` follows (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - id: select-mode
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
@@ -106,15 +107,16 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          node-version-file: .nvmrc
+          # No cache, as in `publish`: this job holds a token that pushes the Version Packages PR (MAV-415).
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           script: pnpm exec changeset version
@@ -123,19 +125,21 @@ jobs:
     if: needs.select-mode.outputs.mode == 'publish'
     needs: select-mode
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
-          cache: pnpm
+          node-version-file: .nvmrc
+          # No cache, as in `publish`: this job builds the tarballs `publish` ships (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # This job doesn't wait for ci.yml on the same push, so it checks the tarballs itself.
@@ -148,6 +152,7 @@ jobs:
   publish:
     needs: pack
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # A required reviewer approves the run before the npm identity below is minted. The name must
     # match the Environment field of each package's npm trusted publisher.
     environment: npm-publish
@@ -155,14 +160,17 @@ jobs:
       contents: write # tags and GitHub Releases only
       id-token: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
+          # The current LTS, not the .nvmrc floor: this job holds the identity, so it runs a patched Node (MAV-17).
+          node-version: lts/*
           # No pnpm cache: nothing restored from a cache runs in the job that holds the identity.
+          # setup-node v5 caches by itself when it sees `packageManager`, so it is switched off here.
+          package-manager-cache: false
       # Trusted publishing needs npm >= 11.5.1. Node 22 does not ship that.
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
@@ -192,7 +200,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # No cache, as in `publish`: this job builds the tarballs `canary-publish` ships (MAV-415).
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       # Versions like 0.12.0-canary-abc1234, in the working tree only: nothing is committed or tagged.
       - run: pnpm exec changeset version --snapshot canary
@@ -245,7 +254,8 @@ jobs:
               echo "@becket-ui/$package@$version is already on npm"
               continue
             fi
-            npm publish "$tarball" --tag canary
+            # npm reads a bare `packs/…` as GitHub shorthand (owner/repo); `./` makes it a file (MAV-429).
+            npm publish "./$tarball" --tag canary
           done
 ```
 

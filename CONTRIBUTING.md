@@ -11,7 +11,10 @@ gates, roadmap, and first-party dogfood in the Confluence
 
 ## Prerequisites
 
-- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS)
+- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS). The first `test:browser`
+  or `test:visual` run installs its browsers and needs Node 22 or 24: on Node 26 the unzip hangs, so
+  the config stops with an error instead (MAV-438). Later runs on Node 26 reuse the installed
+  browsers.
 - pnpm 12+ (repo `packageManager`: `pnpm@12.4.1`)
 
 ```bash
@@ -55,7 +58,9 @@ step from the recipe to the Claude Design re-sync, in order.
 - **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when
   the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or
   Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit
-  has reviewed. Anyone with triage access or higher can add the label too; a fork's author can't.
+  has reviewed. When CodeRabbit's free plan answers "Review limit reached", Bere asks again once the
+  stated wait has passed, at most once an hour across all PRs. Anyone with triage access or higher
+  can add the label too; a fork's author can't.
 - Answer each review thread with the verdict and the reason: `Valid` or `Invalid`, then the commit
   or the evidence. Don't resolve it yourself. The reviewer resolves a thread once it has confirmed
   your reply (Bere and CodeRabbit both do, and only after you replied), so a reply that arrives
@@ -162,10 +167,12 @@ a real browser, in `*.browser.test.tsx` files next to each component's test.
 `vitest.browser.config.ts` runs every file in two instances, `chrome` and `firefox`, through
 WebdriverIO. A new browser test file runs in both with no config change. The one exception is
 `reduced-motion.browser.test.tsx`: it runs only in `firefox-reduced-motion`, which launches with the
-preference set, so `--project firefox` skips it. Locally the config installs a pinned
-chrome-headless-shell, ChromeDriver and Firefox into `packages/react/.visual-browsers`, and
-WebdriverIO downloads geckodriver, so the first run needs network. CI uses the runner's own Chrome,
-Firefox and drivers. On macOS the config adds a `safari` instance through the system `safaridriver`
+preference set, so `--project firefox` skips it. Locally the config installs a pinned full Chrome
+for Testing, its ChromeDriver and Firefox into `packages/react/.visual-browsers`, and WebdriverIO
+downloads geckodriver, so the first run needs network. CI uses the runner's own Google Chrome,
+Firefox and drivers. Both are full Chrome on purpose: chrome-headless-shell, which the visual tier
+below screenshots with, handles page focus differently, so a focus bug could pass locally on it and
+fail in CI (MAV-434). On macOS the config adds a `safari` instance through the system `safaridriver`
 (run `sudo safaridriver --enable` once). Linux and Windows don't register it. The `safari` CI job
 runs it on `macos-15-intel`, non-blocking for now. Safari's automation session skips buttons on Tab
 (its "Press Tab to highlight each item" setting is not honored there), so a test that Tabs to a
@@ -223,7 +230,7 @@ integrity changes on every build. To bump `next` or another dependency, edit
 Example app: `http://localhost:3002`.
 
 Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on
-`packages/react/src` (React hooks and `jsx-a11y` rules); findings that predate it are listed in
+`packages/react/src` (React hooks and `jsx-a11y-x` rules); findings that predate it are listed in
 `packages/react/eslint-suppressions.json`, and CI fails only on new ones.
 
 Format: Prettier is a root devDependency (`pnpm prettier --write .`).

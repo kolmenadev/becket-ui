@@ -1046,16 +1046,16 @@ export type StepsProps = ComponentPropsWithoutRef<'ol'> & {
 export const SunIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
 // @public
-export const Switch: ForwardRefExoticComponent<Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange" | "role"> & {
+export const Switch: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, "ref">, "checked" | "defaultChecked" | "role" | "size" | "type"> & {
 checked?: boolean;
 defaultChecked?: boolean;
 onCheckedChange?: (checked: boolean) => void;
 size?: 'sm' | 'md' | 'lg';
 label?: ReactNode;
-} & RefAttributes<HTMLButtonElement>>;
+} & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
-export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> & {
+export type SwitchProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | 'role' | 'size' | 'checked' | 'defaultChecked'> & {
     checked?: boolean;
     defaultChecked?: boolean;
     onCheckedChange?: (checked: boolean) => void;

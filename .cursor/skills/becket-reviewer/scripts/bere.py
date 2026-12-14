@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.26.0"
+VERSION = "0.34.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -181,7 +181,10 @@ DEFAULTS = {
         "scripts/pack-check.mjs",
         "scripts/api-report.mjs",
         ".githooks/**",
+        # the guides checker: style-check.mjs only loads it, from packages/cli (code) and becket.config.json (rules)
         ".cursor/skills/becket-guides/scripts/**",
+        "packages/cli/**",
+        "becket.config.json",
         ".claude/settings*.json",
         "package.json",
         "pnpm-workspace.yaml",
@@ -276,13 +279,20 @@ GUIDE_GROUPS = [
     (
         "component",
         ["packages/react/src/components/**"],
-        [(CHECKLIST, MDC), (MDC, "Golden rules"), (MDC, "Component API rules"), (MDC, "Accessibility & UX checklist")],
+        [
+            (CHECKLIST, MDC),
+            (MDC, "Golden rules"),
+            (MDC, "Component API rules"),
+            (MDC, "Accessibility & UX checklist"),
+            # Without the supported range, a review asks for a Popover API fallback the range doesn't need (MAV-435).
+            (MDC, "Browser support"),
+        ],
         True,
     ),
     (
         "helper",
         ["packages/react/src/helpers/**"],
-        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper")],
+        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper"), (MDC, "Browser support")],
         True,
     ),
     ("tokens", ["packages/tokens/**"], [(MDC, "Brand vs status colors")], True),
@@ -4086,9 +4096,9 @@ def s_20_1(ws):
                         | ({"reason": str(g.get("reason") or "")[:300]} if section == "kept" else {})
                     )
     # Fails closed if the variable above is ever lost: the checker loads the PR's dependencies, which must never run
-    # next to the API key.
-    elif "ANTHROPIC_API_KEY" in os.environ:
-        res["reason"] = "the API key is in this environment, so the checker is not run here"
+    # next to the API key or the subscription token (MAV-436).
+    elif "ANTHROPIC_API_KEY" in os.environ or "CLAUDE_CODE_OAUTH_TOKEN" in os.environ:
+        res["reason"] = "a Claude API key or token is in this environment, so the checker is not run here"
     elif not repo or not pr.get("is_git"):
         res["reason"] = "no git checkout to run it in"
     elif pr.get("checkout_note"):
@@ -4107,6 +4117,8 @@ def s_20_1(ws):
             fork = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else base
             paths = [
                 ".cursor/skills/becket-guides/",
+                "packages/cli/",
+                "becket.config.json",
                 str(Path(gc.get("script", "")).parent),
                 gc.get("script", ""),
                 "package.json",
@@ -7772,7 +7784,11 @@ def usage_markdown(rec):
     lines += [
         "",
         "Billed: {}. Counted: {}. Prices checked {}.".format(
-            "-" if rec["billed_usd"] is None else f"${rec['billed_usd']:.4f}",
+            "subscription"
+            if rec["billing"] == "subscription"
+            else "-"
+            if rec["billed_usd"] is None
+            else f"${rec['billed_usd']:.4f}",
             "-" if rec["counted_usd"] is None else f"${rec['counted_usd']:.4f}",
             rec["prices_checked"],
         ),
@@ -7910,7 +7926,10 @@ def cmd_usage(args):
             "No result event (a cancelled or cut-short run): nothing to check the buckets against, and the last "
             "output tokens of each message are missing."
         )
-    billed = result.get("total_cost_usd") if result else None
+    # style-check keep: decided once over the whole transcript; inlined, the record below would scan it again
+    subscription = any(e.get("type") == "Credential" and e.get("name") == "CLAUDE_CODE_OAUTH_TOKEN" for e in events)
+    # A subscription run bills no dollars (MAV-436): the CLI still prices it at API rates, which nobody pays.
+    billed = result.get("total_cost_usd") if result and not subscription else None
     for model, mu in ((result or {}).get("modelUsage") or {}).items():
         # style-check keep: built once; inlined, the comprehension below would rebuild it for every class
         bill = {
@@ -7967,6 +7986,7 @@ def cmd_usage(args):
         "subagents": len(facts["dispatch"]),
         "escalations": len(facts["escalated"]),
         "prices_checked": (ws.cfg.get("prices") or DEFAULTS["prices"])["checked"],
+        "billing": "subscription" if subscription else "api",
         "billed_usd": billed,
         "counted_usd": counted_usd,
         # D1's measure: the orchestrator and subagent overhead, as a share of cost. The high end counts what the
@@ -8503,6 +8523,172 @@ def cmd_lessons(args):
         print(f'- On `{x.get("path")}` ("{x.get("title")}"): do not raise this again: {x.get("held_back")}\n')
 
 
+# CodeRabbit's free plan answers an ask with "Review limit reached … Next included review available in N minutes",
+# and Bere runs only on pushes, so a head that doesn't move would wait for a person (MAV-439). bere-retry.yml runs
+# this every 20 minutes. CodeRabbit ignores bot commands (MAV-334), so the ask is the label taken off and put back.
+# CodeRabbit's text is untrusted: only its rate-limit marker and the numbers of the wait are read from it.
+def cmd_coderabbit_retry(args):
+    cfg = load_config(None, args.repo_dir)
+    ok, _, why = poster(cfg)
+    if not ok and not args.dry_run:
+        sys.exit(f"REFUSED TO POST: {why.rstrip('.')}. Nothing was sent.")
+    # `second_opinion: []` never asks, and a retry is an ask, as in step 18.17 and send.
+    if not cfg.get("second_opinion"):
+        print("`second_opinion` is empty, so CodeRabbit is never asked.")
+        return
+    label = cfg["second_opinion_label"]
+    # style-check keep: one clock for the hour's cutoff and every PR's wait, so a slow run can't disagree with itself
+    now = time.time()
+    # GitHub writes every timestamp in this one form, so two of them compare as text.
+    # style-check keep: the spacing check reads it twice and the refusal names it
+    hour_ago = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 3600))
+    ready = []
+    for issue in gh_api(
+        "GET",
+        "repos/{}/issues?state=open&labels={}&per_page=100".format(args.repo, urllib.parse.quote(label, safe="")),
+        paginate=True,
+    ):
+        if "pull_request" not in issue:
+            continue
+        n = issue["number"]
+        head = ((gh_api("GET", f"repos/{args.repo}/pulls/{n:d}") or {}).get("head") or {}).get("sha") or ""
+        # style-check keep: read once from the API, for Bere's comments and CodeRabbit's
+        comments = gh_api("GET", f"repos/{args.repo}/issues/{n:d}/comments?per_page=100", paginate=True)
+        # Anyone can paste Bere's markers, so they count only in comments by a login Bere posts as.
+        # style-check keep: filtered once, then read for the latest ask's head and for when this head was last asked
+        ours = [
+            c
+            for c in comments
+            if (c.get("user") or {}).get("login") in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        ]
+        # The latest comment CodeRabbit wrote or edited: it keeps one summary comment and rewrites it in place.
+        notice = max(
+            (c for c in comments if (c.get("user") or {}).get("login") in ("coderabbitai[bot]", "coderabbitai")),
+            key=lambda c: c.get("updated_at") or "",
+            default={},
+        )
+        # Without a number in the notice, a full hour: the free plan's window.
+        wait = re.search(
+            r"Next included review available in (?:(\d{1,3}) hours?)?(?:,? and |, | )?(?:(\d{1,4}) minutes?)?",
+            notice.get("body") or "",
+        )
+        # style-check keep: the check below and its message must name the same wait
+        minutes = (
+            int(wait.group(1) or 0) * 60 + int(wait.group(2) or 0) if wait and (wait.group(1) or wait.group(2)) else 60
+        )
+        # The first that holds says why this PR isn't asked again.
+        skip = next(
+            (
+                why
+                for holds, why in (
+                    (
+                        not head
+                        or [
+                            m
+                            for c in ours
+                            for m in re.findall(r"<!-- bere:second-opinion:([0-9a-f]{40}) -->", c.get("body") or "")
+                        ][-1:]
+                        != [head],
+                        "Bere's latest ask is for another commit",
+                    ),
+                    (
+                        any(
+                            (r.get("user") or {}).get("login") in ("coderabbitai[bot]", "coderabbitai")
+                            and r.get("commit_id") == head
+                            for r in gh_api("GET", f"repos/{args.repo}/pulls/{n:d}/reviews?per_page=100", paginate=True)
+                        ),
+                        "CodeRabbit already reviewed it",
+                    ),
+                    (
+                        "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->"
+                        not in (notice.get("body") or ""),
+                        "CodeRabbit's latest comment is no rate-limit notice",
+                    ),
+                    (
+                        (notice.get("updated_at") or "")
+                        # The first ask on this head or a retry, whichever came last.
+                        <= max(
+                            (
+                                c.get("created_at") or ""
+                                for c in ours
+                                if f"<!-- bere:second-opinion:{head} -->" in (c.get("body") or "")
+                                or f"<!-- bere:second-opinion-retry:{head} -->" in (c.get("body") or "")
+                            ),
+                            default="",
+                        ),
+                        "the notice predates Bere's latest ask",
+                    ),
+                    (
+                        (notice.get("updated_at") or "")
+                        > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - minutes * 60)),
+                        f"CodeRabbit's wait of {minutes:d} minutes from {notice.get('updated_at')} hasn't passed",
+                    ),
+                )
+                if holds
+            ),
+            "",
+        )
+        print(
+            f"#{n:d} at {head[:10] or '?'}: {skip or 'waiting since ' + notice['updated_at'] + ', ready to ask again'}"
+        )
+        if not skip:
+            ready.append((notice["updated_at"], n, head))
+    if not ready:
+        print("Nothing to ask again.")
+        return
+    # Newest first, so the first label event found is the latest, and a page that reaches past the hour ends the search.
+    last = ""
+    for page in range(1, 11):
+        events = gh_api("GET", f"repos/{args.repo}/issues/events?per_page=100&page={page:d}")
+        if not isinstance(events, list):
+            sys.exit("Could not read the repository's issue events, so the time since the last ask is unknown.")
+        last = next(
+            (
+                e.get("created_at") or ""
+                for e in events
+                if e.get("event") == "labeled" and str((e.get("label") or {}).get("name", "")).lower() == label.lower()
+            ),
+            "",
+        )
+        if last or not events or (events[-1].get("created_at") or "") < hour_ago:
+            break
+    else:
+        print(f"More than 1,000 issue events since {hour_ago}, none of them the label: asking nothing to stay safe.")
+        return
+    # Any label event counts, a first ask's or a person's: each spends the same free review (MAV-439).
+    if last >= hour_ago:
+        print(f"The `{label}` label last went on at {last}, under an hour ago: asking nothing yet.")
+        return
+    _, n, head = min(ready)
+    if args.dry_run:
+        print(f"Would ask again on #{n:d} at {head[:10]}. Dry run: nothing was sent.")
+        return
+    # A push since the scan starts its own review, and a label now would spend the free one on it too. This narrows
+    # that window; it can't close it.
+    # style-check keep: one read for both checks, so they see the same PR
+    pr = gh_api("GET", f"repos/{args.repo}/pulls/{n:d}") or {}
+    if pr.get("state") != "open" or ((pr.get("head") or {}).get("sha") or "") != head:
+        print(f"#{n:d} changed after it was read: nothing was sent. The next run checks it again.")
+        return
+    # Off first: adding a label that is already on starts nothing. A failed call stops the run before the next one.
+    gh_api("DELETE", "repos/{}/issues/{:d}/labels/{}".format(args.repo, n, urllib.parse.quote(label, safe="")))
+    # Without the label the PR drops out of every later run, so a failed add is tried once more, then fails the run
+    # loudly enough for a person to put it back.
+    if gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]}, ok_fail=True) is None:
+        print(f"Adding `{label}` back to #{n:d} failed once; trying again.")
+        if gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]}, ok_fail=True) is None:
+            sys.exit(f"#{n:d} lost its `{label}` label and adding it back failed twice: add it back by hand.")
+    gh_api(
+        "POST",
+        f"repos/{args.repo}/issues/{n:d}/comments",
+        payload={
+            "body": f"🐝 Bere asked CodeRabbit again for a second opinion on `{head[:10]}`: its review limit has reset."
+            f"\n\n<!-- bere:second-opinion-retry:{head} -->"
+        },
+    )
+    print(f"Asked again on #{n:d} at {head[:10]}.")
+
+
 def main():
     # No abbreviated options: `--p` would otherwise mean `--post`, and CI's hook judges the words it sees.
     ap = argparse.ArgumentParser(
@@ -8609,6 +8795,15 @@ def main():
     p.add_argument("--ledger", help="with --coderabbit: the ledger file (default: coderabbit_ledger in the checkout)")
     p.add_argument("--repo-dir", help="with --coderabbit: the checkout whose config and ledger are used (default: .)")
     p.set_defaults(fn=cmd_lessons)
+    p = sub.add_parser(
+        "coderabbit-retry",
+        help="label one open PR again for CodeRabbit once its review limit has reset, at most once an hour "
+        "(bere-retry.yml)",
+    )
+    p.add_argument("--repo", required=True, help="owner/name")
+    p.add_argument("--repo-dir", default=".", help="the trusted checkout whose config is used (default: .)")
+    p.add_argument("--dry-run", action="store_true", help="say which PR would be asked again, and send nothing")
+    p.set_defaults(fn=cmd_coderabbit_retry)
     args = ap.parse_args()
     args.fn(args)
 
