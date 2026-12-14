@@ -3,20 +3,20 @@ import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 import { webdriverio } from '@vitest/browser-webdriverio';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// Same pinned chrome-headless-shell as vitest.visual.config.ts, driven through WebdriverIO
-// (no Playwright, MAV-143). Bumping the build changes the browser, so do it on purpose.
+// Same pinned build as vitest.visual.config.ts, driven through WebdriverIO (no Playwright,
+// MAV-143). Bumping the build changes the browser, so do it on purpose.
 const chrome = {
   buildId: '156.0.8078.47',
   cacheDir: fileURLToPath(new URL('./.visual-browsers', import.meta.url)),
 };
+// Locally this is full Chrome for Testing, not the visual tier's chrome-headless-shell: CI runs full
+// Chrome, and the two handle page focus differently (MAV-434 failed in CI and passed on the shell).
 // CI uses the runner's Google Chrome and ChromeDriver instead. Ubuntu 24.04's AppArmor blocks the
-// sandbox of a downloaded chrome-headless-shell; the system Chrome ships a profile that allows it.
-// These are behavior tests, not pixels, so the runner's Chrome version is fine there.
+// sandbox of a downloaded Chrome; the system Chrome ships a profile that allows it. These are
+// behavior tests, not pixels, so the runner's Chrome version is fine there.
 if (!process.env.CI) {
   await Promise.all(
-    [Browser.CHROMEHEADLESSSHELL, Browser.CHROMEDRIVER].map((browser) =>
-      install({ browser, ...chrome }),
-    ),
+    [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => install({ browser, ...chrome })),
   );
 }
 
@@ -59,7 +59,7 @@ export default defineConfig({
               'goog:chromeOptions': {
                 binary: process.env.CI
                   ? '/usr/bin/google-chrome'
-                  : computeExecutablePath({ browser: Browser.CHROMEHEADLESSSHELL, ...chrome }),
+                  : computeExecutablePath({ browser: Browser.CHROME, ...chrome }),
               },
               'wdio:chromedriverOptions': {
                 // The runner image sets CHROMEWEBDRIVER to the folder of the ChromeDriver that matches its Chrome.
