@@ -25,8 +25,10 @@ ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
 os.environ["BERE_HOME"] = os.path.join(ROOT.name, "home")
 # In CI, intake would append its step outputs to the test step's own; the test that checks them sets its own file.
 os.environ.pop("GITHUB_OUTPUT", None)
-# With a key in the environment the guides checker never starts (step 20.1), so a developer's own key would skip it.
+# With a key or token in the environment the guides checker never starts (step 20.1), so a developer's own would skip
+# it.
 os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
 
 # A child of a test hung a whole run twice (a `bere.py send` that never exited), outside CI and never reproduced. CI
 # gives its children /dev/null, so every child gets that here, plus a deadline: a hang then fails one test instead of
@@ -697,15 +699,17 @@ class Safety(unittest.TestCase):
             self.assertFalse(marker.exists(), "node never starts where the API key is")
             self.assertEqual(g["status"], status, g["reason"])
         self.assertIn("prep job left no checker result", g["reason"])
-        # Without the variable but with the API key in the environment, it still fails closed.
-        subprocess.run(
-            [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
-            capture_output=True,
-            check=True,
-            env={**os.environ, "ANTHROPIC_API_KEY": "sk-ant-test"},
-        )
-        self.assertFalse(marker.exists(), "node never starts next to the API key")
-        self.assertIn("API key", json.loads((tmp / "ws/guides.json").read_text())["reason"])
+        # Without the variable but with the API key or the subscription token in the environment, it still fails
+        # closed (MAV-436).
+        for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+                capture_output=True,
+                check=True,
+                env={**os.environ, name: "sk-ant-test"},
+            )
+            self.assertFalse(marker.exists(), "node never starts next to " + name)
+            self.assertIn("API key or token", json.loads((tmp / "ws/guides.json").read_text())["reason"])
         run("run", "20.1", "--ws", str(tmp / "ws"))
         self.assertTrue(marker.exists(), "without the variable, this same checkout runs the checker")
         # The prep result is data from a job that ran PR code: only well-formed checker lines count, scoped again.
@@ -1668,16 +1672,23 @@ class MoreChecks(unittest.TestCase):
         self.assertIn("workflow_run:", trigger, "GitHub runs it from the default branch, never a PR's copy")
         self.assertNotIn("pull_request", trigger)
         self.assertNotIn("secrets.", prep)
-        self.assertEqual(code.count("secrets."), 1)
-        self.assertEqual(
-            code.split("secrets.")[0].rsplit("- name: ", 1)[1].split("\n")[0], "Review (dry run, read-only token)"
-        )
-        # The key is named only in that step, in its own env (no job-level env, no other step) and in the script that
-        # blanks it out of the transcript.
+        # The key and the subscription token are named only in that step, in its own env (no job-level env, no other
+        # step) and in the script that blanks them out of the transcript.
         step = code.split("- name: Review (dry run, read-only token)\n")[1].split("\n      - ")[0]
-        self.assertEqual(code.count("ANTHROPIC_API_KEY"), step.count("ANTHROPIC_API_KEY"))
-        self.assertLess(step.index("env:"), step.index("ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}"))
-        self.assertLess(step.index("ANTHROPIC_API_KEY:"), step.index("run: |"))
+        self.assertEqual(code.count("secrets."), 3)
+        self.assertEqual(step.count("secrets."), 3)
+        for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            self.assertEqual(code.count(name), step.count(name), name)
+            self.assertLess(step.index("env:"), step.index(f"\n          {name}: ${{{{ secrets."), name)
+            self.assertLess(step.index(f"{name}:"), step.index("run: |"), name)
+        # One credential reaches Claude Code, never both (MAV-436): the key only when the token is unset. Claude Code
+        # would pick the key over the token.
+        self.assertIn("\n          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n", step)
+        self.assertIn(
+            "\n          ANTHROPIC_API_KEY: "
+            "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}\n",
+            step,
+        )
         target, review = jobs.split("\n  review:\n")
         review, send = review.split("\n  send:\n")
         self.assertIn(
@@ -1822,7 +1833,7 @@ class MoreChecks(unittest.TestCase):
             "    with open(os.path.join(os.environ['RUNNER_TEMP'], 'started.json'), 'w') as file:\n"
             "        json.dump({'options': options, 'hook': [matcher.matcher, matcher.on_failure],\n"
             "                   'decisions': decisions, 'env': sorted(os.environ)}, file)\n"
-            "    key = os.environ['ANTHROPIC_API_KEY']\n"
+            "    key = os.environ.get('CLAUDE_CODE_OAUTH_TOKEN') or os.environ['ANTHROPIC_API_KEY']\n"
             "    yield ResultMessage(False, 'printed ' + key + ' and sk-ant-other-9', 3, 0.5)\n"
             "    if prompt == 'fail':\n"
             "        raise RuntimeError('Credit balance is too low')\n"
@@ -1836,86 +1847,107 @@ class MoreChecks(unittest.TestCase):
             .replace("\n          ", "\n")
             .removeprefix("          ")
         )
-        for prompt, code in (("review", 0), ("fail", 1)):
-            r = subprocess.run(
-                # Not -I here: the stand-in SDK sits next to the script.
-                [sys.executable, str(tmp / "review.py")],
-                capture_output=True,
-                text=True,
-                env={
-                    "PATH": os.environ["PATH"],
-                    "RUNNER_TEMP": str(tmp),
-                    "GITHUB_WORKSPACE": str(tmp / "default-branch"),
-                    "BERE": "/bere-base/bere.py",
-                    "WS": str(tmp / "bere"),
-                    "PROMPT": prompt,
-                    "ANTHROPIC_API_KEY": "sk-ant-api03-test",
-                    "GITHUB_ACTIONS": "true",
-                    "COMMANDS": json.dumps(allowed + denied),
-                }
-                | {name: str(tmp / name) for name in command_files},
-            )
-            self.assertEqual(r.returncode, code, r.stderr)
-            # A failure says why in the log, not only in the artifact.
-            self.assertIn(
-                "Review run finished: 3 turns, $0.50"
-                if code == 0
-                else "The review run failed: Credit balance is too low",
-                r.stdout + r.stderr,
-            )
-            started = json.loads((tmp / "started.json").read_text())
-            self.assertEqual(
-                started["options"],
-                {
-                    "model": "sonnet",
-                    "max_turns": 40,
-                    "permission_mode": "default",
-                    "system_prompt": {"type": "preset", "preset": "claude_code"},
-                    "setting_sources": ["user"],
-                    "skills": ["becket-reviewer"],
-                    "allowed_tools": [f"Bash({c})" for c in loop]
-                    + [f"Bash({c} *)" for c in loop]
-                    + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
-                    "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
-                    "disallowed_tools": ["WebFetch", "WebSearch"]
-                    + [
-                        f"Edit(/{tmp}/bere/{name})"
-                        for name in (
-                            "pr.json",
-                            "config.json",
-                            "state.json",
-                            "00_STATE.md",
-                            "usage-log.md",
-                            "usage.json",
-                            "pr.diff",
-                            "files.json",
-                            "hunks.json",
-                            "guides.json",
-                            "last-run.json",
-                            "patches/**",
-                            "context/**",
-                            "briefs/**",
-                            "verify/*/output-*",
-                            "verify/*/ran-*",
-                        )
-                    ]
-                    + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
-                    "cwd": str(tmp / "default-branch"),
-                },
-            )
-            self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
-            # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
-            self.assertEqual(started["hook"], ["Bash", "block"])
-            self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
-            self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
-            # Claude Code needs the key and Bere the Actions flag; no command it runs learns the runner's command files.
-            self.assertLessEqual({"ANTHROPIC_API_KEY", "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
-            self.assertFalse(set(command_files) & set(started["env"]))
-            # The transcript is written either way, also when the run raises, and holds no key.
-            self.assertEqual(
-                json.loads((tmp / "transcript.jsonl").read_text().splitlines()[0])["result"],
-                "printed [redacted] and [redacted]",
-            )
+        # As GitHub passes them: the env block's other credential is there, empty. The token here has no key's shape,
+        # so only its exact value can blank it out.
+        for credential, value, unused, cost in (
+            ("ANTHROPIC_API_KEY", "sk-ant-api03-test", "CLAUDE_CODE_OAUTH_TOKEN", "$0.50"),
+            ("CLAUDE_CODE_OAUTH_TOKEN", "oauth-token-of-any-shape", "ANTHROPIC_API_KEY", "subscription"),
+        ):
+            for prompt, code in (("review", 0), ("fail", 1)):
+                r = subprocess.run(
+                    # Not -I here: the stand-in SDK sits next to the script.
+                    [sys.executable, str(tmp / "review.py")],
+                    capture_output=True,
+                    text=True,
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "RUNNER_TEMP": str(tmp),
+                        "GITHUB_WORKSPACE": str(tmp / "default-branch"),
+                        "BERE": "/bere-base/bere.py",
+                        "WS": str(tmp / "bere"),
+                        "PROMPT": prompt,
+                        credential: value,
+                        unused: "",
+                        "GITHUB_ACTIONS": "true",
+                        "COMMANDS": json.dumps(allowed + denied),
+                    }
+                    | {name: str(tmp / name) for name in command_files},
+                )
+                self.assertEqual(r.returncode, code, r.stderr)
+                # A failure says why in the log, not only in the artifact.
+                self.assertIn(
+                    f"Review run finished: 3 turns, {cost}"
+                    if code == 0
+                    else "The review run failed: Credit balance is too low",
+                    r.stdout + r.stderr,
+                )
+                started = json.loads((tmp / "started.json").read_text())
+                self.assertEqual(
+                    started["options"],
+                    {
+                        "model": "sonnet",
+                        "max_turns": 40,
+                        "permission_mode": "default",
+                        "system_prompt": {"type": "preset", "preset": "claude_code"},
+                        "setting_sources": ["user"],
+                        "skills": ["becket-reviewer"],
+                        "allowed_tools": [f"Bash({c})" for c in loop]
+                        + [f"Bash({c} *)" for c in loop]
+                        + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
+                        "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
+                        "disallowed_tools": ["WebFetch", "WebSearch"]
+                        + [
+                            f"Edit(/{tmp}/bere/{name})"
+                            for name in (
+                                "pr.json",
+                                "config.json",
+                                "state.json",
+                                "00_STATE.md",
+                                "usage-log.md",
+                                "usage.json",
+                                "pr.diff",
+                                "files.json",
+                                "hunks.json",
+                                "guides.json",
+                                "last-run.json",
+                                "patches/**",
+                                "context/**",
+                                "briefs/**",
+                                "verify/*/output-*",
+                                "verify/*/ran-*",
+                            )
+                        ]
+                        + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
+                        "cwd": str(tmp / "default-branch"),
+                    },
+                )
+                self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
+                # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
+                self.assertEqual(started["hook"], ["Bash", "block"])
+                self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
+                self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
+                # Claude Code needs one credential and Bere the Actions flag. The empty one is gone, so Claude Code
+                # can't take it for the one to use, and no command it runs learns the runner's command files.
+                self.assertLessEqual({credential, "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
+                self.assertNotIn(unused, started["env"])
+                self.assertFalse(set(command_files) & set(started["env"]))
+                # The transcript is written either way, also when the run raises, and holds no key or token. Its first
+                # line names the credential, for `usage`, never its value.
+                self.assertNotIn(value, (tmp / "transcript.jsonl").read_text())
+                self.assertEqual(
+                    [json.loads(line) for line in (tmp / "transcript.jsonl").read_text().splitlines()],
+                    [
+                        {"type": "Credential", "name": credential},
+                        {
+                            "type": "ResultMessage",
+                            "is_error": False,
+                            "result": "printed [redacted] and [redacted]",
+                            "num_turns": 3,
+                            "total_cost_usd": 0.5,
+                            "subtype": "success",
+                        },
+                    ],
+                )
 
     def test_wip_is_a_whole_word(self):
         c = Case([file_diff("docs/x.md", ["x"])])
@@ -4195,6 +4227,24 @@ class Usage(unittest.TestCase):
         rec = self.usage(path=path)
         self.assertEqual((rec["path"], rec["cancelled"], rec["billed_usd"]), ("agent-sdk", True, None))
         self.assertGreater(rec["counted_usd"], 0)
+
+    def test_a_subscription_run_bills_no_dollars(self):
+        # The Review step's first line names the credential (MAV-436). The CLI still prices the run at API rates.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name))
+        for name, billing in (("CLAUDE_CODE_OAUTH_TOKEN", "subscription"), ("ANTHROPIC_API_KEY", "api")):
+            (tmp / "transcript.jsonl").write_text(
+                json.dumps({"type": "Credential", "name": name}) + "\n" + SDK_TRANSCRIPT.read_text()
+            )
+            run("usage", "--transcript", str(tmp / "transcript.jsonl"), "--ws", str(tmp / name))
+            rec = json.loads((tmp / name / "usage.json").read_text())
+            self.assertEqual((rec["billing"], rec["cancelled"]), (billing, False))
+            self.assertGreater(rec["counted_usd"], 0)
+            if billing == "subscription":
+                self.assertIsNone(rec["billed_usd"])
+                self.assertIn("Billed: subscription.", (tmp / name / "usage-actual.md").read_text())
+            else:
+                self.assertGreater(rec["billed_usd"], 0)
+                self.assertIn(f"Billed: ${rec['billed_usd']:.4f}.", (tmp / name / "usage-actual.md").read_text())
 
     def test_an_agent_sdk_run_that_failed_before_its_first_reply_is_an_error_not_a_free_review(self):
         path = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name)) / "transcript.jsonl"
