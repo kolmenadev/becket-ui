@@ -72,14 +72,16 @@
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
 .beckui--pagination__link[aria-current="page"] {
-  outline: 2px solid Highlight;
   text-decoration: underline;
-  outline-offset: -2px;
+  forced-color-adjust: none;
+  background-color: Highlight;
+  color: HighlightText;
+  outline-color: Highlight;
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
-.beckui--pagination__link[aria-current="page"]:is(:focus-visible, [data-focus-visible]) {
-  outline-offset: 2px;
+.beckui--pagination__link[aria-current="page"]:is(:hover, [data-hover]) {
+  background-color: Highlight;
 }
 
 @layer recipes.slots > @layer variants
