@@ -16,7 +16,7 @@ import tempfile
 import threading
 import time
 import unittest
-from itertools import zip_longest
+from itertools import product, zip_longest
 from pathlib import Path
 
 BERE = Path(__file__).resolve().parents[1] / "scripts" / "bere.py"
@@ -1663,6 +1663,54 @@ class MoreChecks(unittest.TestCase):
             "'      statuses: write', ci.md's copy has '      statuses: read'",
         )
         self.assertIn("'      - run: echo more'", workflow_drift(prep + "      - run: echo more\n", doc))
+
+    def test_the_no_key_check_fails_on_a_key_and_passes_on_a_quoted_prefix(self):
+        # The workflow's own step, run as GitHub runs it (bash -e), so the pattern tested is the one that ships.
+        # style-check keep: read once, not once per case in the loop below
+        script = (
+            (BERE.parents[4] / ".github/workflows/bere.yml")
+            .read_text()
+            .split("- name: Check the uploads hold no key\n")[1]
+            .split("run: |\n")[1]
+            .split("\n\n")[0]
+            .replace("\n          ", "\n")
+            .removeprefix("          ")
+        )
+        # The keys are built here, never written out whole: a review that quotes this file must not fail the check
+        # itself. Real keys and tokens run to about 108 characters; the third is cut to the 40 the check needs at least.
+        # The quotes are what the docs and tests hold, the longest the tests' 17 characters after the prefix.
+        for (text, code), where in product(
+            [
+                ("sk-ant-api03-" + "x7_Q-" * 19, 1),
+                ("sk-ant-oat01-" + "Zk9-a" * 19, 1),
+                ("sk-ant-" + "A" * 40, 1),
+                ("sk-ant- sk-ant-oat sk-ant-api… sk-ant-oat… sk-ant-api03-SECRETVALUE sk-ant-" + "A" * 39, 0),
+            ],
+            ["transcript", "workspace"],
+        ):
+            tmp = Path(tempfile.mkdtemp(prefix="bere-nokey-", dir=ROOT.name))
+            (tmp / "bere/out").mkdir(parents=True)
+            (tmp / "transcript.jsonl").write_text(json.dumps({"text": text if where == "transcript" else "ok"}) + "\n")
+            (tmp / "bere/out/verify.txt").write_text(text if where == "workspace" else "ok")
+            r = subprocess.run(
+                ["bash", "-e", "-c", script],
+                capture_output=True,
+                text=True,
+                cwd=tmp,
+                env={
+                    "PATH": os.environ["PATH"],
+                    "RUNNER_TEMP": str(tmp),
+                    "WS": str(tmp / "bere"),
+                    "GITHUB_OUTPUT": str(tmp / "github-output"),
+                },
+            )
+            self.assertEqual(r.returncode, code, (text, where, r.stdout))
+            self.assertNotIn("sk-ant-", r.stdout + r.stderr, "it prints file names, never their lines")
+            if code:
+                self.assertIn("transcript.jsonl" if where == "transcript" else "verify.txt", r.stdout)
+                self.assertFalse((tmp / "github-output").exists())
+            else:
+                self.assertEqual((tmp / "github-output").read_text(), "clean=true\n")
 
     def test_the_workflow_waits_and_reviews_only_when_intake_did_not_skip(self):
         # No YAML parser in the standard library: the order of the step names and the line after each is enough.

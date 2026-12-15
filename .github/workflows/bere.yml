@@ -524,12 +524,15 @@ jobs:
 
       # Nothing leaves this job carrying an API key or a subscription token: both start sk-ant-. It looks only for
       # the pattern, holds neither, and prints file names, never their lines. The uploads below go only when it passed.
+      # Real keys and tokens carry about 100 characters after sk-ant- (api03-…, oat01-…), and the docs and tests quote
+      # at most 17 (MAV-440). 40 is well clear of both: a quoted prefix no longer fails the run, and a key cut to under
+      # half its length still does.
       - name: Check the uploads hold no key
         id: nokey
         if: always()
         working-directory: ${{ runner.temp }}
         run: |
-          if grep -rlE 'sk-ant-[A-Za-z0-9_-]+' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
+          if grep -rlE 'sk-ant-[A-Za-z0-9_-]{40,}' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
             echo "::error::Something shaped like an API key is in the files above, so nothing is uploaded."
             exit 1
           fi
