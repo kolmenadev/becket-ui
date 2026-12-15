@@ -8795,15 +8795,23 @@ def cmd_dependabot(args):
                             continue
                         # A version or range from the registry, as a string: SemVer with its prerelease and build
                         # (as scripts/check-pins.test.mjs reads it), comparators, hyphen ranges and `||`. No `npm:`
-                        # alias, URL, git, file or workspace link, no dist-tag and no JSON number. V is one version,
-                        # C one comparator, filled in that order.
-                        if not isinstance(now[name], str) or not re.fullmatch(
-                            r"(?:C(?:\s+C)*|V\s+-\s+V)(?:\s*\|\|\s*(?:C(?:\s+C)*|V\s+-\s+V))*".replace(
-                                "C", r"(?:[\^~]|[<>]=?|=)?\s*V"
-                            ).replace(
-                                "V", r"v?(?:\d+|[xX*])(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
-                            ),
-                            now[name].strip(),
+                        # alias, URL, git, file or workspace link, no dist-tag and no JSON number. Each `||` set has
+                        # its whitespace collapsed and an operator joined to its version, then every comparator is
+                        # matched on its own: one pattern repeating around optional spaces backtracks exponentially
+                        # on a long run of spaced digits, and a push to the branch reaches this before the commits do.
+                        # style-check keep: one version, matched in a comparator and at both ends of a hyphen range
+                        version = r"v?(?:\d+|[xX*])(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+                        if not isinstance(now[name], str) or not all(
+                            all(re.fullmatch(r"(?:[\^~]|[<>]=?|=)?" + version, token) for token in tokens)
+                            or (
+                                len(tokens) == 3
+                                and tokens[1] == "-"
+                                and all(re.fullmatch(version, token) for token in tokens[::2])
+                            )
+                            for tokens in (
+                                re.sub(r"([\^~]|[<>]=?|=) (?=[v\dxX*])", r"\1", " ".join(part.split())).split(" ")
+                                for part in now[name].split("||")
+                            )
                         ):
                             problems.append(f"{path} moves {name} to {now[name]}, which isn't a registry version")
                         bumps.append((name, was[name], now[name]))

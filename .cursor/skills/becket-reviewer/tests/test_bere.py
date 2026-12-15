@@ -5905,6 +5905,22 @@ else:
             if not passes:
                 self.assertIn("which isn't a registry version", writes[0]["payload"]["description"], value)
 
+    def test_a_long_run_of_spaced_digits_fails_as_fast_as_any_other_bad_version(self):
+        # The pattern it replaced took 9 seconds on 14 of these and doubled with each more; 30 would outlast the job.
+        # Timed against a plain bad version in the same harness, so the bound is the check, not the process start.
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        elapsed = []
+        for value in ("1" + "   1" * 30 + "!", "latest"):
+            start = time.perf_counter()
+            out, writes = self.check(
+                bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', json.dumps(value)))}),
+                fails=True,
+            )
+            elapsed.append(time.perf_counter() - start)
+            self.assertEqual(writes[0]["payload"]["state"], "failure")
+            self.assertIn("which isn't a registry version", out)
+        self.assertLess(elapsed[0], elapsed[1] + 1.0, elapsed)
+
     def test_a_major_on_a_new_head_takes_a_stale_label_off_first_and_notes_only_after_the_label_went_on(self):
         manifest = bump()["contents"]["base:packages/react/package.json"]
         world = bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"'))})
