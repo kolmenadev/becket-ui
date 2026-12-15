@@ -54,7 +54,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "jscodeshift": "17.4.0",
     "prettier": "3.9.6",
-    "turbo": "2.10.12",
+    "turbo": "2.11.14",
     "typescript": "7.0.2",
     "yaml": "2.9.1"
   }
