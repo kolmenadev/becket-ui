@@ -249,9 +249,9 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read # Bere and its config, from main
-      pull-requests: read # the PR, its files and its commits
+      pull-requests: write # the PR, its files and its commits; a major bump's label
       statuses: write # the `bere` commit status
-      issues: write # a major bump's label and note
+      issues: write # a major bump's note
     steps:
       - name: Check the bump
         env:
@@ -1038,8 +1038,8 @@ starts nothing, and the note goes out only after the label went on. With `second
 How it can post with Dependabot's token: workflows Dependabot starts on `pull_request` get a read-only
 `GITHUB_TOKEN` and no Actions secrets, but a `permissions` block raises the token's scopes
 ([GitHub's docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions)).
-The job asks for `statuses: write` and `issues: write` (the label and the note) and only read scopes besides. It
-needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
+The job asks for `statuses: write`, `issues: write` (the note) and `pull-requests: write` (the label: adding one to a
+PR needs it, and `issues: write` alone gets a 403), and only `contents: read` besides. It needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
 no action at all: one step, the runner's own `gh` and `python3`. It reads `bere.py` and `.bere.json` from one commit
 of `main` through the API, checks nothing out, and reads the PR's files and commits as data. `bere.py` checks the
 author and branch again, refuses to post as a login outside `ci_post_as`, and before it writes reads the PR

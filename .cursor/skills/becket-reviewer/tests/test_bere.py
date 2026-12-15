@@ -6020,7 +6020,7 @@ else:
         self.assertNotIn("CodeRabbit", writes[1]["payload"]["body"])
         self.assertNotIn("bere:second-opinion:", writes[1]["payload"]["body"])
 
-    def test_the_job_runs_main_s_bere_with_no_action_no_checkout_and_writes_only_statuses_and_issues(self):
+    def test_the_job_runs_main_s_bere_with_no_action_no_checkout_and_writes_only_statuses_issues_and_prs(self):
         wf = (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text()
         self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
         code = "\n".join(
@@ -6037,7 +6037,7 @@ else:
         )
         self.assertEqual(
             re.findall(r"^      ([\w-]+): (read|write)$", code, re.M),
-            [("contents", "read"), ("pull-requests", "read"), ("statuses", "write"), ("issues", "write")],
+            [("contents", "read"), ("pull-requests", "write"), ("statuses", "write"), ("issues", "write")],
         )
         # The PR's copy of this file runs, and a bump can move any pin in it, so the job uses no action at all.
         self.assertIsNone(re.search(r"^\s*(?:- )?uses:", code, re.M))
