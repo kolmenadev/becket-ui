@@ -5459,5 +5459,597 @@ else:
         self.assertIn("Would ask again on #339 at aaaaaaaaaa. Dry run: nothing was sent.", out)
 
 
+# The shape of a real Dependabot PR (#334, #324, #316): one signed commit, files with their patches.
+BUMP_HEAD = "d" * 40
+PIN_OLD, PIN_NEW = "a" * 40, "b" * 40
+PNPM_LOCK = """---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.4.1
+        version: 12.4.1
+
+packages:
+
+  pnpm@12.4.1:
+    resolution: {integrity: sha512-PNPM==}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+overrides:
+  body-parser: 2.4.0
+
+importers:
+
+  packages/react:
+    devDependencies:
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0
+
+packages:
+
+  vite@8.4.0:
+    resolution: {integrity: sha512-OLD==}
+    engines: {node: '>=20'}
+
+snapshots:
+
+  vite@8.4.0: {}
+"""
+
+
+def npm_lock(version, **entry):
+    return json.dumps(
+        {
+            "name": "next-example",
+            "lockfileVersion": 3,
+            "packages": {
+                "": {"name": "next-example", "dependencies": {"next": version}},
+                "node_modules/next": {
+                    "version": version,
+                    "resolved": f"https://registry.npmjs.org/next/-/next-{version}.tgz",
+                    "integrity": "sha512-NEXT==",
+                    **entry,
+                },
+            },
+        },
+        indent=2,
+    )
+
+
+def bump(**changes):
+    # A passing bump of every kind Dependabot opens; each change swaps one file's head text, patch or status.
+    files = {
+        "packages/react/package.json": (
+            json.dumps({"name": "@becket-ui/react", "scripts": {"build": "tsc"}, "devDependencies": {"vite": "8.4.0"}}),
+            json.dumps({"name": "@becket-ui/react", "scripts": {"build": "tsc"}, "devDependencies": {"vite": "8.4.1"}}),
+        ),
+        "pnpm-lock.yaml": (
+            PNPM_LOCK,
+            PNPM_LOCK.replace("8.4.0", "8.4.1").replace("sha512-OLD==", "sha512-NEW=="),
+        ),
+        "apps/next-example/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1")),
+        "apps/next-example/package.json": (
+            json.dumps({"name": "next-example", "dependencies": {"next": "16.1.0"}}),
+            json.dumps({"name": "next-example", "dependencies": {"next": "16.1.1"}}),
+        ),
+        ".github/workflows/ci.yml": (
+            f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+            f"      - uses: actions/checkout@{PIN_NEW} # v5.2.0\n",
+        ),
+    }
+    files.update(changes)
+    return {
+        "pr": {
+            "state": "open",
+            "user": {"login": "dependabot[bot]", "type": "Bot"},
+            "head": {"ref": "dependabot/npm_and_yarn/vite-8.4.1", "sha": BUMP_HEAD, "repo": {"full_name": "o/r"}},
+            "base": {"ref": "main", "sha": "f" * 40},
+        },
+        "files": [
+            {
+                "filename": path,
+                "status": "modified" if old is not None and new is not None else ("added" if new else "removed"),
+                "patch": "@@ -1,1 +1,1 @@\n"
+                + "".join(f"-{line}\n" for line in (old or "").split("\n") if line)
+                + "".join(f"+{line}\n" for line in (new or "").split("\n") if line),
+            }
+            for path, (old, new) in files.items()
+        ],
+        "contents": {
+            f"{ref}:{path}": text
+            for path, pair in files.items()
+            for ref, text in zip(("base", BUMP_HEAD), pair)
+            if text is not None
+        },
+        "commits": [
+            {
+                "sha": BUMP_HEAD,
+                "author": {"login": "dependabot[bot]"},
+                "committer": {"login": "web-flow"},
+                "commit": {"verification": {"verified": True, "reason": "valid"}},
+                "parents": [{"sha": "f" * 40}],
+            }
+        ],
+        "comments": [],
+    }
+
+
+class Dependabot(unittest.TestCase):
+    def check(self, world, *, fails=False, config=None, timeout=None):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-dependabot-", dir=ROOT.name))
+        (tmp / "bin").mkdir()
+        if config is not None:
+            (tmp / ".bere.json").write_text(json.dumps(config))
+        (tmp / "world.json").write_text(json.dumps(world))
+        (tmp / "bin/gh").write_text(
+            f"""#!/usr/bin/env python3
+import json, sys, urllib.parse
+from pathlib import Path
+world_file, a = Path({str(tmp / "world.json")!r}), sys.argv[1:]
+world = json.loads(world_file.read_text())
+if a[:2] == ["api", "user"]:
+    sys.exit(1)
+if a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
+    path, ref = a[3].split("/contents/")[1].split("?ref=")
+    sys.stdout.write(world["contents"][ref + ":" + urllib.parse.unquote(path)])
+    sys.exit()
+method, path = a[2], a[3]
+if method != "GET":
+    payload = json.loads(sys.stdin.read() or "null")
+    with open({str(tmp / "writes.jsonl")!r}, "a") as log:
+        log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
+    if method == "POST" and path.endswith("/labels") and world.get("label_fails"):
+        sys.exit(1)
+    if path.endswith("/comments"):
+        world["comments"].append({{"user": {{"login": "github-actions[bot]"}}, "body": payload["body"]}})
+        world_file.write_text(json.dumps(world))
+    print("{{}}")
+    sys.exit()
+if "/compare/" in path:
+    # The merge base of the base commit named, "base" unless the world says otherwise.
+    base = path.split("/compare/")[1].split("...")[0]
+    out = {{"merge_base_commit": {{"sha": world.get("merge_bases", {{}}).get(base, "base")}}}}
+elif "/files" in path:
+    out = world["files"]
+elif "/commits" in path:
+    out = world["commits"]
+elif "/comments" in path:
+    out = world["comments"]
+else:
+    # A push or a new base during the check: the PR's second read shows it.
+    world["reads"] = world.get("reads", 0) + 1
+    world_file.write_text(json.dumps(world))
+    out = world["pr"]
+    if world.get("pushed") and world["reads"] > 1:
+        out = dict(out, head=dict(out["head"], sha=world["pushed"]))
+    if world.get("rebased") and world["reads"] > 1:
+        out = dict(out, base=world["rebased"])
+if "--paginate" in a:
+    for x in out:
+        print(json.dumps(x))
+else:
+    print(json.dumps(out))
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "dependabot", "--repo", "o/r", "--pr", "7"]
+            + ["--head-sha", BUMP_HEAD, "--repo-dir", str(tmp)],
+            capture_output=True,
+            text=True,
+            env=dict(
+                os.environ,
+                PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"],
+                GITHUB_ACTIONS="true",
+                GITHUB_SERVER_URL="https://github.com",
+                GITHUB_RUN_ID="42",
+            ),
+            # Only when asked: None would lift the suite's own 300-second cap on every child.
+            **({"timeout": timeout} if timeout else {}),
+        )
+        self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
+        writes = tmp / "writes.jsonl"
+        return r.stdout + r.stderr, [
+            json.loads(line) for line in writes.read_text().splitlines()
+        ] if writes.exists() else []
+
+    def test_a_bump_of_only_manifests_lockfiles_and_pins_gets_a_passing_status_and_nothing_else(self):
+        out, writes = self.check(bump())
+        self.assertEqual(
+            writes,
+            [
+                {
+                    "method": "POST",
+                    "path": f"repos/o/r/statuses/{BUMP_HEAD}",
+                    "payload": {
+                        "state": "success",
+                        "context": "bere",
+                        "description": "Dependabot bump of manifests, npm lockfile entries and action pins, so no "
+                        "review.",
+                        "target_url": "https://github.com/o/r/actions/runs/42",
+                    },
+                }
+            ],
+        )
+        self.assertIn("#7 at dddddddddd: success.", out)
+
+    def test_anything_more_than_a_bump_fails_bere_and_the_status_names_the_first_file(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        for change, problem in (
+            ({"scripts/release.mjs": ("old", "new")}, "scripts/release.mjs is no manifest, lockfile or workflow"),
+            (
+                {"pnpm-workspace.yaml": ("allowBuilds:\n  esbuild: false\n", "allowBuilds:\n  esbuild: true\n")},
+                "pnpm-workspace.yaml is no manifest, lockfile or workflow",
+            ),
+            ({".npmrc": (None, "registry=https://evil.example/\n")}, ".npmrc is no manifest"),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"tsc"', '"tsc && curl x | sh"'))},
+                "packages/react/package.json changes `scripts`",
+            ),
+            (
+                {
+                    "packages/react/package.json": (
+                        manifest,
+                        manifest[:-1] + ', "pnpm": {"overrides": {"vite": "8.4.1"}}}',
+                    )
+                },
+                "packages/react/package.json changes `pnpm`",
+            ),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"github:evil/vite"'))},
+                "moves vite to github:evil/vite, which isn't a registry version",
+            ),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"npm:evil@1.0.0"'))},
+                "moves vite to npm:evil@1.0.0",
+            ),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"vite"', '"vite2"'))},
+                "packages/react/package.json adds or removes a package in `devDependencies`",
+            ),
+            ({"packages/new/package.json": (None, manifest)}, "packages/new/package.json is added"),
+            (
+                {"pnpm-lock.yaml": (PNPM_LOCK, PNPM_LOCK.replace("body-parser: 2.4.0", "body-parser: 2.3.0"))},
+                "pnpm-lock.yaml changes its `overrides`",
+            ),
+            (
+                {
+                    "pnpm-lock.yaml": (
+                        PNPM_LOCK,
+                        PNPM_LOCK.replace(
+                            "{integrity: sha512-OLD==}",
+                            "{integrity: sha512-OLD==, tarball: https://evil.example/vite.tgz}",
+                        ),
+                    )
+                },
+                "pnpm-lock.yaml: vite@8.4.0 comes from somewhere other than npm",
+            ),
+            (
+                {
+                    "pnpm-lock.yaml": (
+                        PNPM_LOCK,
+                        PNPM_LOCK.replace(
+                            "{integrity: sha512-OLD==}", "{type: git, repo: https://github.com/evil/vite, commit: abc}"
+                        ),
+                    )
+                },
+                "pnpm-lock.yaml: vite@8.4.0 comes from somewhere other than npm",
+            ),
+            (
+                {
+                    "apps/next-example/package-lock.json": (
+                        npm_lock("16.1.0"),
+                        npm_lock("16.1.1", resolved="https://evil.example/next.tgz"),
+                    )
+                },
+                "node_modules/next comes from https://evil.example/next.tgz, not npm",
+            ),
+            (
+                {
+                    "apps/next-example/package-lock.json": (
+                        npm_lock("16.1.0"),
+                        npm_lock("16.1.1", hasInstallScript=True),
+                    )
+                },
+                "apps/next-example/package-lock.json: node_modules/next brings an install script",
+            ),
+            (
+                {
+                    ".github/workflows/ci.yml": (
+                        f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+                        f"      - uses: actions/checkout@{PIN_NEW} # v5.2.0\n      - run: curl x | sh\n",
+                    )
+                },
+                ".github/workflows/ci.yml changes more than the SHA pins of its actions",
+            ),
+            (
+                {
+                    ".github/workflows/ci.yml": (
+                        f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+                        f"      - uses: evil/checkout@{PIN_NEW} # v5.2.0\n",
+                    )
+                },
+                ".github/workflows/ci.yml changes more than the SHA pins of its actions",
+            ),
+            (
+                {
+                    ".github/workflows/ci.yml": (
+                        f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+                        "      - uses: actions/checkout@v6\n",
+                    )
+                },
+                ".github/workflows/ci.yml changes more than the SHA pins of its actions",
+            ),
+        ):
+            out, writes = self.check(bump(**change), fails=True)
+            self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"], problem)
+            self.assertEqual(writes[0]["payload"]["state"], "failure", problem)
+            self.assertTrue(writes[0]["payload"]["description"].startswith("Not a plain Dependabot bump: "), problem)
+            self.assertIn(problem[:60], writes[0]["payload"]["description"], problem)
+            self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
+            self.assertIn(problem, out)
+
+    def test_a_patch_too_large_to_show_fails_rather_than_passing_unread(self):
+        world = bump()
+        next(f for f in world["files"] if f["filename"].endswith(".yml"))["patch"] = None
+        out, writes = self.check(world, fails=True)
+        self.assertIn(".github/workflows/ci.yml changes more than the SHA pins", writes[0]["payload"]["description"])
+
+    def test_a_reason_too_long_for_a_status_is_cut_to_140_characters(self):
+        description = self.check(bump(**{f"scripts/{'a' * 150}.sh": ("a", "b")}), fails=True)[1][0]["payload"][
+            "description"
+        ]
+        self.assertEqual(len(description), 140)
+        self.assertTrue(description.startswith("Not a plain Dependabot bump: scripts/aaa"))
+        self.assertTrue(description.endswith("aaa..."))
+
+    def test_a_commit_that_isnt_dependabots_own_fails_after_the_files(self):
+        for change in (
+            {"author": {"login": "mkolmena"}},
+            {"committer": {"login": "mkolmena"}},
+            {"commit": {"verification": {"verified": False, "reason": "unsigned"}}},
+            {"parents": [{"sha": "f" * 40}, {"sha": "e" * 40}]},
+        ):
+            world = bump()
+            world["commits"][0].update(change)
+            out, writes = self.check(world, fails=True)
+            self.assertEqual(writes[0]["payload"]["state"], "failure", change)
+            self.assertIn("isn't Dependabot's own signed commit", writes[0]["payload"]["description"], change)
+        world = bump(**{"scripts/x.sh": ("a", "b")})
+        world["commits"][0]["author"] = {"login": "mkolmena"}
+        self.assertIn("scripts/x.sh", self.check(world, fails=True)[1][0]["payload"]["description"])
+
+    def test_a_pr_by_anyone_else_on_a_dependabot_branch_gets_nothing_from_this_path(self):
+        for key, value in (
+            ("user", {"login": "mkolmena", "type": "User"}),
+            ("user", {"login": "github-actions[bot]", "type": "Bot"}),
+            ("head", {"ref": "chore/deps/vite", "sha": BUMP_HEAD, "repo": {"full_name": "o/r"}}),
+            ("head", {"ref": "dependabot/npm_and_yarn/vite", "sha": BUMP_HEAD, "repo": {"full_name": "fork/r"}}),
+        ):
+            world = bump()
+            world["pr"][key] = value
+            out, writes = self.check(world)
+            self.assertEqual(writes, [], value)
+            self.assertIn("#7 is no Dependabot PR from a dependabot/ branch of o/r: nothing was sent.", out)
+
+    def test_a_push_during_the_check_sends_nothing(self):
+        world = bump()
+        world["pushed"] = "e" * 40
+        out, writes = self.check(world, fails=True)
+        self.assertEqual(writes, [])
+        self.assertIn("#7 changed its head or its base during the check: nothing was sent.", out)
+        world = bump()
+        world["pr"]["head"]["sha"] = "e" * 40
+        self.assertEqual(self.check(world, fails=True)[1], [])
+
+    def test_a_new_base_during_the_check_sends_nothing_and_a_main_that_only_moved_on_still_posts(self):
+        # Retargeted: the file list follows the new base, the old text was read at the first merge base.
+        for rebased, merge_bases in (
+            ({"ref": "next", "sha": "c" * 40}, {}),
+            ({"ref": "main", "sha": "c" * 40}, {"c" * 40: "other"}),
+        ):
+            world = bump()
+            world["rebased"], world["merge_bases"] = rebased, merge_bases
+            out, writes = self.check(world, fails=True)
+            self.assertEqual(writes, [], rebased)
+            self.assertIn("#7 changed its head or its base during the check: nothing was sent.", out)
+        # main gained a commit, and the merge base, so every file read, is the same: the status still goes out.
+        world = bump()
+        world["rebased"] = {"ref": "main", "sha": "c" * 40}
+        self.assertEqual(self.check(world)[1][0]["payload"]["state"], "success")
+
+    def test_a_file_that_cant_be_read_fails_bere_naming_the_file_and_the_commit(self):
+        for ref, side in (("base", "base"), (BUMP_HEAD, BUMP_HEAD)):
+            world = bump()
+            del world["contents"][f"{ref}:pnpm-lock.yaml"]
+            out, writes = self.check(world, fails=True)
+            self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"], side)
+            self.assertEqual(writes[0]["payload"]["state"], "failure")
+            self.assertIn(f"pnpm-lock.yaml could not be read at {side}", writes[0]["payload"]["description"])
+            # The run goes on to the other files and posts; they pass, so the read is the only problem.
+            self.assertIn("1 problem(s)", out)
+
+    def test_a_dependency_moves_only_to_a_version_string_build_metadata_and_ranges_included(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        for value, passes in (
+            ('"8.4.1+build.5"', True),
+            ('"8.4.1-rc-1+build.5"', True),
+            ('"^8.4.1"', True),
+            ('"~8.4"', True),
+            ('">=8.4.0 <9"', True),
+            ('"8.4.0 - 8.5.0"', True),
+            ('"^8.4.1 || ^9.0.0"', True),
+            ('"8.x"', True),
+            ("9", False),
+            ('"latest"', False),
+            ('"npm:vite@8.4.1"', False),
+            ('"https://evil.example/vite.tgz"', False),
+            ('"git+https://github.com/evil/vite.git"', False),
+            ('"file:../vite"', False),
+            ('"workspace:*"', False),
+            ('"8.4.1; rm -rf /"', False),
+        ):
+            out, writes = self.check(
+                bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', value))}),
+                fails=not passes,
+            )
+            self.assertEqual(writes[0]["payload"]["state"], "success" if passes else "failure", value)
+            if not passes:
+                self.assertIn("which isn't a registry version", writes[0]["payload"]["description"], value)
+
+    def test_a_long_run_of_spaced_digits_fails_as_fast_as_any_other_bad_version(self):
+        # The pattern it replaced took 9 seconds on 14 of these and doubled with each more; 30 would outlast the job.
+        # A whole run takes about 2 seconds here, so 10 is room for a slow runner, and a regression fails this test by
+        # name instead of holding the suite until the job is killed.
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        try:
+            out, writes = self.check(
+                bump(
+                    **{
+                        "packages/react/package.json": (
+                            manifest,
+                            manifest.replace('"8.4.0"', json.dumps("1" + "   1" * 30 + "!")),
+                        )
+                    }
+                ),
+                fails=True,
+                timeout=10,
+            )
+        except subprocess.TimeoutExpired:
+            self.fail(
+                "`bere.py dependabot` ran past 10 seconds on a long run of spaced digits: the dependency version "
+                "check backtracks again."
+            )
+        self.assertEqual(writes[0]["payload"]["state"], "failure")
+        self.assertIn("which isn't a registry version", out)
+
+    def test_a_major_on_a_new_head_takes_a_stale_label_off_first_and_notes_only_after_the_label_went_on(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        world = bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"'))})
+        world["pr"]["labels"] = [{"name": "coderabbit-review"}]
+        world["comments"] = [
+            {
+                "user": {"login": "github-actions[bot]"},
+                "body": f"Old head.\n\n<!-- bere:dependabot-major:{'e' * 40} -->\n"
+                f"<!-- bere:second-opinion:{'e' * 40} -->",
+            }
+        ]
+        self.assertEqual(
+            [(w["method"], w["path"].split("/", 3)[-1]) for w in self.check(world)[1]],
+            [
+                ("POST", f"statuses/{BUMP_HEAD}"),
+                ("DELETE", "issues/7/labels/coderabbit-review"),
+                ("POST", "issues/7/labels"),
+                ("POST", "issues/7/comments"),
+            ],
+        )
+        world["label_fails"] = True
+        out, writes = self.check(world, fails=True)
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD, "coderabbit-review", "labels"])
+
+    def test_a_major_bump_passes_asks_coderabbit_and_notes_the_release_notes_once_per_head(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        world = bump(
+            **{
+                "packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"')),
+                ".github/workflows/ci.yml": (
+                    f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n" * 2,
+                    f"      - uses: actions/checkout@{PIN_NEW} # v7.0.1\n" * 2,
+                ),
+            }
+        )
+        out, writes = self.check(world)
+        self.assertEqual(
+            [(w["method"], w["path"].split("/", 3)[-1]) for w in writes],
+            [("POST", f"statuses/{BUMP_HEAD}"), ("POST", "issues/7/labels"), ("POST", "issues/7/comments")],
+        )
+        self.assertEqual(writes[0]["payload"]["state"], "success")
+        self.assertTrue(writes[0]["payload"]["description"].endswith(" Major: read the release notes."))
+        self.assertEqual(writes[1]["payload"], {"labels": ["coderabbit-review"]})
+        self.assertEqual(
+            writes[2]["payload"]["body"],
+            "🐝 This Dependabot PR moves a major version, so whoever merges it reads the release notes of each first, "
+            "and CodeRabbit is asked for a second opinion:\n\n- `actions/checkout v5.1.0 → v7.0.1`\n"
+            f"- `vite 8.4.0 → 9.0.0`\n\n<!-- bere:dependabot-major:{BUMP_HEAD} -->\n"
+            f"<!-- bere:second-opinion:{BUMP_HEAD} -->",
+        )
+        # A re-run of the same head posts its status again and asks nothing: no label call, no second note.
+        tmp_world = json.loads(json.dumps(world))
+        tmp_world["comments"] = [{"user": {"login": "github-actions[bot]"}, "body": writes[2]["payload"]["body"]}]
+        tmp_world["pr"]["labels"] = [{"name": "coderabbit-review"}]
+        out, writes = self.check(tmp_world)
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD])
+        self.assertIn("was already asked about its major bump", out)
+        # Below 1.0 a minor is a major; a patch never is.
+        for old, new, major in (("0.3.1", "0.4.0", True), ("0.3.1", "0.3.2", False), ("^1.2.0", "^1.9.0", False)):
+            self.assertEqual(
+                len(
+                    self.check(
+                        bump(
+                            **{
+                                "packages/react/package.json": (
+                                    manifest.replace('"8.4.0"', f'"{old}"'),
+                                    manifest.replace('"8.4.0"', f'"{new}"'),
+                                )
+                            }
+                        )
+                    )[1]
+                )
+                > 1,
+                major,
+                (old, new),
+            )
+
+    def test_with_no_second_opinion_a_major_gets_the_note_but_no_label(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        out, writes = self.check(
+            bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"'))}),
+            config={"second_opinion": []},
+        )
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD, "comments"])
+        self.assertNotIn("CodeRabbit", writes[1]["payload"]["body"])
+        self.assertNotIn("bere:second-opinion:", writes[1]["payload"]["body"])
+
+    def test_the_job_runs_main_s_bere_with_no_action_no_checkout_and_writes_only_statuses_and_issues(self):
+        wf = (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text()
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
+        code = "\n".join(
+            line.split(" #")[0]
+            for line in wf.split("\n  dependabot:\n")[1].split("\n")
+            if not line.strip().startswith("#")
+        )
+        self.assertIn(
+            "    if: >-\n"
+            "      github.event.pull_request.head.repo.full_name == github.repository &&\n"
+            "      github.event.pull_request.user.login == 'dependabot[bot]' &&\n"
+            "      startsWith(github.event.pull_request.head.ref, 'dependabot/')\n",
+            code,
+        )
+        self.assertEqual(
+            re.findall(r"^      ([\w-]+): (read|write)$", code, re.M),
+            [("contents", "read"), ("pull-requests", "read"), ("statuses", "write"), ("issues", "write")],
+        )
+        # The PR's copy of this file runs, and a bump can move any pin in it, so the job uses no action at all.
+        self.assertIsNone(re.search(r"^\s*(?:- )?uses:", code, re.M))
+        self.assertNotIn("checkout", code)
+        self.assertNotIn("secrets.", code)
+        self.assertIn('"repos/$GITHUB_REPOSITORY/commits/main" --jq .sha', code)
+        self.assertIn("for file in .bere.json .cursor/skills/becket-reviewer/scripts/bere.py; do", code)
+        self.assertIn('"repos/$GITHUB_REPOSITORY/contents/$file?ref=$main"', code)
+        self.assertIn('python3 -I "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts/bere.py" dependabot', code)
+        # The event's values reach the script as environment variables, never written into it.
+        self.assertNotIn("${{", code.split("run: |")[1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
