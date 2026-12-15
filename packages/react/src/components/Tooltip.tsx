@@ -244,7 +244,9 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         tip.setAttribute('data-anchored', '');
         tip.togglePopover(true);
         return () => {
-          tip.togglePopover(false);
+          // A tip removed with this commit (disabled, no content, unmounted) is already gone from
+          // the top layer, and togglePopover throws on a disconnected element.
+          if (tip.isConnected) tip.togglePopover(false);
           // An empty value removes the property.
           trigger.style.setProperty('anchor-name', inlineAnchorName);
           // The next open may take the JS placement, which the anchored margin would offset.
@@ -289,7 +291,8 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       return () => {
         window.removeEventListener('scroll', place, true);
         window.removeEventListener('resize', place);
-        tip.togglePopover(false);
+        // Same as above: a tip removed with this commit can't be toggled.
+        if (tip.isConnected) tip.togglePopover(false);
         // The next open may be anchored, where a set top or left would offset the tip from its area.
         tip.style.removeProperty('top');
         tip.style.removeProperty('left');

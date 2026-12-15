@@ -349,6 +349,24 @@ describe.each([
     },
   );
 
+  it('removes the open tip and keeps the trigger when the tip is disabled', async () => {
+    const { rerender } = render(
+      <Tooltip content="Short glossary hint." open>
+        <Button>Hint</Button>
+      </Tooltip>,
+    );
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+
+    rerender(
+      <Tooltip content="Short glossary hint." open disabled>
+        <Button>Hint</Button>
+      </Tooltip>,
+    );
+
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Hint' })).toBeVisible();
+  });
+
   it.skipIf(isSafari)('stays open and follows the trigger when the page scrolls', async () => {
     render(
       <div style={{ height: '3000px', paddingTop: '200px' }}>
@@ -422,6 +440,42 @@ describe.each([
 // A transform around the trigger switches the tip between anchor positioning and the JS placement,
 // so each case needs a browser that has anchor positioning.
 describe.skipIf(!CSS.supports('anchor-name: --a'))('Tooltip switching placement', () => {
+  it.each([
+    { name: 'disabled', props: { disabled: true } },
+    { name: 'left with no content', props: { content: null } },
+  ])("keeps a Menu's popup under its trigger when the open tip is $name", async ({ props }) => {
+    const { rerender } = render(
+      <div style={{ display: 'flex', justifyContent: 'center', paddingBlockStart: '200px' }}>
+        <Tooltip content="More actions" open>
+          <Menu label="Actions">
+            <MenuItem>Edit</MenuItem>
+          </Menu>
+        </Tooltip>
+      </div>,
+    );
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+
+    rerender(
+      <div style={{ display: 'flex', justifyContent: 'center', paddingBlockStart: '200px' }}>
+        <Tooltip content="More actions" open {...props}>
+          <Menu label="Actions">
+            <MenuItem>Edit</MenuItem>
+          </Menu>
+        </Tooltip>
+      </div>,
+    );
+    page.getByRole('button', { name: 'Actions' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('menu')).toBeVisible();
+
+    const menu = page.getByRole('menu').element();
+    expect(menu.getBoundingClientRect().top).toBeCloseTo(
+      page.getByRole('button', { name: 'Actions' }).element().getBoundingClientRect().bottom +
+        parseFloat(getComputedStyle(menu).marginBlockStart),
+      0,
+    );
+  });
+
   it.each([
     { name: 'placed in JS and then anchored', transforms: ['translate(0)', 'none'] },
     { name: 'anchored and then placed in JS', transforms: ['none', 'translate(0)'] },
