@@ -5421,7 +5421,7 @@ else:
             [("contents", "read"), ("issues", "write"), ("pull-requests", "read")],
         )
         # One action, pinned by SHA: the checkout of Bere's folder at main, with no token left in .git/config.
-        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"])
+        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"])
         for line in ("ref: main", "persist-credentials: false", "sparse-checkout: .cursor/skills/becket-reviewer"):
             self.assertIn(f"\n          {line}\n", job, line)
         self.assertIn("python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry\n", job)
@@ -6020,7 +6020,7 @@ else:
         self.assertNotIn("CodeRabbit", writes[1]["payload"]["body"])
         self.assertNotIn("bere:second-opinion:", writes[1]["payload"]["body"])
 
-    def test_the_job_runs_main_s_bere_with_no_action_no_checkout_and_writes_only_statuses_and_issues(self):
+    def test_the_job_runs_main_s_bere_with_no_action_no_checkout_and_writes_only_statuses_issues_and_prs(self):
         wf = (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text()
         self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
         code = "\n".join(
@@ -6037,7 +6037,7 @@ else:
         )
         self.assertEqual(
             re.findall(r"^      ([\w-]+): (read|write)$", code, re.M),
-            [("contents", "read"), ("pull-requests", "read"), ("statuses", "write"), ("issues", "write")],
+            [("contents", "read"), ("pull-requests", "write"), ("statuses", "write"), ("issues", "write")],
         )
         # The PR's copy of this file runs, and a bump can move any pin in it, so the job uses no action at all.
         self.assertIsNone(re.search(r"^\s*(?:- )?uses:", code, re.M))

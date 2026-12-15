@@ -138,14 +138,14 @@ jobs:
       checks: read
     steps:
       # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       # Bere as it is on the base branch, outside the checkout.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           path: .bere-base
@@ -158,8 +158,8 @@ jobs:
           echo "BERE=$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer/scripts/bere.py" >> "$GITHUB_ENV"
           echo "WS=$RUNNER_TEMP/bere" >> "$GITHUB_ENV"
 
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -249,9 +249,9 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read # Bere and its config, from main
-      pull-requests: read # the PR, its files and its commits
+      pull-requests: write # the PR, its files and its commits; a major bump's label
       statuses: write # the `bere` commit status
-      issues: write # a major bump's label and note
+      issues: write # a major bump's note
     steps:
       - name: Check the bump
         env:
@@ -406,7 +406,7 @@ jobs:
     steps:
       # The reviewer: Bere as it is on the default branch, at the commit this run started from. Not the PR's base
       # branch, which anyone who can push a branch could have written.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -414,7 +414,7 @@ jobs:
 
       # The reviewed code, as data: the PR head, moved out of the folder where the Review step starts Claude Code.
       # Nothing in this job runs it: no install, no checker, and git reads only the config actions/checkout wrote.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.target.outputs.head_sha }}
           path: .pr
@@ -855,7 +855,7 @@ jobs:
       issues: write # the walkthrough comment lives on the PR's issue thread
     steps:
       # Only the default branch's Bere, at the commit the review used: send runs no model and reads no PR code.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.review.outputs.base_sha }}
           path: .bere-base
@@ -1038,8 +1038,8 @@ starts nothing, and the note goes out only after the label went on. With `second
 How it can post with Dependabot's token: workflows Dependabot starts on `pull_request` get a read-only
 `GITHUB_TOKEN` and no Actions secrets, but a `permissions` block raises the token's scopes
 ([GitHub's docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions)).
-The job asks for `statuses: write` and `issues: write` (the label and the note) and only read scopes besides. It
-needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
+The job asks for `statuses: write`, `issues: write` (the note) and `pull-requests: write` (the label: adding one to a
+PR needs it, and `issues: write` alone gets a 403), and only `contents: read` besides. It needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
 no action at all: one step, the runner's own `gh` and `python3`. It reads `bere.py` and `.bere.json` from one commit
 of `main` through the API, checks nothing out, and reads the PR's files and commits as data. `bere.py` checks the
 author and branch again, refuses to post as a login outside `ci_post_as`, and before it writes reads the PR
@@ -1114,7 +1114,7 @@ jobs:
       pull-requests: read # each PR's head and CodeRabbit's reviews
     steps:
       # Bere as it is on main, whatever ref started the run. No PR is checked out.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
