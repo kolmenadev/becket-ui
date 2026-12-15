@@ -52,7 +52,7 @@
   "devDependencies": {
     "@becket-ui/react": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
-    "@types/node": "22.20.2",
+    "@types/node": "22.20.7",
     "@types/pngjs": "6.0.5",
     "esbuild": "0.28.2",
     "typescript": "7.0.2",
