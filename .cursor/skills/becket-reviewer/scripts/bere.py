@@ -8758,7 +8758,8 @@ def cmd_dependabot(args):
                 for old, new in zip(*([m[3] for m in pins if m[2] == action and m[1] == sign] for sign in "-+"))
             ]
             continue
-        # The whole file on both sides: a patch shows lines, not which section or package they belong to.
+        # The whole file on both sides: a patch shows lines, not which section or package they belong to. A read that
+        # fails is a problem like any other, so the status still says why instead of never arriving.
         before, after = (
             gh(
                 [
@@ -8766,10 +8767,14 @@ def cmd_dependabot(args):
                     "-H",
                     "Accept: application/vnd.github.raw",
                     f"repos/{args.repo}/contents/{urllib.parse.quote(path)}?ref={ref}",
-                ]
+                ],
+                ok_fail=True,
             )
             for ref in (base, args.head_sha)
         )
+        if before is None or after is None:
+            problems.append(f"{path} could not be read at {base if before is None else args.head_sha}")
+            continue
         try:
             if kind == "manifest":
                 old, new = json.loads(before), json.loads(after)
@@ -8788,8 +8793,18 @@ def cmd_dependabot(args):
                     for name in sorted(set(was) & set(now)):
                         if was[name] == now[name]:
                             continue
-                        # A version or range from the registry: no `npm:` alias, URL, git, file or workspace link.
-                        if not re.fullmatch(r"[\w.^~<>=| *-]+", str(now[name])):
+                        # A version or range from the registry, as a string: SemVer with its prerelease and build
+                        # (as scripts/check-pins.test.mjs reads it), comparators, hyphen ranges and `||`. No `npm:`
+                        # alias, URL, git, file or workspace link, no dist-tag and no JSON number. V is one version,
+                        # C one comparator, filled in that order.
+                        if not isinstance(now[name], str) or not re.fullmatch(
+                            r"(?:C(?:\s+C)*|V\s+-\s+V)(?:\s*\|\|\s*(?:C(?:\s+C)*|V\s+-\s+V))*".replace(
+                                "C", r"(?:[\^~]|[<>]=?|=)?\s*V"
+                            ).replace(
+                                "V", r"v?(?:\d+|[xX*])(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+                            ),
+                            now[name].strip(),
+                        ):
                             problems.append(f"{path} moves {name} to {now[name]}, which isn't a registry version")
                         bumps.append((name, was[name], now[name]))
             elif kind == "npm-lock":
@@ -8900,9 +8915,28 @@ def cmd_dependabot(args):
     if args.dry_run:
         print("Dry run: nothing was sent.")
         return
-    # Every read above must see the commit the status goes on: a push mid-run sends nothing.
-    if ((gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}") or {}).get("head") or {}).get("sha") != args.head_sha:
-        sys.exit(f"#{args.pr:d} moved past {args.head_sha} during the check: nothing was sent.")
+    # Every read above must see the head the status goes on and the merge base the files were read against: a push or
+    # a new base mid-run (the file list follows a retarget, the old text doesn't) sends nothing, and the next run
+    # decides.
+    # style-check keep: one read for the head, the base and the labels a major's ask checks below
+    latest = gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}") or {}
+    if (
+        (latest.get("head") or {}).get("sha") != args.head_sha
+        or (latest.get("base") or {}).get("ref") != pr["base"].get("ref")
+        or (
+            (
+                gh_api(
+                    "GET",
+                    f"repos/{args.repo}/compare/{(latest.get('base') or {}).get('sha')}...{args.head_sha}",
+                    ok_fail=True,
+                )
+                or {}
+            ).get("merge_base_commit")
+            or {}
+        ).get("sha")
+        != base
+    ):
+        sys.exit(f"#{args.pr:d} changed its head or its base during the check: nothing was sent.")
     gh_api(
         "POST",
         f"repos/{args.repo}/statuses/{args.head_sha}",
@@ -8928,18 +8962,31 @@ def cmd_dependabot(args):
         sys.exit(f"#{args.pr:d} fails `bere`: {len(problems):d} problem(s), listed above.")
     if not majors:
         return
-    # The label asks CodeRabbit, as Bere's second opinion does, and the marker lets bere-retry.yml ask again once its
-    # review limit resets. One note per head, so a re-run doesn't repeat it.
-    if cfg.get("second_opinion"):
-        gh_api(
-            "POST", f"repos/{args.repo}/issues/{args.pr:d}/labels", payload={"labels": [cfg["second_opinion_label"]]}
-        )
+    # One ask per head: a re-run of a head already asked changes nothing, its label included.
     if any(
         (c.get("user") or {}).get("login") in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
         and f"<!-- bere:dependabot-major:{args.head_sha} -->" in (c.get("body") or "")
         for c in gh_api("GET", f"repos/{args.repo}/issues/{args.pr:d}/comments?per_page=100", paginate=True)
     ):
+        print(f"#{args.pr:d} at {args.head_sha[:10]} was already asked about its major bump.")
         return
+    # The label asks CodeRabbit, as Bere's second opinion does. One an earlier head left on starts nothing when added
+    # again, so it comes off first. A failed call stops the run here, so the note and its marker, which bere-retry.yml
+    # reads as an ask made, go out only after the label went on.
+    if cfg.get("second_opinion"):
+        if any(
+            str(label.get("name") or "").lower() == cfg["second_opinion_label"].lower()
+            for label in latest.get("labels") or []
+        ):
+            gh_api(
+                "DELETE",
+                "repos/{}/issues/{:d}/labels/{}".format(
+                    args.repo, args.pr, urllib.parse.quote(cfg["second_opinion_label"], safe="")
+                ),
+            )
+        gh_api(
+            "POST", f"repos/{args.repo}/issues/{args.pr:d}/labels", payload={"labels": [cfg["second_opinion_label"]]}
+        )
     gh_api(
         "POST",
         f"repos/{args.repo}/issues/{args.pr:d}/comments",

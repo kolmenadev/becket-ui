@@ -1013,8 +1013,9 @@ the first problem in the status and every one in the job's log. It passes when a
   `apps/next-example/package-lock.json` or a `.github/workflows/*.yml`.
 - In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
   and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
-- In a `package.json`, only the version of a package already listed moves, to a version or range from the registry
-  (no `npm:` alias, URL, git, file or workspace link). Every other key stays: `scripts`, the `pnpm` field and its
+- In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
+  (prerelease and build included, as `scripts/check-pins.test.mjs` reads them) or a range of them: no `npm:` alias,
+  URL, git, file or workspace link, no dist-tag and no number. Every other key stays: `scripts`, the `pnpm` field and its
   overrides and `allowBuilds` among them. `pnpm-workspace.yaml` is not on the list, so its `overrides` and
   `allowBuilds` can't move either.
 - In `pnpm-lock.yaml`, read whole at the merge base and the head, only `importers`, `packages` and `snapshots`
@@ -1025,11 +1026,14 @@ the first problem in the status and every one in the job's log. It passes when a
 - Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
   verified), with one parent. A person's push to the branch, or the "Update branch" button's merge commit, fails it;
   comment `@dependabot rebase` to start over.
+- Every file it has to read whole could be read. A failed read is a problem like the others, so the status says so.
 
 A passing bump that moves a major version (the first number, or the second below 1.0, of a package in a manifest
 or an action's version comment) also gets the `coderabbit-review` label and a note that whoever merges it reads the
 release notes first. The note carries Bere's second-opinion marker for the head, so `bere-retry.yml` asks CodeRabbit
-again once its review limit resets, and is posted once per head. With `second_opinion: []` there is no label.
+again once its review limit resets. One ask per head: a head whose note is already there gets no label call and no
+second note. On a new head, a label an earlier head left on comes off first, since adding a label that is already on
+starts nothing, and the note goes out only after the label went on. With `second_opinion: []` there is no label.
 
 How it can post with Dependabot's token: workflows Dependabot starts on `pull_request` get a read-only
 `GITHUB_TOKEN` and no Actions secrets, but a `permissions` block raises the token's scopes
@@ -1038,14 +1042,15 @@ The job asks for `statuses: write` and `issues: write` (the label and the note) 
 needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
 no action at all: one step, the runner's own `gh` and `python3`. It reads `bere.py` and `.bere.json` from one commit
 of `main` through the API, checks nothing out, and reads the PR's files and commits as data. `bere.py` checks the
-author and branch again, refuses to post as a login outside `ci_post_as`, and reads the head again before it writes,
-so a push mid-run sends nothing. `bere.yml`'s run after it stops at `target` ("a bot opened it"), so nothing else posts
+author and branch again, refuses to post as a login outside `ci_post_as`, and before it writes reads the PR
+again: a new head, base branch or merge base mid-run sends nothing, since the file list follows a retarget and the old
+text doesn't. `bere.yml`'s run after it stops at `target` ("a bot opened it"), so nothing else posts
 `bere` on the PR.
 
 What it doesn't cover: people with write access can push to a `dependabot/` branch, and can already post a `bere`
 status from a workflow on a branch of their own, so the check guards against a bump that does more than a bump, not
-against them. Major bumps of
-packages that only the lockfile lists (a security update of a transitive dependency) get no label.
+against them. Major bumps of packages that only the lockfile lists (a security update of a transitive dependency)
+get no label.
 
 ### The CodeRabbit retry
 

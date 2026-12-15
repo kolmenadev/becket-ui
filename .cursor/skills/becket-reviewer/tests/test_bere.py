@@ -5553,7 +5553,7 @@ def bump(**changes):
             "state": "open",
             "user": {"login": "dependabot[bot]", "type": "Bot"},
             "head": {"ref": "dependabot/npm_and_yarn/vite-8.4.1", "sha": BUMP_HEAD, "repo": {"full_name": "o/r"}},
-            "base": {"sha": "f" * 40},
+            "base": {"ref": "main", "sha": "f" * 40},
         },
         "files": [
             {
@@ -5608,13 +5608,17 @@ if method != "GET":
     payload = json.loads(sys.stdin.read() or "null")
     with open({str(tmp / "writes.jsonl")!r}, "a") as log:
         log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
+    if method == "POST" and path.endswith("/labels") and world.get("label_fails"):
+        sys.exit(1)
     if path.endswith("/comments"):
         world["comments"].append({{"user": {{"login": "github-actions[bot]"}}, "body": payload["body"]}})
         world_file.write_text(json.dumps(world))
     print("{{}}")
     sys.exit()
 if "/compare/" in path:
-    out = {{"merge_base_commit": {{"sha": "base"}}}}
+    # The merge base of the base commit named, "base" unless the world says otherwise.
+    base = path.split("/compare/")[1].split("...")[0]
+    out = {{"merge_base_commit": {{"sha": world.get("merge_bases", {{}}).get(base, "base")}}}}
 elif "/files" in path:
     out = world["files"]
 elif "/commits" in path:
@@ -5622,12 +5626,14 @@ elif "/commits" in path:
 elif "/comments" in path:
     out = world["comments"]
 else:
-    # A push during the check: the PR's second read shows the new head.
+    # A push or a new base during the check: the PR's second read shows it.
     world["reads"] = world.get("reads", 0) + 1
     world_file.write_text(json.dumps(world))
     out = world["pr"]
     if world.get("pushed") and world["reads"] > 1:
         out = dict(out, head=dict(out["head"], sha=world["pushed"]))
+    if world.get("rebased") and world["reads"] > 1:
+        out = dict(out, base=world["rebased"])
 if "--paginate" in a:
     for x in out:
         print(json.dumps(x))
@@ -5839,10 +5845,89 @@ else:
         world["pushed"] = "e" * 40
         out, writes = self.check(world, fails=True)
         self.assertEqual(writes, [])
-        self.assertIn(f"#7 moved past {BUMP_HEAD} during the check: nothing was sent.", out)
+        self.assertIn("#7 changed its head or its base during the check: nothing was sent.", out)
         world = bump()
         world["pr"]["head"]["sha"] = "e" * 40
         self.assertEqual(self.check(world, fails=True)[1], [])
+
+    def test_a_new_base_during_the_check_sends_nothing_and_a_main_that_only_moved_on_still_posts(self):
+        # Retargeted: the file list follows the new base, the old text was read at the first merge base.
+        for rebased, merge_bases in (
+            ({"ref": "next", "sha": "c" * 40}, {}),
+            ({"ref": "main", "sha": "c" * 40}, {"c" * 40: "other"}),
+        ):
+            world = bump()
+            world["rebased"], world["merge_bases"] = rebased, merge_bases
+            out, writes = self.check(world, fails=True)
+            self.assertEqual(writes, [], rebased)
+            self.assertIn("#7 changed its head or its base during the check: nothing was sent.", out)
+        # main gained a commit, and the merge base, so every file read, is the same: the status still goes out.
+        world = bump()
+        world["rebased"] = {"ref": "main", "sha": "c" * 40}
+        self.assertEqual(self.check(world)[1][0]["payload"]["state"], "success")
+
+    def test_a_file_that_cant_be_read_fails_bere_naming_the_file_and_the_commit(self):
+        for ref, side in (("base", "base"), (BUMP_HEAD, BUMP_HEAD)):
+            world = bump()
+            del world["contents"][f"{ref}:pnpm-lock.yaml"]
+            out, writes = self.check(world, fails=True)
+            self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"], side)
+            self.assertEqual(writes[0]["payload"]["state"], "failure")
+            self.assertIn(f"pnpm-lock.yaml could not be read at {side}", writes[0]["payload"]["description"])
+            # The run goes on to the other files and posts; they pass, so the read is the only problem.
+            self.assertIn("1 problem(s)", out)
+
+    def test_a_dependency_moves_only_to_a_version_string_build_metadata_and_ranges_included(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        for value, passes in (
+            ('"8.4.1+build.5"', True),
+            ('"8.4.1-rc-1+build.5"', True),
+            ('"^8.4.1"', True),
+            ('"~8.4"', True),
+            ('">=8.4.0 <9"', True),
+            ('"8.4.0 - 8.5.0"', True),
+            ('"^8.4.1 || ^9.0.0"', True),
+            ('"8.x"', True),
+            ("9", False),
+            ('"latest"', False),
+            ('"npm:vite@8.4.1"', False),
+            ('"https://evil.example/vite.tgz"', False),
+            ('"git+https://github.com/evil/vite.git"', False),
+            ('"file:../vite"', False),
+            ('"workspace:*"', False),
+            ('"8.4.1; rm -rf /"', False),
+        ):
+            out, writes = self.check(
+                bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', value))}),
+                fails=not passes,
+            )
+            self.assertEqual(writes[0]["payload"]["state"], "success" if passes else "failure", value)
+            if not passes:
+                self.assertIn("which isn't a registry version", writes[0]["payload"]["description"], value)
+
+    def test_a_major_on_a_new_head_takes_a_stale_label_off_first_and_notes_only_after_the_label_went_on(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        world = bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"'))})
+        world["pr"]["labels"] = [{"name": "coderabbit-review"}]
+        world["comments"] = [
+            {
+                "user": {"login": "github-actions[bot]"},
+                "body": f"Old head.\n\n<!-- bere:dependabot-major:{'e' * 40} -->\n"
+                f"<!-- bere:second-opinion:{'e' * 40} -->",
+            }
+        ]
+        self.assertEqual(
+            [(w["method"], w["path"].split("/", 3)[-1]) for w in self.check(world)[1]],
+            [
+                ("POST", f"statuses/{BUMP_HEAD}"),
+                ("DELETE", "issues/7/labels/coderabbit-review"),
+                ("POST", "issues/7/labels"),
+                ("POST", "issues/7/comments"),
+            ],
+        )
+        world["label_fails"] = True
+        out, writes = self.check(world, fails=True)
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD, "coderabbit-review", "labels"])
 
     def test_a_major_bump_passes_asks_coderabbit_and_notes_the_release_notes_once_per_head(self):
         manifest = bump()["contents"]["base:packages/react/package.json"]
@@ -5870,10 +5955,13 @@ else:
             f"- `vite 8.4.0 → 9.0.0`\n\n<!-- bere:dependabot-major:{BUMP_HEAD} -->\n"
             f"<!-- bere:second-opinion:{BUMP_HEAD} -->",
         )
-        # A re-run of the same head labels again, which starts nothing, and doesn't repeat the note.
+        # A re-run of the same head posts its status again and asks nothing: no label call, no second note.
         tmp_world = json.loads(json.dumps(world))
         tmp_world["comments"] = [{"user": {"login": "github-actions[bot]"}, "body": writes[2]["payload"]["body"]}]
-        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in self.check(tmp_world)[1]], [BUMP_HEAD, "labels"])
+        tmp_world["pr"]["labels"] = [{"name": "coderabbit-review"}]
+        out, writes = self.check(tmp_world)
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD])
+        self.assertIn("was already asked about its major bump", out)
         # Below 1.0 a minor is a major; a patch never is.
         for old, new, major in (("0.3.1", "0.4.0", True), ("0.3.1", "0.3.2", False), ("^1.2.0", "^1.9.0", False)):
             self.assertEqual(
