@@ -2376,12 +2376,10 @@
     }
     .beckui--menu__root {
       display: inline-block;
-      position: relative;
     }
     .beckui--menu__trigger {
       padding-inline: var(--beckui--spacing-3);
       padding-block: var(--beckui--spacing-2);
-      list-style: none;
       border-width: 1px;
       border-style: solid;
       border-color: var(--beckui--colors-border-control);
@@ -2403,23 +2401,23 @@
       outline-width: 2px;
       outline-offset: 2px;
     }
-    .beckui--menu__trigger::-webkit-details-marker {
-      display: none;
-    }
-    .beckui--menu__trigger::marker {
-      content: "";
-    }
     .beckui--menu__content {
       padding: var(--beckui--spacing-1);
+      margin-inline: var(--beckui--spacing-0);
       border-width: 1px;
       border-style: solid;
       border-color: var(--beckui--colors-border);
       border-radius: var(--beckui--radii-md);
-      position: absolute;
-      z-index: 20;
+      inset-inline-start: anchor(self-start);
+      inset-inline-end: auto;
+      inset-block-start: anchor(end);
+      inset-block-end: auto;
+      margin-block-end: var(--beckui--spacing-0);
+      margin-block-start: var(--beckui--spacing-1);
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
       box-shadow: var(--beckui--shadows-raised);
-      margin-top: var(--beckui--spacing-1);
       min-width: var(--beckui--sizes-34);
     }
     .beckui--menu__item {

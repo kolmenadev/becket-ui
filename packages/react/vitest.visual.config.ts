@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
@@ -12,9 +13,19 @@ const chrome = {
   cacheDir: fileURLToPath(new URL('./.visual-browsers', import.meta.url)),
 };
 await Promise.all(
-  [Browser.CHROMEHEADLESSSHELL, Browser.CHROMEDRIVER].map((browser) =>
-    install({ browser, ...chrome }),
-  ),
+  [Browser.CHROMEHEADLESSSHELL, Browser.CHROMEDRIVER].map((browser) => {
+    // Same Node 26 unzip hang as in vitest.browser.config.ts (MAV-438): without this, vitest exits 0
+    // with no screenshots compared.
+    if (
+      Number(process.versions.node.split('.')[0]) >= 26 &&
+      !existsSync(computeExecutablePath({ browser, ...chrome }))
+    ) {
+      throw new Error(
+        `Unzipping ${browser} ${chrome.buildId} hangs on Node ${process.versions.node} (MAV-438). Run this once on Node 22 or 24 to install it into ${chrome.cacheDir}; later runs on Node 26 reuse it. If an earlier run hung, delete its half-unzipped ${browser} folder there first.`,
+      );
+    }
+    return install({ browser, ...chrome });
+  }),
 );
 
 export default defineConfig({

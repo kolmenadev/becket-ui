@@ -59,11 +59,6 @@
       "count": 1
     }
   },
-  "src/components/Menu.tsx": {
-    "jsx-a11y-x/no-noninteractive-element-interactions": {
-      "count": 1
-    }
-  },
   "src/components/Pagination.stories.tsx": {
     "jsx-a11y-x/anchor-has-content": {
       "count": 1
