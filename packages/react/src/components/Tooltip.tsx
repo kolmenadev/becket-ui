@@ -108,10 +108,17 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       setShouldAddTabStop(false);
     }
 
+    // State as well as the ref, so the tip is placed again when the trigger node appears or
+    // changes: a child that drops its ref is wrapped a render later, after an open tip was skipped.
+    const [trigger, setTrigger] = useState<HTMLElement | null>(null);
+
     const setTriggerRef = useCallback(
       (node: HTMLElement | null) => {
         // A class component hands the ref its instance, which has no DOM methods; null wraps it.
         triggerRef.current = node?.nodeType === Node.ELEMENT_NODE ? node : null;
+        // A null is skipped: a cloned trigger gets a new ref function each render, so React detaches
+        // and reattaches it on every commit, and setting null in between would render twice each time.
+        if (triggerRef.current) setTrigger(triggerRef.current);
         assignRef(ref, node);
       },
       [ref],
@@ -119,11 +126,13 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
 
     const changeOpen = useCallback(
       (next: boolean) => {
-        if (next === isOpen) return;
+        // The stored state, not isOpen: a tip closed only by `disabled` is still open underneath,
+        // and would show again when re-enabled unless a close clears it.
+        if (next === (open ?? uncontrolledOpen)) return;
         if (open === undefined) setUncontrolledOpen(next);
         onOpenChange?.(next);
       },
-      [isOpen, onOpenChange, open],
+      [onOpenChange, open, uncontrolledOpen],
     );
 
     const clearShowTimer = useCallback(() => {
@@ -197,7 +206,6 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     // the popover's default spot, the center of the viewport.
     useLayoutEffect(() => {
       const tip = tipRef.current;
-      const trigger = triggerRef.current;
       if (!isOpen || !tip || !trigger) return;
       // Firefox 160 places an anchored element as if no ancestor of its anchor were transformed, so a
       // trigger inside a transformed element (a Dialog a consumer animates) gets the JS placement.
@@ -267,7 +275,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         window.removeEventListener('resize', place);
         tip.togglePopover(false);
       };
-    }, [isOpen, placement, content]);
+    }, [isOpen, placement, content, trigger]);
 
     // style-check keep: runs after every commit (no dependency list), since focus can move onto a
     // control inside the trigger, and a trigger component can drop the cloned aria-describedby.

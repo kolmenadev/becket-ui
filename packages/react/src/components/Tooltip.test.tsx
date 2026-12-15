@@ -612,6 +612,45 @@ describe('Tooltip', () => {
     expect(handleOpenChange.mock.calls).toEqual([[false]]);
   });
 
+  it('starts open with defaultOpen around a trigger that drops its ref', () => {
+    // style-check keep: a component has to be declared before it can be rendered.
+    function DropsRef() {
+      return <span>Ref dropped</span>;
+    }
+    render(
+      <Tooltip content="Hint" defaultOpen>
+        <DropsRef />
+      </Tooltip>,
+    );
+
+    expect(screen.getByRole('tooltip').textContent).toBe('Hint');
+  });
+
+  it('stays closed when enabled again after a blur while it was disabled', async () => {
+    const user = userEvent.setup();
+    // style-check keep: rendered three times, enabled, disabled and enabled again.
+    function Form({ disabled }: { disabled: boolean }) {
+      return (
+        <>
+          <Tooltip content="Hint" delayMs={0} disabled={disabled}>
+            <Button>Save</Button>
+          </Tooltip>
+          <Button>After</Button>
+        </>
+      );
+    }
+    const { rerender } = render(<Form disabled={false} />);
+    await user.tab();
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Hint');
+
+    rerender(<Form disabled />);
+    await user.tab();
+    rerender(<Form disabled={false} />);
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('follows open and asks to change it through onOpenChange', async () => {
     const user = userEvent.setup();
     const handleOpenChange = vi.fn();
