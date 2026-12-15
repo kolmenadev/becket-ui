@@ -229,15 +229,44 @@ for (const pair of pairs) {
   if (pair.before !== pair.after) {
     const folder = mkdtempSync(join(tmpdir(), 'becket-diff-'));
     // A review compares API, not docs: adding JSDoc only drops API Extractor's " (undocumented)" note.
-    // A stale check compares the files exactly.
-    writeFileSync(
-      join(folder, 'before'),
-      pair.kind === 'review' ? pair.before.replaceAll(' (undocumented)', '') : pair.before,
-    );
-    writeFileSync(
-      join(folder, 'after'),
-      pair.kind === 'review' ? pair.after.replaceAll(' (undocumented)', '') : pair.after,
-    );
+    // Nor quote style: TypeScript 7 keeps a literal's source quotes ('start') where TypeScript 6
+    // printed "start", the same type (MAV-425). A literal holding `"` or `\` stays as written, so a
+    // change there still counts. Template literal text, on one line or several, is copied as
+    // written: the quotes in `${T}'start'` are characters, not a literal. A literal inside `${}` is
+    // a type again and is normalized. A stale check compares the files exactly.
+    for (const side of ['before', 'after']) {
+      if (pair.kind !== 'review') {
+        writeFileSync(join(folder, side), pair[side]);
+        continue;
+      }
+      const source = pair[side].replaceAll(' (undocumented)', '');
+      let normalized = '';
+      // One entry per open template literal: -1 while in its text, else the `{` depth inside its
+      // `${}`. So `${` and a `{` in code both add one, and the `}` that closes the `${}` lands back
+      // on -1. A plain brace in the text is a character and changes nothing.
+      const templates = [];
+      for (let index = 0; index < source.length;) {
+        const pattern =
+          templates.at(-1) === -1
+            ? /\\[^]|\$\{|`|[^\\$`]+|[^]/y
+            : // ``` opens and closes the report's code block, not a template literal.
+              /```|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^`{}"']+|[^]/y;
+        pattern.lastIndex = index;
+        const [token] = pattern.exec(source);
+        index += token.length;
+        if (token === '`') {
+          if (templates.at(-1) === -1) templates.pop();
+          else templates.push(-1);
+        } else if (token === '${' || (templates.at(-1) >= 0 && token === '{')) {
+          templates[templates.length - 1] += 1;
+        } else if (templates.at(-1) >= 0 && token === '}') {
+          templates[templates.length - 1] -= 1;
+        }
+        normalized +=
+          templates.at(-1) !== -1 && /^'[^"\\]*'$/.test(token) ? `"${token.slice(1, -1)}"` : token;
+      }
+      writeFileSync(join(folder, side), normalized);
+    }
     // The acknowledgement rule is defined on unified-diff lines, and Node has no unified diff.
     const diff = spawnSync(
       'git',

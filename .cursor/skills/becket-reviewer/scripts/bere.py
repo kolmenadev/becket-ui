@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.33.0"
+VERSION = "0.34.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -179,6 +179,7 @@ DEFAULTS = {
         ".changeset/config.json",
         "scripts/check-publishable.mjs",
         "scripts/pack-check.mjs",
+        "scripts/api-report.mjs",
         ".githooks/**",
         # the guides checker: style-check.mjs only loads it, from packages/cli (code) and becket.config.json (rules)
         ".cursor/skills/becket-guides/scripts/**",
@@ -4150,7 +4151,7 @@ def s_20_1(ws):
             res["reason"] = "the checkout tracks files under node_modules, so the checker is not run"
         # style-check keep: resolved once, read twice (whether it is there, and where it really is)
         elif (
-            not (typescript := (Path(repo) / "packages/tokens/node_modules/@typescript/typescript6").resolve()).is_dir()
+            not (typescript := (Path(repo) / "node_modules/@typescript/typescript6").resolve()).is_dir()
             or (Path(repo) / "node_modules/.pnpm").resolve() not in typescript.parents
         ):
             res["reason"] = (

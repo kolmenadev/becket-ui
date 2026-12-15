@@ -7,10 +7,10 @@
 import { Preset } from '@pandacss/dev';
 
 // @public
-export const alignValues: readonly ["start", "center", "end", "stretch", "baseline"];
+export const alignValues: readonly ['start', 'center', 'end', 'stretch', 'baseline'];
 
 // @public
-export const basisValues: readonly ["auto", "0", "full"];
+export const basisValues: readonly ['auto', '0', 'full'];
 
 // @public
 export const becketPrefix = "beckui-";
@@ -19,37 +19,37 @@ export const becketPrefix = "beckui-";
 export const becketPreset: Preset;
 
 // @public
-export const directionValues: readonly ["row", "column", "row-reverse", "column-reverse"];
+export const directionValues: readonly ['row', 'column', 'row-reverse', 'column-reverse'];
 
 // @public
-export const displayValues: readonly ["none", "contents", "block"];
+export const displayValues: readonly ['none', 'contents', 'block'];
 
 // @public
-export const gapValues: readonly ["0", "1", "2", "3", "5", "8", "13", "21", "34", "xs", "sm", "md", "lg", "xl", "2xl"];
+export const gapValues: readonly ['0', '1', '2', '3', '5', '8', '13', '21', '34', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'];
 
 // @public
-export const growValues: readonly ["0", "1"];
+export const growValues: readonly ['0', '1'];
 
 // @public
-export const justifyValues: readonly ["start", "center", "end", "space-between", "space-around", "space-evenly"];
+export const justifyValues: readonly ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly'];
 
 // @public
-export const minChildWidthValues: readonly ["8rem", "10rem", "12rem", "16rem"];
+export const minChildWidthValues: readonly ['8rem', '10rem', '12rem', '16rem'];
 
 // @public
-export const orderValues: readonly ["-1", "0", "1"];
+export const orderValues: readonly ['-1', '0', '1'];
 
 // @public
-export const shrinkValues: readonly ["0", "1"];
+export const shrinkValues: readonly ['0', '1'];
 
 // @public
-export const textColorValues: readonly ["muted"];
+export const textColorValues: readonly ['muted'];
 
 // @public
-export const textFontSizeValues: readonly ["xs", "sm", "md", "lg", "xl", "2xl"];
+export const textFontSizeValues: readonly ['xs', 'sm', 'md', 'lg', 'xl', '2xl'];
 
 // @public
-export const wrapValues: readonly ["wrap", "nowrap", "wrap-reverse"];
+export const wrapValues: readonly ['wrap', 'nowrap', 'wrap-reverse'];
 
 // (No @packageDocumentation comment for this package)
 
