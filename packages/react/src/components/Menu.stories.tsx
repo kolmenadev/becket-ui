@@ -15,7 +15,7 @@ const meta: Meta<typeof Menu> = {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox. RTL: inside `dir="rtl"` items align to the start, on the right.',
+          'A `<button>` that opens a `popover="auto"` menu in the top layer, so no `overflow` or stacking context clips it. With no JS the button still opens it, and Tab reaches the items. The ref is the trigger. Keyboard (APG menu button): Enter, Space and ArrowDown open on the first item, ArrowUp on the last; the arrows, Home and End move; Escape and an activated item close it and return focus to the trigger. A disabled item stays focusable but does nothing. Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox. RTL: inside `dir="rtl"` the menu lines up with the trigger on the right, and items align to the start.',
       },
     },
     controls: { include: ['label'] },
@@ -51,7 +51,7 @@ export const ForcedColorsItem: Story = {
 export const Open: Story = {
   render: function OpenMenuDemo(args: MenuProps) {
     return (
-      <Menu {...args} open>
+      <Menu {...args} defaultOpen>
         <MenuItem>Edit</MenuItem>
         <MenuItem>Duplicate</MenuItem>
         <MenuItem>Delete</MenuItem>
@@ -75,7 +75,7 @@ export const RTL: Story = {
 
 export const HoverItem: Story = {
   render: (args: MenuProps) => (
-    <Menu {...args} open>
+    <Menu {...args} defaultOpen>
       <MenuItem data-hover>Edit</MenuItem>
       <MenuItem>Duplicate</MenuItem>
     </Menu>
@@ -83,9 +83,19 @@ export const HoverItem: Story = {
   parameters: { state: 'data-hover' },
 };
 
+export const DisabledItem: Story = {
+  render: (args: MenuProps) => (
+    <Menu {...args} defaultOpen>
+      <MenuItem>Edit</MenuItem>
+      <MenuItem>Duplicate</MenuItem>
+      <MenuItem disabled>Delete</MenuItem>
+    </Menu>
+  ),
+};
+
 export const FocusItem: Story = {
   render: (args: MenuProps) => (
-    <Menu {...args} open>
+    <Menu {...args} defaultOpen>
       <MenuItem data-focus-visible>Edit</MenuItem>
       <MenuItem>Duplicate</MenuItem>
     </Menu>

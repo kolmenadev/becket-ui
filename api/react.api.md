@@ -11,7 +11,6 @@ import { ButtonHTMLAttributes } from 'react';
 import { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
 import { DetailedHTMLProps } from 'react';
-import { DetailsHTMLAttributes } from 'react';
 import { DialogHTMLAttributes } from 'react';
 import type { directionValues } from '@becket-ui/tokens/style-values';
 import { ElementType } from 'react';
@@ -790,9 +789,13 @@ export const Mark: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttribut
 export type MarkProps = ComponentPropsWithoutRef<'mark'>;
 
 // @public
-export const Menu: ForwardRefExoticComponent<Omit<DetailsHTMLAttributes<HTMLDetailsElement>, "onToggle"> & {
+export const Menu: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref">, "onToggle"> & {
 label: ReactNode;
-} & RefAttributes<HTMLDetailsElement>>;
+triggerProps?: ComponentPropsWithoutRef<'button'>;
+open?: boolean;
+defaultOpen?: boolean;
+onOpenChange?: (open: boolean) => void;
+} & RefAttributes<HTMLButtonElement>>;
 
 // @public (undocumented)
 export const MenuIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -801,8 +804,12 @@ export const MenuIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTML
 export const MenuItem: ForwardRefExoticComponent<ButtonHTMLAttributes<HTMLButtonElement> & RefAttributes<HTMLButtonElement>>;
 
 // @public (undocumented)
-export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggle'> & {
+export type MenuProps = Omit<ComponentPropsWithoutRef<'div'>, 'onToggle'> & {
     label: ReactNode;
+    triggerProps?: ComponentPropsWithoutRef<'button'>;
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
 };
 
 // @public (undocumented)

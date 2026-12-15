@@ -470,6 +470,22 @@ Each meta also carries one `status:beta|stable|deprecated` tag. The tag records 
 
 ---
 
+## Browser support
+
+Becket UI supports the current stable versions of Chrome, Edge, Firefox and Safari. There are no
+minimum version numbers: the supported version moves with each stable release.
+
+Components rely on three platform features:
+
+- `<dialog>`, required, with no polyfill or fallback.
+- The Popover API (the `popover` attribute, `showPopover()`, `hidePopover()` and
+  `togglePopover()`), required, with no polyfill or fallback.
+- CSS anchor positioning, with a JavaScript fallback in a browser that doesn't have it yet.
+
+The README's "Browser support" says the same: change both together. A component calls `showModal()`, `showPopover()` or `togglePopover()` directly, with no feature check and no fallback for a browser without them. That is not a finding in review. Anchor positioning is the one feature that needs a fallback: a component that sets `anchor-name`, `position-anchor` or `position-area` and has no JS placement for a browser without them is a finding. This rule doesn't decide whether a panel should be anchored at all.
+
+---
+
 ## Code that uses Becket (examples, compositions, apps)
 
 Anything written *with* Becket rather than *in* it, like `*.examples.tsx`, compositions, `apps/*`, and screens built by Claude Design, Claude Code or the MCP, follows `packages/react/guides/building-with-becket.md`. That file ships in the npm package and syncs to Claude Design, so keep it the single source: change the rule there, not in copies. Stories should follow it too, except where a story deliberately shows a raw element.
