@@ -230,6 +230,44 @@ jobs:
           [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
             -f description="Version Packages PR: only bumps and changelogs, so no review."
+
+  # The same gap for Dependabot's PRs (MAV-405). `bere.py dependabot` passes one without a model only while it holds
+  # what a dependency bump writes, and fails it naming the first file that doesn't; the rules are in that command.
+  # Dependabot's runs get a read-only token unless the job asks for more, which a `permissions` block may:
+  # https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions
+  # This file is the PR's copy, so the job uses no action a bump could move, and checks nothing out: the runner's gh
+  # and python3 run Bere as it is on main, read through the API, on the PR's files and commits as data.
+  dependabot:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: bere-dependabot-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read # Bere and its config, from main
+      pull-requests: read # the PR, its files and its commits
+      statuses: write # the `bere` commit status
+      issues: write # a major bump's label and note
+    steps:
+      - name: Check the bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # One commit of main for both files, so Bere and its config agree.
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          mkdir -p "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts"
+          for file in .bere.json .cursor/skills/becket-reviewer/scripts/bere.py; do
+            gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/$file?ref=$main" \
+              > "$RUNNER_TEMP/main/$file"
+          done
+          python3 -I "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts/bere.py" dependabot \
+            --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir "$RUNNER_TEMP/main"
 ```
 
 ```yaml
@@ -961,6 +999,58 @@ Check before relying on it:
   on its own (`continue-on-error`) and says so, never a zero-cost review. On a skip there is no transcript, so
   it doesn't run.
 - Actions are pinned by SHA like ci.yml; update them together.
+
+### Dependabot PRs
+
+`main` requires the `bere` status, and the review skips bot PRs, so a Dependabot PR would never get one (MAV-405).
+`bere-prep.yml`'s `dependabot` job gives it one with no model, like the `release` job does for the Changesets PR:
+`bere.py dependabot` passes the bump while it holds only what a dependency bump writes, and fails it otherwise, with
+the first problem in the status and every one in the job's log. It passes when all of these hold:
+
+- The PR, read from the API rather than the event, was opened by `dependabot[bot]` from a `dependabot/` branch of
+  this repository. Any other PR on such a branch gets nothing from this path: no status, no write.
+- Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`,
+  `apps/next-example/package-lock.json` or a `.github/workflows/*.yml`.
+- In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
+  and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
+- In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
+  (prerelease and build included, as `scripts/check-pins.test.mjs` reads them) or a range of them: no `npm:` alias,
+  URL, git, file or workspace link, no dist-tag and no number. Every other key stays: `scripts`, the `pnpm` field and its
+  overrides and `allowBuilds` among them. `pnpm-workspace.yaml` is not on the list, so its `overrides` and
+  `allowBuilds` can't move either.
+- In `pnpm-lock.yaml`, read whole at the merge base and the head, only `importers`, `packages` and `snapshots`
+  change, and every new or changed package resolves by integrity alone, which pnpm writes only for the default
+  registry, registry.npmjs.org (the repository has no `.npmrc`). In the example's `package-lock.json`, only
+  `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
+  `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
+- Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
+  verified), with one parent. A person's push to the branch, or the "Update branch" button's merge commit, fails it;
+  comment `@dependabot rebase` to start over.
+- Every file it has to read whole could be read. A failed read is a problem like the others, so the status says so.
+
+A passing bump that moves a major version (the first number, or the second below 1.0, of a package in a manifest
+or an action's version comment) also gets the `coderabbit-review` label and a note that whoever merges it reads the
+release notes first. The note carries Bere's second-opinion marker for the head, so `bere-retry.yml` asks CodeRabbit
+again once its review limit resets. One ask per head: a head whose note is already there gets no label call and no
+second note. On a new head, a label an earlier head left on comes off first, since adding a label that is already on
+starts nothing, and the note goes out only after the label went on. With `second_opinion: []` there is no label.
+
+How it can post with Dependabot's token: workflows Dependabot starts on `pull_request` get a read-only
+`GITHUB_TOKEN` and no Actions secrets, but a `permissions` block raises the token's scopes
+([GitHub's docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions)).
+The job asks for `statuses: write` and `issues: write` (the label and the note) and only read scopes besides. It
+needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
+no action at all: one step, the runner's own `gh` and `python3`. It reads `bere.py` and `.bere.json` from one commit
+of `main` through the API, checks nothing out, and reads the PR's files and commits as data. `bere.py` checks the
+author and branch again, refuses to post as a login outside `ci_post_as`, and before it writes reads the PR
+again: a new head, base branch or merge base mid-run sends nothing, since the file list follows a retarget and the old
+text doesn't. `bere.yml`'s run after it stops at `target` ("a bot opened it"), so nothing else posts
+`bere` on the PR.
+
+What it doesn't cover: people with write access can push to a `dependabot/` branch, and can already post a `bere`
+status from a workflow on a branch of their own, so the check guards against a bump that does more than a bump, not
+against them. Major bumps of packages that only the lockfile lists (a security update of a transitive dependency)
+get no label.
 
 ### The CodeRabbit retry
 
