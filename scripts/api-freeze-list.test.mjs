@@ -128,7 +128,16 @@ test("every variable MAV-123 removed with Panda's preset was internal", () => {
   })
     .split('\n')
     .map((line) => line.split(' ')[0])
-    .filter((name) => name && !current.has(name));
+    .filter((name) => name && !current.has(name))
+    // Public, deprecated in 0.12.0 and removed in the last breaking 0.x release (MAV-288), not by MAV-123.
+    .filter(
+      (name) =>
+        ![
+          '--beckui--colors-light-background',
+          '--beckui--colors-light-text',
+          '--beckui--shadows-outline',
+        ].includes(name),
+    );
   // MAV-123's 395, plus spacing-4 and spacing-6, which MAV-194 removed after Becket kept them.
   assert.equal(removed.length, 397);
   assert.doesNotMatch(

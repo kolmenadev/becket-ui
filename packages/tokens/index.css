@@ -179,8 +179,6 @@
     --beckui--colors-neutral-900: oklch(0.22 0.015 60);
     --beckui--colors-black: oklch(20% 0 0);
     --beckui--colors-white: oklch(99% 0 0);
-    --beckui--colors-light-background: var(--beckui--colors-neutral-50);
-    --beckui--colors-light-text: var(--beckui--colors-neutral-900);
     --beckui--fonts-sans: 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
     --beckui--fonts-mono: 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace';
     --beckui--font-sizes-base: 1rem;
@@ -230,7 +228,6 @@
     --beckui--shadows-md: 0 3px 6px 0 oklch(0% 0 0 / 0.12);
     --beckui--shadows-lg: 0 8px 16px 0 oklch(0% 0 0 / 0.16);
     --beckui--shadows-elevated: 0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08);
-    --beckui--shadows-outline: 0 0 0 2px var(--beckui--colors-background), 0 0 0 4px var(--beckui--colors-focus-ring);
     --beckui--spacing-0: 0rem;
     --beckui--spacing-1: calc(var(--beckui--spacing-unit) * 1);
     --beckui--spacing-2: calc(var(--beckui--spacing-unit) * 2);

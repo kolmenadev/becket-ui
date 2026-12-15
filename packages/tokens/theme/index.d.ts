@@ -19,10 +19,6 @@ export type BecketThemeColors = {
   link?: BecketColorValue;
   linkHover?: BecketColorValue;
   linkVisited?: BecketColorValue;
-  /** @deprecated Prefer `background: { light }`. Removed in the last breaking 0.x release before 1.0-rc.1. */
-  lightBackground?: string;
-  /** @deprecated Prefer `text: { light }`. Removed in the last breaking 0.x release before 1.0-rc.1. */
-  lightText?: string;
   warning?: BecketColorValue;
   success?: BecketColorValue;
   /** Informational status, as in Badge and Tag `info`. */
