@@ -133,7 +133,7 @@ jobs:
     steps:
       # The reviewer: Bere as it is on the default branch, at the commit this run started from. Not the PR's base
       # branch, which anyone who can push a branch could have written.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -141,7 +141,7 @@ jobs:
 
       # The reviewed code, as data: the PR head, moved out of the folder where the Review step starts Claude Code.
       # Nothing in this job runs it: no install, no checker, and git reads only the config actions/checkout wrote.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.target.outputs.head_sha }}
           path: .pr
@@ -582,7 +582,7 @@ jobs:
       issues: write # the walkthrough comment lives on the PR's issue thread
     steps:
       # Only the default branch's Bere, at the commit the review used: send runs no model and reads no PR code.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.review.outputs.base_sha }}
           path: .bere-base

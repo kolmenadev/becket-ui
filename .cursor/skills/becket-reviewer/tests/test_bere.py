@@ -5422,7 +5422,7 @@ else:
             [("contents", "read"), ("issues", "write"), ("pull-requests", "read")],
         )
         # One action, pinned by SHA: the checkout of Bere's folder at main, with no token left in .git/config.
-        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"])
+        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"])
         for line in ("ref: main", "persist-credentials: false", "sparse-checkout: .cursor/skills/becket-reviewer"):
             self.assertIn(f"\n          {line}\n", job, line)
         self.assertIn("python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry\n", job)
