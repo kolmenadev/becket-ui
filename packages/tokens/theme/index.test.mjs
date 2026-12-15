@@ -114,6 +114,13 @@ test('defineBecketTheme rejects unknown keys', () => {
     () => defineBecketTheme({ colors: { highlight: 'red' } }),
     /Unknown Becket theme key "colors.highlight"/,
   );
+  // Removed in the last breaking 0.x release, so they fail like any unknown key (MAV-288).
+  for (const key of ['lightBackground', 'lightText']) {
+    assert.throws(
+      () => defineBecketTheme({ colors: { [key]: 'red' } }),
+      new RegExp(`Unknown Becket theme key "colors.${key}"`),
+    );
+  }
 });
 
 test('generated index.css semantic text/background follow data-theme', () => {
@@ -124,10 +131,15 @@ test('generated index.css semantic text/background follow data-theme', () => {
   assert.match(css, /--beckui-button-px-md:\s*calc\(var\(--beckui--spacing-unit\) \* 4\)/);
   assert.match(css, /--beckui-field-px-md:\s*var\(--beckui--spacing-3\)/);
   assert.match(css, /--beckui-tag-px-md:\s*var\(--beckui--spacing-3\)/);
-  assert.match(
-    css,
-    /--beckui--shadows-outline:\s*0 0 0 2px var\(--beckui--colors-background\), 0 0 0 4px var\(--beckui--colors-focus-ring\)/,
-  );
+});
+
+test('the API reports have none of the tokens removed in the last breaking 0.x release (MAV-288)', () => {
+  for (const [report, removed] of [
+    ['tokens-theme.api.md', /\blight(Background|Text)\?:/],
+    ['tokens-css-vars.api.txt', /--beckui--colors-light-(background|text)\b|--beckui--shadows-outline\b/],
+  ]) {
+    assert.doesNotMatch(readFileSync(join(tokensRoot, '../../api', report), 'utf8'), removed, report);
+  }
 });
 
 test('package.json exports ./theme for Storybook and Vite conditions', () => {

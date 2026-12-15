@@ -108,11 +108,8 @@ for (const [path, leaf] of leaves) {
   for (const text of [darkText, lightText])
     if (/calc\(|color-mix\(/.test(text)) fail(`${path}: unsupported expression "${text}"`);
 
-  // lightBackground and lightText are deprecated in the public theme types (theme/index.d.ts). The
-  // preset has no `deprecated` flag on them yet: adding one changes the published preset, which
-  // waits for MAV-208 part 2. A var() value depends on the page, which no design tool can hold.
-  const isTargetless =
-    ['colors.lightBackground', 'colors.lightText'].includes(path) || darkText.includes('var(');
+  // A var() value depends on the page, which no design tool can hold.
+  const isTargetless = darkText.includes('var(');
   // Families without a prefix (font sizes, weights, gradients…) reach the artifact as type styles
   // or not at all.
   const prefix = isTargetless

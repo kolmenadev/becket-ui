@@ -92,11 +92,11 @@ Two shadows follow the theme too. Black shadows wash out on dark surfaces, so da
 | `raised` | Card, Menu, Combobox | `elevated` | `md` |
 | `overlay` | Dialog, Drawer, Toast | `elevated` | `lg` |
 
-### Deprecations and migration
+### Removed tokens and migration
 
-Each deprecated name still works until the last breaking 0.x release before 1.0-rc.1, which removes it. The CSS variable API report and the MCP's `get_theme` mark them.
+The last breaking 0.x release before 1.0-rc.1 removes these names; `defineBecketTheme` throws on the two keys. The [migration guide](./migrate/0.8-to-1.0.md#when-each-deprecated-name-is-removed) lists them with the rest.
 
-| Deprecated | Removed in | Migrate to |
+| Removed | Removed in | Migrate to |
 | --- | --- | --- |
 | `colors.lightBackground` (`--beckui--colors-light-background`) | Last breaking 0.x | `background`. In `defineBecketTheme`, `colors: { lightBackground: X }` becomes `colors: { background: { light: X } }`; in CSS, read `--beckui--colors-background` under `[data-theme='light']` |
 | `colors.lightText` (`--beckui--colors-light-text`) | Last breaking 0.x | `text`. `colors: { lightText: X }` becomes `colors: { text: { light: X } }`; in CSS, read `--beckui--colors-text` |
