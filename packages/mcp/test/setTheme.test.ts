@@ -104,6 +104,12 @@ describe('set_theme', () => {
       'Unknown Becket theme key "colors.brand". Did you mean brand (a top-level list of one to three colors)? Nothing was generated.',
     );
     expect(setTheme({ colors: { bg: '#fff' } })).toContain('Did you mean colors.background?');
+    expect(setTheme({ colors: { lightBackground: '#fff' } })).toBe(
+      'Unknown Becket theme key "colors.lightBackground". Did you mean colors.background: { light }? Nothing was generated.',
+    );
+    expect(setTheme({ colors: { lightText: '#000' } })).toContain(
+      'Did you mean colors.text: { light }?',
+    );
     expect(setTheme({ fonts: { display: 'Inter' } })).toContain(
       'Did you mean one of fonts.sans, fonts.mono?',
     );
@@ -183,9 +189,8 @@ describe('set_theme', () => {
     expect(design).toContain(
       `  sans: ${JSON.stringify(data.theme.fonts.find(({ token }) => token === 'sans')?.value)}`,
     );
-    // A new theme shouldn't reach for a deprecated token (MAV-364).
+    // The tokens removed before 1.0 (MAV-288) don't come back through DESIGN.md.
     expect(design).not.toMatch(/light-background|light-text/);
-    expect(data.theme.shadows.find(({ token }) => token === 'outline')?.deprecated).toBeTruthy();
     expect(design).not.toMatch(/^ {2}outline:|^- outline:/m);
     expect(design).toMatch(/^- raised:/m);
   });

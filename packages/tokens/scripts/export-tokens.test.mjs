@@ -81,8 +81,6 @@ test('tokens a target cannot hold have no name there', () => {
     ['fontSizes.text-lg', null, null],
     ['spacing.text-3', null, 'space-text-3'],
     ['sizes.prose', null, 'size-prose'],
-    ['shadows.outline', null, null],
-    ['colors.lightBackground', null, null],
   ]) {
     const entry = manifest.find((candidate) => candidate.panda === panda);
     assert.deepEqual({ figma: entry.figma, artifact: entry.artifact }, { figma, artifact }, panda);
