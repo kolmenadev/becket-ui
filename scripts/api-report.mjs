@@ -231,12 +231,19 @@ for (const pair of pairs) {
     // A review compares API, not docs: adding JSDoc only drops API Extractor's " (undocumented)" note.
     // Nor quote style: TypeScript 7 keeps a literal's source quotes ('start') where TypeScript 6
     // printed "start", the same type (MAV-425). A literal holding `"` or `\` stays as written, so a
-    // change there still counts. A stale check compares the files exactly.
+    // change there still counts. Double-quoted strings and one-line template literals are matched
+    // whole and kept, so the quotes inside `${T}'start'` are text, not a literal, and still count.
+    // A stale check compares the files exactly.
     for (const side of ['before', 'after']) {
       writeFileSync(
         join(folder, side),
         pair.kind === 'review'
-          ? pair[side].replaceAll(' (undocumented)', '').replace(/(?<!\\)'([^'"\\\n]*)'/g, '"$1"')
+          ? pair[side]
+              .replaceAll(' (undocumented)', '')
+              .replace(
+                /"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`|(?<!\\)'([^'"\\\n]*)'/g,
+                (token, singleQuoted) => (singleQuoted === undefined ? token : `"${singleQuoted}"`),
+              )
           : pair[side],
       );
     }

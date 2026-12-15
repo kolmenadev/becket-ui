@@ -129,6 +129,18 @@ for (const [name, base, head] of [
   });
 }
 
+test('quotes inside a template literal type are compared as written', () => {
+  const result = checkFixture({
+    base: { 'tokens-preset.api.md': "export type Label<T extends string> = `${T}'start'`;\n" },
+    head: { 'tokens-preset.api.md': 'export type Label<T extends string> = `${T}"start"`;\n' },
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /removed API without a minor\/major changeset for @becket-ui\/tokens/,
+  );
+});
+
 test('a quote-only difference from the generated report is still stale', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const folder = mkdtempSync(join(tmpdir(), 'becket-api-stale-'));
