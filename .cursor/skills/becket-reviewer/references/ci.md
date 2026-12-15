@@ -138,14 +138,14 @@ jobs:
       checks: read
     steps:
       # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       # Bere as it is on the base branch, outside the checkout.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           path: .bere-base
@@ -158,8 +158,8 @@ jobs:
           echo "BERE=$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer/scripts/bere.py" >> "$GITHUB_ENV"
           echo "WS=$RUNNER_TEMP/bere" >> "$GITHUB_ENV"
 
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -406,7 +406,7 @@ jobs:
     steps:
       # The reviewer: Bere as it is on the default branch, at the commit this run started from. Not the PR's base
       # branch, which anyone who can push a branch could have written.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -414,7 +414,7 @@ jobs:
 
       # The reviewed code, as data: the PR head, moved out of the folder where the Review step starts Claude Code.
       # Nothing in this job runs it: no install, no checker, and git reads only the config actions/checkout wrote.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.target.outputs.head_sha }}
           path: .pr
@@ -855,7 +855,7 @@ jobs:
       issues: write # the walkthrough comment lives on the PR's issue thread
     steps:
       # Only the default branch's Bere, at the commit the review used: send runs no model and reads no PR code.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.review.outputs.base_sha }}
           path: .bere-base
@@ -1114,7 +1114,7 @@ jobs:
       pull-requests: read # each PR's head and CodeRabbit's reviews
     steps:
       # Bere as it is on main, whatever ref started the run. No PR is checked out.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false

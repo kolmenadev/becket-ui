@@ -196,8 +196,6 @@ writeFileSync(
           'text-on-neutral',
           'text-on-brand',
           'backdrop',
-          'light-background',
-          'light-text',
         ],
         spacing: [
           'unit',
@@ -266,7 +264,7 @@ writeFileSync(
           'text-xl',
           'text-2xl',
         ],
-        shadows: ['sm', 'md', 'lg', 'elevated', 'raised', 'overlay', 'outline'],
+        shadows: ['sm', 'md', 'lg', 'elevated', 'raised', 'overlay'],
         fonts: ['sans', 'mono'],
       }).map(([group, keys]) => [
         group,

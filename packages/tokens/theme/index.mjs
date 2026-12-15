@@ -18,8 +18,6 @@ const colorFlat = [
   'tertiary',
   'primaryHover',
   'secondaryHover',
-  'lightBackground',
-  'lightText',
 ];
 
 const colorThemed = [

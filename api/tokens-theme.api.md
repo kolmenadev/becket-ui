@@ -113,8 +113,6 @@ export type BecketThemeColors = {
     link?: BecketColorValue;
     linkHover?: BecketColorValue;
     linkVisited?: BecketColorValue;
-    lightBackground?: string;
-    lightText?: string;
     warning?: BecketColorValue;
     success?: BecketColorValue;
     info?: BecketColorValue;
