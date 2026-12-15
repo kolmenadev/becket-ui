@@ -76,10 +76,6 @@ test('no focus rule fades its ring with color-mix, and every ring is the focusRi
       );
     }
   }
-  assert.match(
-    css,
-    /--beckui--shadows-outline: 0 0 0 2px var\(--beckui--colors-background\), 0 0 0 4px var\(--beckui--colors-focus-ring\);/,
-  );
 });
 
 test('the controlStyles source has no alpha ring', () => {

@@ -12,7 +12,7 @@
  *
  * Light/dark: `background` / `text` / `muted` are semantic. Override them on
  * :root and [data-theme='dark'] (dark), and [data-theme='light'] (light), or pass { dark, light }
- * to defineBecketTheme. lightBackground / lightText still exist as aliases.
+ * to defineBecketTheme.
  */
 
 :root,

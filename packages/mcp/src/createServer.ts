@@ -207,7 +207,7 @@ export function createServer(data: Data = loadData()): McpServer {
     },
   );
 
-  // Caps with room above real tokens (the longest key, lightBackground, is 15 characters), so the
+  // Caps with room above real tokens (the longest key, fillNeutralHover, is 16 characters), so the
   // SDK refuses an oversized string before it reaches the theme code.
   const key = z.string().max(32);
   const css = z.string().max(64);
