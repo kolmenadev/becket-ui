@@ -7,8 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Markup tier (MAV-151): render every story in jsdom and snapshot its HTML, so a change in what a
 // component outputs (classes, attributes, structure) shows up as a text diff. jsdom applies no CSS,
-// so this never stands in for a screenshot. Known gaps: Tooltip measures zeros and Dialog falls
-// back to the `open` attribute (no showModal); their markup is still a faithful record of output.
+// so this never stands in for a screenshot. Known gaps: Tooltip measures zeros, and an open
+// popover (a tip, a menu) carries `data-jsdom-popover-open` from the setup file's Popover stand-in;
+// Dialog falls back to the `open` attribute (no showModal). Their markup is still a faithful record
+// of output.
 const storyFiles = import.meta.glob<Parameters<typeof composeStories>[0]>(
   './components/*.stories.tsx',
   { eager: true },
@@ -23,7 +25,7 @@ describe('story markup', () => {
     for (const Story of Object.values<ReturnType<typeof composeStory>>(
       composeStories(storyFiles[path]),
     )) {
-      // baseElement, not container: Dialog, Drawer, Menu and Tooltip portal into document.body.
+      // baseElement, not container: Dialog, Drawer and Menu portal into document.body.
       const { baseElement } = render(<Story />);
       // React's useId values count up across every render in the process, so the same story gets
       // different ids depending on which stories ran before it. Number them per story instead.

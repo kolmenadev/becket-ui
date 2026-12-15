@@ -1265,6 +1265,11 @@ export type TooltipProps = {
     placement?: TooltipPlacement;
     delayMs?: number;
     disabled?: boolean;
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    className?: string;
+    id?: string;
 };
 
 // @public (undocumented)

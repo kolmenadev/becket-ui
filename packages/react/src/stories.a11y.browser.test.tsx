@@ -56,7 +56,7 @@ for (const [path, storyFile] of Object.entries(
         // SkipLink), its container stands in for the page's, so `region` flags only what leaves it.
         if (!container.querySelector('main')) container.setAttribute('role', 'main');
         await document.fonts.ready;
-        // baseElement, not container: Tooltip portals into document.body.
+        // baseElement, not container: anything a story renders outside its container is checked too.
         await assertNoAxeViolations(baseElement, {
           environment: 'browser',
           // The a11y standard (§3): critical and serious fail; moderate and minor are reported.
