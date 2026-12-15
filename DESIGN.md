@@ -369,9 +369,10 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 ### Navigation
 
 - **Tabs:** a 1px `border` line under the list. Each tab has a 2px underline that turns `indicator`
-  when it's selected, and in forced colors the selected line grows to 4px. **Links** are Becket
-  Yellow in dark and Honey Ink in light. Muted links stay underlined in running text, because their
-  color alone doesn't separate them from body text.
+  when it's selected, and in forced colors the selected line grows to 4px. A list wider than its
+  space scrolls sideways, so the focus ring sits inside each tab, where the scroll can't clip it.
+  **Links** are Becket Yellow in dark and Honey Ink in light. Muted links stay underlined in running
+  text, because their color alone doesn't separate them from body text.
 - **Menu:** a panel with the Raised shadow. Items hover with `surfaceHover`.
 
 ### Tooltip
