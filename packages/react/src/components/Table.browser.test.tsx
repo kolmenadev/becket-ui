@@ -6,6 +6,8 @@ import { page, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
+import { Stack } from './Stack';
+import { Table, TableContainer, Th, Thead, Tr } from './Table';
 import meta, { Overflow } from './Table.stories';
 
 afterEach(async () => {
@@ -37,5 +39,35 @@ describe('TableContainer', () => {
     await userEvent.keyboard('{/ArrowRight}');
     // Keyboard scrolling can animate, so wait for it.
     await expect.poll(() => region.scrollLeft).toBeGreaterThan(0);
+  });
+
+  it('keeps to its parent width in a column that aligns items to the start', async () => {
+    await page.viewport(320, 568);
+    // A start-aligned column sizes a child to its content, so without a cap the table's width
+    // would set the container's, and the page would scroll instead.
+    render(
+      <Stack align="start">
+        <TableContainer aria-label="Invoices">
+          <Table>
+            <Thead>
+              <Tr>
+                <Th>Invoice</Th>
+                <Th>Customer</Th>
+                <Th>Issued</Th>
+                <Th>Due</Th>
+                <Th>Status</Th>
+                <Th>Amount</Th>
+              </Tr>
+            </Thead>
+          </Table>
+        </TableContainer>
+      </Stack>,
+    );
+    const region = page.getByRole('region', { name: 'Invoices' }).element();
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+    expect(region.scrollWidth).toBeGreaterThan(region.clientWidth);
   });
 });

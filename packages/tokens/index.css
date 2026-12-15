@@ -2704,6 +2704,7 @@
       color: var(--beckui--colors-text);
     }
     .beckui--table__container {
+      max-inline-size: 100%;
       outline-style: solid;
       outline-color: var(--beckui--colors-focus-ring);
       outline-width: 0;

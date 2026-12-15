@@ -11,6 +11,8 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     // doesn't. Focusable, so keyboard users can scroll it; the ring is the tab panel's.
     container: {
       overflowX: 'auto',
+      // A start-aligned flex column sizes the container to the table; the cap keeps it at the parent's width.
+      maxInlineSize: '100%',
       ...focusRing,
       _focusVisible: focusRingVisible,
     },
