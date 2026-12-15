@@ -129,16 +129,30 @@ for (const [name, base, head] of [
   });
 }
 
-test('quotes inside a template literal type are compared as written', () => {
-  const result = checkFixture({
-    base: { 'tokens-preset.api.md': "export type Label<T extends string> = `${T}'start'`;\n" },
-    head: { 'tokens-preset.api.md': 'export type Label<T extends string> = `${T}"start"`;\n' },
+for (const [name, separator] of [
+  ['one line', ''],
+  ['several lines', '\n'],
+]) {
+  test(`quotes in the text of a template literal type on ${name} are compared as written`, () => {
+    const result = checkFixture({
+      base: { 'tokens-preset.api.md': `export type Label<T> = \`\${T}${separator}'start'\`;\n` },
+      head: { 'tokens-preset.api.md': `export type Label<T> = \`\${T}${separator}"start"\`;\n` },
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /removed API without a minor\/major changeset for @becket-ui\/tokens/,
+    );
   });
-  assert.equal(result.status, 1);
-  assert.match(
-    result.stderr,
-    /removed API without a minor\/major changeset for @becket-ui\/tokens/,
-  );
+}
+
+test('a literal inside a template literal placeholder moving quotes passes without a changeset', () => {
+  const result = checkFixture({
+    base: { 'tokens-theme.api.md': '```ts\ntype Shade = `neutral.${"50" | { a: "b" }}`;\n```\n' },
+    head: { 'tokens-theme.api.md': "```ts\ntype Shade = `neutral.${'50' | { a: 'b' }}`;\n```\n" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
 });
 
 test('a quote-only difference from the generated report is still stale', () => {
