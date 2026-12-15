@@ -129,14 +129,17 @@ for (const [name, base, head] of [
   });
 }
 
-for (const [name, separator] of [
+// A brace in the text is a character, not a `${}` boundary, so it can't switch the text to code.
+for (const [name, before] of [
   ['one line', ''],
   ['several lines', '\n'],
+  ['after a { in the text', '{'],
+  ['after a } in the text', '}'],
 ]) {
-  test(`quotes in the text of a template literal type on ${name} are compared as written`, () => {
+  test(`quotes in the text of a template literal type ${name} are compared as written`, () => {
     const result = checkFixture({
-      base: { 'tokens-preset.api.md': `export type Label<T> = \`\${T}${separator}'start'\`;\n` },
-      head: { 'tokens-preset.api.md': `export type Label<T> = \`\${T}${separator}"start"\`;\n` },
+      base: { 'tokens-preset.api.md': `export type Label<T> = \`${before}\${T}'start'\`;\n` },
+      head: { 'tokens-preset.api.md': `export type Label<T> = \`${before}\${T}"start"\`;\n` },
     });
     assert.equal(result.status, 1);
     assert.match(
@@ -150,6 +153,15 @@ test('a literal inside a template literal placeholder moving quotes passes witho
   const result = checkFixture({
     base: { 'tokens-theme.api.md': '```ts\ntype Shade = `neutral.${"50" | { a: "b" }}`;\n```\n' },
     head: { 'tokens-theme.api.md': "```ts\ntype Shade = `neutral.${'50' | { a: 'b' }}`;\n```\n" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
+});
+
+test('a literal after a template literal holding a brace moving quotes passes without a changeset', () => {
+  const result = checkFixture({
+    base: { 'tokens-preset.api.md': "export type Edge = `}` | 'start';\n" },
+    head: { 'tokens-preset.api.md': 'export type Edge = `}` | "start";\n' },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
