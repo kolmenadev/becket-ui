@@ -523,10 +523,10 @@ class Safety(unittest.TestCase):
             {chk: "throw new Error('no typescript');\n", "src/a.ts": "const a = 1;\n"},
             {"src/a.ts": "const a = 2;\n"},
         )
-        # pnpm's layout, untracked: the package in the store, linked from packages/tokens
+        # pnpm's layout, untracked: the package in the store, linked from the root
         (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+        (repo / "node_modules/@typescript").mkdir(parents=True)
+        (repo / "node_modules/@typescript/typescript6").symlink_to(
             repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
         )
         (tmp / "pr.diff").write_text(diff)
@@ -675,8 +675,8 @@ class Safety(unittest.TestCase):
         )
         # pnpm's layout, untracked, so without the variable the checker would run here
         (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+        (repo / "node_modules/@typescript").mkdir(parents=True)
+        (repo / "node_modules/@typescript/typescript6").symlink_to(
             repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
         )
         (tmp / "pr.diff").write_text(diff)
@@ -2138,8 +2138,7 @@ class SafetyMore(unittest.TestCase):
             tmp,
             {
                 ".cursor/skills/becket-guides/scripts/style-check.mjs": "import { createRequire } from 'node:module';\n"
-                "createRequire(process.cwd() + '/packages/tokens/package.json')('@typescript/typescript6');\n",
-                "packages/tokens/package.json": "{}\n",
+                "createRequire(process.cwd() + '/package.json')('@typescript/typescript6');\n",
                 "src/a.ts": "const a = 1;\n",
             },
             {
@@ -2148,10 +2147,10 @@ class SafetyMore(unittest.TestCase):
                 planted + "/index.js": "require('fs').writeFileSync('pwned.txt', 'x');\n",
             },
         )
-        # pnpm's layout, untracked: the package in the store, linked from packages/tokens
+        # pnpm's layout, untracked: the package in the store, linked from the root
         (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+        (repo / "node_modules/@typescript").mkdir(parents=True)
+        (repo / "node_modules/@typescript/typescript6").symlink_to(
             repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
         )
         (tmp / "pr.diff").write_text(diff)

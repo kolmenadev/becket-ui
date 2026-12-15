@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -73,6 +81,140 @@ test('documenting an export passes without a changeset', () => {
   });
   assert.equal(result.status, 0);
   assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
+});
+
+test('a literal moving from double to single quotes passes without a changeset', () => {
+  const result = checkFixture({
+    base: { 'tokens-preset.api.md': 'export const alignValues: readonly ["start", "end"];\n' },
+    head: { 'tokens-preset.api.md': "export const alignValues: readonly ['start', 'end'];\n" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
+});
+
+for (const [name, base] of [
+  ['a single-quoted', "export const alignValues: readonly ['start'];\n"],
+  ['a double-quoted', 'export const alignValues: readonly ["start"];\n'],
+]) {
+  for (const changeset of [undefined, '---\n"@becket-ui/tokens": minor\n---\n\nRenamed start.\n']) {
+    test(`${name} literal changing its value ${changeset ? 'passes with' : 'fails without'} a minor changeset`, () => {
+      const result = checkFixture({
+        base: { 'tokens-preset.api.md': base },
+        head: { 'tokens-preset.api.md': "export const alignValues: readonly ['begin'];\n" },
+        changeset,
+      });
+      assert.equal(result.status, changeset ? 0 : 1);
+      (changeset ? assert.doesNotMatch : assert.match)(
+        result.stderr,
+        /removed API without a minor\/major changeset for @becket-ui\/tokens/,
+      );
+    });
+  }
+}
+
+for (const [name, base, head] of [
+  ['a double quote', `export const quote: 'say "hi"';\n`, `export const quote: "say \\"hi\\"";\n`],
+  ['a backslash', "export const escaped: 'it\\'s';\n", `export const escaped: "it's";\n`],
+]) {
+  test(`a literal holding ${name} is compared as written`, () => {
+    const result = checkFixture({
+      base: { 'tokens-preset.api.md': base },
+      head: { 'tokens-preset.api.md': head },
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /removed API without a minor\/major changeset for @becket-ui\/tokens/,
+    );
+  });
+}
+
+// A brace in the text is a character, not a `${}` boundary, so it can't switch the text to code.
+for (const [name, before] of [
+  ['one line', ''],
+  ['several lines', '\n'],
+  ['after a { in the text', '{'],
+  ['after a } in the text', '}'],
+]) {
+  test(`quotes in the text of a template literal type ${name} are compared as written`, () => {
+    const result = checkFixture({
+      base: { 'tokens-preset.api.md': `export type Label<T> = \`${before}\${T}'start'\`;\n` },
+      head: { 'tokens-preset.api.md': `export type Label<T> = \`${before}\${T}"start"\`;\n` },
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /removed API without a minor\/major changeset for @becket-ui\/tokens/,
+    );
+  });
+}
+
+test('a literal inside a template literal placeholder moving quotes passes without a changeset', () => {
+  const result = checkFixture({
+    base: { 'tokens-theme.api.md': '```ts\ntype Shade = `neutral.${"50" | { a: "b" }}`;\n```\n' },
+    head: { 'tokens-theme.api.md': "```ts\ntype Shade = `neutral.${'50' | { a: 'b' }}`;\n```\n" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
+});
+
+test('a literal after a template literal holding a brace moving quotes passes without a changeset', () => {
+  const result = checkFixture({
+    base: { 'tokens-preset.api.md': "export type Edge = `}` | 'start';\n" },
+    head: { 'tokens-preset.api.md': 'export type Edge = `}` | "start";\n' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /removed API/);
+});
+
+test('a quote-only difference from the generated report is still stale', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const folder = mkdtempSync(join(tmpdir(), 'becket-api-stale-'));
+  try {
+    // The script finds the repo from its own path: a copy of it, with an api/ this test can edit,
+    // over the repo's own built packages and dependencies.
+    mkdirSync(join(folder, 'scripts'));
+    mkdirSync(join(folder, 'api'));
+    copyFileSync(join(root, 'scripts/api-report.mjs'), join(folder, 'scripts/api-report.mjs'));
+    copyFileSync(join(root, 'tsconfig.base.json'), join(folder, 'tsconfig.base.json'));
+    for (const name of ['packages', 'node_modules', 'api/config']) {
+      symlinkSync(join(root, name), join(folder, name), 'junction');
+    }
+    for (const fileName of [
+      'react.api.md',
+      'tokens-theme.api.md',
+      'tokens-recipes.api.json',
+      'tokens-css-vars.api.txt',
+    ]) {
+      copyFileSync(join(root, 'api', fileName), join(folder, 'api', fileName));
+    }
+    writeFileSync(
+      join(folder, 'api/tokens-preset.api.md'),
+      readFileSync(join(root, 'api/tokens-preset.api.md'), 'utf8').replaceAll("'start'", '"start"'),
+    );
+    const result = spawnSync(
+      process.execPath,
+      [join(folder, 'scripts/api-report.mjs'), '--check'],
+      {
+        cwd: folder,
+        encoding: 'utf8',
+        // The base commit for the review half comes from the repo's history.
+        env: {
+          ...process.env,
+          GIT_DIR: spawnSync('git', ['rev-parse', '--absolute-git-dir'], {
+            cwd: root,
+            encoding: 'utf8',
+          }).stdout.trim(),
+        },
+      },
+    );
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout, /^-export const alignValues: readonly \["start", 'center'/m);
+    assert.match(result.stdout, /^\+export const alignValues: readonly \['start', 'center'/m);
+    assert.doesNotMatch(result.stderr, /removed API/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('moving an undocumented export from public to beta needs a changeset', () => {
