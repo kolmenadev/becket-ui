@@ -1,5 +1,36 @@
 # @becket-ui/mcp
 
+## 0.13.0
+
+### Minor Changes
+
+- cfeef24: Breaking: `get_theme` no longer lists the `light-background` and `light-text` colors or
+  the `outline` shadow, and `set_theme` rejects `lightBackground` and `lightText` as unknown color
+  keys, because `@becket-ui/tokens` removes them in the last breaking 0.x release before 1.0-rc.1
+  (MAV-288). Pass `background: { light }` and `text: { light }` instead, and draw focus rings with
+  `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px`. The migration guide,
+  `docs/migrate/0.8-to-1.0.md`, lists every removed name under "When each deprecated name is
+  removed"; run the codemod before 1.0.
+
+  Components: none.
+
+  | Removed                                                             | Use instead                                                                |
+  | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+  | `light-background` in `get_theme`, `lightBackground` in `set_theme` | `background` (`{ light }`)                                                 |
+  | `light-text` in `get_theme`, `lightText` in `set_theme`             | `text` (`{ light }`)                                                       |
+  | `outline` in `get_theme` shadows                                    | `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px` |
+
+### Patch Changes
+
+- 17a77fe: Components: none. The server runs on `@modelcontextprotocol/server` 2.5.0 instead of
+  `@modelcontextprotocol/sdk` 1.32.2, so `npx @becket-ui/mcp` installs 8 packages instead of 99: the
+  HTTP stack the stdio server never loaded (express, hono, cors, jose and the rest) is gone. Tool
+  names, descriptions, input schemas and results are unchanged. Each schema's `$schema` now names
+  JSON Schema 2020-12 instead of draft-07, with the same keywords, and an input that fails
+  validation gets a reworded message, still with `isError` set.
+- a1da931: Components: none. `suggest_theme` runs on unpdf 1.9.1 and still finds the brand font in a
+  PDF manual: pdf.js 6.4 stopped sending a font's name unless asked for it.
+
 ## 0.12.0
 
 ### Minor Changes
