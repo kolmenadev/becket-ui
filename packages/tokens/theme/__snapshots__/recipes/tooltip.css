@@ -1,21 +1,60 @@
 @layer recipes > @layer base
 .beckui--tooltip {
+  inset: auto;
+  margin: var(--beckui--spacing-0);
   background: var(--beckui--colors-surface-subtle);
   padding-inline: var(--beckui--spacing-2);
   padding-block: var(--beckui--spacing-1);
+  overflow: visible;
   border-radius: var(--beckui--radii-md);
   border-width: 1px;
   border-style: solid;
   border-color: var(--beckui--colors-border);
-  position: fixed;
-  z-index: 1000;
   color: var(--beckui--colors-text);
+  font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-xs);
   font-weight: var(--beckui--font-weights-medium);
+  font-style: normal;
   line-height: var(--beckui--line-heights-tight);
-  box-shadow: var(--beckui--shadows-md);
+  letter-spacing: normal;
+  text-transform: none;
   white-space: normal;
   text-align: start;
+  box-shadow: var(--beckui--shadows-md);
   max-width: var(--beckui--sizes-55);
+}
+
+@layer recipes > @layer base
+.beckui--tooltip[data-anchored] {
+  margin: var(--beckui--spacing-2);
+}
+
+@layer recipes > @layer base > @media (forced-colors: active)
+.beckui--tooltip {
+  border-color: CanvasText;
+}
+
+@layer recipes > @layer variants
+.beckui--tooltip--placement_top[data-anchored] {
+  position-area: top;
+  position-try-fallbacks: flip-block;
+}
+
+@layer recipes > @layer variants
+.beckui--tooltip--placement_bottom[data-anchored] {
+  position-area: bottom;
+  position-try-fallbacks: flip-block;
+}
+
+@layer recipes > @layer variants
+.beckui--tooltip--placement_left[data-anchored] {
+  position-area: left;
+  position-try-fallbacks: flip-inline;
+}
+
+@layer recipes > @layer variants
+.beckui--tooltip--placement_right[data-anchored] {
+  position-area: right;
+  position-try-fallbacks: flip-inline;
 }
 

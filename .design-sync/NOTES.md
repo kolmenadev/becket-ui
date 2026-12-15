@@ -38,7 +38,7 @@
 - Hide: compare captures below the `lg` breakpoint, so `below="desktop"` content is hidden on both sides and Hide Below Desktop shows only the mobile line. Both panels agree. The desktop-visible branch is not in these shots.
 
 ## Re-sync risks
-- Dialog, Drawer, and Menu have an `Open` story (starts open) and use `cardMode: "single"` + `primaryStory: "Open"`, so their cards show the panel. Other stories still start closed. Tooltip has no open prop, so its card shows only triggers; showing the bubble needs a library API (e.g. `defaultOpen`), which is a DS-owner decision.
+- Dialog, Drawer, and Menu have an `Open` story (starts open) and use `cardMode: "single"` + `primaryStory: "Open"`, so their cards show the panel. Other stories still start closed. Tooltip has `defaultOpen` since MAV-196, so it has an `Open` story and the same `cardMode: "single"` + `primaryStory: "Open"`.
 - The converter's README always adds a "decorators ... theme/i18n providers" note when `.storybook/preview` has decorators. `emit.mjs` can't be forked and `cfg.provider` would be wrong (Becket has no provider), so `conventions.md` Setup explicitly says that note doesn't apply.
 - Hide grades cover the below-desktop viewport only. A desktop-width capture would show the other branch.
 - Switch uses `cardMode: "column"` so the Sizes row is not cropped. Presentation-only; grades carry.

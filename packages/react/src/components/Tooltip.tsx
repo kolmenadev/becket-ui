@@ -17,9 +17,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { tooltip as tooltipRecipe } from '@becket-ui/tokens/recipes';
 
+import { mergeClassName } from '../helpers/mergeClassName';
+import { mergeIDs } from '../helpers/mergeIDs';
 import { assignRef } from '../helpers/nativeDialog';
 
 /** @public */
@@ -27,13 +28,23 @@ export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 
 /** @public */
 export type TooltipProps = {
-  /** Short glossary / hint text (or node). */
+  /** Short hint text, or inline elements only: the tip is a span, so a `div` in it breaks inside a `<p>`. */
   content: ReactNode;
   children: ReactNode;
   placement?: TooltipPlacement;
   /** Delay before open on hover/focus (ms). */
   delayMs?: number;
   disabled?: boolean;
+  /** Whether the tip is open; pair it with `onOpenChange`. */
+  open?: boolean;
+  /** Whether the tip starts open, when `open` isn't set. */
+  defaultOpen?: boolean;
+  /** Called when hover, focus, blur, Escape or a scroll opens or closes the tip. */
+  onOpenChange?: (open: boolean) => void;
+  /** Class names for the tip. */
+  className?: string;
+  /** The tip's id, which the trigger's `aria-describedby` names; a generated one when unset. */
+  id?: string;
 };
 
 function chain<E>(their?: (event: E) => void, ours?: (event: E) => void) {
@@ -55,20 +66,34 @@ declare const process: { env: { NODE_ENV?: string } };
  * @public
  */
 export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
-  ({ content, children, placement = 'top', delayMs = 200, disabled = false }, ref) => {
-    const tipID = useId();
+  (
+    {
+      content,
+      children,
+      placement = 'top',
+      delayMs = 200,
+      disabled = false,
+      open,
+      defaultOpen = false,
+      onOpenChange,
+      className,
+      id,
+    },
+    ref,
+  ) => {
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render and id wins after.
+    const generatedID = useId();
+    const tipID = id ?? generatedID;
     const triggerRef = useRef<HTMLElement | null>(null);
-    const tipRef = useRef<HTMLDivElement | null>(null);
+    const tipRef = useRef<HTMLSpanElement | null>(null);
     const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isHovered = useRef(false);
-    const [open, setOpen] = useState(false);
-    const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
-    const [isMounted, setIsMounted] = useState(false);
-    const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
     const [shouldAddTabStop, setShouldAddTabStop] = useState(false);
     const [isWrapped, setIsWrapped] = useState(false);
     const canOpen = !disabled && content != null && content !== '';
+    const isOpen = canOpen && (open ?? uncontrolledOpen);
 
     const childArray = Children.toArray(children);
     // style-check keep: read three times below to reset the classification when the trigger changes.
@@ -83,13 +108,31 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       setShouldAddTabStop(false);
     }
 
+    // State as well as the ref, so the tip is placed again when the trigger node appears or
+    // changes: a child that drops its ref is wrapped a render later, after an open tip was skipped.
+    const [trigger, setTrigger] = useState<HTMLElement | null>(null);
+
     const setTriggerRef = useCallback(
       (node: HTMLElement | null) => {
         // A class component hands the ref its instance, which has no DOM methods; null wraps it.
         triggerRef.current = node?.nodeType === Node.ELEMENT_NODE ? node : null;
+        // A null is skipped: a cloned trigger gets a new ref function each render, so React detaches
+        // and reattaches it on every commit, and setting null in between would render twice each time.
+        if (triggerRef.current) setTrigger(triggerRef.current);
         assignRef(ref, node);
       },
       [ref],
+    );
+
+    const changeOpen = useCallback(
+      (next: boolean) => {
+        // The stored state, not isOpen: a tip closed only by `disabled` is still open underneath,
+        // and would show again when re-enabled unless a close clears it.
+        if (next === (open ?? uncontrolledOpen)) return;
+        if (open === undefined) setUncontrolledOpen(next);
+        onOpenChange?.(next);
+      },
+      [onOpenChange, open, uncontrolledOpen],
     );
 
     const clearShowTimer = useCallback(() => {
@@ -102,8 +145,8 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     const scheduleOpen = useCallback(() => {
       if (!canOpen) return;
       clearShowTimer();
-      showTimer.current = setTimeout(() => setOpen(true), delayMs);
-    }, [canOpen, clearShowTimer, delayMs]);
+      showTimer.current = setTimeout(() => changeOpen(true), delayMs);
+    }, [canOpen, changeOpen, clearShowTimer, delayMs]);
 
     const clearHideTimer = useCallback(() => {
       if (hideTimer.current != null) {
@@ -115,9 +158,8 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     const close = useCallback(() => {
       clearShowTimer();
       clearHideTimer();
-      setOpen(false);
-      setCoords(null);
-    }, [clearHideTimer, clearShowTimer]);
+      changeOpen(false);
+    }, [changeOpen, clearHideTimer, clearShowTimer]);
 
     useEffect(
       () => () => {
@@ -128,8 +170,9 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
     );
 
     useEffect(() => {
-      if (!open) return;
-      // Capture phase: a Dialog or Drawer around the trigger must not see this Escape.
+      if (!isOpen) return;
+      // Capture phase: a Dialog or Drawer around the trigger must not see this Escape. A manual
+      // popover has no Escape of its own.
       // style-check keep: removing a listener takes the same function reference that was added.
       const handleKey = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return;
@@ -143,38 +186,11 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         setTimeout(() => window.removeEventListener('cancel', keepDialog, true));
         close();
       };
+      // WCAG 1.4.13 persistent: the tip stays while the trigger is hovered or focused, and its
+      // placement follows the trigger; otherwise a scroll or resize closes it.
+      // style-check keep: removing a listener takes the same function reference that was added.
       const handleScroll = () => {
-        // WCAG 1.4.13 persistent: the tip stays while the trigger is hovered or focused.
-        if (!triggerRef.current || !tipRef.current) return;
-        if (!isHovered.current && !triggerRef.current.contains(document.activeElement)) {
-          close();
-          return;
-        }
-        const trigger = triggerRef.current.getBoundingClientRect();
-        const tip = tipRef.current.getBoundingClientRect();
-        // 8px between the trigger and the tip; a tip that would leave the viewport is held 4px inside it.
-        // The tip's rendered offset from its own top and left is where its containing block starts:
-        // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
-        setCoords({
-          top:
-            Math.min(
-              Math.max(
-                4,
-                placement === 'bottom' ? trigger.bottom + 8 : placement === 'left' || placement === 'right' ? trigger.top + trigger.height / 2 - tip.height / 2 : trigger.top - tip.height - 8,
-              ),
-              Math.max(4, window.innerHeight - tip.height - 4),
-            ) -
-            (tip.top - parseFloat(tipRef.current.style.top)),
-          left:
-            Math.min(
-              Math.max(
-                4,
-                placement === 'left' ? trigger.left - tip.width - 8 : placement === 'right' ? trigger.right + 8 : trigger.left + trigger.width / 2 - tip.width / 2,
-              ),
-              Math.max(4, window.innerWidth - tip.width - 4),
-            ) -
-            (tip.left - parseFloat(tipRef.current.style.left)),
-        });
+        if (!isHovered.current && !triggerRef.current?.contains(document.activeElement)) close();
       };
       window.addEventListener('keydown', handleKey, true);
       window.addEventListener('scroll', handleScroll, true);
@@ -184,48 +200,119 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         window.removeEventListener('scroll', handleScroll, true);
         window.removeEventListener('resize', handleScroll);
       };
-    }, [close, open, placement]);
+    }, [close, isOpen]);
 
+    // Layout effect: the tip is shown and placed before the browser paints, so it never flashes at
+    // the popover's default spot, the center of the viewport.
     useLayoutEffect(() => {
-      if (!open || !triggerRef.current || !tipRef.current) return;
-      // The same placement as the scroll handler above, written out at both uses.
-      const trigger = triggerRef.current.getBoundingClientRect();
-      const tip = tipRef.current.getBoundingClientRect();
-      // 8px between the trigger and the tip; a tip that would leave the viewport is held 4px inside it.
-      // The tip's rendered offset from its own top and left is where its containing block starts:
-      // zero in the viewport, not zero inside a dialog a consumer transforms or animates.
-      setCoords({
-        top:
-          Math.min(
-            Math.max(
-              4,
-              placement === 'bottom' ? trigger.bottom + 8 : placement === 'left' || placement === 'right' ? trigger.top + trigger.height / 2 - tip.height / 2 : trigger.top - tip.height - 8,
-            ),
-            Math.max(4, window.innerHeight - tip.height - 4),
-          ) -
-          (tip.top - parseFloat(tipRef.current.style.top)),
-        left:
-          Math.min(
-            Math.max(
-              4,
-              placement === 'left' ? trigger.left - tip.width - 8 : placement === 'right' ? trigger.right + 8 : trigger.left + trigger.width / 2 - tip.width / 2,
-            ),
-            Math.max(4, window.innerWidth - tip.width - 4),
-          ) -
-          (tip.left - parseFloat(tipRef.current.style.left)),
-      });
-    }, [open, placement, content]);
+      const tip = tipRef.current;
+      if (!isOpen || !tip || !trigger) return;
+      // Firefox 160 places an anchored element as if no ancestor of its anchor were transformed, so a
+      // trigger inside a transformed element (a Dialog a consumer animates) gets the JS placement.
+      // style-check keep: the loop walks it up to the first transformed ancestor, or to null.
+      let transformed = trigger.parentElement;
+      while (transformed) {
+        // style-check keep: one computed style, read for each of the four transform properties.
+        const style = getComputedStyle(transformed);
+        if (
+          style.transform !== 'none' ||
+          style.translate !== 'none' ||
+          style.scale !== 'none' ||
+          style.rotate !== 'none'
+        ) {
+          break;
+        }
+        transformed = transformed.parentElement;
+      }
+      // Anchor positioning keeps the tip beside its trigger in CSS, through scroll and resize. It's
+      // feature-detected; an engine without it gets the placement in JS below.
+      if (!transformed && globalThis.CSS?.supports('anchor-name: --a')) {
+        // style-check keep: read before the tip's name is added, so the cleanup can put it back.
+        const inlineAnchorName = trigger.style.getPropertyValue('anchor-name');
+        // anchor-name takes a list: a name the trigger already has (Menu anchors its popup to its
+        // button) stays beside the tip's.
+        trigger.style.setProperty(
+          'anchor-name',
+          [
+            getComputedStyle(trigger).getPropertyValue('anchor-name'),
+            `--beckui-tooltip-${CSS.escape(tip.id)}`,
+          ]
+            .filter((name) => name !== 'none' && name !== '')
+            .join(', '),
+        );
+        tip.style.setProperty('position-anchor', `--beckui-tooltip-${CSS.escape(tip.id)}`);
+        tip.setAttribute('data-anchored', '');
+        tip.togglePopover(true);
+        return () => {
+          // A tip removed with this commit (disabled, no content, unmounted) is already gone from
+          // the top layer, and togglePopover throws on a disconnected element.
+          if (tip.isConnected) tip.togglePopover(false);
+          // An empty value removes the property.
+          trigger.style.setProperty('anchor-name', inlineAnchorName);
+          // The next open may take the JS placement, which the anchored margin would offset.
+          tip.style.removeProperty('position-anchor');
+          tip.removeAttribute('data-anchored');
+        };
+      }
+      // style-check keep: runs on open, and again as the scroll and resize listener, which is removed by reference.
+      const place = () => {
+        const triggerBox = trigger.getBoundingClientRect();
+        const tipBox = tip.getBoundingClientRect();
+        // 8px between the trigger and the tip; a tip that would leave the viewport is held 4px
+        // inside it. In the top layer the tip is fixed to the viewport, even inside a Dialog a
+        // consumer transforms, so these coordinates need no correction.
+        tip.style.top = `${Math.min(
+          Math.max(
+            4,
+            placement === 'bottom'
+              ? triggerBox.bottom + 8
+              : placement === 'left' || placement === 'right'
+                ? triggerBox.top + triggerBox.height / 2 - tipBox.height / 2
+                : triggerBox.top - tipBox.height - 8,
+          ),
+          Math.max(4, window.innerHeight - tipBox.height - 4),
+        )}px`;
+        tip.style.left = `${Math.min(
+          Math.max(
+            4,
+            placement === 'left'
+              ? triggerBox.left - tipBox.width - 8
+              : placement === 'right'
+                ? triggerBox.right + 8
+                : triggerBox.left + triggerBox.width / 2 - tipBox.width / 2,
+          ),
+          Math.max(4, window.innerWidth - tipBox.width - 4),
+        )}px`;
+      };
+      tip.togglePopover(true);
+      place();
+      window.addEventListener('scroll', place, true);
+      window.addEventListener('resize', place);
+      return () => {
+        window.removeEventListener('scroll', place, true);
+        window.removeEventListener('resize', place);
+        // Same as above: a tip removed with this commit can't be toggled.
+        if (tip.isConnected) tip.togglePopover(false);
+        // The next open may be anchored, where a set top or left would offset the tip from its area.
+        tip.style.removeProperty('top');
+        tip.style.removeProperty('left');
+      };
+    }, [isOpen, placement, content, trigger]);
 
-    // style-check keep: syncs the trigger's DOM aria-describedby with the tooltip after every
-    // commit (no dependency list), since a rerender can rewrite the caller's own description.
+    // style-check keep: runs after every commit (no dependency list), since focus can move onto a
+    // control inside the trigger, and a trigger component can drop the cloned aria-describedby.
     useLayoutEffect(() => {
       // A control inside the trigger is what assistive tech announces on focus, so it's described.
       const node = triggerRef.current?.contains(document.activeElement)
         ? document.activeElement
         : triggerRef.current;
-      if (!canOpen || !node) return;
-      // Set on the node rather than cloned as a prop: Checkbox, Radio and the Field controls set
-      // their own aria-describedby before spreading props, and a cloned one would replace it.
+      if (
+        !canOpen ||
+        !node ||
+        (node.getAttribute('aria-describedby') ?? '').split(' ').includes(tipID)
+      ) {
+        return;
+      }
       node.setAttribute(
         'aria-describedby',
         [node.getAttribute('aria-describedby'), tipID].filter(Boolean).join(' '),
@@ -235,23 +322,12 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
           'aria-describedby',
           (node.getAttribute('aria-describedby') ?? '')
             .split(' ')
-            .filter((id) => id !== '' && id !== tipID)
+            .filter((describedBy) => describedBy !== '' && describedBy !== tipID)
             .join(' '),
         );
         if (node.getAttribute('aria-describedby') === '') node.removeAttribute('aria-describedby');
       };
     });
-
-    // style-check keep: reads the rendered DOM after every commit (no dependency list), since the
-    // trigger can move into or out of a dialog. A modal dialog sits in the top layer, so a tip
-    // portaled to the body would render behind it.
-    useLayoutEffect(() => {
-      setDialog(triggerRef.current?.closest('dialog') ?? null);
-    });
-
-    // The portal needs document, which the server lacks, so the first client render has to match the
-    // server's and the tip mounts after hydration.
-    useEffect(() => setIsMounted(true), []);
 
     const hoverHandlers = {
       onMouseEnter: () => {
@@ -281,6 +357,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       isValidElement<{
         ref?: Ref<HTMLElement>;
         tabIndex?: number;
+        'aria-describedby'?: string;
         onMouseEnter?: MouseEventHandler<HTMLElement>;
         onMouseLeave?: MouseEventHandler<HTMLElement>;
         onFocus?: FocusEventHandler<HTMLElement>;
@@ -348,6 +425,11 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
             onMouseLeave: chain(child.props.onMouseLeave, hoverHandlers.onMouseLeave),
             onFocus: chain(child.props.onFocus, hoverHandlers.onFocus),
             onBlur: chain(child.props.onBlur, hoverHandlers.onBlur),
+            // A prop, not set in an effect, so the server HTML already names the tip. Only when
+            // there is one: a cloned aria-describedby, even undefined, would replace the child's own.
+            ...(canOpen
+              ? { 'aria-describedby': mergeIDs(child.props['aria-describedby'], tipID) }
+              : {}),
             // Only when added: a cloned tabIndex, even undefined, would replace the child's own.
             ...(child.props.tabIndex == null && shouldAddTabStop && canOpen ? { tabIndex: 0 } : {}),
           })
@@ -355,6 +437,7 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
           <span
             ref={setTriggerRef}
             tabIndex={shouldAddTabStop && canOpen ? 0 : undefined}
+            aria-describedby={canOpen ? tipID : undefined}
             onMouseEnter={hoverHandlers.onMouseEnter}
             onMouseLeave={hoverHandlers.onMouseLeave}
             onFocus={hoverHandlers.onFocus}
@@ -364,27 +447,22 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
             {children}
           </span>
         )}
-        {canOpen && isMounted
-          ? createPortal(
-              <div
-                ref={tipRef}
-                id={tipID}
-                role="tooltip"
-                hidden={!open}
-                onMouseEnter={hoverHandlers.onMouseEnter}
-                onMouseLeave={hoverHandlers.onMouseLeave}
-                className={tooltipRecipe({ placement })}
-                style={{
-                  top: coords?.top ?? -9999,
-                  left: coords?.left ?? -9999,
-                  visibility: coords ? 'visible' : 'hidden',
-                }}
-              >
-                {content}
-              </div>,
-              dialog ?? document.body,
-            )
-          : null}
+        {/* A span, not a div: the tip sits beside its trigger, often inside a <p>, where a div is
+            invalid HTML that the parser moves out and hydration then mismatches. It renders on the
+            server too, closed, so the trigger's aria-describedby names it before any JS runs. */}
+        {canOpen ? (
+          <span
+            ref={tipRef}
+            id={tipID}
+            role="tooltip"
+            popover="manual"
+            onMouseEnter={hoverHandlers.onMouseEnter}
+            onMouseLeave={hoverHandlers.onMouseLeave}
+            className={mergeClassName(tooltipRecipe({ placement }), className)}
+          >
+            {content}
+          </span>
+        ) : null}
       </>
     );
   },
