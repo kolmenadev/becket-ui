@@ -28,7 +28,7 @@ export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 
 /** @public */
 export type TooltipProps = {
-  /** Short glossary / hint text (or node). */
+  /** Short hint text, or inline elements only: the tip is a span, so a `div` in it breaks inside a `<p>`. */
   content: ReactNode;
   children: ReactNode;
   placement?: TooltipPlacement;
