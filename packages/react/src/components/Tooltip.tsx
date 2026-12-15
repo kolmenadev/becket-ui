@@ -227,13 +227,29 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
       // Anchor positioning keeps the tip beside its trigger in CSS, through scroll and resize. It's
       // feature-detected; an engine without it gets the placement in JS below.
       if (!transformed && globalThis.CSS?.supports('anchor-name: --a')) {
-        trigger.style.setProperty('anchor-name', `--beckui-tooltip-${CSS.escape(tip.id)}`);
-        tip.style.setProperty('position-anchor', trigger.style.getPropertyValue('anchor-name'));
+        // style-check keep: read before the tip's name is added, so the cleanup can put it back.
+        const inlineAnchorName = trigger.style.getPropertyValue('anchor-name');
+        // anchor-name takes a list: a name the trigger already has (Menu anchors its popup to its
+        // button) stays beside the tip's.
+        trigger.style.setProperty(
+          'anchor-name',
+          [
+            getComputedStyle(trigger).getPropertyValue('anchor-name'),
+            `--beckui-tooltip-${CSS.escape(tip.id)}`,
+          ]
+            .filter((name) => name !== 'none' && name !== '')
+            .join(', '),
+        );
+        tip.style.setProperty('position-anchor', `--beckui-tooltip-${CSS.escape(tip.id)}`);
         tip.setAttribute('data-anchored', '');
         tip.togglePopover(true);
         return () => {
           tip.togglePopover(false);
-          trigger.style.removeProperty('anchor-name');
+          // An empty value removes the property.
+          trigger.style.setProperty('anchor-name', inlineAnchorName);
+          // The next open may take the JS placement, which the anchored margin would offset.
+          tip.style.removeProperty('position-anchor');
+          tip.removeAttribute('data-anchored');
         };
       }
       // style-check keep: runs on open, and again as the scroll and resize listener, which is removed by reference.
@@ -274,6 +290,9 @@ export const Tooltip = forwardRef<HTMLElement, TooltipProps>(
         window.removeEventListener('scroll', place, true);
         window.removeEventListener('resize', place);
         tip.togglePopover(false);
+        // The next open may be anchored, where a set top or left would offset the tip from its area.
+        tip.style.removeProperty('top');
+        tip.style.removeProperty('left');
       };
     }, [isOpen, placement, content, trigger]);
 

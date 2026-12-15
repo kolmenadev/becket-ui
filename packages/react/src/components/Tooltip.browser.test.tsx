@@ -9,6 +9,7 @@ import '@becket-ui/tokens/index.css';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { Drawer } from './Drawer';
+import { Menu, MenuItem } from './Menu';
 import { Tooltip } from './Tooltip';
 import * as stories from './Tooltip.stories';
 
@@ -415,5 +416,74 @@ describe.each([
     const trigger = page.getByRole('button', { name: 'Hint' }).element().getBoundingClientRect();
     expect(Math.abs(tip.bottom + 8 - trigger.top)).toBeLessThan(3);
     expect(Math.abs(tip.left + tip.width / 2 - (trigger.left + trigger.width / 2))).toBeLessThan(3);
+  });
+});
+
+// A transform around the trigger switches the tip between anchor positioning and the JS placement,
+// so each case needs a browser that has anchor positioning.
+describe.skipIf(!CSS.supports('anchor-name: --a'))('Tooltip switching placement', () => {
+  it.each([
+    { name: 'placed in JS and then anchored', transforms: ['translate(0)', 'none'] },
+    { name: 'anchored and then placed in JS', transforms: ['none', 'translate(0)'] },
+  ])('puts the tip 8px off its trigger when $name', async ({ transforms: [first, second] }) => {
+    const { rerender } = render(
+      <div style={{ padding: '200px', transform: first }}>
+        <Tooltip content="Short glossary hint." open>
+          <Button>Hint</Button>
+        </Tooltip>
+      </div>,
+    );
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+    rerender(
+      <div style={{ padding: '200px', transform: first }}>
+        <Tooltip content="Short glossary hint." open={false}>
+          <Button>Hint</Button>
+        </Tooltip>
+      </div>,
+    );
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+
+    rerender(
+      <div style={{ padding: '200px', transform: second }}>
+        <Tooltip content="Short glossary hint." open>
+          <Button>Hint</Button>
+        </Tooltip>
+      </div>,
+    );
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+
+    const tip = page.getByRole('tooltip').element().getBoundingClientRect();
+    const trigger = page.getByRole('button', { name: 'Hint' }).element().getBoundingClientRect();
+    expect(Math.abs(tip.bottom + 8 - trigger.top)).toBeLessThan(3);
+    expect(Math.abs(tip.left + tip.width / 2 - (trigger.left + trigger.width / 2))).toBeLessThan(3);
+  });
+
+  it("keeps a Menu's popup under its trigger after the tip on that trigger opens and closes", async () => {
+    render(
+      <div style={{ display: 'flex', justifyContent: 'center', paddingBlockStart: '200px' }}>
+        <Tooltip content="More actions" delayMs={0}>
+          <Menu label="Actions">
+            <MenuItem>Edit</MenuItem>
+            <MenuItem>Archive</MenuItem>
+          </Menu>
+        </Tooltip>
+      </div>,
+    );
+    // focus(), not Tab: Safari's automation session skips buttons on Tab (MAV-266).
+    page.getByRole('button', { name: 'Actions' }).element().focus();
+    await expect.element(page.getByRole('tooltip')).toBeVisible();
+
+    // The menu takes focus from the trigger, which closes the tip.
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('menu')).toBeVisible();
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+
+    const menu = page.getByRole('menu').element();
+    const trigger = page.getByRole('button', { name: 'Actions' }).element().getBoundingClientRect();
+    expect(menu.getBoundingClientRect().top).toBeCloseTo(
+      trigger.bottom + parseFloat(getComputedStyle(menu).marginBlockStart),
+      0,
+    );
+    expect(menu.getBoundingClientRect().left).toBeCloseTo(trigger.left, 0);
   });
 });
