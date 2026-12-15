@@ -141,9 +141,9 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read # Bere and its config, from main
-      pull-requests: read # the PR, its files and its commits
+      pull-requests: write # the PR, its files and its commits; a major bump's label
       statuses: write # the `bere` commit status
-      issues: write # a major bump's label and note
+      issues: write # a major bump's note
     steps:
       - name: Check the bump
         env:
