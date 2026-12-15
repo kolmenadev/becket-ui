@@ -5585,7 +5585,7 @@ def bump(**changes):
 
 
 class Dependabot(unittest.TestCase):
-    def check(self, world, *, fails=False, config=None):
+    def check(self, world, *, fails=False, config=None, timeout=None):
         tmp = Path(tempfile.mkdtemp(prefix="bere-dependabot-", dir=ROOT.name))
         (tmp / "bin").mkdir()
         if config is not None:
@@ -5654,6 +5654,8 @@ else:
                 GITHUB_SERVER_URL="https://github.com",
                 GITHUB_RUN_ID="42",
             ),
+            # Only when asked: None would lift the suite's own 300-second cap on every child.
+            **({"timeout": timeout} if timeout else {}),
         )
         self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
         writes = tmp / "writes.jsonl"
@@ -5907,19 +5909,29 @@ else:
 
     def test_a_long_run_of_spaced_digits_fails_as_fast_as_any_other_bad_version(self):
         # The pattern it replaced took 9 seconds on 14 of these and doubled with each more; 30 would outlast the job.
-        # Timed against a plain bad version in the same harness, so the bound is the check, not the process start.
+        # A whole run takes about 2 seconds here, so 10 is room for a slow runner, and a regression fails this test by
+        # name instead of holding the suite until the job is killed.
         manifest = bump()["contents"]["base:packages/react/package.json"]
-        elapsed = []
-        for value in ("1" + "   1" * 30 + "!", "latest"):
-            start = time.perf_counter()
+        try:
             out, writes = self.check(
-                bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', json.dumps(value)))}),
+                bump(
+                    **{
+                        "packages/react/package.json": (
+                            manifest,
+                            manifest.replace('"8.4.0"', json.dumps("1" + "   1" * 30 + "!")),
+                        )
+                    }
+                ),
                 fails=True,
+                timeout=10,
             )
-            elapsed.append(time.perf_counter() - start)
-            self.assertEqual(writes[0]["payload"]["state"], "failure")
-            self.assertIn("which isn't a registry version", out)
-        self.assertLess(elapsed[0], elapsed[1] + 1.0, elapsed)
+        except subprocess.TimeoutExpired:
+            self.fail(
+                "`bere.py dependabot` ran past 10 seconds on a long run of spaced digits: the dependency version "
+                "check backtracks again."
+            )
+        self.assertEqual(writes[0]["payload"]["state"], "failure")
+        self.assertIn("which isn't a registry version", out)
 
     def test_a_major_on_a_new_head_takes_a_stale_label_off_first_and_notes_only_after_the_label_went_on(self):
         manifest = bump()["contents"]["base:packages/react/package.json"]
