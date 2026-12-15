@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.33.0"
+VERSION = "0.35.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -8688,6 +8688,273 @@ def cmd_coderabbit_retry(args):
     print(f"Asked again on #{n:d} at {head[:10]}.")
 
 
+def cmd_dependabot(args):
+    cfg = load_config(None, args.repo_dir)
+    ok, _, why = poster(cfg)
+    if not ok and not args.dry_run:
+        sys.exit(f"REFUSED TO POST: {why.rstrip('.')}. Nothing was sent.")
+    # style-check keep: one read for the author, the branch, the head and the base, so they describe the same PR
+    pr = gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}") or {}
+    # The event that started the run comes from a workflow file the PR can edit, so who opened the PR, and from where,
+    # is read again here. Anyone with write access can push a dependabot/ branch; Dependabot's are never in a fork.
+    if (
+        (pr.get("user") or {}).get("login") != "dependabot[bot]"
+        or not str((pr.get("head") or {}).get("ref") or "").startswith("dependabot/")
+        or ((pr.get("head") or {}).get("repo") or {}).get("full_name") != args.repo
+    ):
+        print(f"#{args.pr:d} is no Dependabot PR from a dependabot/ branch of {args.repo}: nothing was sent.")
+        return
+    if pr.get("state") != "open" or pr["head"].get("sha") != args.head_sha:
+        sys.exit(
+            f"#{args.pr:d} is closed or moved past {args.head_sha}: nothing was sent. Its new head gets its own run."
+        )
+    # The PR's files are its changes since the merge base, so the text before them is read there, not at main's tip.
+    # style-check keep: read once, not once per file in the loop below
+    base = (
+        (gh_api("GET", f"repos/{args.repo}/compare/{pr['base']['sha']}...{args.head_sha}") or {}).get(
+            "merge_base_commit"
+        )
+        or {}
+    ).get("sha")
+    if not base:
+        sys.exit(f"Could not read the merge base of #{args.pr:d}: nothing was sent.")
+    problems, bumps = [], []
+    for f in gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}/files?per_page=100", paginate=True):
+        path = f.get("filename") or ""
+        kind = next(
+            (
+                name
+                for name, pattern in (
+                    ("workflow", r"\.github/workflows/[\w.-]+\.yml"),
+                    ("pnpm-lock", r"pnpm-lock\.yaml"),
+                    ("npm-lock", r"apps/next-example/package-lock\.json"),
+                    ("manifest", r"(?:[\w.-]+/)*package\.json"),
+                )
+                if re.fullmatch(pattern, path) and "node_modules/" not in path
+            ),
+            "",
+        )
+        if not kind:
+            problems.append(f"{path} is no manifest, lockfile or workflow")
+            continue
+        if f.get("status") != "modified":
+            problems.append(f"{path} is {f.get('status')}, where a bump only modifies files")
+            continue
+        if kind == "workflow":
+            # Dependabot moves an action's SHA pin and its version comment, never the action or any other line. A
+            # missing patch (too large to show) counts as another line.
+            pins = [
+                re.fullmatch(r"([-+])\s*(?:-\s+)?uses:\s+([\w.-]+/[\w./-]+)@[0-9a-f]{40}(?:\s+#\s+(\S+))?\s*", line)
+                for line in (f.get("patch") or "+no patch").split("\n")
+                if line.startswith(("+", "-"))
+            ]
+            if not all(pins) or sorted(m[2] for m in pins if m[1] == "+") != sorted(m[2] for m in pins if m[1] == "-"):
+                problems.append(f"{path} changes more than the SHA pins of its actions")
+                continue
+            bumps += [
+                (action, old, new)
+                for action in sorted({m[2] for m in pins})
+                for old, new in zip(*([m[3] for m in pins if m[2] == action and m[1] == sign] for sign in "-+"))
+            ]
+            continue
+        # The whole file on both sides: a patch shows lines, not which section or package they belong to.
+        before, after = (
+            gh(
+                [
+                    "api",
+                    "-H",
+                    "Accept: application/vnd.github.raw",
+                    f"repos/{args.repo}/contents/{urllib.parse.quote(path)}?ref={ref}",
+                ]
+            )
+            for ref in (base, args.head_sha)
+        )
+        try:
+            if kind == "manifest":
+                old, new = json.loads(before), json.loads(after)
+                # style-check keep: the keys that may change and the keys whose packages are checked must be one list
+                fields = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+                # Scripts, the `pnpm` field (overrides, allowBuilds) and every other key stay as they are.
+                problems += [
+                    f"{path} changes `{key}`"
+                    for key in sorted(set(old) | set(new))
+                    if key not in fields and old.get(key) != new.get(key)
+                ]
+                for field in fields:
+                    was, now = old.get(field) or {}, new.get(field) or {}
+                    if set(was) != set(now):
+                        problems.append(f"{path} adds or removes a package in `{field}`")
+                    for name in sorted(set(was) & set(now)):
+                        if was[name] == now[name]:
+                            continue
+                        # A version or range from the registry: no `npm:` alias, URL, git, file or workspace link.
+                        if not re.fullmatch(r"[\w.^~<>=| *-]+", str(now[name])):
+                            problems.append(f"{path} moves {name} to {now[name]}, which isn't a registry version")
+                        bumps.append((name, was[name], now[name]))
+            elif kind == "npm-lock":
+                old, new = json.loads(before), json.loads(after)
+                if {**old, "packages": None} != {**new, "packages": None}:
+                    problems.append(f"{path} changes more than its packages")
+                for key, entry in (new.get("packages") or {}).items():
+                    was = (old.get("packages") or {}).get(key) or {}
+                    # "" is the app itself, whose dependencies package.json holds.
+                    if not key or entry == was:
+                        continue
+                    if (
+                        entry.get("link")
+                        or not entry.get("integrity")
+                        or not str(entry.get("resolved") or "").startswith("https://registry.npmjs.org/")
+                    ):
+                        problems.append(f"{path}: {key} comes from {entry.get('resolved') or 'a link'}, not npm")
+                    # `npm ci` runs a dependency's install script; npm has no allow list like pnpm's allowBuilds.
+                    if entry.get("hasInstallScript") and not was.get("hasInstallScript"):
+                        problems.append(f"{path}: {key} brings an install script")
+            else:
+                # No YAML parser in the standard library, and pnpm's layout is fixed: documents split by `---`,
+                # top-level sections, and in each an entry per two-space key with the deeper lines under it.
+                old, new = {}, {}
+                for text, entries in ((before, old), (after, new)):
+                    doc, section, key = 0, "", ""
+                    for line in text.split("\n"):
+                        if line == "---":
+                            doc += 1
+                            continue
+                        if line and not line[0].isspace():
+                            section, key = line.split(":")[0], line
+                        elif re.match(r"  \S", line):
+                            key = line
+                        if line.strip():
+                            entries.setdefault((doc, section, key), []).append(line)
+                # Only the dependency graph moves: settings, overrides, patchedDependencies and the rest stay.
+                problems += [
+                    f"{path} changes its `{name}`"
+                    for name in sorted(
+                        {
+                            entry[1]
+                            for entry in set(old) | set(new)
+                            if entry[1] not in ("importers", "packages", "snapshots")
+                            and old.get(entry) != new.get(entry)
+                        }
+                    )
+                ]
+                # pnpm writes only the integrity of a package from the default registry, registry.npmjs.org (the
+                # repository has no .npmrc, and a PR that adds one fails above). Any other source adds a tarball URL,
+                # a git repository or a directory.
+                problems += [
+                    f"{path}: {entry[2].strip().rstrip(':')} comes from somewhere other than npm"
+                    for entry, lines in new.items()
+                    if entry[1] == "packages"
+                    and entry[2].startswith("  ")
+                    and lines != old.get(entry)
+                    and not any(
+                        re.fullmatch(
+                            r"    resolution: \{integrity: sha512-[\w+/]+=*(?:, tarball: https://registry\.npmjs\.org/\S+)?\}",
+                            line,
+                        )
+                        for line in lines
+                    )
+                ]
+        except (ValueError, TypeError, AttributeError) as error:
+            problems.append(f"{path} could not be read ({error})")
+    # A person can push to Dependabot's branch too, and only Dependabot's own commits, signed by GitHub, pass without a
+    # review. "Update branch" adds a merge commit, so Dependabot rebases instead. After the files: the status names the
+    # first problem, and a file says more than a commit.
+    problems += [
+        f"commit {str(c.get('sha'))[:10]} isn't Dependabot's own signed commit: comment `@dependabot rebase`"
+        for c in gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}/commits?per_page=100", paginate=True)
+        if not (
+            (c.get("author") or {}).get("login") == "dependabot[bot]"
+            and (c.get("committer") or {}).get("login") == "web-flow"
+            and ((c.get("commit") or {}).get("verification") or {}).get("verified") is True
+            and len(c.get("parents") or []) == 1
+        )
+    ]
+    # A major moves the first number, or the second below 1.0, where semver allows a breaking minor. Package and action
+    # names come from the PR, so only plain characters reach the note. A grouped bump moves an action once per pin.
+    majors = sorted(
+        {
+            re.sub(r"[^\w@./+~^<>=| →-]", "", f"{name} {old} → {new}")
+            for name, old, new in bumps
+            if len(
+                {
+                    (m[1], m[1] == "0" and m[2]) if m else None
+                    for m in (re.search(r"(\d+)(?:\.(\d+))?", str(v or "")) for v in (old, new))
+                }
+            )
+            == 2
+        }
+    )
+    # style-check keep: printed, then posted, and its first line read again for the reason
+    description = (
+        f"Not a plain Dependabot bump: {problems[0]}"
+        if problems
+        else "Dependabot bump of manifests, npm lockfile entries and action pins, so no review."
+        + (" Major: read the release notes." if majors else "")
+    )
+    print(f"#{args.pr:d} at {args.head_sha[:10]}: {'failure' if problems else 'success'}. {description}")
+    for line in problems:
+        print(f"  - {line}")
+    for line in majors:
+        print(f"  major: {line}")
+    if args.dry_run:
+        print("Dry run: nothing was sent.")
+        return
+    # Every read above must see the commit the status goes on: a push mid-run sends nothing.
+    if ((gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}") or {}).get("head") or {}).get("sha") != args.head_sha:
+        sys.exit(f"#{args.pr:d} moved past {args.head_sha} during the check: nothing was sent.")
+    gh_api(
+        "POST",
+        f"repos/{args.repo}/statuses/{args.head_sha}",
+        payload={
+            "state": "failure" if problems else "success",
+            "context": "bere",
+            # GitHub refuses a description over 140 characters. ASCII dots, so bytes and characters agree.
+            "description": description if len(description) <= 140 else description[:137] + "...",
+            **(
+                {
+                    "target_url": "{}/{}/actions/runs/{}".format(
+                        os.environ.get("GITHUB_SERVER_URL", "https://github.com"),
+                        args.repo,
+                        os.environ["GITHUB_RUN_ID"],
+                    )
+                }
+                if os.environ.get("GITHUB_RUN_ID")
+                else {}
+            ),
+        },
+    )
+    if problems:
+        sys.exit(f"#{args.pr:d} fails `bere`: {len(problems):d} problem(s), listed above.")
+    if not majors:
+        return
+    # The label asks CodeRabbit, as Bere's second opinion does, and the marker lets bere-retry.yml ask again once its
+    # review limit resets. One note per head, so a re-run doesn't repeat it.
+    if cfg.get("second_opinion"):
+        gh_api(
+            "POST", f"repos/{args.repo}/issues/{args.pr:d}/labels", payload={"labels": [cfg["second_opinion_label"]]}
+        )
+    if any(
+        (c.get("user") or {}).get("login") in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        and f"<!-- bere:dependabot-major:{args.head_sha} -->" in (c.get("body") or "")
+        for c in gh_api("GET", f"repos/{args.repo}/issues/{args.pr:d}/comments?per_page=100", paginate=True)
+    ):
+        return
+    gh_api(
+        "POST",
+        f"repos/{args.repo}/issues/{args.pr:d}/comments",
+        payload={
+            "body": "🐝 This Dependabot PR moves a major version, so whoever merges it reads the release notes of each "
+            "first"
+            + (", and CodeRabbit is asked for a second opinion" if cfg.get("second_opinion") else "")
+            + ":\n\n"
+            + "".join(f"- `{line}`\n" for line in majors)
+            + f"\n<!-- bere:dependabot-major:{args.head_sha} -->"
+            + (f"\n<!-- bere:second-opinion:{args.head_sha} -->" if cfg.get("second_opinion") else "")
+        },
+    )
+    print(f"Asked for the release notes on #{args.pr:d}" + (" and labelled it." if cfg.get("second_opinion") else "."))
+
+
 def main():
     # No abbreviated options: `--p` would otherwise mean `--post`, and CI's hook judges the words it sees.
     ap = argparse.ArgumentParser(
@@ -8803,6 +9070,17 @@ def main():
     p.add_argument("--repo-dir", default=".", help="the trusted checkout whose config is used (default: .)")
     p.add_argument("--dry-run", action="store_true", help="say which PR would be asked again, and send nothing")
     p.set_defaults(fn=cmd_coderabbit_retry)
+    p = sub.add_parser(
+        "dependabot",
+        help="pass or fail a Dependabot PR's `bere` status from its files and commits alone, with no model "
+        "(bere-prep.yml, MAV-405)",
+    )
+    p.add_argument("--repo", required=True, help="owner/name")
+    p.add_argument("--pr", required=True, type=int, help="the pull request number")
+    p.add_argument("--head-sha", required=True, help="the head commit the status goes on, from the event")
+    p.add_argument("--repo-dir", default=".", help="the trusted copy of main whose config is used (default: .)")
+    p.add_argument("--dry-run", action="store_true", help="say what the status would be, and send nothing")
+    p.set_defaults(fn=cmd_dependabot)
     args = ap.parse_args()
     args.fn(args)
 
