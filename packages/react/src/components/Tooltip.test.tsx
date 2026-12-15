@@ -248,13 +248,14 @@ describe('Tooltip', () => {
 
     const checkbox = screen.getByRole('checkbox');
     await user.tab();
+    // The hint comes first: Checkbox puts a passed aria-describedby before its own description.
     expect(checkbox.getAttribute('aria-describedby')).toBe(
-      `${screen.getByText('For 30 days').id} ${(await screen.findByRole('tooltip')).id}`,
+      `${(await screen.findByRole('tooltip')).id} ${screen.getByText('For 30 days').id}`,
     );
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(checkbox.getAttribute('aria-describedby')).toBe(
-      `${screen.getByText('For 30 days').id} ${screen.getByText('Hint').id}`,
+      `${screen.getByText('Hint').id} ${screen.getByText('For 30 days').id}`,
     );
   });
 
@@ -269,9 +270,9 @@ describe('Tooltip', () => {
     trigger.focus();
 
     expect(screen.queryByRole('tooltip')).toBeNull();
-    expect(document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Short glossary hint.',
-    );
+    expect(
+      document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('Short glossary hint.');
   });
 
   it('does not describe a trigger that has nothing to show', () => {
@@ -499,7 +500,7 @@ describe('Tooltip', () => {
     }
   });
 
-  it('hydrates server markup without a mismatch and mounts the hidden tip afterwards', async () => {
+  it('hydrates server markup, closed tip included, without a mismatch', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.createElement('div');
     document.body.append(container);
@@ -525,5 +526,152 @@ describe('Tooltip', () => {
       )?.textContent,
     ).toBe('Short glossary hint.');
     container.remove();
+  });
+
+  it.each([
+    { name: 'a Button', trigger: <Button>Save</Button> },
+    { name: 'plain text', trigger: 'glossary' },
+  ])('names the closed tip from $name in the server HTML, before hydration', ({ trigger }) => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(
+      <Tooltip content="Short glossary hint.">{trigger}</Tooltip>,
+    );
+
+    // style-check keep: the tip is checked for its id, its popover state and its text.
+    const tip = container.querySelector('[role="tooltip"]');
+    expect(container.querySelector('[aria-describedby]')?.getAttribute('aria-describedby')).toBe(
+      tip?.id,
+    );
+    expect(tip?.getAttribute('popover')).toBe('manual');
+    expect(tip?.textContent).toBe('Short glossary hint.');
+  });
+
+  it('keeps a trigger inside a paragraph valid HTML that hydrates without a mismatch', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(
+      <p>
+        Read the{' '}
+        <Tooltip content="Short glossary hint.">
+          <Code>glossary</Code>
+        </Tooltip>{' '}
+        first.
+      </p>,
+    );
+
+    // A block element would make the parser close the paragraph early and move the tip, and the
+    // text after it, out of the paragraph.
+    expect(container.querySelector('p > [role="tooltip"]')).not.toBeNull();
+    expect(container.querySelector('p')?.textContent).toBe(
+      'Read the glossaryShort glossary hint. first.',
+    );
+    await act(async () => {
+      hydrateRoot(
+        container,
+        <p>
+          Read the{' '}
+          <Tooltip content="Short glossary hint.">
+            <Code>glossary</Code>
+          </Tooltip>{' '}
+          first.
+        </p>,
+      );
+    });
+    expect(console.error).not.toHaveBeenCalled();
+    container.remove();
+  });
+
+  it('puts className and id on the tip, and the id in the trigger description', async () => {
+    render(
+      <Tooltip content="Hint" delayMs={0} className="glossary-tip" id="glossary-hint">
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+
+    await userEvent.setup().tab();
+    expect((await screen.findByRole('tooltip')).id).toBe('glossary-hint');
+    expect(screen.getByRole('tooltip').classList).toContain('glossary-tip');
+    expect(screen.getByRole('tooltip').classList).toContain('beckui--tooltip');
+    expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-describedby')).toBe(
+      'glossary-hint',
+    );
+  });
+
+  it('starts open with defaultOpen and reports when Escape closes it', async () => {
+    const handleOpenChange = vi.fn();
+    render(
+      <Tooltip content="Hint" defaultOpen onOpenChange={handleOpenChange}>
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+
+    expect(screen.getByRole('tooltip').textContent).toBe('Hint');
+    await userEvent.setup().keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(handleOpenChange.mock.calls).toEqual([[false]]);
+  });
+
+  it('starts open with defaultOpen around a trigger that drops its ref', () => {
+    // style-check keep: a component has to be declared before it can be rendered.
+    function DropsRef() {
+      return <span>Ref dropped</span>;
+    }
+    render(
+      <Tooltip content="Hint" defaultOpen>
+        <DropsRef />
+      </Tooltip>,
+    );
+
+    expect(screen.getByRole('tooltip').textContent).toBe('Hint');
+  });
+
+  it('stays closed when enabled again after a blur while it was disabled', async () => {
+    const user = userEvent.setup();
+    // style-check keep: rendered three times, enabled, disabled and enabled again.
+    function Form({ disabled }: { disabled: boolean }) {
+      return (
+        <>
+          <Tooltip content="Hint" delayMs={0} disabled={disabled}>
+            <Button>Save</Button>
+          </Tooltip>
+          <Button>After</Button>
+        </>
+      );
+    }
+    const { rerender } = render(<Form disabled={false} />);
+    await user.tab();
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Hint');
+
+    rerender(<Form disabled />);
+    await user.tab();
+    rerender(<Form disabled={false} />);
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('follows open and asks to change it through onOpenChange', async () => {
+    const user = userEvent.setup();
+    const handleOpenChange = vi.fn();
+    const { rerender } = render(
+      <Tooltip content="Hint" delayMs={0} open={false} onOpenChange={handleOpenChange}>
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+
+    await user.hover(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(handleOpenChange.mock.calls).toEqual([[true]]));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    rerender(
+      <Tooltip content="Hint" delayMs={0} open onOpenChange={handleOpenChange}>
+        <Button>Save</Button>
+      </Tooltip>,
+    );
+    expect(screen.getByRole('tooltip').textContent).toBe('Hint');
+    await user.keyboard('{Escape}');
+    expect(handleOpenChange.mock.calls).toEqual([[true], [false]]);
+    expect(screen.getByRole('tooltip').textContent).toBe('Hint');
   });
 });

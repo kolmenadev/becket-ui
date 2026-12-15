@@ -127,3 +127,41 @@ export const Focus: Story = {
   ),
   parameters: { state: 'data-focus-visible' },
 };
+
+export const Overflow: Story = {
+  render: () => (
+    // sizes-55 is narrower than the eight tabs, so the list scrolls at any viewport.
+    <Tabs defaultValue="Overview" style={{ maxWidth: 'var(--beckui--sizes-55)' }}>
+      <TabList aria-label="Project">
+        {[
+          'Overview',
+          'Activity',
+          'Members',
+          'Billing',
+          'Usage',
+          'Security',
+          'Integrations',
+          'Settings',
+        ].map((name) => (
+          <Tab key={name} value={name}>
+            {name}
+          </Tab>
+        ))}
+      </TabList>
+      {[
+        'Overview',
+        'Activity',
+        'Members',
+        'Billing',
+        'Usage',
+        'Security',
+        'Integrations',
+        'Settings',
+      ].map((name) => (
+        <TabPanel key={name} value={name}>
+          <Text>{name} panel.</Text>
+        </TabPanel>
+      ))}
+    </Tabs>
+  ),
+};

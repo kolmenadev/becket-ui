@@ -112,8 +112,8 @@ test("Panda's leftover keys are internal and Becket's own stay public", () => {
 });
 
 test("every variable MAV-123 removed with Panda's preset was internal", () => {
-  // style-check keep: read once; inlined into the filter, the report would be read for every name.
   // Compared by name: a variable whose `@deprecated` note changed since c661de1 is still there.
+  // style-check keep: read once; inlined into the filter, the report would be read for every name.
   const current = new Set(
     readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), '..', 'api', 'tokens-css-vars.api.txt'),

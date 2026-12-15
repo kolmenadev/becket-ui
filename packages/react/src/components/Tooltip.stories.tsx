@@ -17,15 +17,16 @@ const meta: Meta<typeof Tooltip> = {
     delayMs: { control: { type: 'number' } },
     disabled: { control: { type: 'boolean' } },
     content: { control: { type: 'text' } },
+    defaultOpen: { control: { type: 'boolean' } },
   },
   parameters: {
     docs: {
       description: {
         component:
-          'Accessibility: WCAG 1.4.13. The tip stays open while the pointer moves from the trigger onto it (100ms grace), and while the trigger is hovered or focused through scroll and resize, where it follows the trigger. Escape closes only the tip, even inside a Dialog; a second Escape closes the Dialog. The tip is always in the DOM, hidden while closed, so `aria-describedby` on the trigger resolves before the delay has passed. Inside a Dialog the tip renders in the dialog, which keeps it above the top layer. RTL: inside `dir="rtl"` the text aligns to the start. `placement="left"` and `"right"` stay physical: they mean the screen side, not the inline side.',
+          'Accessibility: WCAG 1.4.13. The tip stays open while the pointer moves from the trigger onto it (100ms grace), and while the trigger is hovered or focused through scroll and resize, where it follows the trigger. Escape closes only the tip, even inside a Dialog or Drawer; a second Escape closes the Dialog. The tip is a `popover="manual"` span right after its trigger, in the server HTML too, closed, so `aria-describedby` on the trigger resolves before any JS runs and before the delay has passed. Open, it sits in the top layer, above a Dialog, and takes the theme of the trigger\'s `data-theme` region. CSS anchor positioning places it where the browser has it; elsewhere it is placed in JS. `open`, `defaultOpen` and `onOpenChange` control it; `className` and `id` go on the tip. RTL: inside `dir="rtl"` the text aligns to the start. `placement="left"` and `"right"` stay physical: they mean the screen side, not the inline side.',
       },
     },
-    controls: { include: ['placement', 'delayMs', 'disabled', 'content'] },
+    controls: { include: ['placement', 'delayMs', 'disabled', 'content', 'defaultOpen'] },
   },
 };
 export default meta;
@@ -47,6 +48,40 @@ export const Default: Story = {
         </Button>
       </Tooltip>
     </HStack>
+  ),
+};
+
+export const Open: Story = { ...Default, args: { ...Default.args, defaultOpen: true } };
+
+export const ForcedColors: Story = { ...Open, parameters: { forcedColors: true } };
+
+export const ThemeScope: Story = {
+  render: () => (
+    <div
+      data-theme="dark"
+      // `html body` is the only place Becket paints a background, so the page and the region each paint their own from the theme variables; tokens only, as no Box prop sets the text color.
+      style={{
+        background: 'var(--beckui--colors-background)',
+        color: 'var(--beckui--colors-text)',
+        padding: 'var(--beckui--spacing-lg)',
+      }}
+    >
+      <div
+        data-theme="light"
+        data-testid="region"
+        style={{
+          background: 'var(--beckui--colors-background)',
+          color: 'var(--beckui--colors-text)',
+          padding: 'var(--beckui--spacing-2xl)',
+        }}
+      >
+        <Tooltip content="Short glossary hint." defaultOpen>
+          <Button size="sm" variant="outline">
+            Hover me
+          </Button>
+        </Tooltip>
+      </div>
+    </div>
   ),
 };
 
@@ -89,7 +124,7 @@ export const IconTrigger: Story = {
 // style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
 // style-check keep: RTL is an initialism and keeps one case; the story id and name stay "RTL".
 export const RTL: Story = {
-  ...Default,
+  ...Open,
   decorators: [
     (Story) => (
       <div dir="rtl">

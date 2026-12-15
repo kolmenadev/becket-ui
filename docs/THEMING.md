@@ -124,7 +124,7 @@ The dark `border` changed from `neutral.200` to `neutral.700` in 0.12.0. It's fo
 
 - A nested `data-theme` changes variables only. The page background is painted on `html body`, so give the region its own `background` and `color` as above.
 - `defineBecketTheme()` follows the same scope. A plain string is that color in every theme; `{ dark }` and `{ light }` values apply under `[data-theme='dark']` (and `:root`) and `[data-theme='light']`. A `{ dark }` value with no `light` goes in the shared `:root, [data-theme]` block, so it applies in every theme, nested light regions included; give it a `light` value to keep it out of light regions. The light block is now `[data-theme='light']` (specificity 0,1,0) instead of `html[data-theme='light']` (0,1,1): a rule of your own on `html[data-theme='light']` now beats it whatever the order, and one on `:root` or `[data-theme='light']` that used to lose now wins when it comes after the theme CSS.
-- Portals such as Tooltip render in `document.body`, outside the region, so they take the page theme.
+- Tooltip renders its tip right after the trigger, inside the region, so an open tip takes the region's theme.
 - The theme is still plain CSS: no React provider is involved.
 
 Do **not** shrink Stack gaps to make only buttons denser. Override `--beckui-button-px-md` (and friends), not `--beckui--spacing-md`. To make everything denser, change `--beckui--spacing-unit`.
