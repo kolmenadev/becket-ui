@@ -13,3 +13,6 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+          # The default is runtime only. devDependencies run in CI and in the publish job, so a
+          # high advisory there is as much a supply-chain risk as one in a published dependency.
+          fail-on-scopes: runtime, development, unknown
