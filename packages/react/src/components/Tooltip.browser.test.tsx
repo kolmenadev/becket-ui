@@ -76,22 +76,7 @@ describe('Tooltip', () => {
     await expect.element(page.getByRole('tooltip')).toBeVisible();
   });
 
-  // TODO (MAV-448): temporary proof for the PR, removed before merge. The "not yet" check fails when
-  // the tooltip opens at once, so this test is expected to fail.
-  it.fails('catches a tooltip that opens with no delay', async () => {
-    render(
-      <Tooltip content="Short glossary hint." delayMs={0}>
-        <Button>Hint</Button>
-      </Tooltip>,
-    );
-
-    await userEvent.hover(page.getByRole('button', { name: 'Hint' }));
-    await expect.element(page.getByRole('tooltip'), { timeout: 2000 }).not.toBeInTheDocument();
-  });
-
-  // TODO (MAV-448): `repeats: 19` is temporary, for the 20-runs-in-a-row acceptance line, and is
-  // removed before merge.
-  it('opens after the delay, not before', { timeout: 30_000, repeats: 19 }, async () => {
+  it('opens after the delay, not before', { timeout: 30_000 }, async () => {
     // The timer starts when the pointer enters, partway through `hover`, which itself took up to
     // 1.3s locally (MAV-448). A delay far longer than any hover keeps "not yet" before the delay.
     render(
