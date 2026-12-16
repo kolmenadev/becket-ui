@@ -138,7 +138,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sudo safaridriver --enable
-      - run: pnpm --filter @becket-ui/react test:browser --project safari
+      # Now and then safaridriver never takes the session on the hosted runner: no test runs, and a rerun
+      # passes (MAV-447). Only those two connection errors get one retry; a failed test never does.
+      # `shell: bash` adds pipefail, so the tee keeps the test run's exit code.
+      - shell: bash
+        run: |
+          pnpm --filter @becket-ui/react test:browser --project safari 2>&1 | tee "$RUNNER_TEMP/safari.log" && exit 0
+          grep -q -E 'Unable to connect to "http://localhost:[0-9]+/"|Failed to connect to the browser session .* within the timeout' "$RUNNER_TEMP/safari.log" || exit 1
+          if grep -q 'Failed Tests' "$RUNNER_TEMP/safari.log"; then exit 1; fi
+          echo "::warning::safaridriver never connected, so the Safari tests run once more (MAV-447)."
+          pnpm --filter @becket-ui/react test:browser --project safari
 
   a11y-browser:
     needs: check
