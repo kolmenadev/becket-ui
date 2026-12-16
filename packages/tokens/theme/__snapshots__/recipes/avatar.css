@@ -32,7 +32,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--avatar__root--size_sm {
-  --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-5));
+  --beckui-avatar-size: var(--beckui--sizes-5);
 }
 
 @layer recipes.slots > @layer variants
@@ -42,16 +42,16 @@
 
 @layer recipes.slots > @layer variants
 .beckui--avatar__root--size_md {
-  --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-8));
+  --beckui-avatar-size: var(--beckui--sizes-8);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--avatar__root--size_lg {
-  --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-13));
+  --beckui-avatar-size: var(--beckui--sizes-13);
 }
 
 @layer recipes.slots > @layer variants
 .beckui--avatar__root--size_xl {
-  --beckui-avatar-size: var(--becket-avatar-size, var(--beckui--sizes-21));
+  --beckui-avatar-size: var(--beckui--sizes-21);
 }
 

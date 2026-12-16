@@ -53,9 +53,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--checkbox__control:is(:focus-visible, [data-focus-visible]) + * {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base
@@ -65,6 +64,10 @@
   border-color: var(--beckui--colors-border-control);
   border-radius: var(--beckui--radii-sm);
   background-position: center;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   flex-shrink: 0;
   box-sizing: border-box;
   background-color: var(--beckui--colors-surface-raised);
@@ -111,7 +114,7 @@
 @layer recipes.slots > @layer base > @media (forced-colors: active)
 .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
   content: "✓";
-  background-color: var(--beckui--colors-transparent);
+  background-color: transparent;
   -webkit-mask-image: none;
   mask-image: none;
   color: currentColor;

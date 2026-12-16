@@ -4,12 +4,6 @@
 
 ```ts
 
-// @public @deprecated (undocumented)
-export const BECKET_PUBLIC_COLOR_KEYS: readonly string[];
-
-// @public @deprecated (undocumented)
-export const BECKET_PUBLIC_NEUTRAL_STEPS: readonly string[];
-
 // @public (undocumented)
 export type BecketColorToken =
 | 'primary'
@@ -70,7 +64,6 @@ export type BecketContrastReport = {
     passes: boolean;
     failures: BecketContrastResult[];
     knownGaps: Extract<BecketContrastResult, { level: 'known-gap' }>[];
-    advisories: Extract<BecketContrastResult, { level: 'known-gap' }>[];
     results: BecketContrastResult[];
 };
 
@@ -120,8 +113,6 @@ export type BecketThemeColors = {
     link?: BecketColorValue;
     linkHover?: BecketColorValue;
     linkVisited?: BecketColorValue;
-    lightBackground?: string;
-    lightText?: string;
     warning?: BecketColorValue;
     success?: BecketColorValue;
     info?: BecketColorValue;

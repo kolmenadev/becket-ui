@@ -4,6 +4,7 @@
 # PyYAML is used for a YAML config if it is there.
 import argparse
 import base64
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -21,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.22.0"
+VERSION = "0.36.2"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -43,6 +44,19 @@ TYPE_LABEL = {
     "potential-issue": "Potential issue",
     "refactor": "Refactor suggestion",
     "nitpick": "Nitpick",
+}
+# style-check keep: the line `lessons --coderabbit` proposes and the line intake refuses must hold the same text, so
+# a proposal pasted into learnings.md without a person's words in it never reaches a prompt (MAV-392)
+LESSON_PLACEHOLDER = "<the check, in Bere's words>"
+# style-check keep: the second-opinion note is written with these words and `lessons --coderabbit` reads the reasons
+# back from it; one table keeps the two in step
+SECOND_OPINION_WHY = {
+    "high": "the merge risk is High",
+    "inconclusive_major": "a major finding could not be verified against the repository",
+    "unclear_blocking": "a reply on a blocking thread could not be judged",
+    "tooling": "the PR changes CI, scripts or Python tooling",
+    "security": "a security finding is open",
+    "always_path": "the PR changes a path that always asks",
 }
 LADDER = [
     ("haiku", "minimal"),
@@ -149,7 +163,7 @@ DEFAULTS = {
         "packages/tokens/index.d.ts",
         "packages/tokens/index.mjs",
         "packages/*/package.json",
-        "packages/*/tsup.config.ts",
+        "packages/*/scripts/build.mjs",
         # APG widgets: keyboard and focus behaviour is where an accessibility regression hides
         "packages/react/src/components/{Dialog,Drawer,Menu,Tabs,Tooltip,Switch,Popover,Combobox,Select,Listbox,Toast,Accordion,Disclosure}.tsx",
         "packages/react/src/components/{Dialog,Drawer,Menu,Tabs,Tooltip,Switch,Popover,Combobox,Select,Listbox,Toast,Accordion,Disclosure}/**",
@@ -165,8 +179,12 @@ DEFAULTS = {
         ".changeset/config.json",
         "scripts/check-publishable.mjs",
         "scripts/pack-check.mjs",
+        "scripts/api-report.mjs",
         ".githooks/**",
+        # the guides checker: style-check.mjs only loads it, from packages/cli (code) and becket.config.json (rules)
         ".cursor/skills/becket-guides/scripts/**",
+        "packages/cli/**",
+        "becket.config.json",
         ".claude/settings*.json",
         "package.json",
         "pnpm-workspace.yaml",
@@ -198,7 +216,7 @@ DEFAULTS = {
         "trusted_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
     },
     # When Bere asks CodeRabbit to review too (MAV-287); [] never asks.
-    "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling"],
+    "second_opinion": ["high", "inconclusive_major", "unclear_blocking", "tooling", "security", "always_path"],
     # `tooling` asks when the PR changes one of these: CodeRabbit's linters and security tools are stronger than
     # Bere on CI, hooks, scripts and Python (MAV-312).
     "second_opinion_paths": [
@@ -210,6 +228,13 @@ DEFAULTS = {
     ],
     # CodeRabbit ignores a command posted by a bot, so Bere asks by adding the label `.coderabbit.yaml` lists (MAV-334).
     "second_opinion_label": "coderabbit-review",
+    # CodeRabbit's free tier allows about one review an hour, so a reason stops asking for a file group once the last
+    # `window` reviews it asked for there found nothing Bere missed, and asks again on PR numbers divisible by
+    # `sample` to notice drift. High risk, a security finding and `always_paths` always ask. `window: 0` always asks
+    # (MAV-392).
+    "second_opinion_yield": {"window": 10, "sample": 5, "always_paths": [".github/workflows/**"]},
+    # Every CodeRabbit finding and its outcome, read at the base commit; `lessons --coderabbit` appends to it.
+    "coderabbit_ledger": ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl",
     "only_changed_lines": True,
     "status_context": "bere",
     "routing_overrides": {},
@@ -254,13 +279,20 @@ GUIDE_GROUPS = [
     (
         "component",
         ["packages/react/src/components/**"],
-        [(CHECKLIST, MDC), (MDC, "Golden rules"), (MDC, "Component API rules"), (MDC, "Accessibility & UX checklist")],
+        [
+            (CHECKLIST, MDC),
+            (MDC, "Golden rules"),
+            (MDC, "Component API rules"),
+            (MDC, "Accessibility & UX checklist"),
+            # Without the supported range, a review asks for a Popover API fallback the range doesn't need (MAV-435).
+            (MDC, "Browser support"),
+        ],
         True,
     ),
     (
         "helper",
         ["packages/react/src/helpers/**"],
-        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper")],
+        [(MDC, "Folder structure"), (MDC, "Shared gradient border helper"), (MDC, "Browser support")],
         True,
     ),
     ("tokens", ["packages/tokens/**"], [(MDC, "Brand vs status colors")], True),
@@ -269,6 +301,11 @@ GUIDE_GROUPS = [
     ("code", ["**"], [], True),
 ]
 RE_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+
+
+# style-check keep: intake, the second-opinion yield (18.17) and `lessons --coderabbit` all sort a path into its group
+def file_group(path):
+    return next(name for name, pats, _src, _c in GUIDE_GROUPS if any(gmatch(p, path) for p in pats))
 
 
 # style-check keep: one caller (build_guides), but inlined it would push that function past 75 lines
@@ -734,6 +771,16 @@ def harden_config(cfg, *, explicit, repo_dir, base):
 def repo_file(repo_dir, *, base, rel):
     if not repo_dir or not rel:
         return None
+    # At the base commit the configured path is read as it is, never resolved in the reviewed checkout: a symlink
+    # there would send the read to another base object or to none. An absolute path or a `..` would leave the
+    # repository, so neither reads anything.
+    if base:
+        if Path(rel).is_absolute() or ".." in Path(rel).parts:
+            return None
+        r = subprocess.run(
+            ["git", "-C", repo_dir, "show", f"{base}:{Path(rel).as_posix()}"], capture_output=True, text=True
+        )
+        return r.stdout if r.returncode == 0 else None
     # Python 3.12 and earlier raise RuntimeError on a symlink loop, even when not strict; a path that can't be
     # resolved is read as no file, like one outside the checkout.
     try:
@@ -743,13 +790,6 @@ def repo_file(repo_dir, *, base, rel):
         return None
     if root != target and root not in target.parents:
         return None
-    if base:
-        r = subprocess.run(
-            ["git", "-C", repo_dir, "show", f"{base}:{target.relative_to(root).as_posix()}"],
-            capture_output=True,
-            text=True,
-        )
-        return r.stdout if r.returncode == 0 else None
     return target.read_text(encoding="utf-8", errors="replace") if target.is_file() else None
 
 
@@ -1589,9 +1629,7 @@ def cmd_intake(args):
         if not rec["skip"] and not f["hunks"]:
             rec["skip"] = "no reviewable changes"
         rec["risk"] = [] if rec["skip"] else risk_of(rec, cfg)
-        rec["guide_group"] = next(
-            name for name, pats, _src, _c in GUIDE_GROUPS if any(gmatch(p, f["path"]) for p in pats)
-        )
+        rec["guide_group"] = file_group(f["path"])
         hunks[fid] = rec.pop("hunks")
         for h in hunks[fid]:
             h.pop("raw", None)
@@ -1658,7 +1696,34 @@ def cmd_intake(args):
                 rules_src.append(g)
         txt = repo_file(repo_dir, base=trusted_base, rel=cfg.get("learnings_file", ""))
         if txt is not None:
-            write_text(ctx / "learnings.md", txt)
+            # Two kinds of learning (MAV-392). Lines under a "Look for" heading are checks, each for a path glob:
+            # `- In `<glob>`: <check>`. Step 14.2 gives a review call only those whose glob matches one of its files.
+            # Every other line says what not to comment on, and goes where all of them went before: every review
+            # prompt, and step 16.3. A proposal from `lessons --coderabbit` still holding the placeholder has no
+            # person's words in it yet, so it loads nowhere. Only `##` and deeper open a section: `lessons` heads
+            # each proposal with a `# ` line, which may be pasted along.
+            # `look_level` is the depth of the open "Look for" heading, 0 outside one; a deeper heading inside it
+            # (`### Scripts`) groups its checks and keeps the section open.
+            suppress, look_for, look_level = [], [], 0
+            for line in txt.splitlines():
+                heading = RE_HEADING.match(line)
+                if heading and len(heading.group(1)) >= 2 and not (look_level and len(heading.group(1)) > look_level):
+                    look_level = len(heading.group(1)) if heading.group(2).strip().lower().startswith("look for") else 0
+                    if look_level:
+                        continue
+                if not look_level:
+                    suppress.append(line)
+                    continue
+                if heading:
+                    continue
+                m = re.match(r"^\s*[-*]\s+(?:In\s+)?`([^`]+)`\s*:\s*(\S.*)$", line)
+                if m and LESSON_PLACEHOLDER not in line:
+                    look_for.append({"glob": m.group(1).strip(), "check": m.group(2).strip()})
+            write_text(ctx / "learnings.md", "\n".join(suppress).strip() + "\n" if "".join(suppress).strip() else "")
+            write_json(ctx / "look-for.json", look_for)
+        txt = repo_file(repo_dir, base=trusted_base, rel=cfg.get("coderabbit_ledger", ""))
+        if txt is not None:
+            write_text(ctx / "coderabbit-ledger.jsonl", txt)
     write_text(ctx / "rules-src.md", rules.strip())
     guides_base = known_base(repo_dir, pr) if is_git else None
     guides_found, guides_missing = build_guides(
@@ -1993,15 +2058,19 @@ def s_13_3(ws):
 
 def s_13_4(ws):
     files, hunks, groups = ws.files(), ws.hunks(), {}
+    # style-check keep: read once; inlined, the loop below would read the file for every file
+    look_for = read_json(ws.f("context", "look-for.json"), []) or []
     for f in files:
         if f["skip"] or f["risk"]:
             continue
+        # The "Look for" checks a file matches are part of its change: one with a check of its own is never skipped
+        # as a copy of a file without it, so the check reaches its review call.
         sig = sorted(
             set(
                 ["-" + t.strip() for h in hunks[f["fid"]] for k, t in h["old"] if k == "-" and t.strip()]
                 + ["+" + t.strip() for h in hunks[f["fid"]] for _n, k, t in h["new"] if k == "+" and t.strip()]
             )
-        )
+        ) + sorted("?" + x["glob"] + ":" + x["check"] for x in look_for if gmatch(x["glob"], f["path"]))
         if 0 < len(sig) <= 30:
             groups.setdefault(short_hash("\n".join(sig), 16), []).append(f["fid"])
     fm, skipped, reps = {f["fid"]: f for f in files}, [], {}
@@ -2070,6 +2139,8 @@ def s_13_2(ws, phase):
         write_json(ws.f("files.json"), files)
         return f"{n:d} files approved by rule (rename, formatting or comments only), no model call"
     tri = {}
+    # style-check keep: the same for every file; inlined, the loop would read the file for each one
+    look_globs = [x["glob"] for x in read_json(ws.f("context", "look-for.json"), []) or []]
     for f in files:
         if f["skip"]:
             continue
@@ -2077,7 +2148,13 @@ def s_13_2(ws, phase):
         txt = read_text(p)
         m = RE_TRIAGE.search(txt)
         verdict = m.group(1) if m else "NEEDS_REVIEW"  # doubt, or a missing line, means review
-        if f["risk"] or ws.cfg.get("review_simple_changes"):
+        # A file a "Look for" learning names is reviewed, so its check runs; one approved by rule (a rename,
+        # formatting or comments only) changes no code a check could catch.
+        if (
+            f["risk"]
+            or ws.cfg.get("review_simple_changes")
+            or (not f.get("pretriaged") and any(gmatch(g, f["path"]) for g in look_globs))
+        ):
             verdict = "NEEDS_REVIEW"
         tri[f["fid"]] = {
             "path": f["path"],
@@ -2512,6 +2589,8 @@ def s_14_3(ws):
     fm, fmt, wl = files_by_id(ws), read_json(ws.f("formatted.json"), {}), read_json(ws.f("worklist.json"), [])
     b = ws.cfg["budgets"]
     threads = read_json(ws.f("context", "threads.json"), [])
+    # style-check keep: read once; inlined, the loop below would read the file for every group
+    look_for = read_json(ws.f("context", "look-for.json"), []) or []
     cap = (
         b["review_batch_tokens"]
         - b["reserve_tokens"]
@@ -2535,8 +2614,22 @@ def s_14_3(ws):
     batches = []
     base_cap = cap
     for key in sorted(groups):
-        # The guides for this group of files ride along in every call of it, so they come off the budget.
-        cap = max(base_cap - estimate_tokens(guides_text(ws, {fm[x]["guide_group"] for x in groups[key]})), 2000)
+        # The guides for this group of files ride along in every call of it, so they come off the budget, and so do
+        # the "Look for" checks any of its files match: step 14.2 gives a call all of its matching checks, uncut.
+        cap = (
+            base_cap
+            - estimate_tokens(guides_text(ws, {fm[x]["guide_group"] for x in groups[key]}))
+            - estimate_tokens(
+                "\n".join(
+                    f"- In `{x['glob']}`: {x['check']}"
+                    for x in look_for
+                    if any(gmatch(x["glob"], fm[f]["path"]) for f in groups[key])
+                )
+            )
+        )
+        # Hunks keep at least 2,000 tokens, so guides and checks past the budget make the calls bigger than it, and so
+        # does a hunk bigger than the room left; step 14.2 measures each assembled prompt and says so.
+        cap = max(cap, 2000)
         cur, tok = [], 0
         for fid in groups[key]:
             for h in fmt.get(fid, []):
@@ -2584,6 +2677,8 @@ def s_14_2(ws):
     # style-check keep: the same for every batch; inlined, the loop would rebuild it for each one
     prefix = prefix_parts(ws)
     learn = read_text(ws.f("context", "learnings.md")).strip()
+    # style-check keep: the same for every batch; inlined, the loop would read the file for each one
+    look_for = read_json(ws.f("context", "look-for.json"), []) or []
     checks = [
         c
         for c in read_json(ws.f("context", "checks.json"), [])
@@ -2602,6 +2697,18 @@ def s_14_2(ws):
             parts.append(("user", "## Path instructions\n\n" + "\n".join(pins)))
         if learn:
             parts.append(("user", "## Learnings from earlier reviews\n\n" + learn[:3000]))
+        # Only the checks whose glob matches a file in this call, so their cost grows with relevance (MAV-392).
+        # style-check keep: tested, then listed
+        look = [x for x in look_for if any(gmatch(x["glob"], p) for p in bt["files"])]
+        if look:
+            parts.append(
+                (
+                    "user",
+                    "## Look for\n\nThe team asks for these checks on files that match their glob. A changed line "
+                    "that breaks one is a finding.\n\n" + "\n".join(f"- In `{x['glob']}`: {x['check']}" for x in look),
+                    # Never cut: step 13.2 sent the file to review for these checks, and step 14.3 made room.
+                )
+            )
         if checks:
             parts.append(
                 ("user", "## Failing CI checks\n\n" + "\n".join("- " + str(c.get("name")) for c in checks[:10]))
@@ -2625,11 +2732,27 @@ def s_14_2(ws):
         for part in ("system", "user"):
             write_text(ws.f("prompts", f"{bt['bid']}.{part}.md"), "\n\n".join(t for p, t in parts if p == part) + "\n")
         bt["tokens"] = estimate_tokens(text)
+        # Measured on the assembled prompt: the hunk floor of step 14.3, uncut checks or one big hunk can each take
+        # a call past the budget the packing aimed at, and that is said, not hidden.
+        bt["over_budget"] = max(
+            0,
+            bt["tokens"]
+            - (
+                ws.cfg["budgets"]["review_batch_tokens"]
+                - ws.cfg["budgets"]["reserve_tokens"]
+                - ws.cfg["budgets"]["margin_tokens"]
+            ),
+        )
     write_json(ws.f("batches.json"), batches)
     return (
         f"{len(batches)} review prompts written, each also split into a system part and a user part "
         + "({:d} tokens of fixed system text before the guides)".format(
             estimate_tokens("\n\n".join(t for p, t in prefix if p == "system"))
+        )
+        + "".join(
+            f"; WARNING: {bt['bid']} runs {bt['over_budget']:d} tokens over the review budget"
+            for bt in batches
+            if bt["over_budget"]
         )
     )
 
@@ -3973,9 +4096,9 @@ def s_20_1(ws):
                         | ({"reason": str(g.get("reason") or "")[:300]} if section == "kept" else {})
                     )
     # Fails closed if the variable above is ever lost: the checker loads the PR's dependencies, which must never run
-    # next to the API key.
-    elif "ANTHROPIC_API_KEY" in os.environ:
-        res["reason"] = "the API key is in this environment, so the checker is not run here"
+    # next to the API key or the subscription token (MAV-436).
+    elif "ANTHROPIC_API_KEY" in os.environ or "CLAUDE_CODE_OAUTH_TOKEN" in os.environ:
+        res["reason"] = "a Claude API key or token is in this environment, so the checker is not run here"
     elif not repo or not pr.get("is_git"):
         res["reason"] = "no git checkout to run it in"
     elif pr.get("checkout_note"):
@@ -3994,6 +4117,8 @@ def s_20_1(ws):
             fork = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else base
             paths = [
                 ".cursor/skills/becket-guides/",
+                "packages/cli/",
+                "becket.config.json",
                 str(Path(gc.get("script", "")).parent),
                 gc.get("script", ""),
                 "package.json",
@@ -4026,7 +4151,7 @@ def s_20_1(ws):
             res["reason"] = "the checkout tracks files under node_modules, so the checker is not run"
         # style-check keep: resolved once, read twice (whether it is there, and where it really is)
         elif (
-            not (typescript := (Path(repo) / "packages/tokens/node_modules/@typescript/typescript6").resolve()).is_dir()
+            not (typescript := (Path(repo) / "node_modules/@typescript/typescript6").resolve()).is_dir()
             or (Path(repo) / "node_modules/.pnpm").resolve() not in typescript.parents
         ):
             res["reason"] = (
@@ -4255,10 +4380,10 @@ def becket_checks(ws):
     if base:
         r = subprocess.run(["git", "-C", repo, "merge-base", base, "HEAD"], capture_output=True, text=True)
         base = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
-    # A package.json edit limited to `scripts` changes nothing a consumer installs, except the lifecycle hooks:
-    # install hooks run in the consumer's project, and pack and publish hooks decide what goes into the
-    # tarball. Without a checkout to compare, the file counts as consumer-facing.
-    scripts_only = set()
+    # A package.json edit limited to `scripts` and `devDependencies` (MAV-410) changes nothing a consumer installs,
+    # except the lifecycle hooks: install hooks run in the consumer's project, and pack and publish hooks decide what
+    # goes into the tarball. Without a checkout to compare, the file counts as consumer-facing.
+    dev_only = set()
     for f in files:
         if not (base and re.fullmatch(r"packages/(react|tokens|mcp)/package\.json", f["path"])):
             continue
@@ -4269,6 +4394,7 @@ def becket_checks(ws):
         except (OSError, ValueError):
             continue
         for pkg in (old_pkg, new_pkg):
+            pkg.pop("devDependencies", None)
             pkg["scripts"] = {
                 k: v
                 for k, v in pkg.get("scripts", {}).items()
@@ -4287,12 +4413,12 @@ def becket_checks(ws):
                 )
             }
         if old_pkg == new_pkg:
-            scripts_only.add(f["path"])
+            dev_only.add(f["path"])
     cons = [
         f["path"]
         for f in files
         if re.match(r"^packages/(react|tokens|mcp)/", f["path"])
-        and f["path"] not in scripts_only
+        and f["path"] not in dev_only
         and not re.search(
             r"/(?:__markup__|__snapshots__|dist|test|tests|scripts|guides)/|\.(?:test|spec|stories|examples|visual)\.|\.md$|/vitest\.",
             f["path"],
@@ -4572,8 +4698,9 @@ def becket_checks(ws):
             explanation="Every changed interactive component has an axe test (and keyboard tests where APG applies).",
         )
 
-    # Bere's version: its tests, evals and the learnings people add change nothing it posts or reads. The VERSION
-    # value has to go up: the same or a lower one, in either quote style, is no bump.
+    # Bere's version: its tests, evals, the learnings people add and the CodeRabbit ledger `lessons --coderabbit`
+    # appends to are data, not the reviewer. The VERSION value has to go up: the same or a lower one, in either quote
+    # style, is no bump.
     versions = {
         sign: [
             tuple(int(n) for n in m.group(1).split("."))
@@ -4589,7 +4716,7 @@ def becket_checks(ws):
     }
     if not any(
         f["path"].startswith(".cursor/skills/becket-reviewer/")
-        and not re.search(r"/(tests|evals)/|/learnings\.md$", f["path"])
+        and not re.search(r"/(tests|evals)/|/learnings\.md$|/references/coderabbit-ledger\.jsonl$", f["path"])
         for f in files
     ):
         record_check("bere_version", name="Bere version", verdict="pass", explanation="Bere is unchanged.")
@@ -5747,15 +5874,22 @@ def s_18_17(ws):
         if drivers or errs
         else "🟢 Low"
     )
+    # Each file group the PR touches, and whether a file of it is CI, scripts or Python tooling: the buckets the
+    # second-opinion yield is counted in, as `lessons --coderabbit` records them in the ledger.
+    groups = {}
+    for f in ws.files() if whole_pr is None else whole_pr:
+        groups[file_group(f["path"])] = groups.get(file_group(f["path"]), False) or any(
+            gmatch(pat, f["path"]) for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+        )
+    yc = dict(DEFAULTS["second_opinion_yield"], **(cfg.get("second_opinion_yield") or {}))
     # A second opinion where Bere's own can't settle it: CodeRabbit reviews only when asked (MAV-287).
-    # style-check keep: tested, then written into the merge risk and the comment below
-    second = [
-        why
-        for key, why, holds in (
-            ("high", "the merge risk is High", level == "🔴 High"),
+    # style-check keep: tested, then weighed by the yield below
+    due = [
+        key
+        for key, holds in (
+            ("high", level == "🔴 High"),
             (
                 "inconclusive_major",
-                "a major finding could not be verified against the repository",
                 any(
                     fs[i].get("verified") == "inconclusive"
                     and SEVERITIES.index(fs[i].get("severity", "none")) <= SEVERITIES.index("major")
@@ -5765,7 +5899,6 @@ def s_18_17(ws):
             ),
             (
                 "unclear_blocking",
-                "a reply on a blocking thread could not be judged",
                 {
                     t.get("thread_id")
                     for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
@@ -5773,13 +5906,16 @@ def s_18_17(ws):
                 }
                 & {x.get("thread_id") for x in blocking if x.get("thread_id")},
             ),
+            ("tooling", any(groups.values())),
+            # D2 (MAV-392): these ask on their own, even when no other reason holds, and the yield never skips them.
+            # An open security finding outside the diff leaves the merge risk below High, so `high` misses it.
+            ("security", any(x["security"] for x in open_items)),
             (
-                "tooling",
-                "the PR changes CI, scripts or Python tooling",
+                "always_path",
                 any(
                     gmatch(pat, f["path"])
                     for f in (ws.files() if whole_pr is None else whole_pr)
-                    for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+                    for pat in yc.get("always_paths") or []
                 ),
             ),
         )
@@ -5789,6 +5925,105 @@ def s_18_17(ws):
         and pr.get("number")
         and re.fullmatch(r"[0-9a-f]{40}", pr.get("head_sha") or "")
     ]
+    # The yield (MAV-392): CodeRabbit's quota goes where it still finds what Bere misses. For each reason due and
+    # each file group it covers (`tooling` covers only the groups with tooling files), the ledger's last `window`
+    # reviews asked for that reason there are counted, with the valid CodeRabbit findings in that group that no
+    # Bere finding overlapped. A reason is skipped only when every group it covers has a full window and nothing
+    # missed, and even then a PR number divisible by `sample` asks, to notice drift. High risk, a security finding
+    # and a file under `always_paths` always ask. The ledger holds numbers and titles only, and no title is read.
+    window, sample = int(yc.get("window") or 0), int(yc.get("sample") or 0)
+    ledger = []
+    for line in read_text(ws.f("context", "coderabbit-ledger.jsonl")).splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            ledger.append(rec)
+    always = (
+        "the merge risk is High"
+        if level == "🔴 High"
+        else "a security finding is open"
+        if any(x["security"] for x in open_items)
+        else next(
+            (
+                f"`{pat}` is never skipped"
+                for pat in yc.get("always_paths") or []
+                if any(gmatch(pat, f["path"]) for f in (ws.files() if whole_pr is None else whole_pr))
+            ),
+            "",
+        )
+    )
+    second, yields = [], []
+    for key in due:
+        counts = []
+        for g in sorted(gr for gr, tooling in groups.items() if key != "tooling" or tooling):
+            asked = sorted(
+                (
+                    r
+                    for r in ledger
+                    if r.get("kind") == "review"
+                    and r.get("asked")
+                    and key in (r.get("reasons") or [])
+                    and g in (r.get("groups") or {})
+                    and (key != "tooling" or r["groups"][g])
+                ),
+                # The latest reviews by when CodeRabbit reviewed (a row from before `reviewed_at` existed falls back to
+                # its merge time); the PR number only breaks ties.
+                key=lambda r: (str(r.get("reviewed_at") or r.get("merged_at") or ""), r.get("pr") or 0),
+            )[-window:]
+            # style-check keep: built once, not for every ledger line in the count below
+            prs = {r.get("pr") for r in asked}
+            counts.append(
+                {
+                    "group": g,
+                    "reviews": len(asked),
+                    "missed": sum(
+                        1
+                        for x in ledger
+                        if x.get("kind") == "finding"
+                        and x.get("pr") in prs
+                        and x.get("group") == g
+                        and str(x.get("outcome", "")).startswith("valid")
+                        and not x.get("bere_overlap")
+                    ),
+                }
+            )
+        # The yield weighs new asks only: an ask already made on this head stays pending until CodeRabbit answers,
+        # with no second ask, no label taken off and no skip recorded.
+        if pr.get("head_sha") in (pr.get("second_opinion_asked") or []):
+            decision, why = "ask", "already asked on this head; the yield weighs only new asks"
+        elif always or key == "high" or window <= 0 or not counts:
+            decision, why = "ask", f"always asked: {always or 'no yield rule applies'}"
+        elif any(c["reviews"] < window or c["missed"] for c in counts):
+            decision, why = (
+                "ask",
+                "; ".join(
+                    f"only {c['reviews']:d} of the {window:d} reviews needed for `{c['group']}` files are recorded"
+                    if c["reviews"] < window
+                    else f"CodeRabbit found {c['missed']:d} that Bere missed in the last {window:d} such reviews of "
+                    f"`{c['group']}` files (yield {c['missed'] / window:.1f})"
+                    for c in counts
+                    if c["reviews"] < window or c["missed"]
+                ),
+            )
+        elif sample > 0 and int(pr["number"]) % sample == 0:
+            decision, why = (
+                "sample",
+                f"nothing missed in the last {window:d} such reviews of "
+                + ", ".join(f"`{c['group']}`" for c in counts)
+                + f" files, but 1 PR in {sample:d} asks anyway, to notice drift",
+            )
+        else:
+            decision, why = (
+                "skip",
+                f"CodeRabbit found nothing Bere missed in the last {window:d} such reviews of "
+                + ", ".join(f"`{c['group']}`" for c in counts)
+                + " files (yield 0.0)",
+            )
+        if decision != "skip":
+            second.append(SECOND_OPINION_WHY[key])
+        yields.append({"reason": key, "decision": decision, "why": why, "groups": counts})
     # CodeRabbit ignores commands posted by bots, so Bere adds a label that `.coderabbit.yaml` lists instead (MAV-334).
     # Adding a label that is already on starts nothing, so an old one comes off first. The one rule: the label stays
     # only while Bere waits on a review for this head, and goes once CodeRabbit has reviewed after the latest ask
@@ -5833,8 +6068,12 @@ def s_18_17(ws):
             },
             why="mark the earlier second-opinion note outdated",
         )
-    if second and pr.get("head_sha") not in (pr.get("second_opinion_asked") or []):
-        emit(
+    # The note marks the head as asked, and a later intake never asks that head again, so it goes out only once the
+    # label is on: a failed label write leaves no note (emit returns False only for a live write that failed).
+    if (
+        second
+        and pr.get("head_sha") not in (pr.get("second_opinion_asked") or [])
+        and emit(
             ws,
             "second-opinion-label",
             method="POST",
@@ -5842,6 +6081,8 @@ def s_18_17(ws):
             payload={"labels": [label]},
             why="ask CodeRabbit for a second opinion",
         )
+        is not False
+    ):
         emit(
             ws,
             "second-opinion",
@@ -5861,12 +6102,13 @@ def s_18_17(ws):
             "drivers": drivers,
             "failed_checks": errs,
             "second_opinion": second,
+            "second_opinion_yield": yields,
         },
     )
     write_text(
         ws.f("out", "merge-risk.md"),
         # Everything between the markers, so a follow-up run replaces all of it for the new head.
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}\n<!-- bere:risk-end -->\n".format(
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -5889,10 +6131,43 @@ def s_18_17(ws):
             if unrated
             else "",
             "\n\n🐝 Asked CodeRabbit for a second opinion by labelling the PR `{}`: {}.".format(
-                label, "; ".join(second)
+                label,
+                "; ".join(
+                    "{} ({})".format(SECOND_OPINION_WHY[y["reason"]], y["why"])
+                    for y in yields
+                    if y["decision"] != "skip"
+                ),
             )
             if second
             else "",
+            # The hidden marks let `lessons --coderabbit` count the reviews the yield saved.
+            "".join(
+                "\n\n🐝 No second opinion for: {}. {}.{}".format(
+                    SECOND_OPINION_WHY[y["reason"]],
+                    y["why"][0].upper() + y["why"][1:],
+                    "".join(f"<!-- bere:second-opinion-skip:{y['reason']}:{c['group']} -->" for c in y["groups"]),
+                )
+                for y in yields
+                if y["decision"] == "skip"
+            ),
+            # A review saved on an earlier head stays saved: the marks the walkthrough already holds are kept,
+            # hidden, so `lessons --coderabbit` still counts them after this run replaces the visible block.
+            "".join(
+                sorted(
+                    set(
+                        re.findall(
+                            r"<!-- bere:second-opinion-skip:[a-z_]+:[a-z]+ -->",
+                            read_text(ws.f("context", "walkthrough-body.md")),
+                        )
+                    )
+                    - {
+                        f"<!-- bere:second-opinion-skip:{y['reason']}:{c['group']} -->"
+                        for y in yields
+                        if y["decision"] == "skip"
+                        for c in y["groups"]
+                    }
+                )
+            ),
         ),
     )
     rcw = bool(cfg.get("request_changes_workflow"))
@@ -7280,11 +7555,18 @@ def cmd_send(args):
             + "\n  ".join(refused)
         )
     sent = already = failed = 0
+    label_failed = False
     for name, r, request in calls:
         if request is None:
             already += 1
             continue
+        # The note marks the head as asked for good, so it waits for the label: a later send retries both.
+        if name == "second-opinion" and label_failed:
+            print("HELD    second-opinion: the label call failed, so the ask isn't marked as made")
+            failed += 1
+            continue
         resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)
+        label_failed = label_failed or (name == "second-opinion-label" and resp is None)
         if resp is None and name == "review" and request["payload"].get("comments"):
             ok = bad = 0  # the single review call was rejected: post the comments one by one (step 18.19)
             for c in request["payload"]["comments"]:
@@ -7502,7 +7784,11 @@ def usage_markdown(rec):
     lines += [
         "",
         "Billed: {}. Counted: {}. Prices checked {}.".format(
-            "-" if rec["billed_usd"] is None else f"${rec['billed_usd']:.4f}",
+            "subscription"
+            if rec["billing"] == "subscription"
+            else "-"
+            if rec["billed_usd"] is None
+            else f"${rec['billed_usd']:.4f}",
             "-" if rec["counted_usd"] is None else f"${rec['counted_usd']:.4f}",
             rec["prices_checked"],
         ),
@@ -7640,7 +7926,10 @@ def cmd_usage(args):
             "No result event (a cancelled or cut-short run): nothing to check the buckets against, and the last "
             "output tokens of each message are missing."
         )
-    billed = result.get("total_cost_usd") if result else None
+    # style-check keep: decided once over the whole transcript; inlined, the record below would scan it again
+    subscription = any(e.get("type") == "Credential" and e.get("name") == "CLAUDE_CODE_OAUTH_TOKEN" for e in events)
+    # A subscription run bills no dollars (MAV-436): the CLI still prices it at API rates, which nobody pays.
+    billed = result.get("total_cost_usd") if result and not subscription else None
     for model, mu in ((result or {}).get("modelUsage") or {}).items():
         # style-check keep: built once; inlined, the comprehension below would rebuild it for every class
         bill = {
@@ -7697,6 +7986,7 @@ def cmd_usage(args):
         "subagents": len(facts["dispatch"]),
         "escalations": len(facts["escalated"]),
         "prices_checked": (ws.cfg.get("prices") or DEFAULTS["prices"])["checked"],
+        "billing": "subscription" if subscription else "api",
         "billed_usd": billed,
         "counted_usd": counted_usd,
         # D1's measure: the orchestrator and subagent overhead, as a share of cost. The high end counts what the
@@ -7717,7 +8007,474 @@ def cmd_usage(args):
     print(json.dumps({"usage": str(ws.f("usage.json")), "report": str(ws.f("usage-actual.md"))}, indent=1))
 
 
+# CodeRabbit's findings on merged PRs, as ledger lines, and the ones Bere missed as proposed "Look for" learnings
+# (MAV-392). CodeRabbit's text is untrusted: it can quote a fork's diff. Only a title of at most 120 characters is
+# kept, in the ledger, which no prompt reads; a proposal carries none of it, only a placeholder a person replaces.
+# style-check keep: one caller (cmd_lessons), but inlined it would put a second command inside the first
+def coderabbit_lessons(args):
+    repo_dir = Path(args.repo_dir or ".").resolve()
+    cfg = load_config(None, str(repo_dir))
+    ledger_path = Path(args.ledger).expanduser() if args.ledger else repo_dir / cfg["coderabbit_ledger"]
+    ledger = [json.loads(line) for line in read_text(ledger_path).splitlines() if line.strip()]
+    if args.report:
+        print("Category | CodeRabbit findings | valid | precision | Bere missed | reviews asked | reviews saved")
+        print("---|---|---|---|---|---|---")
+        for g in sorted(
+            {x.get("group") for x in ledger if x.get("kind") == "finding"}
+            | {g for x in ledger if x.get("kind") == "review" for g in (x.get("groups") or {})}
+        ):
+            found = [x for x in ledger if x.get("kind") == "finding" and x.get("group") == g]
+            valid = [x for x in found if str(x.get("outcome", "")).startswith("valid")]
+            print(
+                "{} | {:d} | {:d} | {} | {:d} | {:d} | {:d}".format(
+                    g,
+                    len(found),
+                    len(valid),
+                    f"{len(valid) / len(found):.0%}" if found else "-",
+                    sum(1 for x in valid if not x.get("bere_overlap")),
+                    sum(
+                        1
+                        for x in ledger
+                        if x.get("kind") == "review" and x.get("asked") and g in (x.get("groups") or {})
+                    ),
+                    # A request the yield saved counts whether or not CodeRabbit reviewed another head of the PR.
+                    sum(
+                        1
+                        for x in ledger
+                        if x.get("kind") == "review" and any(s[1] == g for s in x.get("skipped") or [])
+                    ),
+                )
+            )
+        print(
+            "\nQuota saved: {:d} CodeRabbit reviews the yield rule skipped. Precision is valid / all of CodeRabbit's "
+            "findings; Bere missed counts the valid ones no Bere finding overlapped.".format(
+                sum(1 for x in ledger if x.get("kind") == "review" and x.get("skipped"))
+            )
+        )
+        return
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        sys.exit("lessons --coderabbit is a maintainer command: run it locally and send the ledger in a pull request.")
+    if not args.repo or "/" not in args.repo:
+        sys.exit("lessons --coderabbit needs --repo owner/name.")
+    done = {x.get("pr") for x in ledger if x.get("kind") == "review"}
+    if args.prs:
+        numbers = sorted(
+            {
+                n
+                for part in args.prs.split(",")
+                for lo, _, hi in [part.strip().partition("-")]
+                for n in range(int(lo), int(hi or lo) + 1)
+            }
+        )
+    else:
+        # Every merged PR the ledger lacks, from its oldest PR on (MAV-404). Its newest PR is no start: a `--prs` run
+        # can add a PR merged after others no run has read, and starting there would skip them for good. A ledger
+        # written by default runs only holds every PR from its oldest on, so those runs read what they always did.
+        # style-check keep: inlined, the oldest merge time would be looked up again for every merged PR
+        since = min(
+            (str(x["merged_at"]) for x in ledger if x.get("kind") == "review" and x.get("merged_at")), default=""
+        )
+        # The search keeps PRs merged before the start out of the cap, but the window grows with the ledger: 1,000 is
+        # all GitHub's search returns, and a full page may have cut the oldest PRs off, so the run stops instead.
+        # style-check keep: inlined, the list would be fetched twice, once for its length and once for its PRs
+        merged = json.loads(
+            gh(
+                ["pr", "list", "--repo", args.repo, "--state", "merged", "--limit", "1000"]
+                + (["--search", f"merged:>={since}"] if since else [])
+                + ["--json", "number,mergedAt"]
+            )
+        )
+        if len(merged) >= 1000:
+            sys.exit(
+                f"gh pr list returned 1,000 merged PRs since {since or 'the first'}, so some may be missing: "
+                "read them in ranges with --prs."
+            )
+        numbers = sorted(
+            p["number"]
+            for p in merged
+            # Inclusive: a PR merged in the same second as the oldest may not be in the ledger.
+            if str(p.get("mergedAt") or "") >= since and p["number"] not in done
+        )
+    bere_logins = set(cfg["post_as"]) | set(cfg["ci_post_as"])
+    trusted = set(cfg["follow_up"].get("trusted_associations") or [])
+    # style-check keep: built once, not for every thread of every PR
+    label_type = {v.lower(): k for k, v in TYPE_LABEL.items()}
+    owner, name = args.repo.split("/", 1)
+    added = []
+    for n in numbers:
+        if n in done:
+            print(f"#{n:d}: already in the ledger")
+            continue
+        out = gh(
+            [
+                "api",
+                "graphql",
+                "-f",
+                "query=query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
+                "merged mergedAt baseRefOid headRefOid author{login} "
+                "reviews(first:100){pageInfo{hasNextPage} "
+                "nodes{url body submittedAt commit{oid} author{login __typename}}} "
+                "comments(first:100){pageInfo{hasNextPage} nodes{body author{login __typename}}} "
+                "reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved path line startLine originalLine "
+                "originalStartLine comments(first:100){pageInfo{hasNextPage} "
+                "nodes{url body authorAssociation originalCommit{oid} author{login __typename}}}}}}}}",
+                "-f",
+                f"o={owner}",
+                "-f",
+                f"r={name}",
+                "-F",
+                f"n={n:d}",
+            ]
+        )
+        pr = json.loads(out)["data"]["repository"]["pullRequest"]
+        if not pr or not pr.get("merged"):
+            print(f"#{n:d}: not merged, left out")
+            continue
+        # A list cut at 100 would drop Bere's notes, a CodeRabbit review or a verdict, and the ledger would record
+        # the PR wrong; it's left out whole instead.
+        if any(
+            (x.get("pageInfo") or {}).get("hasNextPage")
+            for x in [pr["reviews"], pr["comments"], pr["reviewThreads"]]
+            + [t["comments"] for t in pr["reviewThreads"]["nodes"]]
+        ):
+            print(
+                f"#{n:d}: more than 100 reviews, comments, threads or replies on one, left out so the ledger never "
+                "holds part of a PR"
+            )
+            continue
+        # GraphQL drops the `[bot]` that REST and post_as carry; it comes back by type, as in fetch_threads.
+        for x in (
+            pr["reviews"]["nodes"]
+            + pr["comments"]["nodes"]
+            + [c for t in pr["reviewThreads"]["nodes"] for c in t["comments"]["nodes"]]
+        ):
+            a = x.get("author") or {}
+            x["login"] = a.get("login", "") + ("[bot]" if a.get("__typename") == "Bot" else "")
+        threads = pr["reviewThreads"]["nodes"]
+        coderabbit = [
+            t for t in threads if t["comments"]["nodes"] and t["comments"]["nodes"][0]["login"] == "coderabbitai[bot]"
+        ]
+        bere_notes = [c["body"] or "" for c in pr["comments"]["nodes"] if c["login"] in bere_logins]
+        # style-check keep: read four times below: the heads, when each was reviewed, whether any was, the body findings
+        reviews = [r for r in pr["reviews"]["nodes"] if r["login"] == "coderabbitai[bot]"]
+        asked = bool(coderabbit or reviews)
+        # One review row per head CodeRabbit reviewed (MAV-399): a file pushed after the last review was never
+        # reviewed, so each row's groups and reasons come from its own head. A PR CodeRabbit never reviewed gets one
+        # row, on its merged head. Rows are ordered by each head's latest review, so the last row is the newest review
+        # even when a head was reviewed again after another (A, B, then A again): the newest-first pass keeps each
+        # head's latest review, and the reversal puts the oldest first.
+        # style-check keep: inlined, every row's reasons would sort the reviews again
+        heads = list(
+            dict.fromkeys(
+                (r.get("commit") or {}).get("oid")
+                for r in sorted(reviews, key=lambda r: str(r.get("submittedAt") or ""), reverse=True)
+                if (r.get("commit") or {}).get("oid")
+            )
+        )[::-1]
+        # Each head's diff from the PR's base, as the PR's file list showed it then. GitHub's compare lists at most
+        # 300 files, so a longer one is cut, and the PR is left out whole, as below.
+        # style-check keep: read twice; inlined, every head's diff would be fetched again
+        diffs = {
+            oid: gh_api("GET", f"repos/{args.repo}/compare/{pr['baseRefOid']}...{oid}").get("files") or []
+            for oid in heads or [pr["headRefOid"]]
+        }
+        if any(len(files) >= 300 for files in diffs.values()):
+            print(f"#{n:d}: 300 files or more in a head's diff, left out so the ledger never holds part of a PR")
+            continue
+        rows = []
+        for oid, files in diffs.items():
+            # The same buckets as step 18.17: each file group, and whether a file of it is tooling.
+            groups = {}
+            for f in files:
+                groups[file_group(f["filename"])] = groups.get(file_group(f["filename"]), False) or any(
+                    gmatch(pat, f["filename"])
+                    for pat in cfg.get("second_opinion_paths", DEFAULTS["second_opinion_paths"]) or []
+                )
+            rows.append(
+                {
+                    "kind": "review",
+                    "pr": n,
+                    "head": oid,
+                    "merged_at": pr["mergedAt"],
+                    # The yield window orders reviews by when CodeRabbit reviewed, not by PR number.
+                    "reviewed_at": max(
+                        (str(r.get("submittedAt") or "") for r in reviews if (r.get("commit") or {}).get("oid") == oid),
+                        default="",
+                    )
+                    or None,
+                    "asked": asked,
+                    # An ask counts only for the head it was made on, and only when CodeRabbit reviewed that head; a
+                    # review someone asked for by hand has no Bere note: it still counts for the precision, apart.
+                    "reasons": (
+                        [
+                            key
+                            for key, why in SECOND_OPINION_WHY.items()
+                            if oid in heads
+                            and any(why in b and f"<!-- bere:second-opinion:{oid} -->" in b for b in bere_notes)
+                        ]
+                        or ["manual"]
+                    )
+                    if asked
+                    else [],
+                    "groups": groups,
+                    "skipped": [],
+                }
+            )
+        # The yield's skip marks name no head: they go on the PR's newest row, so the report counts each once.
+        rows[-1]["skipped"] = sorted(
+            {
+                (m.group(1), m.group(2))
+                for b in bere_notes
+                for m in re.finditer(r"<!-- bere:second-opinion-skip:([a-z_]+):([a-z]+) -->", b)
+            }
+        )
+        added.extend(rows)
+        # Bere's own findings, by login and marker, as fetch_threads reads them; a pasted marker counts for nothing.
+        bere = []
+        for t in threads:
+            first = (t["comments"]["nodes"] or [{}])[0]
+            m = re.search(r"_([^_]+)_ \| _([A-Za-z]+)_", first.get("body") or "")
+            if first.get("login") in bere_logins and RE_MARK_FIND.search(first.get("body") or "") and m:
+                bere.append(
+                    {
+                        "path": t["path"],
+                        # On the merged head, while the thread isn't outdated; else on the commit it was posted on.
+                        "now": (t.get("startLine") or t.get("line"), t.get("line")) if t.get("line") else None,
+                        "lines": (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine")),
+                        "commit": (first.get("originalCommit") or {}).get("oid"),
+                        "type": label_type.get(m.group(1).lower(), "potential-issue"),
+                    }
+                )
+        # CodeRabbit's findings: its inline threads, and the "Outside diff" list of its review bodies, which no thread
+        # carries (so no verdict can be read for them and they stay open).
+        found = [
+            {
+                "path": t["path"],
+                "now": (t.get("startLine") or t.get("line"), t.get("line")) if t.get("line") else None,
+                "lines": (t.get("originalStartLine") or t.get("originalLine"), t.get("originalLine")),
+                "commit": (t["comments"]["nodes"][0].get("originalCommit") or {}).get("oid"),
+                "url": t["comments"]["nodes"][0].get("url"),
+                "body": t["comments"]["nodes"][0].get("body") or "",
+                "thread": t,
+            }
+            for t in coderabbit
+        ]
+        for r in reviews:
+            outside = re.search(r'alt="Outside diff".*?<ol>(.*?)</ol>', r.get("body") or "", flags=re.S)
+            for item in re.findall(r"<li>(.*?)(?=<li>|$)", outside.group(1) if outside else "", flags=re.S):
+                where = re.search(r"<code>([^<]+)</code>, lines? <code>(\d+)(?:\s*[-–]\s*(\d+))?</code>", item)
+                title = re.search(r"<strong>(.*?)</strong>", item, flags=re.S)
+                if not where or not title:
+                    continue
+                # A later review repeats an earlier review's entry, maybe on shifted lines: path and title match it.
+                # Within one review, two entries can share a title on different lines, so the lines count too.
+                if any(
+                    f["path"] == where.group(1)
+                    and f.get("title") == title.group(1)
+                    and (
+                        f.get("review") != r.get("url")
+                        or f["lines"] == (int(where.group(2)), int(where.group(3) or where.group(2)))
+                    )
+                    for f in found
+                ):
+                    continue
+                found.append(
+                    {
+                        "path": where.group(1),
+                        "now": None,
+                        "lines": (int(where.group(2)), int(where.group(3) or where.group(2))),
+                        "commit": (r.get("commit") or {}).get("oid"),
+                        "url": r.get("url"),
+                        "review": r.get("url"),
+                        "title": title.group(1),
+                        # The severity badge sits on the inline list only; an outside-diff entry carries none.
+                        "body": "**None** · **{}**\n\n**{}**".format(
+                            (re.findall(r"<strong>(.*?)</strong>", item, flags=re.S) + ["", ""])[1],
+                            title.group(1),
+                        ),
+                        "thread": None,
+                    }
+                )
+        for f in found:
+            body = re.sub(r"<!--.*?-->|<picture>.*?</picture>|<img[^>]*>", "", f["body"], flags=re.S)
+            sev = re.search(r"(?:\*\*|_)\W*(Critical|Major|Minor|Trivial|Info|None)\s*(?:\*\*|_)", body)
+            if not sev:
+                continue  # a chat reply or a summary, not a finding
+            kind = re.search(r"\*\*\s*\w+\s*\*\*\s*·\s*\*\*([^*]+)\*\*|_([^_]+)_\s*\|", body)
+            category = ((kind.group(1) or kind.group(2)) if kind else "").lower()
+            ftype = (
+                "security"
+                if "security" in category
+                else "nitpick"
+                if "nitpick" in category or "style" in category
+                else "refactor"
+                if "refactor" in category or "maintainab" in category
+                else "bug"
+                if "bug" in category
+                else "potential-issue"
+            )
+            title = next(
+                (
+                    x
+                    for x in re.findall(r"^\s*\*\*(.+?)\*\*\s*$", body, flags=re.M)
+                    # Skip only the badge line by its shape: several bold parts (`Minor** · **Category`), or a
+                    # severity word alone. A title that merely mentions one ("Return None when …") is a title.
+                    if "**" not in x and not re.fullmatch(r"\W*(Critical|Major|Minor|Trivial|Info|None)\W*", x)
+                ),
+                "",
+            )
+            # The verdict is the last word of a trusted person, read from the start of their reply.
+            verdict, said = "", ""
+            for c in (f["thread"] or {"comments": {"nodes": []}})["comments"]["nodes"][1:]:
+                if c["login"] == "coderabbitai[bot]" or "<!-- bere:" in (c.get("body") or ""):
+                    continue
+                if not (c.get("authorAssociation") in trusted or c["login"] == (pr.get("author") or {}).get("login")):
+                    continue
+                m = re.match(r"^\W*(?:@\S+\s+)?(Valid|Invalid)\b", c.get("body") or "", flags=re.I)
+                if m:
+                    verdict, said = m.group(1).lower(), c.get("body") or ""
+            ticket = re.search(r"\b[A-Z][A-Z0-9]+-\d+\b", said)
+            # Each "fixed" in the reply, read in its own clause (punctuation ends one): whether a negation comes before
+            # it ("not fixed here", "won't be fixed", "hasn't been fixed yet"), and whether a commit follows it.
+            # style-check keep: read twice below; inlined, the reply would be scanned again
+            fixes = [
+                (
+                    bool(
+                        re.search(
+                            r"\b(?:not|never|won[’']t|wont|hasn[’']t|haven[’']t|isn[’']t|wasn[’']t|aren[’']t|"
+                            r"didn[’']t|doesn[’']t|can[’']t|cannot|to be|will be)\b(?:\s+\S+){0,3}?\s*$",
+                            re.split(r"[,.;:!?]", said[: m.start()])[-1],
+                            flags=re.I,
+                        )
+                    ),
+                    bool(re.match(r"\s+in\s+`?[0-9a-f]{7,40}\b", said[m.end() :], flags=re.I)),
+                )
+                for m in re.finditer(r"\bfixed\b", said, flags=re.I)
+            ]
+            outcome = (
+                "invalid"
+                if verdict == "invalid"
+                else "open"
+                if verdict != "valid"
+                # An affirmative "fixed in <sha>", the house reply, wins whatever else the reply quotes; a negated
+                # one ("not fixed in abc1234") doesn't.
+                else "valid-fixed"
+                if any(sha and not negated for negated, sha in fixes)
+                else "valid-deferred"
+                if ticket
+                # Every "fixed" negated says nothing was done: open, even on a resolved thread.
+                else "open"
+                if fixes and all(negated for negated, _sha in fixes)
+                else "valid-fixed"
+                if f["thread"] and f["thread"].get("isResolved")
+                else "open"
+            )
+            # Same file, overlapping lines, same kind (a bug and a potential issue are one kind here, since the two
+            # reviewers draw that line differently), compared on one revision: the merged head while neither thread
+            # is outdated, else the commit both were posted on. Lines from different commits prove nothing.
+            overlap = any(
+                b["path"] == f["path"]
+                and (b["type"] == ftype or {b["type"], ftype} <= {"bug", "potential-issue"})
+                and any(
+                    mine and theirs and None not in mine + theirs and mine[0] <= theirs[1] and theirs[0] <= mine[1]
+                    for mine, theirs in (
+                        (b["now"], f["now"]),
+                        (b["lines"], f["lines"]) if b["commit"] and b["commit"] == f["commit"] else (None, None),
+                    )
+                )
+                for b in bere
+            )
+            # A finding belongs to the reviewed head it was posted on, with that head's reasons; one on a commit with
+            # no review row goes with the newest.
+            # style-check keep: read twice in the row below; inlined, the rows would be searched twice
+            row = next((x for x in rows if x["head"] == f["commit"]), rows[-1])
+            added.append(
+                {
+                    "kind": "finding",
+                    "pr": n,
+                    "head": row["head"],
+                    "thread": f["url"],
+                    "path": f["path"],
+                    "start_line": f["lines"][0],
+                    "line": f["lines"][1],
+                    "type": ftype,
+                    "severity": sev.group(1).lower(),
+                    "group": file_group(f["path"]),
+                    "title": re.sub(r"\s+", " ", re.sub(r"<[^>]*>", "", title)).strip()[:120],
+                    "outcome": outcome,
+                    "ticket": ticket.group(0) if ticket and outcome == "valid-deferred" else None,
+                    "bere_overlap": overlap,
+                    "reasons": row["reasons"],
+                }
+            )
+    if added:
+        # The whole ledger is written to a file beside it and swapped in at once, so a failed write leaves the old
+        # ledger whole, never a PR's review line without its findings (a rerun would skip that PR).
+        ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        # style-check keep: read twice; inlined, the file would be read again for its last character
+        kept = read_text(ledger_path)
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=ledger_path.parent, prefix=".ledger-", delete=False
+        ) as fh:
+            try:
+                # A ledger whose last row has no newline would run into the first new one.
+                fh.write(kept + ("\n" if kept and not kept.endswith("\n") else ""))
+                for x in added:
+                    fh.write(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n")
+                fh.close()
+                os.replace(fh.name, ledger_path)
+            except BaseException:
+                # After a failed write or swap, no partial copy stays beside the ledger. A cleanup that fails too
+                # must not hide why the write failed, so its own error is dropped and the first one raised.
+                with contextlib.suppress(OSError):
+                    os.unlink(fh.name)
+                raise
+    print(
+        "Ledger {}: {:d} CodeRabbit findings and {:d} reviews added.\n".format(
+            ledger_path,
+            sum(1 for x in added if x["kind"] == "finding"),
+            sum(1 for x in added if x["kind"] == "review"),
+        )
+    )
+    # Proposals come from every finding of the PRs this run covers, already in the ledger or just added, so a rerun
+    # with --prs prints them again. A lesson already taken names its source thread, so it isn't proposed again.
+    learned = read_text(Path(args.learnings).expanduser() if args.learnings else repo_dir / cfg["learnings_file"])
+    proposals = [
+        x
+        for x in ledger + added
+        if x.get("kind") == "finding"
+        and x.get("pr") in numbers
+        and str(x.get("outcome", "")).startswith("valid")
+        and not x.get("bere_overlap")
+        and x.get("thread") not in learned
+    ]
+    if not proposals:
+        print("No potential lessons.")
+        return
+    print(
+        f"{len(proposals):d} potential lessons: valid CodeRabbit findings no Bere finding overlapped. Read each "
+        "thread, then add the check in your own words under `## Look for` in learnings.md:\n"
+    )
+    for x in proposals:
+        print(
+            f"# {args.repo}#{x['pr']}: CodeRabbit, {x['severity']} {x['type']} on `{x['path']}`:{x['line']}, "
+            f"{x['outcome']}; Bere missed it"
+        )
+        print(
+            "- In `{}`: {} (source: {})\n".format(
+                "{}/**/*{}".format(x["path"].rsplit("/", 1)[0], Path(x["path"]).suffix)
+                if "/" in x["path"]
+                else x["path"],
+                LESSON_PLACEHOLDER,
+                x["thread"],
+            )
+        )
+
+
 def cmd_lessons(args):
+    if args.coderabbit:
+        coderabbit_lessons(args)
+        return
     unread = []
 
     def thumbed(rec, x):
@@ -7764,6 +8521,494 @@ def cmd_lessons(args):
     for rec, x in out:
         print(f"# {rec.get('repo')}#{rec.get('pr')}, held back as {x.get('verdict')} on `{x.get('path')}`")
         print(f'- On `{x.get("path")}` ("{x.get("title")}"): do not raise this again: {x.get("held_back")}\n')
+
+
+# CodeRabbit's free plan answers an ask with "Review limit reached … Next included review available in N minutes",
+# and Bere runs only on pushes, so a head that doesn't move would wait for a person (MAV-439). bere-retry.yml runs
+# this every 20 minutes. CodeRabbit ignores bot commands (MAV-334), so the ask is the label taken off and put back.
+# CodeRabbit's text is untrusted: only its rate-limit marker and the numbers of the wait are read from it.
+def cmd_coderabbit_retry(args):
+    cfg = load_config(None, args.repo_dir)
+    ok, _, why = poster(cfg)
+    if not ok and not args.dry_run:
+        sys.exit(f"REFUSED TO POST: {why.rstrip('.')}. Nothing was sent.")
+    # `second_opinion: []` never asks, and a retry is an ask, as in step 18.17 and send.
+    if not cfg.get("second_opinion"):
+        print("`second_opinion` is empty, so CodeRabbit is never asked.")
+        return
+    label = cfg["second_opinion_label"]
+    # style-check keep: one clock for the hour's cutoff and every PR's wait, so a slow run can't disagree with itself
+    now = time.time()
+    # GitHub writes every timestamp in this one form, so two of them compare as text.
+    # style-check keep: the spacing check reads it twice and the refusal names it
+    hour_ago = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 3600))
+    ready = []
+    for issue in gh_api(
+        "GET",
+        "repos/{}/issues?state=open&labels={}&per_page=100".format(args.repo, urllib.parse.quote(label, safe="")),
+        paginate=True,
+    ):
+        if "pull_request" not in issue:
+            continue
+        n = issue["number"]
+        head = ((gh_api("GET", f"repos/{args.repo}/pulls/{n:d}") or {}).get("head") or {}).get("sha") or ""
+        # style-check keep: read once from the API, for Bere's comments and CodeRabbit's
+        comments = gh_api("GET", f"repos/{args.repo}/issues/{n:d}/comments?per_page=100", paginate=True)
+        # Anyone can paste Bere's markers, so they count only in comments by a login Bere posts as.
+        # style-check keep: filtered once, then read for the latest ask's head and for when this head was last asked
+        ours = [
+            c
+            for c in comments
+            if (c.get("user") or {}).get("login") in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        ]
+        # The latest comment CodeRabbit wrote or edited: it keeps one summary comment and rewrites it in place.
+        notice = max(
+            (c for c in comments if (c.get("user") or {}).get("login") in ("coderabbitai[bot]", "coderabbitai")),
+            key=lambda c: c.get("updated_at") or "",
+            default={},
+        )
+        # Without a number in the notice, a full hour: the free plan's window.
+        wait = re.search(
+            r"Next included review available in (?:(\d{1,3}) hours?)?(?:,? and |, | )?(?:(\d{1,4}) minutes?)?",
+            notice.get("body") or "",
+        )
+        # style-check keep: the check below and its message must name the same wait
+        minutes = (
+            int(wait.group(1) or 0) * 60 + int(wait.group(2) or 0) if wait and (wait.group(1) or wait.group(2)) else 60
+        )
+        # The first that holds says why this PR isn't asked again.
+        skip = next(
+            (
+                why
+                for holds, why in (
+                    (
+                        not head
+                        or [
+                            m
+                            for c in ours
+                            for m in re.findall(r"<!-- bere:second-opinion:([0-9a-f]{40}) -->", c.get("body") or "")
+                        ][-1:]
+                        != [head],
+                        "Bere's latest ask is for another commit",
+                    ),
+                    (
+                        any(
+                            (r.get("user") or {}).get("login") in ("coderabbitai[bot]", "coderabbitai")
+                            and r.get("commit_id") == head
+                            for r in gh_api("GET", f"repos/{args.repo}/pulls/{n:d}/reviews?per_page=100", paginate=True)
+                        ),
+                        "CodeRabbit already reviewed it",
+                    ),
+                    (
+                        "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->"
+                        not in (notice.get("body") or ""),
+                        "CodeRabbit's latest comment is no rate-limit notice",
+                    ),
+                    (
+                        (notice.get("updated_at") or "")
+                        # The first ask on this head or a retry, whichever came last.
+                        <= max(
+                            (
+                                c.get("created_at") or ""
+                                for c in ours
+                                if f"<!-- bere:second-opinion:{head} -->" in (c.get("body") or "")
+                                or f"<!-- bere:second-opinion-retry:{head} -->" in (c.get("body") or "")
+                            ),
+                            default="",
+                        ),
+                        "the notice predates Bere's latest ask",
+                    ),
+                    (
+                        (notice.get("updated_at") or "")
+                        > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - minutes * 60)),
+                        f"CodeRabbit's wait of {minutes:d} minutes from {notice.get('updated_at')} hasn't passed",
+                    ),
+                )
+                if holds
+            ),
+            "",
+        )
+        print(
+            f"#{n:d} at {head[:10] or '?'}: {skip or 'waiting since ' + notice['updated_at'] + ', ready to ask again'}"
+        )
+        if not skip:
+            ready.append((notice["updated_at"], n, head))
+    if not ready:
+        print("Nothing to ask again.")
+        return
+    # Newest first, so the first label event found is the latest, and a page that reaches past the hour ends the search.
+    last = ""
+    for page in range(1, 11):
+        events = gh_api("GET", f"repos/{args.repo}/issues/events?per_page=100&page={page:d}")
+        if not isinstance(events, list):
+            sys.exit("Could not read the repository's issue events, so the time since the last ask is unknown.")
+        last = next(
+            (
+                e.get("created_at") or ""
+                for e in events
+                if e.get("event") == "labeled" and str((e.get("label") or {}).get("name", "")).lower() == label.lower()
+            ),
+            "",
+        )
+        if last or not events or (events[-1].get("created_at") or "") < hour_ago:
+            break
+    else:
+        print(f"More than 1,000 issue events since {hour_ago}, none of them the label: asking nothing to stay safe.")
+        return
+    # Any label event counts, a first ask's or a person's: each spends the same free review (MAV-439).
+    if last >= hour_ago:
+        print(f"The `{label}` label last went on at {last}, under an hour ago: asking nothing yet.")
+        return
+    _, n, head = min(ready)
+    if args.dry_run:
+        print(f"Would ask again on #{n:d} at {head[:10]}. Dry run: nothing was sent.")
+        return
+    # A push since the scan starts its own review, and a label now would spend the free one on it too. This narrows
+    # that window; it can't close it.
+    # style-check keep: one read for both checks, so they see the same PR
+    pr = gh_api("GET", f"repos/{args.repo}/pulls/{n:d}") or {}
+    if pr.get("state") != "open" or ((pr.get("head") or {}).get("sha") or "") != head:
+        print(f"#{n:d} changed after it was read: nothing was sent. The next run checks it again.")
+        return
+    # Off first: adding a label that is already on starts nothing. A failed call stops the run before the next one.
+    gh_api("DELETE", "repos/{}/issues/{:d}/labels/{}".format(args.repo, n, urllib.parse.quote(label, safe="")))
+    # Without the label the PR drops out of every later run, so a failed add is tried once more, then fails the run
+    # loudly enough for a person to put it back.
+    if gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]}, ok_fail=True) is None:
+        print(f"Adding `{label}` back to #{n:d} failed once; trying again.")
+        if gh_api("POST", f"repos/{args.repo}/issues/{n:d}/labels", payload={"labels": [label]}, ok_fail=True) is None:
+            sys.exit(f"#{n:d} lost its `{label}` label and adding it back failed twice: add it back by hand.")
+    gh_api(
+        "POST",
+        f"repos/{args.repo}/issues/{n:d}/comments",
+        payload={
+            "body": f"🐝 Bere asked CodeRabbit again for a second opinion on `{head[:10]}`: its review limit has reset."
+            f"\n\n<!-- bere:second-opinion-retry:{head} -->"
+        },
+    )
+    print(f"Asked again on #{n:d} at {head[:10]}.")
+
+
+def cmd_dependabot(args):
+    cfg = load_config(None, args.repo_dir)
+    ok, _, why = poster(cfg)
+    if not ok and not args.dry_run:
+        sys.exit(f"REFUSED TO POST: {why.rstrip('.')}. Nothing was sent.")
+    # style-check keep: one read for the author, the branch, the head and the base, so they describe the same PR
+    pr = gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}") or {}
+    # The event that started the run comes from a workflow file the PR can edit, so who opened the PR, and from where,
+    # is read again here. Anyone with write access can push a dependabot/ branch; Dependabot's are never in a fork.
+    if (
+        (pr.get("user") or {}).get("login") != "dependabot[bot]"
+        or not str((pr.get("head") or {}).get("ref") or "").startswith("dependabot/")
+        or ((pr.get("head") or {}).get("repo") or {}).get("full_name") != args.repo
+    ):
+        print(f"#{args.pr:d} is no Dependabot PR from a dependabot/ branch of {args.repo}: nothing was sent.")
+        return
+    if pr.get("state") != "open" or pr["head"].get("sha") != args.head_sha:
+        sys.exit(
+            f"#{args.pr:d} is closed or moved past {args.head_sha}: nothing was sent. Its new head gets its own run."
+        )
+    # The PR's files are its changes since the merge base, so the text before them is read there, not at main's tip.
+    # style-check keep: read once, not once per file in the loop below
+    base = (
+        (gh_api("GET", f"repos/{args.repo}/compare/{pr['base']['sha']}...{args.head_sha}") or {}).get(
+            "merge_base_commit"
+        )
+        or {}
+    ).get("sha")
+    if not base:
+        sys.exit(f"Could not read the merge base of #{args.pr:d}: nothing was sent.")
+    problems, bumps = [], []
+    for f in gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}/files?per_page=100", paginate=True):
+        path = f.get("filename") or ""
+        kind = next(
+            (
+                name
+                for name, pattern in (
+                    ("workflow", r"\.github/workflows/[\w.-]+\.yml"),
+                    ("pnpm-lock", r"pnpm-lock\.yaml"),
+                    ("npm-lock", r"apps/next-example/package-lock\.json"),
+                    ("manifest", r"(?:[\w.-]+/)*package\.json"),
+                )
+                if re.fullmatch(pattern, path) and "node_modules/" not in path
+            ),
+            "",
+        )
+        if not kind:
+            problems.append(f"{path} is no manifest, lockfile or workflow")
+            continue
+        if f.get("status") != "modified":
+            problems.append(f"{path} is {f.get('status')}, where a bump only modifies files")
+            continue
+        if kind == "workflow":
+            # Dependabot moves an action's SHA pin and its version comment, never the action or any other line. A
+            # missing patch (too large to show) counts as another line.
+            pins = [
+                re.fullmatch(r"([-+])\s*(?:-\s+)?uses:\s+([\w.-]+/[\w./-]+)@[0-9a-f]{40}(?:\s+#\s+(\S+))?\s*", line)
+                for line in (f.get("patch") or "+no patch").split("\n")
+                if line.startswith(("+", "-"))
+            ]
+            if not all(pins) or sorted(m[2] for m in pins if m[1] == "+") != sorted(m[2] for m in pins if m[1] == "-"):
+                problems.append(f"{path} changes more than the SHA pins of its actions")
+                continue
+            bumps += [
+                (action, old, new)
+                for action in sorted({m[2] for m in pins})
+                for old, new in zip(*([m[3] for m in pins if m[2] == action and m[1] == sign] for sign in "-+"))
+            ]
+            continue
+        # The whole file on both sides: a patch shows lines, not which section or package they belong to. A read that
+        # fails is a problem like any other, so the status still says why instead of never arriving.
+        before, after = (
+            gh(
+                [
+                    "api",
+                    "-H",
+                    "Accept: application/vnd.github.raw",
+                    f"repos/{args.repo}/contents/{urllib.parse.quote(path)}?ref={ref}",
+                ],
+                ok_fail=True,
+            )
+            for ref in (base, args.head_sha)
+        )
+        if before is None or after is None:
+            problems.append(f"{path} could not be read at {base if before is None else args.head_sha}")
+            continue
+        try:
+            if kind == "manifest":
+                old, new = json.loads(before), json.loads(after)
+                # style-check keep: the keys that may change and the keys whose packages are checked must be one list
+                fields = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+                # Scripts, the `pnpm` field (overrides, allowBuilds) and every other key stay as they are.
+                problems += [
+                    f"{path} changes `{key}`"
+                    for key in sorted(set(old) | set(new))
+                    if key not in fields and old.get(key) != new.get(key)
+                ]
+                for field in fields:
+                    was, now = old.get(field) or {}, new.get(field) or {}
+                    if set(was) != set(now):
+                        problems.append(f"{path} adds or removes a package in `{field}`")
+                    for name in sorted(set(was) & set(now)):
+                        if was[name] == now[name]:
+                            continue
+                        # A version or range from the registry, as a string: SemVer with its prerelease and build
+                        # (as scripts/check-pins.test.mjs reads it), comparators, hyphen ranges and `||`. No `npm:`
+                        # alias, URL, git, file or workspace link, no dist-tag and no JSON number. Each `||` set has
+                        # its whitespace collapsed and an operator joined to its version, then every comparator is
+                        # matched on its own: one pattern repeating around optional spaces backtracks exponentially
+                        # on a long run of spaced digits, and a push to the branch reaches this before the commits do.
+                        # style-check keep: one version, matched in a comparator and at both ends of a hyphen range
+                        version = r"v?(?:\d+|[xX*])(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+                        if not isinstance(now[name], str) or not all(
+                            all(re.fullmatch(r"(?:[\^~]|[<>]=?|=)?" + version, token) for token in tokens)
+                            or (
+                                len(tokens) == 3
+                                and tokens[1] == "-"
+                                and all(re.fullmatch(version, token) for token in tokens[::2])
+                            )
+                            for tokens in (
+                                re.sub(r"([\^~]|[<>]=?|=) (?=[v\dxX*])", r"\1", " ".join(part.split())).split(" ")
+                                for part in now[name].split("||")
+                            )
+                        ):
+                            problems.append(f"{path} moves {name} to {now[name]}, which isn't a registry version")
+                        bumps.append((name, was[name], now[name]))
+            elif kind == "npm-lock":
+                old, new = json.loads(before), json.loads(after)
+                if {**old, "packages": None} != {**new, "packages": None}:
+                    problems.append(f"{path} changes more than its packages")
+                for key, entry in (new.get("packages") or {}).items():
+                    was = (old.get("packages") or {}).get(key) or {}
+                    # "" is the app itself, whose dependencies package.json holds.
+                    if not key or entry == was:
+                        continue
+                    if (
+                        entry.get("link")
+                        or not entry.get("integrity")
+                        or not str(entry.get("resolved") or "").startswith("https://registry.npmjs.org/")
+                    ):
+                        problems.append(f"{path}: {key} comes from {entry.get('resolved') or 'a link'}, not npm")
+                    # `npm ci` runs a dependency's install script; npm has no allow list like pnpm's allowBuilds.
+                    if entry.get("hasInstallScript") and not was.get("hasInstallScript"):
+                        problems.append(f"{path}: {key} brings an install script")
+            else:
+                # No YAML parser in the standard library, and pnpm's layout is fixed: documents split by `---`,
+                # top-level sections, and in each an entry per two-space key with the deeper lines under it.
+                old, new = {}, {}
+                for text, entries in ((before, old), (after, new)):
+                    doc, section, key = 0, "", ""
+                    for line in text.split("\n"):
+                        if line == "---":
+                            doc += 1
+                            continue
+                        if line and not line[0].isspace():
+                            section, key = line.split(":")[0], line
+                        elif re.match(r"  \S", line):
+                            key = line
+                        if line.strip():
+                            entries.setdefault((doc, section, key), []).append(line)
+                # Only the dependency graph moves: settings, overrides, patchedDependencies and the rest stay.
+                problems += [
+                    f"{path} changes its `{name}`"
+                    for name in sorted(
+                        {
+                            entry[1]
+                            for entry in set(old) | set(new)
+                            if entry[1] not in ("importers", "packages", "snapshots")
+                            and old.get(entry) != new.get(entry)
+                        }
+                    )
+                ]
+                # pnpm writes only the integrity of a package from the default registry, registry.npmjs.org (the
+                # repository has no .npmrc, and a PR that adds one fails above). Any other source adds a tarball URL,
+                # a git repository or a directory.
+                problems += [
+                    f"{path}: {entry[2].strip().rstrip(':')} comes from somewhere other than npm"
+                    for entry, lines in new.items()
+                    if entry[1] == "packages"
+                    and entry[2].startswith("  ")
+                    and lines != old.get(entry)
+                    and not any(
+                        re.fullmatch(
+                            r"    resolution: \{integrity: sha512-[\w+/]+=*(?:, tarball: https://registry\.npmjs\.org/\S+)?\}",
+                            line,
+                        )
+                        for line in lines
+                    )
+                ]
+        except (ValueError, TypeError, AttributeError) as error:
+            problems.append(f"{path} could not be read ({error})")
+    # A person can push to Dependabot's branch too, and only Dependabot's own commits, signed by GitHub, pass without a
+    # review. "Update branch" adds a merge commit, so Dependabot rebases instead. After the files: the status names the
+    # first problem, and a file says more than a commit.
+    problems += [
+        f"commit {str(c.get('sha'))[:10]} isn't Dependabot's own signed commit: comment `@dependabot rebase`"
+        for c in gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}/commits?per_page=100", paginate=True)
+        if not (
+            (c.get("author") or {}).get("login") == "dependabot[bot]"
+            and (c.get("committer") or {}).get("login") == "web-flow"
+            and ((c.get("commit") or {}).get("verification") or {}).get("verified") is True
+            and len(c.get("parents") or []) == 1
+        )
+    ]
+    # A major moves the first number, or the second below 1.0, where semver allows a breaking minor. Package and action
+    # names come from the PR, so only plain characters reach the note. A grouped bump moves an action once per pin.
+    majors = sorted(
+        {
+            re.sub(r"[^\w@./+~^<>=| →-]", "", f"{name} {old} → {new}")
+            for name, old, new in bumps
+            if len(
+                {
+                    (m[1], m[1] == "0" and m[2]) if m else None
+                    for m in (re.search(r"(\d+)(?:\.(\d+))?", str(v or "")) for v in (old, new))
+                }
+            )
+            == 2
+        }
+    )
+    # style-check keep: printed, then posted, and its first line read again for the reason
+    description = (
+        f"Not a plain Dependabot bump: {problems[0]}"
+        if problems
+        else "Dependabot bump of manifests, npm lockfile entries and action pins, so no review."
+        + (" Major: read the release notes." if majors else "")
+    )
+    print(f"#{args.pr:d} at {args.head_sha[:10]}: {'failure' if problems else 'success'}. {description}")
+    for line in problems:
+        print(f"  - {line}")
+    for line in majors:
+        print(f"  major: {line}")
+    if args.dry_run:
+        print("Dry run: nothing was sent.")
+        return
+    # Every read above must see the head the status goes on and the merge base the files were read against: a push or
+    # a new base mid-run (the file list follows a retarget, the old text doesn't) sends nothing, and the next run
+    # decides.
+    # style-check keep: one read for the head, the base and the labels a major's ask checks below
+    latest = gh_api("GET", f"repos/{args.repo}/pulls/{args.pr:d}") or {}
+    if (
+        (latest.get("head") or {}).get("sha") != args.head_sha
+        or (latest.get("base") or {}).get("ref") != pr["base"].get("ref")
+        or (
+            (
+                gh_api(
+                    "GET",
+                    f"repos/{args.repo}/compare/{(latest.get('base') or {}).get('sha')}...{args.head_sha}",
+                    ok_fail=True,
+                )
+                or {}
+            ).get("merge_base_commit")
+            or {}
+        ).get("sha")
+        != base
+    ):
+        sys.exit(f"#{args.pr:d} changed its head or its base during the check: nothing was sent.")
+    gh_api(
+        "POST",
+        f"repos/{args.repo}/statuses/{args.head_sha}",
+        payload={
+            "state": "failure" if problems else "success",
+            "context": "bere",
+            # GitHub refuses a description over 140 characters. ASCII dots, so bytes and characters agree.
+            "description": description if len(description) <= 140 else description[:137] + "...",
+            **(
+                {
+                    "target_url": "{}/{}/actions/runs/{}".format(
+                        os.environ.get("GITHUB_SERVER_URL", "https://github.com"),
+                        args.repo,
+                        os.environ["GITHUB_RUN_ID"],
+                    )
+                }
+                if os.environ.get("GITHUB_RUN_ID")
+                else {}
+            ),
+        },
+    )
+    if problems:
+        sys.exit(f"#{args.pr:d} fails `bere`: {len(problems):d} problem(s), listed above.")
+    if not majors:
+        return
+    # One ask per head: a re-run of a head already asked changes nothing, its label included.
+    if any(
+        (c.get("user") or {}).get("login") in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        and f"<!-- bere:dependabot-major:{args.head_sha} -->" in (c.get("body") or "")
+        for c in gh_api("GET", f"repos/{args.repo}/issues/{args.pr:d}/comments?per_page=100", paginate=True)
+    ):
+        print(f"#{args.pr:d} at {args.head_sha[:10]} was already asked about its major bump.")
+        return
+    # The label asks CodeRabbit, as Bere's second opinion does. One an earlier head left on starts nothing when added
+    # again, so it comes off first. A failed call stops the run here, so the note and its marker, which bere-retry.yml
+    # reads as an ask made, go out only after the label went on.
+    if cfg.get("second_opinion"):
+        if any(
+            str(label.get("name") or "").lower() == cfg["second_opinion_label"].lower()
+            for label in latest.get("labels") or []
+        ):
+            gh_api(
+                "DELETE",
+                "repos/{}/issues/{:d}/labels/{}".format(
+                    args.repo, args.pr, urllib.parse.quote(cfg["second_opinion_label"], safe="")
+                ),
+            )
+        gh_api(
+            "POST", f"repos/{args.repo}/issues/{args.pr:d}/labels", payload={"labels": [cfg["second_opinion_label"]]}
+        )
+    gh_api(
+        "POST",
+        f"repos/{args.repo}/issues/{args.pr:d}/comments",
+        payload={
+            "body": "🐝 This Dependabot PR moves a major version, so whoever merges it reads the release notes of each "
+            "first"
+            + (", and CodeRabbit is asked for a second opinion" if cfg.get("second_opinion") else "")
+            + ":\n\n"
+            + "".join(f"- `{line}`\n" for line in majors)
+            + f"\n<!-- bere:dependabot-major:{args.head_sha} -->"
+            + (f"\n<!-- bere:second-opinion:{args.head_sha} -->" if cfg.get("second_opinion") else "")
+        },
+    )
+    print(f"Asked for the release notes on #{args.pr:d}" + (" and labelled it." if cfg.get("second_opinion") else "."))
 
 
 def main():
@@ -7854,7 +9099,44 @@ def main():
     p.add_argument(
         "--thumbs-up", action="store_true", help="only the lessons whose thread comment has a 👍, read from GitHub"
     )
+    p.add_argument(
+        "--coderabbit",
+        action="store_true",
+        help="read CodeRabbit's threads on merged PRs with gh, append them to the ledger, and list the valid ones "
+        "Bere missed as proposed 'Look for' learnings; a maintainer command, never run in CI",
+    )
+    p.add_argument(
+        "--report", action="store_true", help="with --coderabbit: CodeRabbit's yield per file group, offline"
+    )
+    p.add_argument("--repo", help="with --coderabbit: owner/name")
+    p.add_argument(
+        "--prs",
+        help="with --coderabbit: PR numbers, as 256-266 or 256,260 "
+        "(default: the merged PRs the ledger lacks, from its oldest on)",
+    )
+    p.add_argument("--ledger", help="with --coderabbit: the ledger file (default: coderabbit_ledger in the checkout)")
+    p.add_argument("--repo-dir", help="with --coderabbit: the checkout whose config and ledger are used (default: .)")
     p.set_defaults(fn=cmd_lessons)
+    p = sub.add_parser(
+        "coderabbit-retry",
+        help="label one open PR again for CodeRabbit once its review limit has reset, at most once an hour "
+        "(bere-retry.yml)",
+    )
+    p.add_argument("--repo", required=True, help="owner/name")
+    p.add_argument("--repo-dir", default=".", help="the trusted checkout whose config is used (default: .)")
+    p.add_argument("--dry-run", action="store_true", help="say which PR would be asked again, and send nothing")
+    p.set_defaults(fn=cmd_coderabbit_retry)
+    p = sub.add_parser(
+        "dependabot",
+        help="pass or fail a Dependabot PR's `bere` status from its files and commits alone, with no model "
+        "(bere-prep.yml, MAV-405)",
+    )
+    p.add_argument("--repo", required=True, help="owner/name")
+    p.add_argument("--pr", required=True, type=int, help="the pull request number")
+    p.add_argument("--head-sha", required=True, help="the head commit the status goes on, from the event")
+    p.add_argument("--repo-dir", default=".", help="the trusted copy of main whose config is used (default: .)")
+    p.add_argument("--dry-run", action="store_true", help="say what the status would be, and send nothing")
+    p.set_defaults(fn=cmd_dependabot)
     args = ap.parse_args()
     args.fn(args)
 

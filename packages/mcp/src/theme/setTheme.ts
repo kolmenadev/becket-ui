@@ -126,7 +126,7 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
     if (!path) return `${message} Nothing was generated.`;
     const [group] = path.split('.');
     const keys: Record<string, readonly string[]> = {
-      colors: [...becketPublicColorKeys.filter((key) => !key.startsWith('light')), 'neutral'],
+      colors: [...becketPublicColorKeys, 'neutral'],
       fonts: ['sans', 'mono'],
       radii: ['none', 'sm', 'md', 'lg', 'xl', 'full'],
       fontSizes: ['base', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl'],
@@ -144,6 +144,9 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
         ['colors.backgroundColor', 'colors.background'],
         ['colors.foreground', 'colors.text'],
         ['colors.textColor', 'colors.text'],
+        // The keys removed before 1.0 (MAV-288), still in older themes.
+        ['colors.lightBackground', 'colors.background: { light }'],
+        ['colors.lightText', 'colors.text: { light }'],
         ['colors.error', 'colors.danger'],
         ['colors.gray', 'colors.neutral'],
         ['colors.grey', 'colors.neutral'],
@@ -169,7 +172,7 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
     rounded: [string, string][];
     shadows: [string, string][];
   } = {
-    // A new theme shouldn't reach for a token 1.0 removes, so the deprecated ones are left out (MAV-364).
+    // A new theme shouldn't reach for a deprecated token, so those are left out (MAV-364).
     colors: data.theme.colors
       .filter(({ deprecated }) => !deprecated)
       .map(({ token }) => {
@@ -199,7 +202,7 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
     const overrides: Record<string, string> = (key && theme[key]) || {};
     for (const { token, value, deprecated } of defaults) {
       // The named steps only: the numeric scale and the text-* steps follow from them. A deprecated
-      // step (the `outline` shadow) is left out like the deprecated colors; get_theme still shows it.
+      // step is left out like the deprecated colors; get_theme still shows it.
       if (/^\d+$|^text-(?!unit$)/.test(token) || deprecated) continue;
       const camel = token.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
       // In index.css each step is a multiple of its base, so a step the input leaves alone scales with it.

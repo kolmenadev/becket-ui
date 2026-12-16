@@ -19,4 +19,29 @@ describe('package barrel', () => {
         .filter((name) => !new RegExp(`\\b${name}\\b`).test(barrel)),
     ).toEqual([]);
   });
+
+  it('has none of the aliases deprecated for 1.0 in its API report (MAV-288)', () => {
+    // style-check keep: read once; inlined, the report would be read again for every alias.
+    const report = readFileSync(join(__dirname, '../../../api/react.api.md'), 'utf8');
+    expect(
+      [
+        /\bvisual\?:/,
+        /\bborderRadius\?:/,
+        /\bwithGradient\?:/,
+        /\basContents\?:/,
+        /\bFieldControl\b/,
+        /\bLabelVisual\b/,
+        /\bSemanticBreakpoint\b/,
+        /\bBreakpointAlias\b/,
+        /\bBREAKPOINTS\b/,
+        /\bSEMANTIC_BREAKPOINTS\b/,
+        /\bSEMANTIC_TO_BREAKPOINT\b/,
+        /\bSPACING_SCALE\b/,
+        /\bnormalizeResponsiveValue\b/,
+        /\bnormalizeGapValue\b/,
+        /\bresolveBreakpointAlias\b/,
+        /'mobile'|'tablet'|'desktop'|'largeDesktop'/,
+      ].filter((alias) => alias.test(report)),
+    ).toEqual([]);
+  });
 });

@@ -3,21 +3,43 @@ import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 import { webdriverio } from '@vitest/browser-webdriverio';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// Same pinned chrome-headless-shell as vitest.visual.config.ts, driven through WebdriverIO
-// (no Playwright, MAV-143). Bumping the build changes the browser, so do it on purpose.
+// Same pinned build as vitest.visual.config.ts, driven through WebdriverIO (no Playwright,
+// MAV-143). Bumping the build changes the browser, so do it on purpose.
 const chrome = {
   buildId: '156.0.8078.47',
   cacheDir: fileURLToPath(new URL('./.visual-browsers', import.meta.url)),
 };
+// Locally this is full Chrome for Testing, not the visual tier's chrome-headless-shell: CI runs full
+// Chrome, and the two handle page focus differently (MAV-434 failed in CI and passed on the shell).
 // CI uses the runner's Google Chrome and ChromeDriver instead. Ubuntu 24.04's AppArmor blocks the
-// sandbox of a downloaded chrome-headless-shell; the system Chrome ships a profile that allows it.
-// These are behavior tests, not pixels, so the runner's Chrome version is fine there.
+// sandbox of a downloaded Chrome; the system Chrome ships a profile that allows it. These are
+// behavior tests, not pixels, so the runner's Chrome version is fine there.
 if (!process.env.CI) {
   await Promise.all(
-    [Browser.CHROMEHEADLESSSHELL, Browser.CHROMEDRIVER].map((browser) =>
-      install({ browser, ...chrome }),
-    ),
+    [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => install({ browser, ...chrome })),
   );
+}
+
+// Each instance that calls this launches its own Firefox, with its own pointer.
+async function launchFirefox(prefs?: Record<string, number>) {
+  return webdriverio({
+    capabilities: {
+      'moz:firefoxOptions': {
+        prefs,
+        // Pinned like Chrome, into the same cache; CI uses the runner's Firefox for the same
+        // reason it uses the runner's Chrome.
+        binary: process.env.CI
+          ? '/usr/bin/firefox'
+          : (await install({ browser: Browser.FIREFOX, ...chrome, buildId: 'stable_160.0' }))
+              .executablePath,
+      },
+      // The runner image sets GECKOWEBDRIVER to the folder of its geckodriver. Locally
+      // WebdriverIO downloads this version.
+      'wdio:geckodriverOptions': process.env.CI
+        ? { binary: `${process.env.GECKOWEBDRIVER}/geckodriver` }
+        : { geckoDriverVersion: '0.37.1' },
+    },
+  });
 }
 
 export default defineConfig({
@@ -41,16 +63,33 @@ export default defineConfig({
             });
           }
         },
+        // Chrome only as well, with no Firefox preference to fall back on, so
+        // forced-colors.browser.test.tsx runs in Chrome alone.
+        emulateForcedColors: async ({ browser }, value: 'active' | '') => {
+          if (browser.capabilities.browserName?.includes('chrome')) {
+            await browser.sendCommandAndGetResult('Emulation.setEmulatedMedia', {
+              features: [{ name: 'forced-colors', value }],
+            });
+          }
+        },
       },
       instances: [
-        {
-          browser: 'chrome',
+        // The pages of one browser share its pointer: Menu's presses hovered the trigger of a
+        // Tooltip test running beside them, which kept its tip open after Escape or Tab (MAV-196).
+        // So Menu.browser.test.tsx runs in a Chrome and a Firefox of its own.
+        ...[
+          { exclude: [...configDefaults.exclude, 'src/components/Menu.browser.test.tsx'] },
+          { name: 'chrome-menu', include: ['src/components/Menu.browser.test.tsx'] },
+        ].map((files) => ({
+          // as const: `browser` takes the literal union, and the mapped object would widen it to string.
+          browser: 'chrome' as const,
+          ...files,
           provider: webdriverio({
             capabilities: {
               'goog:chromeOptions': {
                 binary: process.env.CI
                   ? '/usr/bin/google-chrome'
-                  : computeExecutablePath({ browser: Browser.CHROMEHEADLESSSHELL, ...chrome }),
+                  : computeExecutablePath({ browser: Browser.CHROME, ...chrome }),
               },
               'wdio:chromedriverOptions': {
                 // The runner image sets CHROMEWEBDRIVER to the folder of the ChromeDriver that matches its Chrome.
@@ -60,33 +99,22 @@ export default defineConfig({
               },
             },
           }),
-        },
+        })),
         // MAV-188 asks for the key sequence in Firefox too.
         {
           browser: 'firefox',
-          exclude: [...configDefaults.exclude, 'src/**/reduced-motion.browser.test.tsx'],
-          provider: webdriverio({
-            capabilities: {
-              'moz:firefoxOptions': {
-                // Pinned like Chrome, into the same cache; CI uses the runner's Firefox for the same
-                // reason it uses the runner's Chrome.
-                binary: process.env.CI
-                  ? '/usr/bin/firefox'
-                  : (
-                      await install({
-                        browser: Browser.FIREFOX,
-                        ...chrome,
-                        buildId: 'stable_160.0',
-                      })
-                    ).executablePath,
-              },
-              // The runner image sets GECKOWEBDRIVER to the folder of its geckodriver. Locally
-              // WebdriverIO downloads this version.
-              'wdio:geckodriverOptions': process.env.CI
-                ? { binary: `${process.env.GECKOWEBDRIVER}/geckodriver` }
-                : { geckoDriverVersion: '0.37.1' },
-            },
-          }),
+          exclude: [
+            ...configDefaults.exclude,
+            'src/**/reduced-motion.browser.test.tsx',
+            'src/components/Menu.browser.test.tsx',
+          ],
+          provider: await launchFirefox(),
+        },
+        {
+          browser: 'firefox',
+          name: 'firefox-menu',
+          include: ['src/components/Menu.browser.test.tsx'],
+          provider: await launchFirefox(),
         },
         // Safari exists only on macOS, through the system safaridriver (`sudo safaridriver --enable`
         // once). No Linux or Windows runner has it, so the instance is not registered there and the
@@ -112,31 +140,9 @@ export default defineConfig({
           browser: 'firefox',
           name: 'firefox-reduced-motion',
           include: ['src/**/reduced-motion.browser.test.tsx'],
-          provider: webdriverio({
-            capabilities: {
-              'moz:firefoxOptions': {
-                // The preference can't change per test, so only this instance sets it. The test
-                // asserts the feature matches, so a dropped preference fails it.
-                prefs: { 'ui.prefersReducedMotion': 1 },
-                // Pinned like Chrome, into the same cache; CI uses the runner's Firefox for the same
-                // reason it uses the runner's Chrome.
-                binary: process.env.CI
-                  ? '/usr/bin/firefox'
-                  : (
-                      await install({
-                        browser: Browser.FIREFOX,
-                        ...chrome,
-                        buildId: 'stable_160.0',
-                      })
-                    ).executablePath,
-              },
-              // The runner image sets GECKOWEBDRIVER to the folder of its geckodriver. Locally
-              // WebdriverIO downloads this version.
-              'wdio:geckodriverOptions': process.env.CI
-                ? { binary: `${process.env.GECKOWEBDRIVER}/geckodriver` }
-                : { geckoDriverVersion: '0.37.1' },
-            },
-          }),
+          // The preference can't change per test, so only this instance sets it. The test asserts
+          // the feature matches, so a dropped preference fails it.
+          provider: await launchFirefox({ 'ui.prefersReducedMotion': 1 }),
         },
       ],
     },

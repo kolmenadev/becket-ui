@@ -104,13 +104,14 @@ Don't paste the brief or anything else. Don't judge a task's output: `next` chec
 | "Try this check: …" | `python3 -I K run --ws <workspace> 17.7 --name "…" --instructions "…"`, dispatch the task, report `checks/dryrun-<name>.json`. Nothing saved or posted. |
 | "Run only step 20.3" | `python3 -I K run --ws <workspace> <step>` |
 | "Stop flagging X", "Bere is wrong about Y" | Offer the line for `.cursor/skills/becket-reviewer/learnings.md` (`references/config.md` §3). The user adds it. If the finding came from the guides checker, the fix is in the code or a `// style-check keep:` reason, not a learning. |
+| "What did CodeRabbit catch that Bere missed?", "learn from CodeRabbit" | Locally, never in CI: `python3 -I K lessons --coderabbit --repo kolmenadev/becket-ui` appends merged PRs' CodeRabbit findings to the ledger and prints proposed "Look for" lines; `--report` shows the yield per file group. The user writes each check in their own words (`references/config.md` §3) and sends the ledger and learnings in a PR. |
 | "Check only the style of these files" | That's the becket-guides skill, not a PR review. |
 
 ## 4. What makes Bere Becket's reviewer
 
 `references/becket.md` has the detail. In short:
 
-- **Guides by file group.** A component call carries becket.mdc's Golden rules, Component API rules and Accessibility checklist; a story call the Storybook rules; a recipe call the scale table and brand vs status colors; every code call the CODING-STYLE judgment list. A call carries only the sections its files need.
+- **Guides by file group.** A component call carries becket.mdc's Golden rules, Component API rules, Accessibility checklist and Browser support (the supported range: no Popover API fallback is needed); a story call the Storybook rules; a recipe call the scale table and brand vs status colors; every code call the CODING-STYLE judgment list. A call carries only the sections its files need.
 - **The checker runs first.** Step 20.1 runs `style-check.mjs --base <PR base>` in the checkout (in CI, the keyless prep job runs it and the keyed review job reads its result: `BERE_GUIDES_FROM`). Its `must` findings on reviewed lines become inline comments (step 20.2). Every level is counted in the walkthrough (CI annotates them too). The review prompts are told not to repeat what the checker decides, so model tokens go to judgment.
 - **Risk is Becket's risk.** APG widgets (Dialog, Drawer, Menu, Tabs, Tooltip, Switch, Popover…), the public entry points and package manifests, tokens and theme, the MCP server's text, release and CI, and the gates themselves review at the risk setting. Their tests and stories don't.
 - **Shipping checks cost nothing.** Step 20.3 decides by script: the branch name, the changeset and its bump (fixed group, below 1.0 a breaking change is `minor` and says what to migrate), the 100-file PR limit, no internal material in READMEs or shipped guides, axe plus keyboard tests for interactive components, and a `VERSION` bump when Bere itself changes. An `error` check that fails sets the `bere` commit status to failure.

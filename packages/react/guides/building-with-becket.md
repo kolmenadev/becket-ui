@@ -38,7 +38,7 @@ Raw elements with inline styles are the most common mistake. Use this table:
 | `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize` (`multiple`, `maxFiles`)                                                                 |
 | searchable `input` + dropdown list (autocomplete)    | `Combobox label options` (`onSearch` for server results, `suggestions` for a group above them)                             |
 | checkbox / radio / toggle `input`                    | `Checkbox`, `RadioGroup` + `Radio`, `Switch`                                                                               |
-| `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`                                                                                |
+| `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`; wrap a wide table in `TableContainer` (named with `aria-label`) so it scrolls instead of the page                                                                                |
 | panel `div` with border and padding                  | `Card` + `CardHeader` / `CardBody` / `CardFooter`                                                                          |
 | pill `span`                                          | `Tag` (label) or `Badge` (count or status)                                                                                 |
 | colored notice `div` (info, success, warning, danger) | `Alert status title` (`actions`, `onDismiss`)                                                                              |
@@ -178,6 +178,8 @@ that holds state or handlers, never on a whole page or barrel file.
 - Every control has a name: a visible label (`TextField label`, `FieldLabel`, `Switch label`) or
   `aria-label` when the label is visual only, such as a `Switch` in a table row:
   ``aria-label={`Access for ${member.name}`}``.
+- Every `Dialog` and `Drawer` has a name: `title`, `aria-label` or `aria-labelledby`. When a
+  `DialogTitle` or `DrawerTitle` child names it, pass `titleFromChild`. The props type requires one.
 - One `h1` per page. Headings follow the document outline (`Heading as="h2"` for sections).
 - Use `Button` for actions and `Link` for navigation, never a clickable `div`.
 - Don't rely on color alone for status: keep the text ("Active", "Invited").
@@ -236,7 +238,8 @@ name.
 - Type props explicitly (`type MemberTableProps = { … }`). Let TypeScript infer locals. Must not use
   `any`.
 - Use string unions and `as const` data instead of `enum`:
-  `const ROLES = ['owner', 'admin', 'member'] as const`.
+  `const roles = ['owner', 'admin', 'member'] as const`. Constants are camelCase like any other
+  name; UPPER_SNAKE_CASE is for environment variables only.
 - Use stable keys from data (`key={member.id}`), never the array index for lists that change.
 - Callback props are `onX`; handlers inside are `handleX`. Booleans start with `is`, `has`, `should`
   or `can`.
@@ -281,7 +284,7 @@ What's wrong:
 - A 1px `div` instead of `Separator`.
 - Pixel gaps.
 - A background the CSS already paints.
-- A cryptic data key (`k`).
+- A cryptic data key (`k`), and an UPPER_SNAKE constant (`PREFS`).
 
 ### Prefer
 
@@ -299,7 +302,8 @@ import {
   VStack,
 } from "@becket-ui/react";
 
-const PREFERENCES = [
+// as const: the state's keys below are the union of these ids.
+const preferences = [
   {
     id: "public",
     title: "Public workspace",
@@ -317,10 +321,8 @@ const PREFERENCES = [
   },
 ] as const;
 
-type PreferenceID = (typeof PREFERENCES)[number]["id"];
-
 export function WorkspaceSettings() {
-  const [enabled, setEnabled] = useState<Record<PreferenceID, boolean>>({
+  const [enabled, setEnabled] = useState<Record<(typeof preferences)[number]["id"], boolean>>({
     public: false,
     guests: true,
     sso: true,
@@ -341,7 +343,7 @@ export function WorkspaceSettings() {
         <Card variant="outline" fullWidth>
           <CardBody>
             <VStack gap="md">
-              {PREFERENCES.map((preference, index) => (
+              {preferences.map((preference, index) => (
                 <VStack key={preference.id} gap="md">
                   {index > 0 && <Separator />}
                   <HStack justify="between" align="center" gap="lg">

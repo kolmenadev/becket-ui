@@ -1,17 +1,40 @@
 packages:
   - 'packages/*'
   - 'apps/docs'
+
+# MAV-414. A release from a stolen npm token usually lacks the trusted-publisher or provenance
+# evidence the package's earlier releases had: fail on that, on resolve and on every lockfile entry
+# of a frozen install, before any dependency script runs. Exclusions are exact versions.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # TODO (MAV-417): webdriverio 9.32 takes this exact version. 9.33 moves to one with provenance,
+  # but declares Node 22.23.4, above our 22.12.0 floor.
+  - '@wdio/repl@9.16.2'
+  # TODO (MAV-419): every @types/node 20 and 22 takes undici-types ~6.21.0, and no later 6.21.x
+  # exists.
+  - undici-types@6.21.0
+
+# MAV-229. 7 days in minutes, Dependabot's cooldown, so a hand-run `pnpm add` can't take a release
+# Dependabot still holds back; set explicitly, pnpm fails rather than fall back to a younger one.
+# The other two are pnpm 12's defaults, written out so a pnpm upgrade can't loosen them unseen.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+strictDepBuilds: true
 allowBuilds:
   '@parcel/watcher': false
   edgedriver: false
-  esbuild: true
+  # MAV-420. esbuild's postinstall can download a binary from npm, outside the lockfile; its JS
+  # finds the binary in the optional platform package without the script.
+  esbuild: false
   geckodriver: false
 
 # Visual tests pin Vitest exactly (experimental screenshot API, MAV-145); keep the browser
 # runner the WebdriverIO provider pulls in on the same version.
 overrides:
   '@vitest/browser': 5.1.2
-  # MAV-18, remove when @modelcontextprotocol/sdk > express updates body-parser to 2.4.0 or newer
-  body-parser: ^2.4.0
   # MAV-18, remove when @changesets/cli > launch-editor updates shell-quote to 1.12.0 or newer
-  shell-quote: ^1.12.0
+  shell-quote: 1.12.0
+  # MAV-229, remove when eslint, foreground-child and @modelcontextprotocol/client (a dev dependency of
+  # the MCP stdio test) depend on cross-spawn 7.1.1 or newer
+  # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f)
+  cross-spawn: 7.1.2

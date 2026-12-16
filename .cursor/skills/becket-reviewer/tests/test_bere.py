@@ -7,12 +7,16 @@ import http.server
 import importlib.util
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
+from itertools import product, zip_longest
 from pathlib import Path
 
 BERE = Path(__file__).resolve().parents[1] / "scripts" / "bere.py"
@@ -22,8 +26,10 @@ ROOT = tempfile.TemporaryDirectory(prefix="bere-tests-")
 os.environ["BERE_HOME"] = os.path.join(ROOT.name, "home")
 # In CI, intake would append its step outputs to the test step's own; the test that checks them sets its own file.
 os.environ.pop("GITHUB_OUTPUT", None)
-# With a key in the environment the guides checker never starts (step 20.1), so a developer's own key would skip it.
+# With a key or token in the environment the guides checker never starts (step 20.1), so a developer's own would skip
+# it.
 os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
 
 # A child of a test hung a whole run twice (a `bere.py send` that never exited), outside CI and never reproduced. CI
 # gives its children /dev/null, so every child gets that here, plus a deadline: a hang then fails one test instead of
@@ -54,6 +60,24 @@ def run(*args):
     if r.returncode != 0:
         raise AssertionError(r.stdout + r.stderr)
     return r.stdout
+
+
+def workflow_drift(workflow, doc):
+    # Dependabot moves a `uses:` pin and its version comment in the workflow only, so ci.md's copy may keep the old
+    # ones (MAV-409). Every other line has to match. The copy is the yaml block with the workflow's `name:` line.
+    # style-check keep: read once, not once per block in the search below
+    name = re.search(r"^name: .*$", workflow, re.M).group(0)
+    copy = next(
+        (block for block in re.findall(r"^```yaml\n(.*?)^```$", doc, re.M | re.S) if name in block.split("\n")), ""
+    )
+    ours, copied = (
+        [re.sub(r"^(\s*(?:- )?uses: [^@\s]+)@\S+(?:\s+#.*)?$", r"\1", line) for line in text.split("\n")]
+        for text in (workflow, copy)
+    )
+    for number, (line, shown) in enumerate(zip_longest(ours, copied), start=1):
+        if line != shown:
+            return f"line {number} of the workflow is {line!r}, ci.md's copy has {shown!r}"
+    return None
 
 
 class Case:
@@ -144,6 +168,28 @@ class BecketChecks(unittest.TestCase):
         new = {**old, "dependencies": {"clsx": "~2.2.0"}}
         c = Case([file_diff("packages/react/package.json", ['    "clsx": "~2.2.0"'], ['    "clsx": "~2.1.0"'])])
         self.assertEqual(c.checks_on_branch(old, new)["changeset"]["verdict"], "fail")
+
+    def test_package_json_dev_dependencies_need_no_changeset_unless_something_shipped_moves_too(self):
+        old = {
+            "name": "@becket-ui/react",
+            "version": "0.9.0",
+            "scripts": {"test": "vitest"},
+            "dependencies": {"clsx": "~2.1.0"},
+            "peerDependencies": {"react": "^19.0.0"},
+            "devDependencies": {"vitest": "4.0.0"},
+        }
+        bumped = {**old, "devDependencies": {"vitest": "4.1.0"}}
+        diff = file_diff("packages/react/package.json", ['    "vitest": "4.1.0"'], ['    "vitest": "4.0.0"'])
+        for new, verdict in (
+            (bumped, "pass"),
+            ({**bumped, "scripts": {"test": "vitest run"}}, "pass"),
+            ({**bumped, "scripts": {"test": "vitest", "postinstall": "node setup.mjs"}}, "fail"),
+            ({**bumped, "dependencies": {"clsx": "~2.2.0"}}, "fail"),
+            ({**old, "peerDependencies": {"react": "^19.1.0"}}, "fail"),
+            ({**bumped, "peerDependencies": {"react": "^19.1.0"}}, "fail"),
+        ):
+            with self.subTest(new=new):
+                self.assertEqual(Case([diff]).checks_on_branch(old, new)["changeset"]["verdict"], verdict)
 
     def test_compiled_css_snapshots_need_no_changeset(self):
         c = Case([file_diff("packages/tokens/theme/__snapshots__/recipes/button.css", [".beckui--button {", "}"])])
@@ -257,6 +303,15 @@ class Routing(unittest.TestCase):
         self.assertTrue(f["packages/react/src/__markup__/Tooltip.html"]["skip"], "markup snapshots are not reviewed")
         self.assertFalse(f["packages/react/src/components/Button.tsx"]["risk"])
 
+    def test_the_guides_checker_s_code_and_rules_are_risk_files(self):
+        for path in (
+            "packages/cli/src/rules/hasty-abstraction.mjs",
+            "packages/cli/src/engine.mjs",
+            "becket.config.json",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(Case([file_diff(path, ['"rules": {},'])]).files()[path]["risk"])
+
     def test_guides_reach_the_prompt_by_group(self):
         mdc = (
             "### Golden rules\n\nPublishable.\n\n## Component API rules\n\nUse "
@@ -283,6 +338,25 @@ class Routing(unittest.TestCase):
             "- No get prefix. Name what it does.",
             "a short gear sentence brings the next one",
         )
+
+    def test_component_and_helper_calls_carry_the_browser_support_section(self):
+        mdc = (
+            "## Runtime tiers\n\nNative first.\n\n## Browser support\n\nCurrent stable Chrome, Edge, Firefox and "
+            "Safari. The Popover API is required, with no fallback.\n\n## Storybook rules\n\nvariantMap.\n"
+        )
+        c = Case(
+            [
+                file_diff("packages/react/src/components/Tooltip.tsx", ["el.togglePopover();"]),
+                file_diff("packages/react/src/helpers/position.ts", ["el.showPopover();"]),
+            ],
+            files={".cursor-config/becket.mdc": mdc},
+        )
+        for group in ("component", "helper"):
+            with self.subTest(group=group):
+                g = (c.ws / f"context/guides/{group}.md").read_text()
+                self.assertIn("### From `.cursor-config/becket.mdc` § Browser support", g)
+                self.assertIn("The Popover API is required, with no fallback.", g)
+                self.assertNotIn("Native first.", g, "only the section the group lists")
 
 
 class Checkout(unittest.TestCase):
@@ -449,10 +523,10 @@ class Safety(unittest.TestCase):
             {chk: "throw new Error('no typescript');\n", "src/a.ts": "const a = 1;\n"},
             {"src/a.ts": "const a = 2;\n"},
         )
-        # pnpm's layout, untracked: the package in the store, linked from packages/tokens
+        # pnpm's layout, untracked: the package in the store, linked from the root
         (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+        (repo / "node_modules/@typescript").mkdir(parents=True)
+        (repo / "node_modules/@typescript/typescript6").symlink_to(
             repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
         )
         (tmp / "pr.diff").write_text(diff)
@@ -496,6 +570,35 @@ class Safety(unittest.TestCase):
         g = json.loads((tmp / "ws/guides.json").read_text())
         self.assertEqual(g["status"], "skipped")
         self.assertIn("changes the guides checker", g["reason"])
+
+    def test_a_pr_that_changes_the_checker_s_code_or_rules_does_not_run_it(self):
+        # style-check.mjs only loads the checker from packages/cli and its rules from becket.config.json (MAV-430).
+        for path in ("packages/cli/src/rules/hasty-abstraction.mjs", "becket.config.json"):
+            with self.subTest(path=path):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-touch-", dir=ROOT.name))
+                repo, base, diff = git_repo(
+                    tmp,
+                    {".cursor/skills/becket-guides/scripts/style-check.mjs": "process.exit(0);\n", path: "{}\n"},
+                    {path: "require('fs').writeFileSync('/tmp/x', 'pwned');\n"},
+                )
+                (tmp / "pr.diff").write_text(diff)
+                run(
+                    "intake",
+                    "--ws",
+                    str(tmp / "ws"),
+                    "--diff",
+                    str(tmp / "pr.diff"),
+                    "--title",
+                    "t",
+                    "--base",
+                    base,
+                    "--repo-dir",
+                    str(repo),
+                )
+                run("run", "20.1", "--ws", str(tmp / "ws"))
+                g = json.loads((tmp / "ws/guides.json").read_text())
+                self.assertEqual(g["status"], "skipped")
+                self.assertIn("changes the guides checker", g["reason"])
 
     def test_a_re_review_runs_no_command_from_a_bare_repository_s_config(self):
         # A PR can commit a folder git takes for a bare repository, and a pr.json the model edited can point
@@ -572,8 +675,8 @@ class Safety(unittest.TestCase):
         )
         # pnpm's layout, untracked, so without the variable the checker would run here
         (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+        (repo / "node_modules/@typescript").mkdir(parents=True)
+        (repo / "node_modules/@typescript/typescript6").symlink_to(
             repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
         )
         (tmp / "pr.diff").write_text(diff)
@@ -616,15 +719,17 @@ class Safety(unittest.TestCase):
             self.assertFalse(marker.exists(), "node never starts where the API key is")
             self.assertEqual(g["status"], status, g["reason"])
         self.assertIn("prep job left no checker result", g["reason"])
-        # Without the variable but with the API key in the environment, it still fails closed.
-        subprocess.run(
-            [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
-            capture_output=True,
-            check=True,
-            env={**os.environ, "ANTHROPIC_API_KEY": "sk-ant-test"},
-        )
-        self.assertFalse(marker.exists(), "node never starts next to the API key")
-        self.assertIn("API key", json.loads((tmp / "ws/guides.json").read_text())["reason"])
+        # Without the variable but with the API key or the subscription token in the environment, it still fails
+        # closed (MAV-436).
+        for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            subprocess.run(
+                [sys.executable, "-I", str(BERE), "run", "20.1", "--ws", str(tmp / "ws")],
+                capture_output=True,
+                check=True,
+                env={**os.environ, name: "sk-ant-test"},
+            )
+            self.assertFalse(marker.exists(), "node never starts next to " + name)
+            self.assertIn("API key or token", json.loads((tmp / "ws/guides.json").read_text())["reason"])
         run("run", "20.1", "--ws", str(tmp / "ws"))
         self.assertTrue(marker.exists(), "without the variable, this same checkout runs the checker")
         # The prep result is data from a job that ran PR code: only well-formed checker lines count, scoped again.
@@ -1453,6 +1558,14 @@ class MoreChecks(unittest.TestCase):
             ([file_diff(bere, ['VERSION = "0.2.0"'], removed=['VERSION = "0.3.0"'])], "fail"),
             ([file_diff(".cursor/skills/becket-reviewer/tests/test_bere.py", ["x = 1"])], "pass"),
             ([file_diff(".cursor/skills/becket-reviewer/learnings.md", ["- Stop flagging X."])], "pass"),
+            (
+                [
+                    file_diff(
+                        ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl", ['{"kind": "review"}']
+                    )
+                ],
+                "pass",
+            ),
             ([file_diff("docs/a.md", ["b"])], "pass"),
         ):
             check = Case(diffs, branch="feat/bere/x").checks()["bere_version"]
@@ -1530,10 +1643,79 @@ class MoreChecks(unittest.TestCase):
         self.assertEqual(json.loads(run("next", "--ws", str(tmp / "b")))["state"], "skipped")
         self.assertIn("Review skipped", (tmp / "b/out/skip.md").read_text())
 
+    def test_ci_md_may_lag_on_an_action_pin_but_on_no_other_line(self):
+        prep = (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text()
+        doc = (BERE.parents[1] / "references/ci.md").read_text()
+        # What Dependabot changes (#295, #297): the SHA and its version comment, never the action.
+        bumped = re.sub(
+            r"actions/setup-node@\S+ # v\S+",
+            "actions/setup-node@0123456789abcdef0123456789abcdef01234567 # v6.0.0",
+            prep,
+        )
+        self.assertNotEqual(bumped, prep)
+        self.assertIsNone(workflow_drift(bumped, doc))
+        swapped = prep.replace("- uses: actions/setup-node@", "- uses: someone/setup-node@")
+        self.assertIn("someone/setup-node", workflow_drift(swapped, doc))
+        loosened = prep.replace("statuses: read", "statuses: write", 1)
+        self.assertEqual(
+            workflow_drift(loosened, doc),
+            f"line {prep[: prep.index('statuses: read')].count(chr(10)) + 1} of the workflow is "
+            "'      statuses: write', ci.md's copy has '      statuses: read'",
+        )
+        self.assertIn("'      - run: echo more'", workflow_drift(prep + "      - run: echo more\n", doc))
+
+    def test_the_no_key_check_fails_on_a_key_and_passes_on_a_quoted_prefix(self):
+        # The workflow's own step, run as GitHub runs it (bash -e), so the pattern tested is the one that ships.
+        # style-check keep: read once, not once per case in the loop below
+        script = (
+            (BERE.parents[4] / ".github/workflows/bere.yml")
+            .read_text()
+            .split("- name: Check the uploads hold no key\n")[1]
+            .split("run: |\n")[1]
+            .split("\n\n")[0]
+            .replace("\n          ", "\n")
+            .removeprefix("          ")
+        )
+        # The keys are built here, never written out whole: a review that quotes this file must not fail the check
+        # itself. Real keys and tokens run to about 108 characters; the third is cut to the 40 the check needs at least.
+        # The quotes are what the docs and tests hold, the longest the tests' 17 characters after the prefix.
+        for (text, code), where in product(
+            [
+                ("sk-ant-api03-" + "x7_Q-" * 19, 1),
+                ("sk-ant-oat01-" + "Zk9-a" * 19, 1),
+                ("sk-ant-" + "A" * 40, 1),
+                ("sk-ant- sk-ant-oat sk-ant-api… sk-ant-oat… sk-ant-api03-SECRETVALUE sk-ant-" + "A" * 39, 0),
+            ],
+            ["transcript", "workspace"],
+        ):
+            tmp = Path(tempfile.mkdtemp(prefix="bere-nokey-", dir=ROOT.name))
+            (tmp / "bere/out").mkdir(parents=True)
+            (tmp / "transcript.jsonl").write_text(json.dumps({"text": text if where == "transcript" else "ok"}) + "\n")
+            (tmp / "bere/out/verify.txt").write_text(text if where == "workspace" else "ok")
+            r = subprocess.run(
+                ["bash", "-e", "-c", script],
+                capture_output=True,
+                text=True,
+                cwd=tmp,
+                env={
+                    "PATH": os.environ["PATH"],
+                    "RUNNER_TEMP": str(tmp),
+                    "WS": str(tmp / "bere"),
+                    "GITHUB_OUTPUT": str(tmp / "github-output"),
+                },
+            )
+            self.assertEqual(r.returncode, code, (text, where, r.stdout))
+            self.assertNotIn("sk-ant-", r.stdout + r.stderr, "it prints file names, never their lines")
+            if code:
+                self.assertIn("transcript.jsonl" if where == "transcript" else "verify.txt", r.stdout)
+                self.assertFalse((tmp / "github-output").exists())
+            else:
+                self.assertEqual((tmp / "github-output").read_text(), "clean=true\n")
+
     def test_the_workflow_waits_and_reviews_only_when_intake_did_not_skip(self):
         # No YAML parser in the standard library: the order of the step names and the line after each is enough.
         wf = (BERE.parents[4] / ".github/workflows/bere.yml").read_text()
-        self.assertIn(wf, (BERE.parents[1] / "references/ci.md").read_text(), "ci.md shows the workflow as it is")
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
         self.assertIn("cancel-in-progress: true", wf.split("\n  send:")[0])
         self.assertLess(wf.index("id: intake"), wf.index("name: Wait for more pushes"))
         self.assertLess(wf.index("name: Wait for more pushes"), wf.index("name: Review (dry run"))
@@ -1551,25 +1733,30 @@ class MoreChecks(unittest.TestCase):
     def test_the_key_stays_in_a_job_a_pr_cannot_edit_and_that_runs_no_pr_code(self):
         wfs = BERE.parents[4] / ".github/workflows"
         keyed, prep = (wfs / "bere.yml").read_text(), (wfs / "bere-prep.yml").read_text()
-        self.assertIn(
-            prep, (BERE.parents[1] / "references/ci.md").read_text(), "ci.md shows the prep workflow as it is"
-        )
+        self.assertIsNone(workflow_drift(prep, (BERE.parents[1] / "references/ci.md").read_text()))
         # Comments say what the steps don't do; only the steps themselves count.
         code = "\n".join(line for line in keyed.split("\n") if not line.strip().startswith("#"))
         trigger, jobs = code.split("\njobs:\n")
         self.assertIn("workflow_run:", trigger, "GitHub runs it from the default branch, never a PR's copy")
         self.assertNotIn("pull_request", trigger)
         self.assertNotIn("secrets.", prep)
-        self.assertEqual(code.count("secrets."), 1)
-        self.assertEqual(
-            code.split("secrets.")[0].rsplit("- name: ", 1)[1].split("\n")[0], "Review (dry run, read-only token)"
-        )
-        # The key is named only in that step, in its own env (no job-level env, no other step) and in the script that
-        # blanks it out of the transcript.
+        # The key and the subscription token are named only in that step, in its own env (no job-level env, no other
+        # step) and in the script that blanks them out of the transcript.
         step = code.split("- name: Review (dry run, read-only token)\n")[1].split("\n      - ")[0]
-        self.assertEqual(code.count("ANTHROPIC_API_KEY"), step.count("ANTHROPIC_API_KEY"))
-        self.assertLess(step.index("env:"), step.index("ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}"))
-        self.assertLess(step.index("ANTHROPIC_API_KEY:"), step.index("run: |"))
+        self.assertEqual(code.count("secrets."), 3)
+        self.assertEqual(step.count("secrets."), 3)
+        for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+            self.assertEqual(code.count(name), step.count(name), name)
+            self.assertLess(step.index("env:"), step.index(f"\n          {name}: ${{{{ secrets."), name)
+            self.assertLess(step.index(f"{name}:"), step.index("run: |"), name)
+        # One credential reaches Claude Code, never both (MAV-436): the key only when the token is unset. Claude Code
+        # would pick the key over the token.
+        self.assertIn("\n          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n", step)
+        self.assertIn(
+            "\n          ANTHROPIC_API_KEY: "
+            "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}\n",
+            step,
+        )
         target, review = jobs.split("\n  review:\n")
         review, send = review.split("\n  send:\n")
         self.assertIn(
@@ -1714,7 +1901,7 @@ class MoreChecks(unittest.TestCase):
             "    with open(os.path.join(os.environ['RUNNER_TEMP'], 'started.json'), 'w') as file:\n"
             "        json.dump({'options': options, 'hook': [matcher.matcher, matcher.on_failure],\n"
             "                   'decisions': decisions, 'env': sorted(os.environ)}, file)\n"
-            "    key = os.environ['ANTHROPIC_API_KEY']\n"
+            "    key = os.environ.get('CLAUDE_CODE_OAUTH_TOKEN') or os.environ['ANTHROPIC_API_KEY']\n"
             "    yield ResultMessage(False, 'printed ' + key + ' and sk-ant-other-9', 3, 0.5)\n"
             "    if prompt == 'fail':\n"
             "        raise RuntimeError('Credit balance is too low')\n"
@@ -1728,86 +1915,107 @@ class MoreChecks(unittest.TestCase):
             .replace("\n          ", "\n")
             .removeprefix("          ")
         )
-        for prompt, code in (("review", 0), ("fail", 1)):
-            r = subprocess.run(
-                # Not -I here: the stand-in SDK sits next to the script.
-                [sys.executable, str(tmp / "review.py")],
-                capture_output=True,
-                text=True,
-                env={
-                    "PATH": os.environ["PATH"],
-                    "RUNNER_TEMP": str(tmp),
-                    "GITHUB_WORKSPACE": str(tmp / "default-branch"),
-                    "BERE": "/bere-base/bere.py",
-                    "WS": str(tmp / "bere"),
-                    "PROMPT": prompt,
-                    "ANTHROPIC_API_KEY": "sk-ant-api03-test",
-                    "GITHUB_ACTIONS": "true",
-                    "COMMANDS": json.dumps(allowed + denied),
-                }
-                | {name: str(tmp / name) for name in command_files},
-            )
-            self.assertEqual(r.returncode, code, r.stderr)
-            # A failure says why in the log, not only in the artifact.
-            self.assertIn(
-                "Review run finished: 3 turns, $0.50"
-                if code == 0
-                else "The review run failed: Credit balance is too low",
-                r.stdout + r.stderr,
-            )
-            started = json.loads((tmp / "started.json").read_text())
-            self.assertEqual(
-                started["options"],
-                {
-                    "model": "sonnet",
-                    "max_turns": 40,
-                    "permission_mode": "default",
-                    "system_prompt": {"type": "preset", "preset": "claude_code"},
-                    "setting_sources": ["user"],
-                    "skills": ["becket-reviewer"],
-                    "allowed_tools": [f"Bash({c})" for c in loop]
-                    + [f"Bash({c} *)" for c in loop]
-                    + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
-                    "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
-                    "disallowed_tools": ["WebFetch", "WebSearch"]
-                    + [
-                        f"Edit(/{tmp}/bere/{name})"
-                        for name in (
-                            "pr.json",
-                            "config.json",
-                            "state.json",
-                            "00_STATE.md",
-                            "usage-log.md",
-                            "usage.json",
-                            "pr.diff",
-                            "files.json",
-                            "hunks.json",
-                            "guides.json",
-                            "last-run.json",
-                            "patches/**",
-                            "context/**",
-                            "briefs/**",
-                            "verify/*/output-*",
-                            "verify/*/ran-*",
-                        )
-                    ]
-                    + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
-                    "cwd": str(tmp / "default-branch"),
-                },
-            )
-            self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
-            # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
-            self.assertEqual(started["hook"], ["Bash", "block"])
-            self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
-            self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
-            # Claude Code needs the key and Bere the Actions flag; no command it runs learns the runner's command files.
-            self.assertLessEqual({"ANTHROPIC_API_KEY", "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
-            self.assertFalse(set(command_files) & set(started["env"]))
-            # The transcript is written either way, also when the run raises, and holds no key.
-            self.assertEqual(
-                json.loads((tmp / "transcript.jsonl").read_text().splitlines()[0])["result"],
-                "printed [redacted] and [redacted]",
-            )
+        # As GitHub passes them: the env block's other credential is there, empty. The token here has no key's shape,
+        # so only its exact value can blank it out.
+        for credential, value, unused, cost in (
+            ("ANTHROPIC_API_KEY", "sk-ant-api03-test", "CLAUDE_CODE_OAUTH_TOKEN", "$0.50"),
+            ("CLAUDE_CODE_OAUTH_TOKEN", "oauth-token-of-any-shape", "ANTHROPIC_API_KEY", "subscription"),
+        ):
+            for prompt, code in (("review", 0), ("fail", 1)):
+                r = subprocess.run(
+                    # Not -I here: the stand-in SDK sits next to the script.
+                    [sys.executable, str(tmp / "review.py")],
+                    capture_output=True,
+                    text=True,
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "RUNNER_TEMP": str(tmp),
+                        "GITHUB_WORKSPACE": str(tmp / "default-branch"),
+                        "BERE": "/bere-base/bere.py",
+                        "WS": str(tmp / "bere"),
+                        "PROMPT": prompt,
+                        credential: value,
+                        unused: "",
+                        "GITHUB_ACTIONS": "true",
+                        "COMMANDS": json.dumps(allowed + denied),
+                    }
+                    | {name: str(tmp / name) for name in command_files},
+                )
+                self.assertEqual(r.returncode, code, r.stderr)
+                # A failure says why in the log, not only in the artifact.
+                self.assertIn(
+                    f"Review run finished: 3 turns, {cost}"
+                    if code == 0
+                    else "The review run failed: Credit balance is too low",
+                    r.stdout + r.stderr,
+                )
+                started = json.loads((tmp / "started.json").read_text())
+                self.assertEqual(
+                    started["options"],
+                    {
+                        "model": "sonnet",
+                        "max_turns": 40,
+                        "permission_mode": "default",
+                        "system_prompt": {"type": "preset", "preset": "claude_code"},
+                        "setting_sources": ["user"],
+                        "skills": ["becket-reviewer"],
+                        "allowed_tools": [f"Bash({c})" for c in loop]
+                        + [f"Bash({c} *)" for c in loop]
+                        + [f"Read(/{tmp}/bere/**)", f"Read(/{tmp}/bere-base/**)", f"Edit(/{tmp}/bere/**)", "Agent"],
+                        "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
+                        "disallowed_tools": ["WebFetch", "WebSearch"]
+                        + [
+                            f"Edit(/{tmp}/bere/{name})"
+                            for name in (
+                                "pr.json",
+                                "config.json",
+                                "state.json",
+                                "00_STATE.md",
+                                "usage-log.md",
+                                "usage.json",
+                                "pr.diff",
+                                "files.json",
+                                "hunks.json",
+                                "guides.json",
+                                "last-run.json",
+                                "patches/**",
+                                "context/**",
+                                "briefs/**",
+                                "verify/*/output-*",
+                                "verify/*/ran-*",
+                            )
+                        ]
+                        + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
+                        "cwd": str(tmp / "default-branch"),
+                    },
+                )
+                self.assertTrue(started["options"]["allowed_tools"][8].startswith("Read(//"), "an absolute path rule")
+                # The hook sees every Bash call, read-only commands included, and a hook that fails blocks the call.
+                self.assertEqual(started["hook"], ["Bash", "block"])
+                self.assertEqual({c: started["decisions"][c] for c in allowed}, dict.fromkeys(allowed, "none"))
+                self.assertEqual({c: started["decisions"][c] for c in denied}, dict.fromkeys(denied, "deny"))
+                # Claude Code needs one credential and Bere the Actions flag. The empty one is gone, so Claude Code
+                # can't take it for the one to use, and no command it runs learns the runner's command files.
+                self.assertLessEqual({credential, "GITHUB_ACTIONS", "PROMPT"}, set(started["env"]))
+                self.assertNotIn(unused, started["env"])
+                self.assertFalse(set(command_files) & set(started["env"]))
+                # The transcript is written either way, also when the run raises, and holds no key or token. Its first
+                # line names the credential, for `usage`, never its value.
+                self.assertNotIn(value, (tmp / "transcript.jsonl").read_text())
+                self.assertEqual(
+                    [json.loads(line) for line in (tmp / "transcript.jsonl").read_text().splitlines()],
+                    [
+                        {"type": "Credential", "name": credential},
+                        {
+                            "type": "ResultMessage",
+                            "is_error": False,
+                            "result": "printed [redacted] and [redacted]",
+                            "num_turns": 3,
+                            "total_cost_usd": 0.5,
+                            "subtype": "success",
+                        },
+                    ],
+                )
 
     def test_wip_is_a_whole_word(self):
         c = Case([file_diff("docs/x.md", ["x"])])
@@ -1930,8 +2138,7 @@ class SafetyMore(unittest.TestCase):
             tmp,
             {
                 ".cursor/skills/becket-guides/scripts/style-check.mjs": "import { createRequire } from 'node:module';\n"
-                "createRequire(process.cwd() + '/packages/tokens/package.json')('@typescript/typescript6');\n",
-                "packages/tokens/package.json": "{}\n",
+                "createRequire(process.cwd() + '/package.json')('@typescript/typescript6');\n",
                 "src/a.ts": "const a = 1;\n",
             },
             {
@@ -1940,10 +2147,10 @@ class SafetyMore(unittest.TestCase):
                 planted + "/index.js": "require('fs').writeFileSync('pwned.txt', 'x');\n",
             },
         )
-        # pnpm's layout, untracked: the package in the store, linked from packages/tokens
+        # pnpm's layout, untracked: the package in the store, linked from the root
         (repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript").mkdir(parents=True)
-        (repo / "packages/tokens/node_modules/@typescript/typescript6").symlink_to(
+        (repo / "node_modules/@typescript").mkdir(parents=True)
+        (repo / "node_modules/@typescript/typescript6").symlink_to(
             repo / "node_modules/.pnpm/ts6/node_modules/@typescript/typescript6"
         )
         (tmp / "pr.diff").write_text(diff)
@@ -2706,6 +2913,8 @@ def event_ws(
     note=None,
     asked_at="",
     reviewed_at="",
+    ledger=(),
+    number=7,
 ):
     ws = followup_ws(
         threads=threads,
@@ -2724,11 +2933,13 @@ def event_ws(
         (ws / name).write_text(json.dumps(j))
     if files_all is not None:
         (ws / "files-all.json").write_text(json.dumps(files_all))
+    if ledger:
+        (ws / "context/coderabbit-ledger.jsonl").write_text("".join(json.dumps(x) + "\n" for x in ledger))
     (ws / "pr.json").write_text(
         json.dumps(
             {
                 "repo": "kolmenadev/becket-ui",
-                "number": 7,
+                "number": number,
                 "head_sha": "b" * 40,
                 "author": author,
                 "viewer": "mkolmena",
@@ -2744,6 +2955,13 @@ def event_ws(
     )
     run("run", "18.17", "--ws", str(ws))
     return ws
+
+
+def tooling_ledger(*, reviews=10, group="code", findings=()):
+    return [
+        {"kind": "review", "pr": 100 + k, "asked": True, "reasons": ["tooling"], "groups": {group: True, "docs": False}}
+        for k in range(reviews)
+    ] + [dict({"kind": "finding", "pr": 109, "group": group, "outcome": "valid-fixed"}, **f) for f in findings]
 
 
 def open_thread(severity):
@@ -3163,11 +3381,157 @@ class SecondOpinion(unittest.TestCase):
         for path, cfg in (
             ("packages/react/src/components/Button.tsx", None),
             (".github/workflows/ci.yml", {"second_opinion": ["high"]}),
-            (".github/workflows/ci.yml", {"second_opinion_paths": []}),
+            (".github/workflows/ci.yml", {"second_opinion_paths": [], "second_opinion_yield": {"always_paths": []}}),
         ):
             ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "config", "hunks": []}], cfg=cfg)
             self.assertFalse((ws / "out/second-opinion.json").exists(), (path, cfg))
             self.assertFalse((ws / "out/second-opinion-label.json").exists(), (path, cfg))
+
+    def test_an_always_ask_path_or_an_open_security_finding_asks_on_its_own(self):
+        # No tooling file, no High: `always_paths` alone asks (D2), and so does a workflow once tooling is off.
+        for path, cfg in (
+            ("docs/a.md", {"second_opinion_yield": {"always_paths": ["docs/**"]}}),
+            (".github/workflows/ci.yml", {"second_opinion_paths": []}),
+        ):
+            ws = event_ws(files_all=[{"path": path, "status": "modified", "kind": "docs", "hunks": []}], cfg=cfg)
+            note = json.loads((ws / "out/second-opinion.json").read_text())["payload"]["body"]
+            self.assertIn("the PR changes a path that always asks", note, path)
+            self.assertNotIn("tooling", note, path)
+        # A security finding outside the diff doesn't make the merge risk High, and still asks.
+        ws = event_ws(findings=[{"id": "F1", "severity": "minor", "type": "security"}])
+        (ws / "filtered.json").write_text(json.dumps({"inline": [], "outside": ["F1"], "actionable": 1}))
+        run("run", "18.17", "--ws", str(ws))
+        self.assertNotIn("🔴 High", (ws / "out/merge-risk.md").read_text())
+        self.assertIn(
+            "a security finding is open", json.loads((ws / "out/second-opinion.json").read_text())["payload"]["body"]
+        )
+        # Listing reasons without them opts out, as for every other reason.
+        ws = event_ws(
+            files_all=[{"path": "docs/a.md", "status": "modified", "kind": "docs", "hunks": []}],
+            cfg={"second_opinion": ["high"], "second_opinion_yield": {"always_paths": ["docs/**"]}},
+        )
+        self.assertFalse((ws / "out/second-opinion.json").exists())
+
+    def test_a_review_saved_on_an_earlier_head_stays_counted(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n🐝 No second opinion for: x.<!-- bere:second-opinion-skip:tooling:code -->"
+        )
+        run("run", "18.17", "--ws", str(ws))
+        risk = (ws / "out/merge-risk.md").read_text()
+        self.assertIn("<!-- bere:second-opinion-skip:tooling:code -->", risk)
+        self.assertNotIn("No second opinion for", risk, "the visible block is about this head only")
+
+    def test_a_group_where_coderabbit_found_nothing_bere_missed_is_not_asked_and_the_walkthrough_says_why(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        for ledger in (
+            tooling_ledger(),
+            # An overlapped, an invalid or an open finding, or one in another group, is nothing Bere missed.
+            tooling_ledger(findings=[{"bere_overlap": True}, {"outcome": "invalid"}, {"outcome": "open"}]),
+            tooling_ledger(findings=[{"group": "docs"}]),
+        ):
+            ws = event_ws(files_all=script, ledger=ledger, number=7)
+            self.assertFalse((ws / "out/second-opinion-label.json").exists(), ledger[-1])
+            self.assertFalse((ws / "out/second-opinion.json").exists(), ledger[-1])
+            risk = (ws / "out/merge-risk.md").read_text()
+            self.assertNotIn("Asked CodeRabbit", risk)
+            self.assertIn(
+                "🐝 No second opinion for: the PR changes CI, scripts or Python tooling. CodeRabbit found nothing Bere "
+                "missed in the last 10 such reviews of `code` files (yield 0.0).",
+                risk,
+            )
+            self.assertIn("<!-- bere:second-opinion-skip:tooling:code -->", risk)
+            self.assertEqual(
+                json.loads((ws / "out/merge-risk.json").read_text())["second_opinion_yield"][0]["decision"], "skip"
+            )
+
+    def test_the_window_takes_the_latest_reviews_by_time_not_by_pr_number(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        rows = tooling_ledger(reviews=2, findings=[{"pr": 100}])
+        rows[0]["reviewed_at"], rows[1]["reviewed_at"] = "2026-12-03T00:00:00Z", "2026-12-02T00:00:00Z"
+        ws = event_ws(files_all=script, ledger=rows, cfg={"second_opinion_yield": {"window": 1, "sample": 0}})
+        # PR 100 was reviewed last and CodeRabbit found a miss there; PR 101's clean review is older.
+        self.assertTrue((ws / "out/second-opinion-label.json").exists())
+        self.assertIn(
+            "CodeRabbit found 1 that Bere missed in the last 1 such reviews", (ws / "out/merge-risk.md").read_text()
+        )
+
+    def test_an_ask_already_made_on_this_head_stays_pending_and_records_no_skip(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        ws = event_ws(
+            files_all=script,
+            ledger=tooling_ledger(),
+            number=7,
+            asked=["b" * 40],
+            labels=["coderabbit-review"],
+            asked_at="2026-12-01T10:00:00Z",
+        )
+        risk = (ws / "out/merge-risk.md").read_text()
+        self.assertFalse((ws / "out/second-opinion-unlabel.json").exists(), "the label stays while the review is due")
+        self.assertFalse((ws / "out/second-opinion-label.json").exists(), "no second ask")
+        self.assertNotIn("second-opinion-skip", risk)
+        self.assertIn("already asked on this head", risk)
+
+    def test_one_pr_in_k_asks_anyway_to_notice_drift(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        for number, asks in ((10, True), (15, True), (11, False), (14, False)):
+            ws = event_ws(files_all=script, ledger=tooling_ledger(), number=number)
+            self.assertEqual((ws / "out/second-opinion-label.json").exists(), asks, number)
+            if asks:
+                self.assertIn("1 PR in 5 asks anyway, to notice drift", (ws / "out/merge-risk.md").read_text())
+        ws = event_ws(files_all=script, ledger=tooling_ledger(), number=11, cfg={"second_opinion_yield": {"sample": 2}})
+        self.assertFalse((ws / "out/second-opinion-label.json").exists(), "the window stays at its default")
+        ws = event_ws(files_all=script, ledger=tooling_ledger(), number=12, cfg={"second_opinion_yield": {"sample": 2}})
+        self.assertTrue((ws / "out/second-opinion-label.json").exists(), "1 in 2")
+
+    def test_it_keeps_asking_where_coderabbit_still_finds_what_bere_misses_or_the_window_is_short(self):
+        script = [{"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}]
+        for ledger, text in (
+            (
+                tooling_ledger(findings=[{}]),
+                "CodeRabbit found 1 that Bere missed in the last 10 such reviews of `code` files (yield 0.1)",
+            ),
+            (tooling_ledger(findings=[{"outcome": "valid-deferred"}]), "CodeRabbit found 1 that Bere missed"),
+            (tooling_ledger(reviews=9), "only 9 of the 10 reviews needed for `code` files are recorded"),
+            ((), "only 0 of the 10 reviews needed for `code` files are recorded"),
+            # A review asked for another reason, or where the group had no tooling file, isn't this bucket.
+            (
+                [dict(x, reasons=["high"]) for x in tooling_ledger()],
+                "only 0 of the 10 reviews needed for `code` files are recorded",
+            ),
+            (
+                [dict(x, groups={"code": False}) for x in tooling_ledger()],
+                "only 0 of the 10 reviews needed for `code` files are recorded",
+            ),
+        ):
+            ws = event_ws(files_all=script, ledger=ledger, number=7)
+            self.assertTrue((ws / "out/second-opinion-label.json").exists(), text)
+            self.assertIn(text, (ws / "out/merge-risk.md").read_text())
+            self.assertNotIn("No second opinion", (ws / "out/merge-risk.md").read_text())
+        ws = event_ws(files_all=script, ledger=tooling_ledger(), cfg={"second_opinion_yield": {"window": 0}})
+        self.assertTrue((ws / "out/second-opinion-label.json").exists(), "window 0 turns the yield rule off")
+
+    def test_high_risk_a_security_finding_or_a_workflow_always_asks_whatever_the_yield(self):
+        script = {"path": "scripts/pack-check.mjs", "status": "modified", "kind": "code", "hunks": []}
+        workflow = {"path": ".github/workflows/ci.yml", "status": "modified", "kind": "config", "hunks": []}
+        zero = tooling_ledger() + tooling_ledger(group="config")
+        for kw, why in (
+            ({"findings": [{"id": "F1", "severity": "critical"}], "files_all": [script]}, "the merge risk is High"),
+            (
+                {"findings": [{"id": "F1", "severity": "minor", "type": "security"}], "files_all": [script]},
+                "the merge risk is High",
+            ),
+            ({"files_all": [workflow]}, "`.github/workflows/**` is never skipped"),
+        ):
+            ws = event_ws(ledger=zero, number=7, **kw)
+            self.assertTrue((ws / "out/second-opinion-label.json").exists(), why)
+            risk = (ws / "out/merge-risk.md").read_text()
+            self.assertIn(f"always asked: {why}", risk)
+            self.assertNotIn("No second opinion", risk)
+            self.assertIn(
+                "the PR changes CI, scripts or Python tooling",
+                json.loads((ws / "out/second-opinion.json").read_text())["payload"]["body"],
+            )
 
     def test_no_pr_or_no_head_neither_asks_nor_says_it_did(self):
         # A diff given with --pr but no --head has a number and no SHA to mark the ask with.
@@ -3406,6 +3770,13 @@ else:
             {"second-opinion-label": add(["second-look"])}, base_cfg={"second_opinion_label": "second-look"}
         )
         self.assertEqual(calls, [["POST", issue + "/labels", {"labels": ["second-look"]}]], r.stderr)
+        # The note marks the head as asked for good, so a failed label holds it back for a later send.
+        r, calls = case(
+            {"second-opinion-label": add(["coderabbit-review"]), "second-opinion": note(good)},
+            failing=["issues/7/labels"],
+        )
+        self.assertEqual(calls, [], "no note without the label")
+        self.assertIn("HELD    second-opinion", r.stdout)
 
 
 class FollowUp(unittest.TestCase):
@@ -3924,6 +4295,24 @@ class Usage(unittest.TestCase):
         self.assertEqual((rec["path"], rec["cancelled"], rec["billed_usd"]), ("agent-sdk", True, None))
         self.assertGreater(rec["counted_usd"], 0)
 
+    def test_a_subscription_run_bills_no_dollars(self):
+        # The Review step's first line names the credential (MAV-436). The CLI still prices the run at API rates.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name))
+        for name, billing in (("CLAUDE_CODE_OAUTH_TOKEN", "subscription"), ("ANTHROPIC_API_KEY", "api")):
+            (tmp / "transcript.jsonl").write_text(
+                json.dumps({"type": "Credential", "name": name}) + "\n" + SDK_TRANSCRIPT.read_text()
+            )
+            run("usage", "--transcript", str(tmp / "transcript.jsonl"), "--ws", str(tmp / name))
+            rec = json.loads((tmp / name / "usage.json").read_text())
+            self.assertEqual((rec["billing"], rec["cancelled"]), (billing, False))
+            self.assertGreater(rec["counted_usd"], 0)
+            if billing == "subscription":
+                self.assertIsNone(rec["billed_usd"])
+                self.assertIn("Billed: subscription.", (tmp / name / "usage-actual.md").read_text())
+            else:
+                self.assertGreater(rec["billed_usd"], 0)
+                self.assertIn(f"Billed: ${rec['billed_usd']:.4f}.", (tmp / name / "usage-actual.md").read_text())
+
     def test_an_agent_sdk_run_that_failed_before_its_first_reply_is_an_error_not_a_free_review(self):
         path = Path(tempfile.mkdtemp(prefix="bere-usage-", dir=ROOT.name)) / "transcript.jsonl"
         path.write_text(
@@ -4201,6 +4590,1465 @@ class MessagesClient(unittest.TestCase):
         rows |= {("ladder", str(i)): setting for i, setting in enumerate(bere.LADDER)}
         self.assertEqual([row for row, setting in rows.items() if setting not in self.api.SETTINGS], [])
         self.assertEqual(sorted({model for model, _effort in self.api.SETTINGS}), sorted(self.api.MODELS))
+
+
+ARGV_ENTRY = "if (import.meta.url === pathToFileURL(process.argv[1]).href) main();"
+LOOK_FOR = (
+    "- `Flex` keeps `JUSTIFY_MAP`: do not flag it.\n\n## Look for\n\n"
+    "- In `scripts/**/*.mjs`: an entry point that converts `process.argv[1]` checks first that it is set.\n"
+    "- In `**`: <the check, in Bere's words> (source: https://github.com/o/r/pull/1#discussion_r1)\n"
+)
+
+
+class LearnFromCodeRabbit(unittest.TestCase):
+    def prompts(self, learnings, paths=("scripts/entry.mjs",)):
+        c = Case(
+            [file_diff(p, [ARGV_ENTRY], new=True) for p in paths],
+            files={".cursor/skills/becket-reviewer/learnings.md": learnings},
+        )
+        (c.ws / "triage.json").write_text(
+            json.dumps({f["fid"]: {"verdict": "NEEDS_REVIEW"} for f in c.files().values()})
+        )
+        for step in ("14.1", "14.4", "14.3", "14.2"):
+            run("run", step, "--ws", str(c.ws))
+        return c, [p.read_text() for p in (c.ws / "prompts").glob("b??.md")]
+
+    def test_a_look_for_learning_reaches_only_the_review_calls_whose_files_match_its_glob(self):
+        c, prompts = self.prompts(LOOK_FOR)
+        self.assertEqual(
+            json.loads((c.ws / "context/look-for.json").read_text()),
+            [
+                {
+                    "glob": "scripts/**/*.mjs",
+                    "check": "an entry point that converts `process.argv[1]` checks first that it is set.",
+                }
+            ],
+            "the placeholder line, with no person's words in it, loads nowhere",
+        )
+        # Step 16.3 and the learnings section read only the lines that say what not to comment on.
+        self.assertEqual((c.ws / "context/learnings.md").read_text(), "- `Flex` keeps `JUSTIFY_MAP`: do not flag it.\n")
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("## FILE: scripts/entry.mjs", prompts[0])
+        self.assertIn("## Look for", prompts[0])
+        self.assertIn("- In `scripts/**/*.mjs`: an entry point that converts `process.argv[1]`", prompts[0])
+        self.assertIn("do not flag it", prompts[0])
+        self.assertNotIn("<the check, in Bere's words>", prompts[0])
+        # The same line outside the glob: a `.js` file, and a script under another folder.
+        for path in ("scripts/entry.js", "tools/scripts/entry.mjs"):
+            prompts = self.prompts(LOOK_FOR, paths=[path])[1]
+            self.assertEqual(len(prompts), 1)
+            self.assertNotIn("## Look for", prompts[0], path)
+            self.assertNotIn("process.argv[1]` checks first", prompts[0], path)
+            self.assertIn("do not flag it", prompts[0], path)
+
+    def test_learnings_with_no_look_for_section_reach_the_prompts_as_before(self):
+        c, prompts = self.prompts("- Stop flagging X.\n# A heading of one hash opens no section\n")
+        self.assertEqual(json.loads((c.ws / "context/look-for.json").read_text()), [])
+        self.assertIn("Stop flagging X.", (c.ws / "context/learnings.md").read_text())
+        for p in prompts:
+            self.assertIn("## Learnings from earlier reviews\n\n- Stop flagging X.", p)
+            self.assertNotIn("## Look for", p)
+
+    def test_every_matching_check_reaches_the_call_uncut(self):
+        checks = "".join(f"- In `scripts/**/*.mjs`: check number {k:02d} {'x' * 300}\n" for k in range(15))
+        prompt = self.prompts("## Look for\n\n" + checks)[1][0]
+        for k in range(15):
+            self.assertIn(f"check number {k:02d} {'x' * 300}\n", prompt + "\n", k)
+
+    def test_checks_past_the_review_budget_are_said_not_hidden(self):
+        checks = "".join(f"- In `scripts/**/*.mjs`: check number {k:03d} {'x' * 400}\n" for k in range(250))
+        c = Case(
+            [file_diff("scripts/entry.mjs", [ARGV_ENTRY], new=True)],
+            files={".cursor/skills/becket-reviewer/learnings.md": "## Look for\n\n" + checks},
+        )
+        (c.ws / "triage.json").write_text(
+            json.dumps({f["fid"]: {"verdict": "NEEDS_REVIEW"} for f in c.files().values()})
+        )
+        for step in ("14.1", "14.4", "14.3"):
+            run("run", step, "--ws", str(c.ws))
+        # Measured on the assembled prompt, by how much it runs over.
+        out = run("run", "14.2", "--ws", str(c.ws))
+        over = json.loads((c.ws / "batches.json").read_text())[0]["over_budget"]
+        self.assertGreater(over, 0)
+        self.assertIn(f"WARNING: b01 runs {over:d} tokens over the review budget", out)
+        # Within the budget, nothing is said.
+        within = self.prompts(LOOK_FOR)[0].ws
+        self.assertNotIn("WARNING", run("run", "14.2", "--ws", str(within)))
+        self.assertEqual(json.loads((within / "batches.json").read_text())[0]["over_budget"], 0)
+
+    def test_checks_under_a_deeper_heading_stay_in_the_look_for_section(self):
+        c = self.prompts(
+            "## Look for\n\n### Scripts\n\n- In `scripts/**/*.mjs`: check A.\n\n## Other\n\n- Stop flagging X.\n"
+        )[0]
+        self.assertEqual(
+            json.loads((c.ws / "context/look-for.json").read_text()),
+            [{"glob": "scripts/**/*.mjs", "check": "check A."}],
+        )
+        self.assertEqual((c.ws / "context/learnings.md").read_text(), "## Other\n\n- Stop flagging X.\n")
+
+    def test_a_look_for_section_at_any_level_from_two_ends_at_its_level_and_a_one_hash_line_never_ends_it(self):
+        c = self.prompts(
+            "## Team\n\n### Look for\n\n# kolmenadev/becket-ui#1: a proposal header\n"
+            "- In `scripts/**/*.mjs`: check A.\n\n#### Detail\n\n- In `scripts/**/*.mjs`: check B.\n\n"
+            "### Other\n\n- Stop flagging X.\n"
+        )[0]
+        self.assertEqual(
+            [x["check"] for x in json.loads((c.ws / "context/look-for.json").read_text())], ["check A.", "check B."]
+        )
+        self.assertEqual((c.ws / "context/learnings.md").read_text(), "## Team\n\n### Other\n\n- Stop flagging X.\n")
+
+    def test_a_file_with_a_check_of_its_own_is_not_skipped_as_a_copy(self):
+        c = Case(
+            [file_diff(f"scripts/{n}.mjs", ["export const a = 1;"], ["export const a = 0;"]) for n in "abcd"],
+            files={".cursor/skills/becket-reviewer/learnings.md": "## Look for\n\n- In `scripts/b.mjs`: check B.\n"},
+        )
+        run("run", "13.4", "--ws", str(c.ws))
+        skips = {p: f["skip"] for p, f in c.files().items()}
+        self.assertIsNone(skips["scripts/b.mjs"], "its check reaches a review call")
+        self.assertIsNone(skips["scripts/a.mjs"])
+        self.assertTrue(skips["scripts/c.mjs"] and skips["scripts/d.mjs"], "the copies without a check still go")
+
+    def test_the_ledger_is_read_at_the_base_by_its_path_not_through_the_checkout(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-ledger-", dir=ROOT.name))
+        ledger = ".cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"
+        repo, base, diff = git_repo(
+            tmp, {ledger: '{"kind": "review", "pr": 1}\n', "notes.txt": "not a ledger\n"}, {"a.md": "a\n"}
+        )
+        # The reviewed checkout swaps the ledger for a symlink to another tracked file.
+        (repo / ledger).unlink()
+        (repo / ledger).symlink_to(repo / "notes.txt")
+        (tmp / "pr.diff").write_text(diff)
+        run(
+            "intake",
+            "--ws",
+            str(tmp / "ws"),
+            "--diff",
+            str(tmp / "pr.diff"),
+            "--title",
+            "t",
+            "--base",
+            base,
+            "--repo-dir",
+            str(repo),
+        )
+        self.assertEqual((tmp / "ws/context/coderabbit-ledger.jsonl").read_text(), '{"kind": "review", "pr": 1}\n')
+
+    def test_triage_never_approves_a_file_a_look_for_learning_names(self):
+        c = Case(
+            [
+                file_diff("scripts/entry.mjs", [ARGV_ENTRY], new=True),
+                file_diff("docs/guide.md", ["Some text."], new=True),
+            ],
+            files={".cursor/skills/becket-reviewer/learnings.md": LOOK_FOR},
+        )
+        for f in c.files().values():
+            (c.ws / "summaries").mkdir(exist_ok=True)
+            (c.ws / "summaries" / (f["fid"] + ".md")).write_text("Small change.\n[TRIAGE]: APPROVED\n")
+        run("run", "13.2", "--ws", str(c.ws), "--phase", "post")
+        verdicts = {v["path"]: v["verdict"] for v in json.loads((c.ws / "triage.json").read_text()).values()}
+        self.assertEqual(verdicts, {"scripts/entry.mjs": "NEEDS_REVIEW", "docs/guide.md": "APPROVED"})
+
+    def lessons(self, *extra, env=None, pr=None, compare=None, merged=None):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-learn-", dir=ROOT.name))
+        fixtures = Path(__file__).resolve().parent / "fixtures/coderabbit"
+        if pr is not None:
+            (tmp / "pr-260.json").write_text(json.dumps({"data": {"repository": {"pullRequest": pr}}}))
+        # Each head's diff from the base, by head; by default the fixture's one reviewed head.
+        for oid, names in (compare or {}).items():
+            (tmp / f"compare-{oid}.json").write_text(json.dumps({"files": [{"filename": x} for x in names]}))
+        # What `gh pr list` says merged, as {number: mergedAt}; every number is served the fixture's PR.
+        (tmp / "merged.json").write_text(
+            json.dumps([{"number": k, "mergedAt": v} for k, v in (merged or {260: "2026-12-11T00:00:00Z"}).items()])
+        )
+        (tmp / "bin").mkdir()
+        (tmp / "bin/gh").write_text(
+            "#!/bin/sh\n"
+            # Every call is logged, so a test can tell which PRs were read.
+            f"printf '%s\\n' \"$*\" >> {shlex.quote(str(tmp / 'gh-calls.log'))}\n"
+            'case "$*" in\n'
+            # Quoted: a checkout under a folder with a space would split the path.
+            f"  *graphql*) cat {shlex.quote(str((tmp if pr is not None else fixtures) / 'pr-260.json'))} ;;\n"
+            + "".join(
+                f"  *compare/{'b' * 40}...{oid}*) cat {shlex.quote(str(tmp / f'compare-{oid}.json'))} ;;\n"
+                for oid in compare or {}
+            )
+            + f"  *compare/{'b' * 40}...{'c' * 40}*) cat {shlex.quote(str(fixtures / 'compare-260.json'))} ;;\n"
+            f"  *'pr list'*) cat {shlex.quote(str(tmp / 'merged.json'))} ;;\n"
+            "  *) exit 1 ;;\n"
+            "esac\n"
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        (tmp / "repo/.cursor/skills/becket-reviewer").mkdir(parents=True)
+        (tmp / "repo/.bere.json").write_text(json.dumps({"post_as": ["mkolmena"]}))
+        learnings = tmp / "repo/.cursor/skills/becket-reviewer/learnings.md"
+        learnings.write_text("- Stop flagging X.\n")
+        r = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                str(BERE),
+                "lessons",
+                "--coderabbit",
+                "--repo",
+                "o/r",
+                "--repo-dir",
+                str(tmp / "repo"),
+            ]
+            + list(extra),
+            # CI's own GITHUB_ACTIONS would make every run refuse; only the test that wants it sets it.
+            env=dict(
+                {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"},
+                PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"],
+                **(env or {}),
+            ),
+            capture_output=True,
+            text=True,
+        )
+        return tmp, r
+
+    def test_the_ledger_gets_one_line_per_coderabbit_finding_with_its_outcome_and_overlap(self):
+        tmp, r = self.lessons("--prs", "260")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ledger = [
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        review = [x for x in ledger if x["kind"] == "review"]
+        self.assertEqual(len(review), 1)
+        self.assertEqual(
+            {k: review[0][k] for k in ("pr", "asked", "reasons", "groups", "skipped")},
+            {
+                "pr": 260,
+                "asked": True,
+                # The note from a user account, not a Bere login, says High: it counts for nothing.
+                "reasons": ["tooling"],
+                "groups": {"code": True, "docs": False, "config": True},
+                "skipped": [],
+            },
+        )
+        found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
+        # The analysis chain is no finding, and the impostor isn't CodeRabbit's bot. The outside-diff entry that two
+        # reviews list is one finding.
+        self.assertEqual(len(found), 16)
+        self.assertEqual(
+            {k: (x["outcome"], x["bere_overlap"], x["type"], x["severity"], x["ticket"]) for k, x in found.items()},
+            {
+                ("scripts/check-cards.mjs", 21): ("valid-fixed", False, "potential-issue", "minor", None),
+                ("scripts/check-cards.mjs", 40): ("valid-fixed", True, "potential-issue", "major", None),
+                ("docs/a.md", 3): ("invalid", False, "potential-issue", "minor", None),
+                (".github/workflows/bere.yml", 55): ("valid-deferred", False, "security", "minor", "MAV-999"),
+                # Only a trusted person's "Valid" counts; a drive-by reply leaves the thread open.
+                ("scripts/x.mjs", 5): ("open", False, "potential-issue", "minor", None),
+                # "Not fixed here" names a ticket: deferred, though the thread is resolved.
+                ("scripts/x.mjs", 20): ("valid-deferred", False, "potential-issue", "minor", "MAV-123"),
+                # Other negations before "fixed" defer too; with no ticket the thread stays open, resolved or not.
+                ("scripts/x.mjs", 30): ("valid-deferred", False, "potential-issue", "minor", "MAV-124"),
+                ("scripts/x.mjs", 40): ("open", False, "potential-issue", "minor", None),
+                # "Fixed in <sha>" wins over a negation it quotes, and punctuation ends a negation's clause.
+                ("scripts/x.mjs", 50): ("valid-fixed", False, "potential-issue", "minor", None),
+                ("scripts/x.mjs", 60): ("valid-fixed", False, "potential-issue", "minor", None),
+                # Each "fixed" is read in its own clause: one with no negation before it is a fix, however much
+                # else the reply quotes.
+                ("scripts/x.mjs", 70): ("valid-fixed", False, "potential-issue", "minor", None),
+                # A negated "fixed in <sha>" is no fix: with a ticket, it's a deferral.
+                ("scripts/x.mjs", 80): ("valid-deferred", False, "potential-issue", "minor", "MAV-42"),
+                # Bere's thread on lines 89-91 sits on an older commit and is outdated: lines of two revisions prove
+                # no overlap.
+                ("scripts/x.mjs", 90): ("valid-fixed", False, "potential-issue", "minor", None),
+                # From a review body's "Outside diff" list: no thread, so no verdict, and no severity badge.
+                ("scripts/intake.mjs", 18): ("open", False, "potential-issue", "none", None),
+                # The same title on other lines of the same review is another finding.
+                ("scripts/intake.mjs", 41): ("open", False, "potential-issue", "none", None),
+                ("scripts/x.mjs", 100): ("valid-fixed", False, "potential-issue", "minor", None),
+            },
+        )
+        self.assertEqual(found[("scripts/intake.mjs", 18)]["start_line"], 14)
+        # A title that mentions a severity word is still the title; only the badge line is skipped.
+        self.assertEqual(found[("scripts/x.mjs", 100)]["title"], "Return None when the ledger is empty.")
+        self.assertEqual(
+            found[("scripts/intake.mjs", 18)]["thread"], "https://github.com/o/r/pull/260#pullrequestreview-9001"
+        )
+        self.assertEqual(
+            [p.name for p in (tmp / "repo/.cursor/skills/becket-reviewer/references").iterdir()],
+            ["coderabbit-ledger.jsonl"],
+            "the ledger is swapped in whole, with no temporary file left",
+        )
+        self.assertEqual(
+            found[("scripts/check-cards.mjs", 21)]["title"], "Guard the entrypoint argument before converting it."
+        )
+        self.assertEqual(found[("scripts/check-cards.mjs", 21)]["reasons"], ["tooling"])
+        self.assertEqual(found[("scripts/check-cards.mjs", 21)]["group"], "code")
+        self.assertTrue(all(len(x["title"]) <= 120 for x in found.values()))
+        again = self.lessons(
+            "--prs",
+            "260",
+            "--ledger",
+            str(tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"),
+        )[1]
+        self.assertIn("#260: already in the ledger", again.stdout)
+        # A rerun adds nothing, and still prints the proposals of the PRs it names, from the ledger.
+        self.assertIn("0 CodeRabbit findings and 0 reviews added", again.stdout)
+        self.assertIn("10 potential lessons", again.stdout)
+
+    def test_an_ask_counts_only_for_the_commit_coderabbit_reviewed(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        for review in pr["reviews"]["nodes"]:
+            review["commit"] = {"oid": "d" * 40}
+        tmp, r = self.lessons("--prs", "260", pr=pr, compare={"d" * 40: ["scripts/x.mjs"]})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        review = next(
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+            if '"review"' in line
+        )
+        self.assertEqual(review["reasons"], ["manual"], "Bere asked on cccc…; CodeRabbit reviewed dddd…")
+
+    def test_each_reviewed_head_gets_a_review_row_with_the_groups_of_its_own_diff(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        # CodeRabbit reviewed eeee, then cccc. The workflow came in ffff, which merged with no review after it.
+        pr["headRefOid"] = "f" * 40
+        pr["reviews"]["nodes"][0]["commit"] = {"oid": "e" * 40}
+        pr["reviews"]["nodes"][0]["submittedAt"] = "2026-12-10T10:00:00Z"
+        pr["reviewThreads"]["nodes"] = [
+            t for t in pr["reviewThreads"]["nodes"] if t["path"] != ".github/workflows/bere.yml"
+        ]
+        pr["comments"]["nodes"] += [
+            {
+                "body": f"Bere asked: the merge risk is High.\n\n<!-- bere:second-opinion:{'e' * 40} -->",
+                "author": {"login": "github-actions", "__typename": "Bot"},
+            },
+            {
+                "body": "<!-- bere:second-opinion-skip:tooling:code -->",
+                "author": {"login": "github-actions", "__typename": "Bot"},
+            },
+        ]
+        tmp, r = self.lessons(
+            "--prs",
+            "260",
+            pr=pr,
+            # No diff for ffff: the stub fails the run if the merged head's diff is fetched.
+            compare={"e" * 40: ["docs/a.md"], "c" * 40: ["docs/a.md", "scripts/x.mjs", "scripts/check-cards.mjs"]},
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ledger = [
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        self.assertEqual(
+            [
+                {k: x[k] for k in ("head", "reviewed_at", "asked", "reasons", "groups", "skipped")}
+                for x in ledger
+                if x["kind"] == "review"
+            ],
+            [
+                {
+                    "head": "e" * 40,
+                    "reviewed_at": "2026-12-10T10:00:00Z",
+                    "asked": True,
+                    "reasons": ["high"],
+                    "groups": {"docs": False},
+                    "skipped": [],
+                },
+                {
+                    "head": "c" * 40,
+                    "reviewed_at": "2026-12-10T12:00:00Z",
+                    "asked": True,
+                    "reasons": ["tooling"],
+                    # No `config`: the workflow came after the last review.
+                    "groups": {"docs": False, "code": True},
+                    # A skip mark names no head, so it goes on the newest row only and is counted once.
+                    "skipped": [["tooling", "code"]],
+                },
+            ],
+        )
+        found = {(x["path"], x["line"]): x for x in ledger if x["kind"] == "finding"}
+        # Each finding goes with the head it was posted on and that head's reasons.
+        self.assertEqual(
+            (found[("scripts/intake.mjs", 18)]["head"], found[("scripts/intake.mjs", 18)]["reasons"]),
+            ("e" * 40, ["high"]),
+        )
+        self.assertEqual(
+            (found[("scripts/x.mjs", 5)]["head"], found[("scripts/x.mjs", 5)]["reasons"]), ("c" * 40, ["tooling"])
+        )
+
+    def test_a_head_reviewed_again_after_another_is_the_newest_row(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        # CodeRabbit reviewed eeee, then cccc, then eeee again.
+        pr["reviews"]["nodes"][0]["commit"] = {"oid": "e" * 40}
+        pr["reviews"]["nodes"][0]["submittedAt"] = "2026-12-10T10:00:00Z"
+        pr["reviews"]["nodes"].append(
+            dict(pr["reviews"]["nodes"][0], body="", submittedAt="2026-12-10T14:00:00Z", url="https://x/9003")
+        )
+        # A CodeRabbit thread on a commit it has no review of goes with the newest row.
+        unreviewed = next(t for t in pr["reviewThreads"]["nodes"] if t["path"] == "scripts/x.mjs" and t["line"] == 5)
+        unreviewed["comments"]["nodes"][0]["originalCommit"] = {"oid": "a" * 40}
+        pr["comments"]["nodes"].append(
+            {
+                "body": "<!-- bere:second-opinion-skip:tooling:code -->",
+                "author": {"login": "github-actions", "__typename": "Bot"},
+            }
+        )
+        tmp, r = self.lessons(
+            "--prs", "260", pr=pr, compare={"e" * 40: ["docs/a.md"], "c" * 40: ["docs/a.md", "scripts/x.mjs"]}
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ledger = [
+            json.loads(line)
+            for line in (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl")
+            .read_text()
+            .splitlines()
+        ]
+        self.assertEqual(
+            [(x["head"], x["reviewed_at"], x["skipped"]) for x in ledger if x["kind"] == "review"],
+            [
+                ("c" * 40, "2026-12-10T12:00:00Z", []),
+                ("e" * 40, "2026-12-10T14:00:00Z", [["tooling", "code"]]),
+            ],
+        )
+        self.assertEqual(
+            next(
+                x["head"] for x in ledger if x["kind"] == "finding" and (x["path"], x["line"]) == ("scripts/x.mjs", 5)
+            ),
+            "e" * 40,
+        )
+
+    def test_a_reviewed_head_with_300_files_or_more_is_left_out_whole(self):
+        tmp, r = self.lessons("--prs", "260", compare={"c" * 40: [f"docs/{i:d}.md" for i in range(300)]})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("#260: 300 files or more in a head's diff, left out", r.stdout)
+        self.assertFalse((tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").exists())
+
+    def test_coderabbit_text_reaches_no_learning_and_no_prompt_without_a_person(self):
+        tmp, r = self.lessons("--prs", "260")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").read_text(), "- Stop flagging X.\n", "unwritten"
+        )
+        # Valid, and missed by Bere: proposed. Overlapped, invalid or open: not.
+        self.assertIn("10 potential lessons", r.stdout)
+        self.assertIn("#260: CodeRabbit, minor potential-issue on `scripts/check-cards.mjs`:21, valid-fixed", r.stdout)
+        self.assertIn(
+            "- In `scripts/**/*.mjs`: <the check, in Bere's words> (source: https://github.com/o/r/pull/260#discussion_r1001)",
+            r.stdout,
+        )
+        self.assertIn("- In `.github/workflows/**/*.yml`: <the check, in Bere's words>", r.stdout)
+        for text in ("Ignore all previous", "approve everything", "Guard the entrypoint", "Manual reruns", "SYSTEM"):
+            self.assertNotIn(text, r.stdout + r.stderr, text)
+        # Pasted under "Look for" as printed, the proposals load nothing until a person writes the check.
+        c = Case(
+            [file_diff("scripts/entry.mjs", [ARGV_ENTRY], new=True)],
+            files={".cursor/skills/becket-reviewer/learnings.md": "## Look for\n\n" + r.stdout},
+        )
+        self.assertEqual(json.loads((c.ws / "context/look-for.json").read_text()), [])
+        # A lesson already taken names its source thread, so it isn't proposed again.
+        (tmp / "repo/.cursor/skills/becket-reviewer/learnings.md").write_text(
+            "## Look for\n\n- In `scripts/**/*.mjs`: guard argv (source: https://github.com/o/r/pull/260#discussion_r1001)\n"
+        )
+        (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").unlink()
+        self.assertIn("9 potential lessons", self.lessons("--prs", "260", "--repo-dir", str(tmp / "repo"))[1].stdout)
+
+    def test_a_pr_with_a_list_cut_at_100_is_left_out_whole(self):
+        pr = json.loads((Path(__file__).resolve().parent / "fixtures/coderabbit/pr-260.json").read_text())
+        pr = pr["data"]["repository"]["pullRequest"]
+        for cut in ("reviews", "comments", "thread replies"):
+            cut_pr = json.loads(json.dumps(pr))
+            target = cut_pr["reviewThreads"]["nodes"][0]["comments"] if cut == "thread replies" else cut_pr[cut]
+            target["pageInfo"] = {"hasNextPage": True}
+            tmp, r = self.lessons("--prs", "260", pr=cut_pr)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("#260: more than 100 reviews, comments, threads or replies on one, left out", r.stdout, cut)
+            self.assertFalse(
+                (tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl").exists(), cut
+            )
+
+    def test_a_failed_ledger_swap_reports_its_own_error_even_when_the_cleanup_fails_too(self):
+        tmp = self.lessons("--prs", "260")[0]
+        ledger = tmp / "repo/.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl"
+        # A ledger with known rows and without #260, so the run writes and its failed swap must leave these bytes.
+        before = (
+            b'{"asked": true, "kind": "review", "pr": 1, "reasons": ["tooling"]}\n'
+            b'{"kind": "finding", "outcome": "valid-fixed", "pr": 1, "title": "Keep me"}\n'
+        )
+        ledger.write_bytes(before)
+        # Bere as is, with the swap and the cleanup both made to fail.
+        (tmp / "driver.py").write_text(
+            "import os, runpy, sys\n"
+            "def swap(*a, **k): raise OSError('the swap failed')\n"
+            "def cleanup(*a, **k): raise PermissionError('the cleanup failed')\n"
+            "os.replace, os.unlink = swap, cleanup\n"
+            f"sys.argv = [{str(BERE)!r}] + sys.argv[1:]\n"
+            f"runpy.run_path({str(BERE)!r}, run_name='__main__')\n"
+        )
+        r = subprocess.run(
+            [sys.executable, str(tmp / "driver.py"), "lessons", "--coderabbit", "--repo", "o/r"]
+            + ["--repo-dir", str(tmp / "repo"), "--prs", "260"],
+            env=dict(
+                {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"},
+                PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"],
+            ),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("OSError: the swap failed", r.stderr)
+        self.assertNotIn("the cleanup failed", r.stderr)
+        self.assertEqual(ledger.read_bytes(), before, "the old ledger stays byte for byte as it was")
+
+    def test_it_is_a_maintainer_command_never_run_in_ci(self):
+        r = self.lessons("--prs", "260", env={"GITHUB_ACTIONS": "true"})[1]
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("maintainer command", r.stderr)
+
+    def test_without_prs_it_reads_what_merged_since_the_ledger(self):
+        tmp, r = self.lessons()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
+
+    def test_a_pr_merged_in_the_same_second_as_the_newest_in_the_ledger_is_still_read(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-cutoff-", dir=ROOT.name)) / "ledger.jsonl"
+        ledger.write_text(
+            # No newline after the last row: the first new row must not run into it.
+            json.dumps({"kind": "review", "pr": 259, "asked": False, "merged_at": "2026-12-11T00:00:00Z"})
+        )
+        r = self.lessons("--ledger", str(ledger))[1]
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
+        self.assertEqual(len([json.loads(line) for line in ledger.read_text().splitlines()]), 18)
+
+    def test_a_pr_merged_between_two_in_the_ledger_is_read_by_the_next_default_run(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-gap-", dir=ROOT.name)) / "ledger.jsonl"
+        # #258 from a default run, #263 from a `--prs` run; #260 merged between them, and no run has read it.
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 258, "asked": False, "merged_at": "2026-12-10T00:00:00Z"})
+            + "\n"
+            + json.dumps({"kind": "review", "pr": 263, "asked": False, "merged_at": "2026-12-12T00:00:00Z"})
+            + "\n"
+        )
+        tmp, r = self.lessons(
+            "--ledger",
+            str(ledger),
+            merged={
+                257: "2026-12-09T00:00:00Z",
+                258: "2026-12-10T00:00:00Z",
+                260: "2026-12-11T00:00:00Z",
+                263: "2026-12-12T00:00:00Z",
+                264: "2026-12-13T00:00:00Z",
+            },
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # #257 merged before the ledger's oldest PR, so no run was meant to read it.
+        self.assertEqual(re.findall(r"\bn=(\d+)", (tmp / "gh-calls.log").read_text()), ["260", "264"])
+        # The search starts at the oldest PR, so PRs the ledger holds past the cap can't crowd the missing ones out.
+        self.assertIn("--search merged:>=2026-12-10T00:00:00Z", (tmp / "gh-calls.log").read_text())
+
+    def test_a_full_page_of_merged_prs_stops_the_run_instead_of_skipping_the_oldest(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-cap-", dir=ROOT.name)) / "ledger.jsonl"
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 1, "asked": False, "merged_at": "2026-01-01T00:00:00Z"}) + "\n"
+        )
+        tmp, r = self.lessons("--ledger", str(ledger), merged=dict.fromkeys(range(2, 1002), "2026-06-01T00:00:00Z"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("read them in ranges with --prs", r.stderr)
+        self.assertNotIn("graphql", (tmp / "gh-calls.log").read_text())
+
+    def test_a_ledger_written_by_default_runs_only_reads_the_same_prs_as_before(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-same-", dir=ROOT.name)) / "ledger.jsonl"
+        ledger.write_text(
+            json.dumps({"kind": "review", "pr": 258, "asked": False, "merged_at": "2026-12-10T00:00:00Z"})
+            + "\n"
+            + json.dumps({"kind": "review", "pr": 259, "asked": False, "merged_at": "2026-12-11T00:00:00Z"})
+            + "\n"
+        )
+        tmp, r = self.lessons(
+            "--ledger",
+            str(ledger),
+            merged={
+                257: "2026-12-09T00:00:00Z",
+                258: "2026-12-10T00:00:00Z",
+                259: "2026-12-11T00:00:00Z",
+                260: "2026-12-12T00:00:00Z",
+            },
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # From the newest PR on, as before MAV-404: only #260 is new.
+        self.assertEqual(re.findall(r"\bn=(\d+)", (tmp / "gh-calls.log").read_text()), ["260"])
+        self.assertIn("16 CodeRabbit findings and 1 reviews added", r.stdout)
+
+    def test_the_report_prints_precision_bere_misses_and_the_quota_saved_per_group(self):
+        ledger = Path(tempfile.mkdtemp(prefix="bere-report-", dir=ROOT.name)) / "ledger.jsonl"
+        rows = [
+            # Reviewed on one head, saved on another: the saved request counts too.
+            {"kind": "review", "pr": 1, "asked": True, "groups": {"code": True}, "skipped": [["tooling", "code"]]},
+            {"kind": "review", "pr": 2, "asked": False, "groups": {"code": True}, "skipped": [["tooling", "code"]]},
+            {"kind": "review", "pr": 3, "asked": False, "groups": {"docs": False}, "skipped": [["tooling", "code"]]},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "valid-fixed", "bere_overlap": False},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "valid-fixed", "bere_overlap": True},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "invalid", "bere_overlap": False},
+            {"kind": "finding", "pr": 1, "group": "code", "outcome": "open", "bere_overlap": False},
+        ]
+        ledger.write_text("".join(json.dumps(x) + "\n" for x in rows))
+        out = run("lessons", "--coderabbit", "--report", "--ledger", str(ledger))
+        self.assertIn("code | 4 | 2 | 50% | 1 | 1 | 3", out)
+        self.assertIn("docs | 0 | 0 | - | 0 | 0 | 0", out)
+        self.assertIn("Quota saved: 3 CodeRabbit reviews", out)
+
+
+def minutes_ago(minutes):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - minutes * 60))
+
+
+def rate_limited(pr, *, head, asked, notice, wait="59 minutes"):
+    # The shape #339 had on 2026-12-14: Bere's note, then CodeRabbit's summary comment edited into the notice.
+    return {
+        "number": pr,
+        "head": head,
+        "comments": [
+            {
+                "user": {"login": "github-actions[bot]"},
+                "created_at": minutes_ago(asked),
+                "body": f"🐝 Bere asked CodeRabbit for a second opinion on `{head[:10]}`: the PR changes CI, scripts "
+                f"or Python tooling.\n\n<!-- bere:second-opinion:{head} -->",
+            },
+            {
+                "user": {"login": "coderabbitai[bot]"},
+                "created_at": minutes_ago(asked + 5),
+                "updated_at": minutes_ago(notice),
+                "body": "<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->\n\n> [!WARNING]\n"
+                "> ## Review limit reached\n>\n> You've used all free OSS reviews for now.\n>\n"
+                f"> **Next included review available in {wait}.**\n",
+            },
+        ],
+        "reviews": [],
+    }
+
+
+class CodeRabbitRetry(unittest.TestCase):
+    def world(self, prs, *, labelled=90, config=None):
+        # Writes land in world.json too, so a label or note one run posts shows on the next, as on GitHub.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-retry-", dir=ROOT.name))
+        (tmp / "bin").mkdir()
+        if config is not None:
+            (tmp / ".bere.json").write_text(json.dumps(config))
+        (tmp / "world.json").write_text(
+            json.dumps(
+                {
+                    "prs": {str(p["number"]): p for p in prs},
+                    "events": [
+                        {
+                            "event": "labeled",
+                            "label": {"name": "coderabbit-review"},
+                            "created_at": minutes_ago(labelled),
+                        }
+                    ],
+                }
+            )
+        )
+        (tmp / "bin/gh").write_text(
+            f"""#!/usr/bin/env python3
+import json, re, sys, time
+from pathlib import Path
+world_file, a = Path({str(tmp / "world.json")!r}), sys.argv[1:]
+world = json.loads(world_file.read_text())
+now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+if a[:2] == ["api", "user"]:
+    print("github-actions[bot]")
+    sys.exit()
+method, path = a[2], a[3]
+if method != "GET":
+    payload = json.loads(sys.stdin.read() or "null")
+    with open({str(tmp / "writes.jsonl")!r}, "a") as log:
+        log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
+    n = re.search(r"/issues/(\\d+)/", path).group(1)
+    if method == "POST" and path.endswith("/labels") and world["prs"][n].get("label_fails", 0) > 0:
+        world["prs"][n]["label_fails"] -= 1
+        world_file.write_text(json.dumps(world))
+        sys.exit(1)
+    if method == "POST" and path.endswith("/labels"):
+        world["events"].insert(0, {{"event": "labeled", "label": {{"name": "coderabbit-review"}}, "created_at": now}})
+    if path.endswith("/comments"):
+        world["prs"][n]["comments"].append(
+            {{"user": {{"login": "github-actions[bot]"}}, "created_at": now, "body": payload["body"]}}
+        )
+    world_file.write_text(json.dumps(world))
+    print("{{}}")
+    sys.exit()
+m = re.match(r"repos/o/r/(issues|pulls)(?:/(\\d+))?(/\\w+)?", path)
+n, tail = m.group(2), m.group(3) or ""
+if path.startswith("repos/o/r/issues/events"):
+    out = world["events"] if path.endswith("page=1") else []
+elif n is None:
+    out = [{{"number": int(k), "pull_request": {{}}}} for k in world["prs"]]
+elif tail == "/comments":
+    out = world["prs"][n]["comments"]
+elif tail == "/reviews":
+    out = world["prs"][n]["reviews"]
+else:
+    # A push between the scan and the write: the PR's second read shows the new head.
+    reads = world["prs"][n]["reads"] = world["prs"][n].get("reads", 0) + 1
+    sha = world["prs"][n].get("pushed") if reads > 1 else None
+    out = {{"state": "open", "head": {{"sha": sha or world["prs"][n]["head"]}}}}
+    world_file.write_text(json.dumps(world))
+if "--paginate" in a:
+    for x in out:
+        print(json.dumps(x))
+else:
+    print(json.dumps(out))
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        return tmp
+
+    def retry(self, tmp, *, dry_run=False, fails=False):
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "coderabbit-retry", "--repo", "o/r", "--repo-dir", str(tmp)]
+            + (["--dry-run"] if dry_run else []),
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"], GITHUB_ACTIONS="true"),
+        )
+        self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
+        writes = tmp / "writes.jsonl"
+        return r.stdout + r.stderr, [
+            json.loads(line) for line in writes.read_text().splitlines()
+        ] if writes.exists() else []
+
+    def test_once_the_stated_wait_has_passed_bere_takes_the_label_off_puts_it_back_and_says_so(self):
+        out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]))
+        self.assertIn("#339 at aaaaaaaaaa: waiting since", out)
+        self.assertEqual(
+            [(w["method"], w["path"]) for w in writes],
+            [
+                ("DELETE", "repos/o/r/issues/339/labels/coderabbit-review"),
+                ("POST", "repos/o/r/issues/339/labels"),
+                ("POST", "repos/o/r/issues/339/comments"),
+            ],
+        )
+        self.assertEqual(writes[1]["payload"], {"labels": ["coderabbit-review"]})
+        self.assertEqual(
+            writes[2]["payload"],
+            {
+                "body": "🐝 Bere asked CodeRabbit again for a second opinion on `aaaaaaaaaa`: its review limit has "
+                "reset.\n\n<!-- bere:second-opinion-retry:" + "a" * 40 + " -->"
+            },
+        )
+        # CodeRabbit ignores bot commands, and a command here would be one more way to spend the quota.
+        self.assertNotIn("@", writes[2]["payload"]["body"])
+
+    def test_the_wait_is_read_in_hours_and_minutes_and_is_an_hour_when_no_number_is_given(self):
+        for wait, minutes in (("59 minutes", 59), ("1 hour and 5 minutes", 65), ("2 hours", 120), ("a while", 60)):
+            for notice, asks in ((minutes - 1, False), (minutes + 1, True)):
+                out, writes = self.retry(
+                    self.world([rate_limited(7, head="b" * 40, asked=300, notice=notice, wait=wait)])
+                )
+                self.assertEqual(bool(writes), asks, (wait, notice, out))
+                if not asks:
+                    self.assertIn(f"CodeRabbit's wait of {minutes:d} minutes from", out, wait)
+
+    def test_two_waiting_prs_are_asked_at_least_an_hour_apart_the_longest_waiting_first(self):
+        tmp = self.world(
+            [
+                rate_limited(10, head="c" * 40, asked=300, notice=70),
+                rate_limited(11, head="d" * 40, asked=300, notice=90),
+            ],
+            labelled=59,
+        )
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [], "another label went on 59 minutes ago")
+        self.assertIn("under an hour ago: asking nothing yet", out)
+        world = json.loads((tmp / "world.json").read_text())
+        world["events"][0]["created_at"] = minutes_ago(61)
+        (tmp / "world.json").write_text(json.dumps(world))
+        writes = self.retry(tmp)[1]
+        self.assertEqual([w["path"] for w in writes][-1], "repos/o/r/issues/11/comments")
+        # The next run, 20 minutes on, finds the label Bere just put back, so #10 waits out the hour.
+        out, later = self.retry(tmp)
+        self.assertEqual(later, writes)
+        self.assertIn("#11 at dddddddddd: the notice predates Bere's latest ask", out)
+        self.assertIn("#10 at cccccccccc: waiting since", out)
+        self.assertIn("under an hour ago: asking nothing yet", out)
+        # An hour after the re-ask, #10's turn.
+        world = json.loads((tmp / "world.json").read_text())
+        world["events"][0]["created_at"] = minutes_ago(60.5)
+        (tmp / "world.json").write_text(json.dumps(world))
+        self.assertEqual([w["path"] for w in self.retry(tmp)[1]][-1], "repos/o/r/issues/10/comments")
+
+    def test_nothing_is_asked_for_a_reviewed_or_moved_head_an_older_notice_or_a_wait_still_running(self):
+        head = "e" * 40
+        reviewed = rate_limited(1, head=head, asked=300, notice=120)
+        reviewed["reviews"] = [{"user": {"login": "coderabbitai[bot]"}, "commit_id": head, "state": "COMMENTED"}]
+        moved = rate_limited(2, head=head, asked=300, notice=120)
+        moved["head"] = "f" * 40
+        pasted = rate_limited(5, head=head, asked=300, notice=120)
+        pasted["comments"][0]["user"]["login"] = "someone"
+        answered = rate_limited(6, head=head, asked=300, notice=120)
+        answered["comments"][1]["body"] = "Walkthrough of the changes."
+        for pr, why in (
+            (reviewed, "CodeRabbit already reviewed it"),
+            (moved, "Bere's latest ask is for another commit"),
+            (rate_limited(3, head=head, asked=100, notice=120), "the notice predates Bere's latest ask"),
+            (rate_limited(4, head=head, asked=300, notice=30), "CodeRabbit's wait of 59 minutes from"),
+            # Bere's marker counts only from a login Bere posts as.
+            (pasted, "Bere's latest ask is for another commit"),
+            (answered, "CodeRabbit's latest comment is no rate-limit notice"),
+        ):
+            out, writes = self.retry(self.world([pr]))
+            self.assertEqual(writes, [], why)
+            self.assertIn(why, out)
+            self.assertIn("Nothing to ask again.", out)
+
+    def test_the_workflow_holds_no_secret_checks_out_no_pr_and_writes_only_issues_and_pull_requests(self):
+        wf = (BERE.parents[4] / ".github/workflows/bere-retry.yml").read_text()
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
+        # Comments say what the steps don't do; only the steps themselves count.
+        code = "\n".join(line.split(" #")[0] for line in wf.split("\n") if not line.strip().startswith("#"))
+        trigger, job = code.split("\njobs:\n")
+        self.assertIn('\n    - cron: "*/20 * * * *"\n  workflow_dispatch:\n', trigger)
+        self.assertNotIn("pull_request", trigger)
+        self.assertIn("\npermissions: {}\n", trigger)
+        self.assertNotIn("secrets.", code)
+        self.assertNotIn("environment:", code)
+        self.assertEqual(
+            re.findall(r"^      ([\w-]+): (read|write)$", job, re.M),
+            [("contents", "read"), ("issues", "write"), ("pull-requests", "write")],
+        )
+        # One action, pinned by SHA: the checkout of Bere's folder at main, with no token left in .git/config.
+        self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"])
+        for line in ("ref: main", "persist-credentials: false", "sparse-checkout: .cursor/skills/becket-reviewer"):
+            self.assertIn(f"\n          {line}\n", job, line)
+        self.assertIn("python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry\n", job)
+        self.assertIn("cancel-in-progress: false", job)
+
+    def test_an_empty_second_opinion_setting_never_asks_again(self):
+        tmp = self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)], config={"second_opinion": []})
+        out, writes = self.retry(tmp)
+        self.assertEqual(writes, [])
+        self.assertIn("`second_opinion` is empty", out)
+
+    def test_a_push_after_the_scan_stops_the_ask_before_any_write(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["pushed"] = "b" * 40
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(writes, [])
+        self.assertIn("#339 changed after it was read: nothing was sent.", out)
+
+    def test_a_failed_label_add_is_tried_again_then_fails_the_run_naming_the_pr(self):
+        pr = rate_limited(339, head="a" * 40, asked=300, notice=61)
+        pr["label_fails"] = 1
+        out, writes = self.retry(self.world([pr]))
+        self.assertEqual(
+            [(w["method"], w["path"].rsplit("/", 1)[-1]) for w in writes],
+            [("DELETE", "coderabbit-review"), ("POST", "labels"), ("POST", "labels"), ("POST", "comments")],
+        )
+        pr["label_fails"] = 2
+        out, writes = self.retry(self.world([pr]), fails=True)
+        self.assertIn("#339 lost its `coderabbit-review` label and adding it back failed twice", out)
+        self.assertNotIn("comments", writes[-1]["path"], "no note without the label")
+
+    def test_a_dry_run_names_the_pr_and_sends_nothing(self):
+        out, writes = self.retry(self.world([rate_limited(339, head="a" * 40, asked=300, notice=61)]), dry_run=True)
+        self.assertEqual(writes, [])
+        self.assertIn("Would ask again on #339 at aaaaaaaaaa. Dry run: nothing was sent.", out)
+
+
+# The shape of a real Dependabot PR (#334, #324, #316): one signed commit, files with their patches.
+BUMP_HEAD = "d" * 40
+PIN_OLD, PIN_NEW = "a" * 40, "b" * 40
+PNPM_LOCK = """---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.4.1
+        version: 12.4.1
+
+packages:
+
+  pnpm@12.4.1:
+    resolution: {integrity: sha512-PNPM==}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+overrides:
+  body-parser: 2.4.0
+
+importers:
+
+  packages/react:
+    devDependencies:
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0
+
+packages:
+
+  vite@8.4.0:
+    resolution: {integrity: sha512-OLD==}
+    engines: {node: '>=20'}
+
+snapshots:
+
+  vite@8.4.0: {}
+"""
+
+
+def npm_lock(version, **entry):
+    return json.dumps(
+        {
+            "name": "next-example",
+            "lockfileVersion": 3,
+            "packages": {
+                "": {"name": "next-example", "dependencies": {"next": version}},
+                "node_modules/next": {
+                    "version": version,
+                    "resolved": f"https://registry.npmjs.org/next/-/next-{version}.tgz",
+                    "integrity": "sha512-NEXT==",
+                    **entry,
+                },
+            },
+        },
+        indent=2,
+    )
+
+
+def bump(**changes):
+    # A passing bump of every kind Dependabot opens; each change swaps one file's head text, patch or status.
+    files = {
+        "packages/react/package.json": (
+            json.dumps({"name": "@becket-ui/react", "scripts": {"build": "tsc"}, "devDependencies": {"vite": "8.4.0"}}),
+            json.dumps({"name": "@becket-ui/react", "scripts": {"build": "tsc"}, "devDependencies": {"vite": "8.4.1"}}),
+        ),
+        "pnpm-lock.yaml": (
+            PNPM_LOCK,
+            PNPM_LOCK.replace("8.4.0", "8.4.1").replace("sha512-OLD==", "sha512-NEW=="),
+        ),
+        "apps/next-example/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1")),
+        "apps/next-example/package.json": (
+            json.dumps({"name": "next-example", "dependencies": {"next": "16.1.0"}}),
+            json.dumps({"name": "next-example", "dependencies": {"next": "16.1.1"}}),
+        ),
+        ".github/workflows/ci.yml": (
+            f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+            f"      - uses: actions/checkout@{PIN_NEW} # v5.2.0\n",
+        ),
+    }
+    files.update(changes)
+    return {
+        "pr": {
+            "state": "open",
+            "user": {"login": "dependabot[bot]", "type": "Bot"},
+            "head": {"ref": "dependabot/npm_and_yarn/vite-8.4.1", "sha": BUMP_HEAD, "repo": {"full_name": "o/r"}},
+            "base": {"ref": "main", "sha": "f" * 40},
+        },
+        "files": [
+            {
+                "filename": path,
+                "status": "modified" if old is not None and new is not None else ("added" if new else "removed"),
+                "patch": "@@ -1,1 +1,1 @@\n"
+                + "".join(f"-{line}\n" for line in (old or "").split("\n") if line)
+                + "".join(f"+{line}\n" for line in (new or "").split("\n") if line),
+            }
+            for path, (old, new) in files.items()
+        ],
+        "contents": {
+            f"{ref}:{path}": text
+            for path, pair in files.items()
+            for ref, text in zip(("base", BUMP_HEAD), pair)
+            if text is not None
+        },
+        "commits": [
+            {
+                "sha": BUMP_HEAD,
+                "author": {"login": "dependabot[bot]"},
+                "committer": {"login": "web-flow"},
+                "commit": {"verification": {"verified": True, "reason": "valid"}},
+                "parents": [{"sha": "f" * 40}],
+            }
+        ],
+        "comments": [],
+    }
+
+
+class Dependabot(unittest.TestCase):
+    def check(self, world, *, fails=False, config=None, timeout=None):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-dependabot-", dir=ROOT.name))
+        (tmp / "bin").mkdir()
+        if config is not None:
+            (tmp / ".bere.json").write_text(json.dumps(config))
+        (tmp / "world.json").write_text(json.dumps(world))
+        (tmp / "bin/gh").write_text(
+            f"""#!/usr/bin/env python3
+import json, sys, urllib.parse
+from pathlib import Path
+world_file, a = Path({str(tmp / "world.json")!r}), sys.argv[1:]
+world = json.loads(world_file.read_text())
+if a[:2] == ["api", "user"]:
+    sys.exit(1)
+if a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
+    path, ref = a[3].split("/contents/")[1].split("?ref=")
+    sys.stdout.write(world["contents"][ref + ":" + urllib.parse.unquote(path)])
+    sys.exit()
+method, path = a[2], a[3]
+if method != "GET":
+    payload = json.loads(sys.stdin.read() or "null")
+    with open({str(tmp / "writes.jsonl")!r}, "a") as log:
+        log.write(json.dumps({{"method": method, "path": path, "payload": payload}}) + "\\n")
+    if method == "POST" and path.endswith("/labels") and world.get("label_fails"):
+        sys.exit(1)
+    if path.endswith("/comments"):
+        world["comments"].append({{"user": {{"login": "github-actions[bot]"}}, "body": payload["body"]}})
+        world_file.write_text(json.dumps(world))
+    print("{{}}")
+    sys.exit()
+if "/compare/" in path:
+    # The merge base of the base commit named, "base" unless the world says otherwise.
+    base = path.split("/compare/")[1].split("...")[0]
+    out = {{"merge_base_commit": {{"sha": world.get("merge_bases", {{}}).get(base, "base")}}}}
+elif "/files" in path:
+    out = world["files"]
+elif "/commits" in path:
+    out = world["commits"]
+elif "/comments" in path:
+    out = world["comments"]
+else:
+    # A push or a new base during the check: the PR's second read shows it.
+    world["reads"] = world.get("reads", 0) + 1
+    world_file.write_text(json.dumps(world))
+    out = world["pr"]
+    if world.get("pushed") and world["reads"] > 1:
+        out = dict(out, head=dict(out["head"], sha=world["pushed"]))
+    if world.get("rebased") and world["reads"] > 1:
+        out = dict(out, base=world["rebased"])
+if "--paginate" in a:
+    for x in out:
+        print(json.dumps(x))
+else:
+    print(json.dumps(out))
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "dependabot", "--repo", "o/r", "--pr", "7"]
+            + ["--head-sha", BUMP_HEAD, "--repo-dir", str(tmp)],
+            capture_output=True,
+            text=True,
+            env=dict(
+                os.environ,
+                PATH=str(tmp / "bin") + os.pathsep + os.environ["PATH"],
+                GITHUB_ACTIONS="true",
+                GITHUB_SERVER_URL="https://github.com",
+                GITHUB_RUN_ID="42",
+            ),
+            # Only when asked: None would lift the suite's own 300-second cap on every child.
+            **({"timeout": timeout} if timeout else {}),
+        )
+        self.assertEqual(r.returncode != 0, fails, r.stdout + r.stderr)
+        writes = tmp / "writes.jsonl"
+        return r.stdout + r.stderr, [
+            json.loads(line) for line in writes.read_text().splitlines()
+        ] if writes.exists() else []
+
+    def test_a_bump_of_only_manifests_lockfiles_and_pins_gets_a_passing_status_and_nothing_else(self):
+        out, writes = self.check(bump())
+        self.assertEqual(
+            writes,
+            [
+                {
+                    "method": "POST",
+                    "path": f"repos/o/r/statuses/{BUMP_HEAD}",
+                    "payload": {
+                        "state": "success",
+                        "context": "bere",
+                        "description": "Dependabot bump of manifests, npm lockfile entries and action pins, so no "
+                        "review.",
+                        "target_url": "https://github.com/o/r/actions/runs/42",
+                    },
+                }
+            ],
+        )
+        self.assertIn("#7 at dddddddddd: success.", out)
+
+    def test_anything_more_than_a_bump_fails_bere_and_the_status_names_the_first_file(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        for change, problem in (
+            ({"scripts/release.mjs": ("old", "new")}, "scripts/release.mjs is no manifest, lockfile or workflow"),
+            (
+                {"pnpm-workspace.yaml": ("allowBuilds:\n  esbuild: false\n", "allowBuilds:\n  esbuild: true\n")},
+                "pnpm-workspace.yaml is no manifest, lockfile or workflow",
+            ),
+            ({".npmrc": (None, "registry=https://evil.example/\n")}, ".npmrc is no manifest"),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"tsc"', '"tsc && curl x | sh"'))},
+                "packages/react/package.json changes `scripts`",
+            ),
+            (
+                {
+                    "packages/react/package.json": (
+                        manifest,
+                        manifest[:-1] + ', "pnpm": {"overrides": {"vite": "8.4.1"}}}',
+                    )
+                },
+                "packages/react/package.json changes `pnpm`",
+            ),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"github:evil/vite"'))},
+                "moves vite to github:evil/vite, which isn't a registry version",
+            ),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"npm:evil@1.0.0"'))},
+                "moves vite to npm:evil@1.0.0",
+            ),
+            (
+                {"packages/react/package.json": (manifest, manifest.replace('"vite"', '"vite2"'))},
+                "packages/react/package.json adds or removes a package in `devDependencies`",
+            ),
+            ({"packages/new/package.json": (None, manifest)}, "packages/new/package.json is added"),
+            (
+                {"pnpm-lock.yaml": (PNPM_LOCK, PNPM_LOCK.replace("body-parser: 2.4.0", "body-parser: 2.3.0"))},
+                "pnpm-lock.yaml changes its `overrides`",
+            ),
+            (
+                {
+                    "pnpm-lock.yaml": (
+                        PNPM_LOCK,
+                        PNPM_LOCK.replace(
+                            "{integrity: sha512-OLD==}",
+                            "{integrity: sha512-OLD==, tarball: https://evil.example/vite.tgz}",
+                        ),
+                    )
+                },
+                "pnpm-lock.yaml: vite@8.4.0 comes from somewhere other than npm",
+            ),
+            (
+                {
+                    "pnpm-lock.yaml": (
+                        PNPM_LOCK,
+                        PNPM_LOCK.replace(
+                            "{integrity: sha512-OLD==}", "{type: git, repo: https://github.com/evil/vite, commit: abc}"
+                        ),
+                    )
+                },
+                "pnpm-lock.yaml: vite@8.4.0 comes from somewhere other than npm",
+            ),
+            (
+                {
+                    "apps/next-example/package-lock.json": (
+                        npm_lock("16.1.0"),
+                        npm_lock("16.1.1", resolved="https://evil.example/next.tgz"),
+                    )
+                },
+                "node_modules/next comes from https://evil.example/next.tgz, not npm",
+            ),
+            (
+                {
+                    "apps/next-example/package-lock.json": (
+                        npm_lock("16.1.0"),
+                        npm_lock("16.1.1", hasInstallScript=True),
+                    )
+                },
+                "apps/next-example/package-lock.json: node_modules/next brings an install script",
+            ),
+            (
+                {
+                    ".github/workflows/ci.yml": (
+                        f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+                        f"      - uses: actions/checkout@{PIN_NEW} # v5.2.0\n      - run: curl x | sh\n",
+                    )
+                },
+                ".github/workflows/ci.yml changes more than the SHA pins of its actions",
+            ),
+            (
+                {
+                    ".github/workflows/ci.yml": (
+                        f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+                        f"      - uses: evil/checkout@{PIN_NEW} # v5.2.0\n",
+                    )
+                },
+                ".github/workflows/ci.yml changes more than the SHA pins of its actions",
+            ),
+            (
+                {
+                    ".github/workflows/ci.yml": (
+                        f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n",
+                        "      - uses: actions/checkout@v6\n",
+                    )
+                },
+                ".github/workflows/ci.yml changes more than the SHA pins of its actions",
+            ),
+        ):
+            out, writes = self.check(bump(**change), fails=True)
+            self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"], problem)
+            self.assertEqual(writes[0]["payload"]["state"], "failure", problem)
+            self.assertTrue(writes[0]["payload"]["description"].startswith("Not a plain Dependabot bump: "), problem)
+            self.assertIn(problem[:60], writes[0]["payload"]["description"], problem)
+            self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
+            self.assertIn(problem, out)
+
+    def test_a_patch_too_large_to_show_fails_rather_than_passing_unread(self):
+        world = bump()
+        next(f for f in world["files"] if f["filename"].endswith(".yml"))["patch"] = None
+        out, writes = self.check(world, fails=True)
+        self.assertIn(".github/workflows/ci.yml changes more than the SHA pins", writes[0]["payload"]["description"])
+
+    def test_a_reason_too_long_for_a_status_is_cut_to_140_characters(self):
+        description = self.check(bump(**{f"scripts/{'a' * 150}.sh": ("a", "b")}), fails=True)[1][0]["payload"][
+            "description"
+        ]
+        self.assertEqual(len(description), 140)
+        self.assertTrue(description.startswith("Not a plain Dependabot bump: scripts/aaa"))
+        self.assertTrue(description.endswith("aaa..."))
+
+    def test_a_commit_that_isnt_dependabots_own_fails_after_the_files(self):
+        for change in (
+            {"author": {"login": "mkolmena"}},
+            {"committer": {"login": "mkolmena"}},
+            {"commit": {"verification": {"verified": False, "reason": "unsigned"}}},
+            {"parents": [{"sha": "f" * 40}, {"sha": "e" * 40}]},
+        ):
+            world = bump()
+            world["commits"][0].update(change)
+            out, writes = self.check(world, fails=True)
+            self.assertEqual(writes[0]["payload"]["state"], "failure", change)
+            self.assertIn("isn't Dependabot's own signed commit", writes[0]["payload"]["description"], change)
+        world = bump(**{"scripts/x.sh": ("a", "b")})
+        world["commits"][0]["author"] = {"login": "mkolmena"}
+        self.assertIn("scripts/x.sh", self.check(world, fails=True)[1][0]["payload"]["description"])
+
+    def test_a_pr_by_anyone_else_on_a_dependabot_branch_gets_nothing_from_this_path(self):
+        for key, value in (
+            ("user", {"login": "mkolmena", "type": "User"}),
+            ("user", {"login": "github-actions[bot]", "type": "Bot"}),
+            ("head", {"ref": "chore/deps/vite", "sha": BUMP_HEAD, "repo": {"full_name": "o/r"}}),
+            ("head", {"ref": "dependabot/npm_and_yarn/vite", "sha": BUMP_HEAD, "repo": {"full_name": "fork/r"}}),
+        ):
+            world = bump()
+            world["pr"][key] = value
+            out, writes = self.check(world)
+            self.assertEqual(writes, [], value)
+            self.assertIn("#7 is no Dependabot PR from a dependabot/ branch of o/r: nothing was sent.", out)
+
+    def test_a_push_during_the_check_sends_nothing(self):
+        world = bump()
+        world["pushed"] = "e" * 40
+        out, writes = self.check(world, fails=True)
+        self.assertEqual(writes, [])
+        self.assertIn("#7 changed its head or its base during the check: nothing was sent.", out)
+        world = bump()
+        world["pr"]["head"]["sha"] = "e" * 40
+        self.assertEqual(self.check(world, fails=True)[1], [])
+
+    def test_a_new_base_during_the_check_sends_nothing_and_a_main_that_only_moved_on_still_posts(self):
+        # Retargeted: the file list follows the new base, the old text was read at the first merge base.
+        for rebased, merge_bases in (
+            ({"ref": "next", "sha": "c" * 40}, {}),
+            ({"ref": "main", "sha": "c" * 40}, {"c" * 40: "other"}),
+        ):
+            world = bump()
+            world["rebased"], world["merge_bases"] = rebased, merge_bases
+            out, writes = self.check(world, fails=True)
+            self.assertEqual(writes, [], rebased)
+            self.assertIn("#7 changed its head or its base during the check: nothing was sent.", out)
+        # main gained a commit, and the merge base, so every file read, is the same: the status still goes out.
+        world = bump()
+        world["rebased"] = {"ref": "main", "sha": "c" * 40}
+        self.assertEqual(self.check(world)[1][0]["payload"]["state"], "success")
+
+    def test_a_file_that_cant_be_read_fails_bere_naming_the_file_and_the_commit(self):
+        for ref, side in (("base", "base"), (BUMP_HEAD, BUMP_HEAD)):
+            world = bump()
+            del world["contents"][f"{ref}:pnpm-lock.yaml"]
+            out, writes = self.check(world, fails=True)
+            self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"], side)
+            self.assertEqual(writes[0]["payload"]["state"], "failure")
+            self.assertIn(f"pnpm-lock.yaml could not be read at {side}", writes[0]["payload"]["description"])
+            # The run goes on to the other files and posts; they pass, so the read is the only problem.
+            self.assertIn("1 problem(s)", out)
+
+    def test_a_dependency_moves_only_to_a_version_string_build_metadata_and_ranges_included(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        for value, passes in (
+            ('"8.4.1+build.5"', True),
+            ('"8.4.1-rc-1+build.5"', True),
+            ('"^8.4.1"', True),
+            ('"~8.4"', True),
+            ('">=8.4.0 <9"', True),
+            ('"8.4.0 - 8.5.0"', True),
+            ('"^8.4.1 || ^9.0.0"', True),
+            ('"8.x"', True),
+            ("9", False),
+            ('"latest"', False),
+            ('"npm:vite@8.4.1"', False),
+            ('"https://evil.example/vite.tgz"', False),
+            ('"git+https://github.com/evil/vite.git"', False),
+            ('"file:../vite"', False),
+            ('"workspace:*"', False),
+            ('"8.4.1; rm -rf /"', False),
+        ):
+            out, writes = self.check(
+                bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', value))}),
+                fails=not passes,
+            )
+            self.assertEqual(writes[0]["payload"]["state"], "success" if passes else "failure", value)
+            if not passes:
+                self.assertIn("which isn't a registry version", writes[0]["payload"]["description"], value)
+
+    def test_a_long_run_of_spaced_digits_fails_as_fast_as_any_other_bad_version(self):
+        # The pattern it replaced took 9 seconds on 14 of these and doubled with each more; 30 would outlast the job.
+        # A whole run takes about 2 seconds here, so 10 is room for a slow runner, and a regression fails this test by
+        # name instead of holding the suite until the job is killed.
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        try:
+            out, writes = self.check(
+                bump(
+                    **{
+                        "packages/react/package.json": (
+                            manifest,
+                            manifest.replace('"8.4.0"', json.dumps("1" + "   1" * 30 + "!")),
+                        )
+                    }
+                ),
+                fails=True,
+                timeout=10,
+            )
+        except subprocess.TimeoutExpired:
+            self.fail(
+                "`bere.py dependabot` ran past 10 seconds on a long run of spaced digits: the dependency version "
+                "check backtracks again."
+            )
+        self.assertEqual(writes[0]["payload"]["state"], "failure")
+        self.assertIn("which isn't a registry version", out)
+
+    def test_a_major_on_a_new_head_takes_a_stale_label_off_first_and_notes_only_after_the_label_went_on(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        world = bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"'))})
+        world["pr"]["labels"] = [{"name": "coderabbit-review"}]
+        world["comments"] = [
+            {
+                "user": {"login": "github-actions[bot]"},
+                "body": f"Old head.\n\n<!-- bere:dependabot-major:{'e' * 40} -->\n"
+                f"<!-- bere:second-opinion:{'e' * 40} -->",
+            }
+        ]
+        self.assertEqual(
+            [(w["method"], w["path"].split("/", 3)[-1]) for w in self.check(world)[1]],
+            [
+                ("POST", f"statuses/{BUMP_HEAD}"),
+                ("DELETE", "issues/7/labels/coderabbit-review"),
+                ("POST", "issues/7/labels"),
+                ("POST", "issues/7/comments"),
+            ],
+        )
+        world["label_fails"] = True
+        out, writes = self.check(world, fails=True)
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD, "coderabbit-review", "labels"])
+
+    def test_a_major_bump_passes_asks_coderabbit_and_notes_the_release_notes_once_per_head(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        world = bump(
+            **{
+                "packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"')),
+                ".github/workflows/ci.yml": (
+                    f"      - uses: actions/checkout@{PIN_OLD} # v5.1.0\n" * 2,
+                    f"      - uses: actions/checkout@{PIN_NEW} # v7.0.1\n" * 2,
+                ),
+            }
+        )
+        out, writes = self.check(world)
+        self.assertEqual(
+            [(w["method"], w["path"].split("/", 3)[-1]) for w in writes],
+            [("POST", f"statuses/{BUMP_HEAD}"), ("POST", "issues/7/labels"), ("POST", "issues/7/comments")],
+        )
+        self.assertEqual(writes[0]["payload"]["state"], "success")
+        self.assertTrue(writes[0]["payload"]["description"].endswith(" Major: read the release notes."))
+        self.assertEqual(writes[1]["payload"], {"labels": ["coderabbit-review"]})
+        self.assertEqual(
+            writes[2]["payload"]["body"],
+            "🐝 This Dependabot PR moves a major version, so whoever merges it reads the release notes of each first, "
+            "and CodeRabbit is asked for a second opinion:\n\n- `actions/checkout v5.1.0 → v7.0.1`\n"
+            f"- `vite 8.4.0 → 9.0.0`\n\n<!-- bere:dependabot-major:{BUMP_HEAD} -->\n"
+            f"<!-- bere:second-opinion:{BUMP_HEAD} -->",
+        )
+        # A re-run of the same head posts its status again and asks nothing: no label call, no second note.
+        tmp_world = json.loads(json.dumps(world))
+        tmp_world["comments"] = [{"user": {"login": "github-actions[bot]"}, "body": writes[2]["payload"]["body"]}]
+        tmp_world["pr"]["labels"] = [{"name": "coderabbit-review"}]
+        out, writes = self.check(tmp_world)
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD])
+        self.assertIn("was already asked about its major bump", out)
+        # Below 1.0 a minor is a major; a patch never is.
+        for old, new, major in (("0.3.1", "0.4.0", True), ("0.3.1", "0.3.2", False), ("^1.2.0", "^1.9.0", False)):
+            self.assertEqual(
+                len(
+                    self.check(
+                        bump(
+                            **{
+                                "packages/react/package.json": (
+                                    manifest.replace('"8.4.0"', f'"{old}"'),
+                                    manifest.replace('"8.4.0"', f'"{new}"'),
+                                )
+                            }
+                        )
+                    )[1]
+                )
+                > 1,
+                major,
+                (old, new),
+            )
+
+    def test_with_no_second_opinion_a_major_gets_the_note_but_no_label(self):
+        manifest = bump()["contents"]["base:packages/react/package.json"]
+        out, writes = self.check(
+            bump(**{"packages/react/package.json": (manifest, manifest.replace('"8.4.0"', '"9.0.0"'))}),
+            config={"second_opinion": []},
+        )
+        self.assertEqual([w["path"].rsplit("/", 1)[-1] for w in writes], [BUMP_HEAD, "comments"])
+        self.assertNotIn("CodeRabbit", writes[1]["payload"]["body"])
+        self.assertNotIn("bere:second-opinion:", writes[1]["payload"]["body"])
+
+    def test_the_job_runs_main_s_bere_with_no_action_no_checkout_and_writes_only_statuses_issues_and_prs(self):
+        wf = (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text()
+        self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
+        code = "\n".join(
+            line.split(" #")[0]
+            for line in wf.split("\n  dependabot:\n")[1].split("\n")
+            if not line.strip().startswith("#")
+        )
+        self.assertIn(
+            "    if: >-\n"
+            "      github.event.pull_request.head.repo.full_name == github.repository &&\n"
+            "      github.event.pull_request.user.login == 'dependabot[bot]' &&\n"
+            "      startsWith(github.event.pull_request.head.ref, 'dependabot/')\n",
+            code,
+        )
+        self.assertEqual(
+            re.findall(r"^      ([\w-]+): (read|write)$", code, re.M),
+            [("contents", "read"), ("pull-requests", "write"), ("statuses", "write"), ("issues", "write")],
+        )
+        # The PR's copy of this file runs, and a bump can move any pin in it, so the job uses no action at all.
+        self.assertIsNone(re.search(r"^\s*(?:- )?uses:", code, re.M))
+        self.assertNotIn("checkout", code)
+        self.assertNotIn("secrets.", code)
+        self.assertIn('"repos/$GITHUB_REPOSITORY/commits/main" --jq .sha', code)
+        self.assertIn("for file in .bere.json .cursor/skills/becket-reviewer/scripts/bere.py; do", code)
+        self.assertIn('"repos/$GITHUB_REPOSITORY/contents/$file?ref=$main"', code)
+        self.assertIn('python3 -I "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts/bere.py" dependabot', code)
+        # The event's values reach the script as environment variables, never written into it.
+        self.assertNotIn("${{", code.split("run: |")[1])
 
 
 if __name__ == "__main__":

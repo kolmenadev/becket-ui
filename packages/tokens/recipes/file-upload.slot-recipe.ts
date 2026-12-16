@@ -1,4 +1,6 @@
 import { defineSlotRecipe } from '@pandacss/dev';
+
+import { focusRing, focusRingVisible } from './controlStyles';
 import { visuallyHiddenStyles } from './visually-hidden.recipe';
 
 // The native file input stays the tab stop (hidden on screen); the visible "button" is its label,
@@ -68,11 +70,8 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       fontSize: 'sm',
       cursor: 'pointer',
       _hover: { backgroundColor: 'surfaceHover' },
-      'input:focus-visible + &': {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      'input:focus-visible + &': focusRingVisible,
       'input:disabled + &': {
         cursor: 'not-allowed',
         _hover: { backgroundColor: 'transparent' },
@@ -134,11 +133,8 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       p: '1',
       borderRadius: 'sm',
       _hover: { color: 'text' },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       _disabled: { opacity: 0.6, cursor: 'not-allowed' },
     },
     errors: {

@@ -77,6 +77,11 @@ describe('tools', () => {
     expect(installation(data)).toContain('data-theme');
   });
 
+  it('installation names the opt-in fonts import and how to use your own fonts instead', () => {
+    expect(installation(data)).toContain("import '@becket-ui/tokens/fonts.css'");
+    expect(installation(data)).toContain('To use your own fonts instead');
+  });
+
   it('list_components groups components and shows each runtime tier', () => {
     const text = listComponents(data);
     expect(text).toContain('## Layout');
@@ -145,17 +150,14 @@ describe('tools', () => {
     expect(theme(data, 'nope')).toContain('Unknown token group');
   });
 
-  it('get_theme lists the tier 2 tokens and marks the deprecated ones with their replacement', () => {
+  it('get_theme lists the tier 2 tokens and none of the ones removed before 1.0', () => {
     expect(theme(data, 'colors')).toMatch(
       /\| surface-subtle \| `var\(--beckui--colors-surface-subtle\)`/,
     );
     expect(theme(data, 'shadows')).toMatch(/\| raised \| /);
-    expect(theme(data, 'colors')).toContain(
-      '| light-background (**deprecated**: Use `background`, whose light value is the same. Removed in 1.0.) |',
-    );
-    expect(theme(data, 'colors')).toContain('| light-text (**deprecated**: Use `text`');
-    expect(theme(data, 'shadows')).toContain('| outline (**deprecated**: Build the focus ring');
-    expect(theme(data, 'colors')).not.toMatch(/\| background \(\*\*deprecated/);
+    // Removed in the last breaking 0.x release (MAV-288).
+    expect(theme(data, 'colors')).not.toMatch(/\| light-(background|text) /);
+    expect(theme(data, 'shadows')).not.toMatch(/\| outline /);
   });
 
   it('get_guidelines filters by section', () => {

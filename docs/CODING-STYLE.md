@@ -226,9 +226,8 @@ async function setupGraphql(clientName: string, revertToDefaultRole: boolean) {
 
 // Prefer: each app decides its own role
 async function setupGraphql(determineRole: (token: Token) => Role) {
-  const client = await apolloClient();
   const { token } = await firebaseIDToken();
-  client.setRoleInHeader(determineRole(token));
+  (await apolloClient()).setRoleInHeader(determineRole(token));
 }
 
 // talent-hub app
@@ -687,7 +686,7 @@ the cast. Write the real type, or `unknown` and a narrowing check, instead.
 readonly tuple, and nothing else. Use it only when code depends on that literal type, and say which
 in a comment:
 
-- a union derived from a list: `type Size = (typeof SIZES)[number]`;
+- a union derived from a list: `type Size = (typeof sizes)[number]`;
 - a prop or parameter that only takes certain literals (`placement`, `radius`);
 - a tuple whose positions have different types (`[name, Component]`);
 - a public constant whose literal type is part of the API.
@@ -705,8 +704,8 @@ const outline = { borderStyle: "solid", borderWidth: "2px" };
 
 // Fine: Size is derived from the list
 // as const: Size below is the union of these names.
-const SIZES = ["sm", "md", "lg"] as const;
-type Size = (typeof SIZES)[number];
+export const sizes = ["sm", "md", "lg"] as const;
+export type Size = (typeof sizes)[number];
 ```
 
 ## Prefer unions and `as const` over enums
@@ -727,8 +726,8 @@ enum Role {
 type Role = "owner" | "admin" | "member";
 
 // as const: Role below is the union of these names.
-const ROLES = ["owner", "admin", "member"] as const;
-type Role = (typeof ROLES)[number];
+export const roles = ["owner", "admin", "member"] as const;
+export type Role = (typeof roles)[number];
 ```
 
 Model states that can't coexist as a discriminated union, not as several booleans:

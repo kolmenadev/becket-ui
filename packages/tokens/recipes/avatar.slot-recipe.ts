@@ -28,15 +28,14 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   variants: {
     size: {
       // Consecutive Fibonacci steps: 20, 32, 52 and 84px at a 16px root.
-      // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
       // No initials at sm: 8px glyphs are illegible and ignore browser text size (WCAG 1.4.4). The root keeps role="img" and the name.
       sm: {
-        root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.5})' },
+        root: { '--beckui-avatar-size': '{sizes.5}' },
         initials: { display: 'none' },
       },
-      md: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.8})' } },
-      lg: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.13})' } },
-      xl: { root: { '--beckui-avatar-size': 'var(--becket-avatar-size, {sizes.21})' } },
+      md: { root: { '--beckui-avatar-size': '{sizes.8}' } },
+      lg: { root: { '--beckui-avatar-size': '{sizes.13}' } },
+      xl: { root: { '--beckui-avatar-size': '{sizes.21}' } },
     },
   },
   defaultVariants: { size: 'md' },

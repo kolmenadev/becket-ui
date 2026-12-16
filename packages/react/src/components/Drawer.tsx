@@ -21,10 +21,8 @@ import { mergeClassName } from '../helpers/mergeClassName';
 const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
   titleID: string;
-  descriptionID: string;
   descriptionPartID: string;
   registerTitle: (id: string | undefined) => void;
-  registerDescription: (id: string | undefined) => void;
   registerDescriptionPart: (id: string | undefined) => void;
 } | null>(null);
 
@@ -50,8 +48,17 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
   role?: 'dialog' | 'alertdialog';
   /** Accessible name of the composed close button. Defaults are English. */
   closeLabel?: string;
+  /** Set when a `DrawerTitle` child names the drawer, so the type knows it has a name. */
+  titleFromChild?: true;
   children?: ReactNode;
-};
+} &
+  // A drawer needs a name (WCAG 4.1.2), and only these props tell the type it has one.
+  (
+    | { title: Exclude<ReactNode, boolean | null | undefined> }
+    | { 'aria-label': string }
+    | { 'aria-labelledby': string }
+    | { titleFromChild: true }
+  );
 
 /**
  * A modal panel from the start or end edge for longer content, such as filters or details; for a short question, use Dialog.
@@ -73,29 +80,30 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       onClick,
       onClose,
       onCancel,
+      // Only the type reads it: the title part names the drawer at runtime.
+      titleFromChild: _titleFromChild,
       ...props
     },
     ref,
   ) => {
     const innerRef = useRef<HTMLDialogElement>(null);
+    // `false` or `true` from untyped code renders no text, so it is no title and the name warning still fires.
+    const hasTitle = title != null && typeof title !== 'boolean';
     const {
       setOpen,
       handleNativeClose,
       handleCancel,
       titleID,
-      descriptionID,
       labelledBy,
       describedBy,
       registerTitle,
-      registerDescription,
       descriptionPartID,
       registerDescriptionPart,
     } = useNativeDialog(innerRef, {
       open,
       defaultOpen,
       onOpenChange,
-      titlePresent: title != null,
-      descriptionPresent: children != null && children !== false,
+      titlePresent: hasTitle,
       isNamedByProps: Boolean(props['aria-label']?.trim() || props['aria-labelledby']?.trim()),
     });
 
@@ -104,10 +112,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
         value={{
           setOpen,
           titleID,
-          descriptionID,
           descriptionPartID,
           registerTitle,
-          registerDescription,
           registerDescriptionPart,
         }}
       >
@@ -146,9 +152,10 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
             handleCancel(event);
           }}
         >
+          {/* `title != null`, not hasTitle: `title={cond && 'x'}` keeps the body wrapper, so its inputs don't remount. */}
           {title != null || footer != null ? (
             <>
-              {title != null && (
+              {hasTitle && (
                 <DrawerHeader>
                   <DrawerTitle>{title}</DrawerTitle>
                   <DrawerClose aria-label={closeLabel} />
@@ -202,29 +209,14 @@ DrawerTitle.displayName = 'DrawerTitle';
 
 /** @public */
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
-  ({ className, children, id, ...props }, ref) => {
-    const { descriptionID, registerDescription } = useDrawer();
-    const hasContent = children != null && children !== false;
-    useLayoutEffect(() => {
-      registerDescription(hasContent ? (id ?? descriptionID) : undefined);
-      return () => registerDescription(undefined);
-    }, [hasContent, id, descriptionID, registerDescription]);
-    return (
-      <div
-        ref={ref}
-        id={id ?? descriptionID}
-        {...props}
-        className={mergeClassName(drawerRecipe().body, className)}
-      >
-        {children}
-      </div>
-    );
+  ({ className, ...props }, ref) => {
+    return <div ref={ref} {...props} className={mergeClassName(drawerRecipe().body, className)} />;
   },
 );
 DrawerBody.displayName = 'DrawerBody';
 
 /**
- * Short text that describes the drawer; when rendered, it replaces the body as the description.
+ * Short text that describes the drawer; without one, the drawer has no description.
  * @public
  */
 export const DrawerDescription = forwardRef<HTMLParagraphElement, ComponentPropsWithoutRef<'p'>>(

@@ -11,8 +11,8 @@
 
 @layer recipes.slots > @layer base
 .beckui--combobox__toggle {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding: var(--beckui--spacing-0);
   inset-block: var(--beckui--spacing-0);
   margin-block: auto;
@@ -32,8 +32,8 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--combobox__toggle[aria-expanded=true] > * {
-  transform: rotate(180deg);
+.beckui--combobox__toggle:is(:hover, [data-hover]) {
+  color: var(--beckui--colors-text);
 }
 
 @layer recipes.slots > @layer base
@@ -43,8 +43,8 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--combobox__toggle:is(:hover, [data-hover]) {
-  color: var(--beckui--colors-text);
+.beckui--combobox__toggle[aria-expanded=true] > * {
+  transform: rotate(180deg);
 }
 
 @layer recipes.slots > @layer base
@@ -68,9 +68,9 @@
 @layer recipes.slots > @layer base
 .beckui--combobox__listbox {
   gap: var(--beckui--spacing-1);
-  outline: var(--beckui--borders-none);
   display: flex;
   flex-direction: column;
+  outline-style: none;
 }
 
 @layer recipes.slots > @layer base
@@ -112,6 +112,11 @@
 }
 
 @layer recipes.slots > @layer base
+.beckui--combobox__option:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-surface-hover);
+}
+
+@layer recipes.slots > @layer base
 .beckui--combobox__option:is([aria-selected=true], [data-selected]) {
   background-color: var(--beckui--colors-surface-hover);
   outline-width: 2px;
@@ -124,11 +129,6 @@
 .beckui--combobox__option:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-@layer recipes.slots > @layer base
-.beckui--combobox__option:is(:hover, [data-hover]) {
-  background-color: var(--beckui--colors-surface-hover);
 }
 
 @layer recipes.slots > @layer base

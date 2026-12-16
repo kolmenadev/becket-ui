@@ -20,7 +20,6 @@ export {
   FieldHelper,
   FieldError,
   FieldInput,
-  FieldControl,
   FieldSelect,
   FieldTextarea,
   useField,
@@ -85,6 +84,7 @@ export { Tabs, TabList, Tab, TabPanel } from './components/Tabs';
 export type { TabsProps } from './components/Tabs';
 export {
   Table,
+  TableContainer,
   TableCaption,
   TableHeader,
   TableBody,
@@ -99,7 +99,7 @@ export {
   Th,
   Td,
 } from './components/Table';
-export type { TableProps } from './components/Table';
+export type { TableContainerProps, TableProps } from './components/Table';
 export { Spinner } from './components/Spinner';
 export type { SpinnerProps } from './components/Spinner';
 export { Alert } from './components/Alert';
@@ -165,27 +165,16 @@ export type { AspectRatioProps } from './components/AspectRatio';
 export type { ProseProps } from './components/Prose';
 export { Separator } from './components/Separator';
 export type { SeparatorProps } from './components/Separator';
-export type { LabelCustomColors, LabelVariant, LabelVisual } from './helpers/labelColors';
+export type { LabelCustomColors, LabelVariant } from './helpers/labelColors';
 export type { Radius } from './helpers/radius';
 export type {
   Breakpoint,
-  BreakpointAlias,
   BreakpointMap,
   ResponsiveValue,
   GapValue,
+  NumericForm,
   SpacingScale,
   SpacingStep,
   SpacingSemantic,
-  SemanticBreakpoint,
 } from './helpers/responsive';
-export {
-  breakpointNames,
-  BREAKPOINTS,
-  SEMANTIC_BREAKPOINTS,
-  SEMANTIC_TO_BREAKPOINT,
-  spacingSteps,
-  SPACING_SCALE,
-  normalizeResponsiveValue,
-  normalizeGapValue,
-  resolveBreakpointAlias,
-} from './helpers/responsive';
+export { breakpointNames, spacingSteps } from './helpers/responsive';

@@ -4,37 +4,43 @@
 
 ```ts
 
+import type { alignValues } from '@becket-ui/tokens/style-values';
 import { AnchorHTMLAttributes } from 'react';
+import type { basisValues } from '@becket-ui/tokens/style-values';
 import { ButtonHTMLAttributes } from 'react';
 import { ComponentPropsWithoutRef } from 'react';
 import type { ComponentPropsWithRef } from 'react';
-import type { ConditionalValue } from '@becket-ui/tokens/types';
 import { DetailedHTMLProps } from 'react';
-import { DetailsHTMLAttributes } from 'react';
 import { DialogHTMLAttributes } from 'react';
+import type { directionValues } from '@becket-ui/tokens/style-values';
 import { ElementType } from 'react';
 import { FieldsetHTMLAttributes } from 'react';
-import { flex } from '@becket-ui/tokens/patterns';
 import { ForwardRefExoticComponent } from 'react';
+import type { gapValues } from '@becket-ui/tokens/style-values';
 import type { GradientToken } from '@becket-ui/tokens/types';
-import { grid } from '@becket-ui/tokens/patterns';
+import type { growValues } from '@becket-ui/tokens/style-values';
 import { HTMLAttributes } from 'react';
 import { ImgHTMLAttributes } from 'react';
 import { InputHTMLAttributes } from 'react';
 import { JSX } from 'react';
-import { JsxStyleProps } from '@becket-ui/tokens';
+import type { justifyValues } from '@becket-ui/tokens/style-values';
 import { LabelHTMLAttributes } from 'react';
 import { LiHTMLAttributes } from 'react';
+import type { minChildWidthValues } from '@becket-ui/tokens/style-values';
 import { OlHTMLAttributes } from 'react';
+import type { orderValues } from '@becket-ui/tokens/style-values';
 import type { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RefAttributes } from 'react';
 import { SelectHTMLAttributes } from 'react';
-import { stack } from '@becket-ui/tokens/patterns';
+import type { shrinkValues } from '@becket-ui/tokens/style-values';
 import { TableHTMLAttributes } from 'react';
 import { TdHTMLAttributes } from 'react';
 import { TextareaHTMLAttributes } from 'react';
+import type { textColorValues } from '@becket-ui/tokens/style-values';
+import type { textFontSizeValues } from '@becket-ui/tokens/style-values';
 import { ThHTMLAttributes } from 'react';
+import type { wrapValues } from '@becket-ui/tokens/style-values';
 
 // @public
 export const Alert: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref">, "role" | "title"> & {
@@ -91,11 +97,8 @@ export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
 export const Badge: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
-visual?: LabelVariant;
 radius?: Radius;
-borderRadius?: Radius;
 gradient?: boolean;
-withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
 } & RefAttributes<HTMLSpanElement>>;
@@ -104,11 +107,8 @@ as?: ElementType;
 export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
-    visual?: LabelVariant;
     radius?: Radius;
-    borderRadius?: Radius;
     gradient?: boolean;
-    withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
@@ -174,17 +174,11 @@ export type BreadcrumbProps = ComponentPropsWithoutRef<'nav'> & {
 // @public
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
-// @public @deprecated (undocumented)
-export type BreakpointAlias = Breakpoint | SemanticBreakpoint;
-
 // @public
-export type BreakpointMap<T> = Partial<Record<Breakpoint | SemanticBreakpoint, T>>;
+export type BreakpointMap<T> = Partial<Record<Breakpoint, T>>;
 
 // @public (undocumented)
 export const breakpointNames: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
-
-// @public @deprecated (undocumented)
-export const BREAKPOINTS: readonly ["base", "sm", "md", "lg", "xl", "2xl"];
 
 // @public
 export const Button: (<T extends ElementType = 'button'>(props: ButtonProps<T> & {
@@ -196,12 +190,9 @@ export const Button: (<T extends ElementType = 'button'>(props: ButtonProps<T> &
 // @public (undocumented)
 type ButtonOwnProps = {
     variant?: ButtonVariant;
-    visual?: ButtonVariant;
     size?: ButtonSize;
     radius?: Radius;
-    borderRadius?: Radius;
     gradient?: boolean;
-    withGradient?: boolean;
     fullWidth?: boolean;
 };
 
@@ -222,7 +213,6 @@ export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg';
 variant?: CardVariant;
-visual?: CardVariant;
 fullWidth?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -254,7 +244,6 @@ children?: ReactNode;
 export type CardProps = ComponentPropsWithoutRef<'div'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: CardVariant;
-    visual?: CardVariant;
     fullWidth?: boolean;
     as?: ElementType;
 };
@@ -395,16 +384,7 @@ export type ContainerProps = ComponentPropsWithoutRef<'div'> & {
 export const CopyIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
 // @public
-export const Dialog: ForwardRefExoticComponent<Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "title"> & {
-open?: boolean;
-defaultOpen?: boolean;
-onOpenChange?: (open: boolean) => void;
-title?: ReactNode;
-footer?: ReactNode;
-role?: 'dialog' | 'alertdialog';
-closeLabel?: string;
-children?: ReactNode;
-} & RefAttributes<HTMLDialogElement>>;
+export const Dialog: ForwardRefExoticComponent<DialogProps & RefAttributes<HTMLDialogElement>>;
 
 // @public (undocumented)
 export const DialogBody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
@@ -430,8 +410,17 @@ export type DialogProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
     footer?: ReactNode;
     role?: 'dialog' | 'alertdialog';
     closeLabel?: string;
+    titleFromChild?: true;
     children?: ReactNode;
-};
+} & ({
+    title: Exclude<ReactNode, boolean | null | undefined>;
+} | {
+    'aria-label': string;
+} | {
+    'aria-labelledby': string;
+} | {
+    titleFromChild: true;
+});
 
 // @public (undocumented)
 export const DialogTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
@@ -444,17 +433,7 @@ export type DialogTitleProps = ComponentPropsWithoutRef<'h2'> & {
 };
 
 // @public
-export const Drawer: ForwardRefExoticComponent<Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "title"> & {
-open?: boolean;
-defaultOpen?: boolean;
-onOpenChange?: (open: boolean) => void;
-placement?: 'start' | 'end';
-title?: ReactNode;
-footer?: ReactNode;
-role?: 'dialog' | 'alertdialog';
-closeLabel?: string;
-children?: ReactNode;
-} & RefAttributes<HTMLDialogElement>>;
+export const Drawer: ForwardRefExoticComponent<DrawerProps & RefAttributes<HTMLDialogElement>>;
 
 // @public (undocumented)
 export const DrawerBody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & RefAttributes<HTMLDivElement>>;
@@ -481,8 +460,17 @@ export type DrawerProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' |
     footer?: ReactNode;
     role?: 'dialog' | 'alertdialog';
     closeLabel?: string;
+    titleFromChild?: true;
     children?: ReactNode;
-};
+} & ({
+    title: Exclude<ReactNode, boolean | null | undefined>;
+} | {
+    'aria-label': string;
+} | {
+    'aria-labelledby': string;
+} | {
+    titleFromChild: true;
+});
 
 // @public (undocumented)
 export const DrawerTitle: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
@@ -517,9 +505,6 @@ export type FieldContextValue = {
     errorId: string;
     describedBy?: string;
 };
-
-// @public @deprecated (undocumented)
-export const FieldControl: ForwardRefExoticComponent<FieldInputProps & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
 export const FieldError: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & RefAttributes<HTMLSpanElement>>;
@@ -612,36 +597,33 @@ export type FileUploadProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | '
 
 // @public
 export const Flex: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-direction?: FlexOptions['direction'];
+direction?: ResponsiveValue<(typeof directionValues)[number]>;
 gap?: GapValue;
-align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-wrap?: FlexOptions['wrap'];
-basis?: FlexOptions['basis'];
-grow?: FlexOptions['grow'];
-shrink?: FlexOptions['shrink'];
+align?: (typeof alignValues)[number];
+justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+wrap?: ResponsiveValue<(typeof wrapValues)[number]>;
+basis?: (typeof basisValues)[number] | NumericForm<(typeof basisValues)[number]>;
+grow?: (typeof growValues)[number] | NumericForm<(typeof growValues)[number]>;
+shrink?: (typeof shrinkValues)[number] | NumericForm<(typeof shrinkValues)[number]>;
 inline?: boolean;
-border?: FlexOptions['border'] | GradientBorderToken;
-order?: ResponsiveValue<number>;
+border?: GradientBorderToken;
+order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type FlexOptions = NonNullable<Parameters<typeof flex>[0]>;
-
-// @public (undocumented)
 export type FlexProps = ComponentPropsWithoutRef<'div'> & {
-    direction?: FlexOptions['direction'];
+    direction?: ResponsiveValue<(typeof directionValues)[number]>;
     gap?: GapValue;
-    align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-    justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-    wrap?: FlexOptions['wrap'];
-    basis?: FlexOptions['basis'];
-    grow?: FlexOptions['grow'];
-    shrink?: FlexOptions['shrink'];
+    align?: (typeof alignValues)[number];
+    justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+    wrap?: ResponsiveValue<(typeof wrapValues)[number]>;
+    basis?: (typeof basisValues)[number] | NumericForm<(typeof basisValues)[number]>;
+    grow?: (typeof growValues)[number] | NumericForm<(typeof growValues)[number]>;
+    shrink?: (typeof shrinkValues)[number] | NumericForm<(typeof shrinkValues)[number]>;
     inline?: boolean;
-    border?: FlexOptions['border'] | GradientBorderToken;
-    order?: ResponsiveValue<number>;
+    border?: GradientBorderToken;
+    order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
     as?: ElementType;
 };
 
@@ -674,9 +656,6 @@ export type GridItemProps = ComponentPropsWithoutRef<'div'> & {
 };
 
 // @public (undocumented)
-type GridOptions = NonNullable<Parameters<typeof grid>[0]>;
-
-// @public (undocumented)
 export type GridProps = ComponentPropsWithoutRef<'div'> & {
     columns?: ResponsiveValue<Columns>;
     gap?: GapValue;
@@ -687,7 +666,6 @@ export type GridProps = ComponentPropsWithoutRef<'div'> & {
 export const Heading: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
 gradient?: boolean;
-withGradient?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLHeadingElement>>;
 
@@ -695,25 +673,22 @@ as?: ElementType;
 export type HeadingProps = React.ComponentPropsWithoutRef<'h2'> & {
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl';
     gradient?: boolean;
-    withGradient?: boolean;
     as?: ElementType;
 };
 
 // @public
 export const Hide: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-below?: Breakpoint | SemanticBreakpoint;
-from?: Breakpoint | SemanticBreakpoint;
+below?: Breakpoint;
+from?: Breakpoint;
 contents?: boolean;
-asContents?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
 export type HideProps = ComponentPropsWithoutRef<'div'> & {
-    below?: Breakpoint | SemanticBreakpoint;
-    from?: Breakpoint | SemanticBreakpoint;
+    below?: Breakpoint;
+    from?: Breakpoint;
     contents?: boolean;
-    asContents?: boolean;
     as?: ElementType;
 };
 
@@ -723,14 +698,12 @@ export const HStack: ForwardRefExoticComponent<Omit<StackProps, "direction"> & R
 // @public
 export const Icon: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref">, "children"> & {
 size?: 'sm' | 'md' | 'lg' | 'xl';
-label?: string;
 children: ReactNode;
 } & RefAttributes<HTMLSpanElement>>;
 
 // @public (undocumented)
 export type IconProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
     size?: 'sm' | 'md' | 'lg' | 'xl';
-    label?: string;
     children: ReactNode;
 };
 
@@ -769,13 +742,9 @@ export type LabelCustomColors = {
 // @public
 export type LabelVariant = 'primary' | 'secondary' | 'neutral' | 'outline' | 'success' | 'warning' | 'danger' | 'info';
 
-// @public @deprecated (undocumented)
-export type LabelVisual = LabelVariant;
-
 // @public
 export const Link: ForwardRefExoticComponent<Omit<DetailedHTMLProps<AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, "ref"> & {
 variant?: LinkVariant;
-visual?: LinkVariant;
 visited?: boolean;
 as?: ElementType;
 } & RefAttributes<HTMLAnchorElement>>;
@@ -786,7 +755,6 @@ export const LinkIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTML
 // @public (undocumented)
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {
     variant?: LinkVariant;
-    visual?: LinkVariant;
     visited?: boolean;
     as?: ElementType;
 };
@@ -821,9 +789,13 @@ export const Mark: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttribut
 export type MarkProps = ComponentPropsWithoutRef<'mark'>;
 
 // @public
-export const Menu: ForwardRefExoticComponent<Omit<DetailsHTMLAttributes<HTMLDetailsElement>, "onToggle"> & {
+export const Menu: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref">, "onToggle"> & {
 label: ReactNode;
-} & RefAttributes<HTMLDetailsElement>>;
+triggerProps?: ComponentPropsWithoutRef<'button'>;
+open?: boolean;
+defaultOpen?: boolean;
+onOpenChange?: (open: boolean) => void;
+} & RefAttributes<HTMLButtonElement>>;
 
 // @public (undocumented)
 export const MenuIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -832,18 +804,19 @@ export const MenuIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTML
 export const MenuItem: ForwardRefExoticComponent<ButtonHTMLAttributes<HTMLButtonElement> & RefAttributes<HTMLButtonElement>>;
 
 // @public (undocumented)
-export type MenuProps = Omit<DetailsHTMLAttributes<HTMLDetailsElement>, 'onToggle'> & {
+export type MenuProps = Omit<ComponentPropsWithoutRef<'div'>, 'onToggle'> & {
     label: ReactNode;
+    triggerProps?: ComponentPropsWithoutRef<'button'>;
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
 };
 
 // @public (undocumented)
 export const MoonIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
-// @internal @deprecated
-export function normalizeGapValue<T>(gap: T): T;
-
-// @internal @deprecated
-export function normalizeResponsiveValue<T>(value: T): T;
+// @public
+export type NumericForm<T> = T extends `${infer N extends number}` ? N : never;
 
 // @public
 export const Pagination: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref">, "children"> & {
@@ -935,11 +908,8 @@ export type RadioSize = 'sm' | 'md';
 // @public
 export type Radius = 'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
-// @internal @deprecated
-export function resolveBreakpointAlias(key: string): string;
-
 // @public
-export type ResponsiveValue<T> = ConditionalValue<T> | BreakpointMap<T>;
+export type ResponsiveValue<T> = T | Array<T | null | undefined> | BreakpointMap<T>;
 
 // @public (undocumented)
 export const SearchIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
@@ -964,20 +934,6 @@ export type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> 
     fullWidth?: boolean;
 };
 
-// @public @deprecated (undocumented)
-export const SEMANTIC_BREAKPOINTS: readonly ["mobile", "tablet", "desktop", "largeDesktop"];
-
-// @public @deprecated (undocumented)
-export const SEMANTIC_TO_BREAKPOINT: {
-    readonly mobile: 'base';
-    readonly tablet: 'md';
-    readonly desktop: 'lg';
-    readonly largeDesktop: 'xl';
-};
-
-// @public @deprecated (undocumented)
-export type SemanticBreakpoint = 'mobile' | 'tablet' | 'desktop' | 'largeDesktop';
-
 // @public
 export const Separator: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLHRElement>, HTMLHRElement>, "ref"> & {
 orientation?: 'horizontal' | 'vertical';
@@ -992,8 +948,8 @@ export type SeparatorProps = ComponentPropsWithoutRef<'hr'> & {
 
 // @public
 export const SimpleGrid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-columns?: ResponsiveValue<number> | GridOptions['columns'];
-minChildWidth?: GridOptions['minChildWidth'];
+columns?: ResponsiveValue<number>;
+minChildWidth?: (typeof minChildWidthValues)[number];
 gap?: GapValue;
 rowGap?: GapValue;
 columnGap?: GapValue;
@@ -1002,8 +958,8 @@ as?: ElementType;
 
 // @public (undocumented)
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> & {
-    columns?: ResponsiveValue<number> | GridOptions['columns'];
-    minChildWidth?: GridOptions['minChildWidth'];
+    columns?: ResponsiveValue<number>;
+    minChildWidth?: (typeof minChildWidthValues)[number];
     gap?: GapValue;
     rowGap?: GapValue;
     columnGap?: GapValue;
@@ -1016,11 +972,8 @@ export const SkipLink: ForwardRefExoticComponent<Omit<DetailedHTMLProps<AnchorHT
 // @public (undocumented)
 export type SkipLinkProps = ComponentPropsWithoutRef<'a'>;
 
-// @public @deprecated (undocumented)
-export const SPACING_SCALE: readonly [0, 1, 2, 3, 5, 8, 13, 21, 34];
-
 // @public
-export type SpacingScale = SpacingSemantic | SpacingStep | `${SpacingStep}` | (string & {}) | (number & {});
+export type SpacingScale = (typeof gapValues)[number] | NumericForm<(typeof gapValues)[number]>;
 
 // @public
 export type SpacingSemantic = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -1048,26 +1001,23 @@ export type SpinnerProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & 
 
 // @public
 export const Stack: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
-direction?: StackOptions['direction'];
+direction?: ResponsiveValue<(typeof directionValues)[number]>;
 gap?: GapValue;
-align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-border?: StackOptions['border'] | GradientBorderToken;
-order?: ResponsiveValue<number>;
+align?: (typeof alignValues)[number];
+justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+border?: GradientBorderToken;
+order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
 
 // @public (undocumented)
-type StackOptions = NonNullable<Parameters<typeof stack>[0]>;
-
-// @public (undocumented)
 export type StackProps = ComponentPropsWithoutRef<'div'> & {
-    direction?: StackOptions['direction'];
+    direction?: ResponsiveValue<(typeof directionValues)[number]>;
     gap?: GapValue;
-    align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline';
-    justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
-    border?: StackOptions['border'] | GradientBorderToken;
-    order?: ResponsiveValue<number>;
+    align?: (typeof alignValues)[number];
+    justify?: (typeof justifyValues)[number] extends infer Value ? Value extends `space-${infer Short}` ? Short : Value : never;
+    border?: GradientBorderToken;
+    order?: (typeof orderValues)[number] | NumericForm<(typeof orderValues)[number]>;
     as?: ElementType;
 };
 
@@ -1103,16 +1053,16 @@ export type StepsProps = ComponentPropsWithoutRef<'ol'> & {
 export const SunIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<HTMLSpanElement>>;
 
 // @public
-export const Switch: ForwardRefExoticComponent<Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange" | "role"> & {
+export const Switch: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>, "ref">, "checked" | "defaultChecked" | "role" | "size" | "type"> & {
 checked?: boolean;
 defaultChecked?: boolean;
 onCheckedChange?: (checked: boolean) => void;
 size?: 'sm' | 'md' | 'lg';
 label?: ReactNode;
-} & RefAttributes<HTMLButtonElement>>;
+} & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
-export type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role'> & {
+export type SwitchProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | 'role' | 'size' | 'checked' | 'defaultChecked'> & {
     checked?: boolean;
     defaultChecked?: boolean;
     onCheckedChange?: (checked: boolean) => void;
@@ -1141,6 +1091,16 @@ export const TableCell: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TdHTMLA
 
 // @public (undocumented)
 export const TableColumnHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+
+// @public
+export const TableContainer: ForwardRefExoticComponent<TableContainerProps & RefAttributes<HTMLDivElement>>;
+
+// @public (undocumented)
+export type TableContainerProps = ComponentPropsWithoutRef<'div'> & ({
+    'aria-label': string;
+} | {
+    'aria-labelledby': string;
+});
 
 // @public (undocumented)
 export const TableFooter: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
@@ -1183,11 +1143,8 @@ export type TabsProps = ComponentPropsWithoutRef<'div'> & {
 export const Tag: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "ref"> & {
 size?: 'sm' | 'md' | 'lg';
 variant?: LabelVariant;
-visual?: LabelVariant;
 radius?: Radius;
-borderRadius?: Radius;
 gradient?: boolean;
-withGradient?: boolean;
 customColors?: LabelCustomColors;
 as?: ElementType;
 } & RefAttributes<HTMLSpanElement>>;
@@ -1196,11 +1153,8 @@ as?: ElementType;
 export type TagProps = ComponentPropsWithoutRef<'span'> & {
     size?: 'sm' | 'md' | 'lg';
     variant?: LabelVariant;
-    visual?: LabelVariant;
     radius?: Radius;
-    borderRadius?: Radius;
     gradient?: boolean;
-    withGradient?: boolean;
     customColors?: LabelCustomColors;
     as?: ElementType;
 };
@@ -1256,7 +1210,9 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
 };
 
 // @public
-export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 'em' | 'label'> = React.ComponentPropsWithoutRef<T> & JsxStyleProps & {
+export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 'em' | 'label'> = React.ComponentPropsWithoutRef<T> & {
+    fontSize?: (typeof textFontSizeValues)[number];
+    color?: (typeof textColorValues)[number];
     as?: T;
 };
 
@@ -1309,6 +1265,11 @@ export type TooltipProps = {
     placement?: TooltipPlacement;
     delayMs?: number;
     disabled?: boolean;
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    className?: string;
+    id?: string;
 };
 
 // @public (undocumented)
@@ -1342,11 +1303,8 @@ export const WarningIcon: ForwardRefExoticComponent<GlyphProps & RefAttributes<H
 // Warnings were encountered during analysis:
 //
 // src/components/Flex.tsx - (ae-forgotten-export) The symbol "GradientBorderToken" needs to be exported by the entry point index.d.ts
-// src/components/Flex.tsx - (ae-forgotten-export) The symbol "FlexOptions" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Columns" needs to be exported by the entry point index.d.ts
 // src/components/Grid.tsx - (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
-// src/components/SimpleGrid.tsx - (ae-forgotten-export) The symbol "GridOptions" needs to be exported by the entry point index.d.ts
-// src/components/Stack.tsx - (ae-forgotten-export) The symbol "StackOptions" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

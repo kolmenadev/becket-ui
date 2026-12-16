@@ -22,7 +22,7 @@ workflow is the boundary, not the process (MAV-296, MAV-313).
 |---|---|---|---|
 | Prep | `bere-prep.yml` · `prep`, on `pull_request` | intake and the guides checker (step 20.1) on the PR's checkout, after `pnpm install` of its lockfile | a read-only token, no secret |
 | Target | `bere.yml` · `target`, on `workflow_run` | reads the PR number and head commit from the event and checks them against the API | a read-only token |
-| Review | `bere.yml` · `review` | intake again, then Claude Code with this skill as a **dry run**, started by the Agent SDK | the API key (one step), a read-only token, the PR head as data |
+| Review | `bere.yml` · `review` | intake again, then Claude Code with this skill as a **dry run**, started by the Agent SDK | the API key or the subscription token (one step, one of the two), a read-only token, the PR head as data |
 | Send | `bere.yml` · `send` | `bere.py send`, from the default branch's copy | `GH_TOKEN` with write access to the PR |
 
 Two things keep the key away from PR code, and each needs the other:
@@ -31,9 +31,10 @@ Two things keep the key away from PR code, and each needs the other:
   jobs, and they run nothing the PR controls (the table under the workflows lists every step). Its other trigger,
   `workflow_dispatch`, can run from any branch, so its `target` job stops a manual run that isn't on `main`, or
   that someone outside its list started, before any job with the key.
-- `ANTHROPIC_API_KEY` is a secret of the `bere` and `bere-manual` environments, which deploy only from `main`. Repository secrets
-  reach every workflow a same-repo PR adds or edits, so with a repository secret any branch could add a
-  `pull_request` workflow that prints the key, split or not.
+- `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` are secrets of the `bere` and `bere-manual` environments, which
+  deploy only from `main`. Repository secrets reach every workflow a same-repo PR adds or edits, so with a
+  repository secret any branch could add a `pull_request` workflow that prints the key, split or not. Everything
+  this page says about the key holds for the token too.
 
 `pull_request_target` was the alternative. It runs the workflow file of the PR's base branch, which anyone who
 can push could have made, and a `main`-only environment would then leave every PR into another branch without a
@@ -59,10 +60,16 @@ It also refuses if the PR closed or got new commits meanwhile.
 
 Bere asks CodeRabbit for a second opinion by adding the `coderabbit-review` label (which `.coderabbit.yaml` lists under `reviews.auto_review.labels`), not by commenting `@coderabbitai review`: CodeRabbit ignores commands posted by bots. The `send` job's `issues: write` covers the label. `send` adds only that label, removes only that label, and posts a note with no command in it. It may also edit Bere's own earlier second-opinion note, only to put the one "Outdated" line in front of it.
 
+CodeRabbit's free plan often answers the label with "Review limit reached … Next included review available in N minutes", and Bere runs only on pushes, so an unchanged head would never be asked again. `bere-retry.yml` (section 2) asks again once the stated wait has passed, by taking the label off and putting it back (MAV-439).
+
+CodeRabbit's free tier allows about one review an hour, so the ask follows its yield (`second_opinion_yield`, MAV-392). Intake reads the ledger, `.cursor/skills/becket-reviewer/references/coderabbit-ledger.jsonl`, at the base commit, so CI uses `main`'s copy with no extra secret. For each reason due and each file group it covers, step 18.17 counts the last 10 reviews asked for that reason there and the valid CodeRabbit findings in that group that no Bere finding overlapped. Where all 10 found nothing Bere missed, the reason is skipped: no label, no note, and the walkthrough's merge-risk block says so with the yield and a hidden `bere:second-opinion-skip:<reason>:<group>` mark. PR numbers divisible by 5 ask anyway, to notice drift. A High merge risk, an open security finding and a file under `.github/workflows/**` always ask, the last two even when no other reason holds. The ledger grows only through a pull request: a maintainer runs `bere.py lessons --coderabbit` locally (it refuses in Actions), which reads merged PRs with `gh`, appends their CodeRabbit findings and outcomes, and prints proposed "Look for" learnings for a person to write. No workflow reads CodeRabbit's comments into a prompt. The ledger holds numbers, outcomes and titles of at most 120 characters; step 18.17 reads only the numbers and outcomes, and no step reads a title.
+
 ## 2. The workflows
 
-They live at `.github/workflows/bere-prep.yml` and `.github/workflows/bere.yml`. Their text is below so this page
-stays the reference.
+They live at `.github/workflows/bere-prep.yml`, `.github/workflows/bere.yml` and
+`.github/workflows/bere-retry.yml`. Their text is below so this page
+stays the reference. Only the `uses:` pins may lag behind the files: Dependabot moves them there, and Bere's tests
+let a copy differ from its workflow in a pin and its version comment, on no other line (MAV-409).
 
 Setup, once:
 
@@ -70,15 +77,32 @@ Setup, once:
 2. Create an API key in the Claude Console, ideally in a workspace of its own with a monthly spend limit. In the
    repository's Settings → Environments, create `bere`, set its deployment branches to `main` only, and save the
    key there as `ANTHROPIC_API_KEY` (`gh secret set ANTHROPIC_API_KEY --env bere`). Keep no repository secret
-   of that name. To bill a Claude subscription instead, run `claude setup-token` while signed in to it, save the
-   token in the same environment as `CLAUDE_CODE_OAUTH_TOKEN`, and name it in the Review step's env in place of
-   `ANTHROPIC_API_KEY`.
+   of that name.
    For manual runs (fork PRs, section 3), also create `bere-manual`: deployment branches `main` only, the
    maintainers who may approve a run as required reviewers, "Allow administrators to bypass" off, and the same
    `ANTHROPIC_API_KEY`.
-3. Merge both workflow files in a second PR. `bere.yml` runs from the default branch only, so that PR isn't
+3. To bill a Claude subscription instead of the key (MAV-436), add a subscription token. Only the maintainer
+   whose subscription pays creates it, and no agent handles it:
+   - Create: run `claude setup-token` on your own machine while signed in to the subscription (Pro, Max, Ultra,
+     Team or Enterprise). It opens the browser sign-in, prints a one-year token starting `sk-ant-oat`, and saves
+     it nowhere.
+   - Store: paste it straight into both environments, as `CLAUDE_CODE_OAUTH_TOKEN`
+     (`gh secret set CLAUDE_CODE_OAUTH_TOKEN --env bere`, then `--env bere-manual`; `gh` reads it from the
+     prompt, so it stays out of your shell history). Keep no repository secret of that name, and no copy of it
+     anywhere else.
+   - Use: the Review step takes the token whenever the environment has it, and the key only when it doesn't. The
+     key stays empty in that case and the script drops it before Claude Code starts, because Claude Code would
+     otherwise prefer the key. Keep the key in the environments as the fallback, or delete it. The step's log line
+     and `Usage`'s report say "subscription" instead of a dollar amount, since the run is billed to no one in
+     dollars and draws on the subscription's usage limits, shared with your own Claude use.
+   - Revoke: delete the secret from both environments
+     (`gh secret delete CLAUDE_CODE_OAUTH_TOKEN --env bere`, and `--env bere-manual`); the next run uses the key
+     again. That stops Bere using it but doesn't end the token. To end it, sign out of all sessions in your
+     Claude account's settings, which also signs out your own devices. A run with a revoked or expired token fails
+     with "OAuth token revoked" or "401 OAuth access token has expired". Replace the token before its year is up.
+4. Merge both workflow files in a second PR. `bere.yml` runs from the default branch only, so that PR isn't
    reviewed by it; the next one is.
-4. After a few good reviews, make `bere` a required status check on `main` if a failed `error` check should block
+5. After a few good reviews, make `bere` a required status check on `main` if a failed `error` check should block
    merging.
 
 ```yaml
@@ -114,14 +138,14 @@ jobs:
       checks: read
     steps:
       # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       # Bere as it is on the base branch, outside the checkout.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           path: .bere-base
@@ -134,8 +158,8 @@ jobs:
           echo "BERE=$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer/scripts/bere.py" >> "$GITHUB_ENV"
           echo "WS=$RUNNER_TEMP/bere" >> "$GITHUB_ENV"
 
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -206,6 +230,44 @@ jobs:
           [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
             -f description="Version Packages PR: only bumps and changelogs, so no review."
+
+  # The same gap for Dependabot's PRs (MAV-405). `bere.py dependabot` passes one without a model only while it holds
+  # what a dependency bump writes, and fails it naming the first file that doesn't; the rules are in that command.
+  # Dependabot's runs get a read-only token unless the job asks for more, which a `permissions` block may:
+  # https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions
+  # This file is the PR's copy, so the job uses no action a bump could move, and checks nothing out: the runner's gh
+  # and python3 run Bere as it is on main, read through the API, on the PR's files and commits as data.
+  dependabot:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: bere-dependabot-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read # Bere and its config, from main
+      pull-requests: write # the PR, its files and its commits; a major bump's label
+      statuses: write # the `bere` commit status
+      issues: write # a major bump's note
+    steps:
+      - name: Check the bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # One commit of main for both files, so Bere and its config agree.
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          mkdir -p "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts"
+          for file in .bere.json .cursor/skills/becket-reviewer/scripts/bere.py; do
+            gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/$file?ref=$main" \
+              > "$RUNNER_TEMP/main/$file"
+          done
+          python3 -I "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts/bere.py" dependabot \
+            --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir "$RUNNER_TEMP/main"
 ```
 
 ```yaml
@@ -317,9 +379,9 @@ jobs:
       (github.event_name != 'workflow_dispatch' || contains(fromJSON('["mkolmena"]'), github.triggering_actor))
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # ANTHROPIC_API_KEY is a secret of these environments, which deploy only from main. A workflow a PR adds or edits
-    # runs on the PR's ref, so it can't read the key. A manual run uses bere-manual, which also waits for a
-    # maintainer's approval (ci.md, section 3).
+    # ANTHROPIC_API_KEY and CLAUDE_CODE_OAUTH_TOKEN are secrets of these environments, which deploy only from main. A
+    # workflow a PR adds or edits runs on the PR's ref, so it can't read either. A manual run uses bere-manual, which
+    # also waits for a maintainer's approval (ci.md, section 3).
     environment: ${{ needs.target.outputs.manual == 'true' && 'bere-manual' || 'bere' }}
     # A new push cancels the review it makes stale. Only this job: send is never cut off mid-post.
     concurrency:
@@ -344,7 +406,7 @@ jobs:
     steps:
       # The reviewer: Bere as it is on the default branch, at the commit this run started from. Not the PR's base
       # branch, which anyone who can push a branch could have written.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -352,7 +414,7 @@ jobs:
 
       # The reviewed code, as data: the PR head, moved out of the folder where the Review step starts Claude Code.
       # Nothing in this job runs it: no install, no checker, and git reads only the config actions/checkout wrote.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.target.outputs.head_sha }}
           path: .pr
@@ -522,13 +584,16 @@ jobs:
             -r "$RUNNER_TEMP/agent-sdk.txt"
 
       # A skipped intake (no new commits, a `wip` title, an opt-out) needs no model: `next` below still reports it.
-      # The only step that sees the API key. `-I` and the temp folder keep the working directory and PYTHON*
+      # The only step that sees a Claude credential. `-I` and the temp folder keep the working directory and PYTHON*
       # variables out of the interpreter that holds it.
       - name: Review (dry run, read-only token)
         if: steps.wait.outputs.go == 'true'
         working-directory: ${{ runner.temp }}
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # One credential, never both (MAV-436): the subscription token when the environment has one, else the API
+          # key. The script drops the empty one before Claude Code starts.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
           # This job's read-only token, so nothing the review runs can post.
           GH_TOKEN: ${{ github.token }}
           PROMPT: |
@@ -561,6 +626,10 @@ jobs:
           # command files, so a redirect can't reach the environment, path or outputs of the steps after this one.
           for name in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_OUTPUT", "GITHUB_STATE", "GITHUB_STEP_SUMMARY"):
               os.environ.pop(name, None)
+          # The credential the env block left empty goes too: Claude Code could read an empty key as a key it must use.
+          for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
+              if not os.environ.get(name):
+                  os.environ.pop(name, None)
 
 
           # style-check keep: the SDK calls it before every Bash command, so it must be a named coroutine.
@@ -596,6 +665,18 @@ jobs:
               # One JSON line per message, flushed as it arrives: a run cut off by the timeout or by a newer push
               # still leaves what it spent for `usage`, and what the model saw for the artifact.
               with open(os.path.join(temp, "transcript.jsonl"), "w") as transcript:
+                  # The credential's name, never its value: `usage` reports a subscription run as billing no dollars.
+                  transcript.write(
+                      json.dumps(
+                          {
+                              "type": "Credential",
+                              "name": "CLAUDE_CODE_OAUTH_TOKEN"
+                              if "CLAUDE_CODE_OAUTH_TOKEN" in os.environ
+                              else "ANTHROPIC_API_KEY",
+                          }
+                      )
+                      + "\n"
+                  )
                   try:
                       # Default mode denies any call no rule allows. The preset keeps Claude Code's own system
                       # prompt, which the SDK otherwise replaces with an empty one. Only user settings load: the
@@ -659,12 +740,14 @@ jobs:
                               cwd=os.environ["GITHUB_WORKSPACE"],
                           ),
                       ):
-                          # Each message as its dataclass, named by its class: the shape `usage` reads. The key and
-                          # anything shaped like one are blanked out before the line is written, so an exception
-                          # or a cut-off run can't leave one in the artifact.
+                          # Each message as its dataclass, named by its class: the shape `usage` reads. The key or
+                          # token, and anything shaped like either (sk-ant-api…, sk-ant-oat…), are blanked out
+                          # before the line is written, so an exception or a cut-off run can't leave one in the
+                          # artifact.
                           line = json.dumps({"type": type(message).__name__, **dataclasses.asdict(message)}, default=str)
-                          if os.environ.get("ANTHROPIC_API_KEY"):
-                              line = line.replace(os.environ["ANTHROPIC_API_KEY"], "[redacted]")
+                          for name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
+                              if os.environ.get(name):
+                                  line = line.replace(os.environ[name], "[redacted]")
                           transcript.write(re.sub(r"sk-ant-[\w-]+", "[redacted]", line) + "\n")
                           transcript.flush()
                           if isinstance(message, ResultMessage):
@@ -683,7 +766,15 @@ jobs:
           # whether is_error is set for it has changed between CLI versions. It must fail, not send.
           if outcome is None or outcome.is_error or outcome.subtype != "success":
               sys.exit(f"The review run failed: {(outcome.result or outcome.subtype) if outcome else 'no result message'}")
-          print(f"Review run finished: {outcome.num_turns} turns, ${outcome.total_cost_usd or 0:.2f}")
+          # A subscription run bills no dollars: the CLI's figure prices it at API rates, which nobody pays.
+          print(
+              f"Review run finished: {outcome.num_turns} turns, "
+              + (
+                  "subscription"
+                  if "CLAUDE_CODE_OAUTH_TOKEN" in os.environ
+                  else f"${outcome.total_cost_usd or 0:.2f}"
+              )
+          )
           EOF
 
       # What the review really cost, read from the transcript offline. It never fails the review.
@@ -704,14 +795,17 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python3 -I "$BERE" next --ws "$WS" --finished > "$RUNNER_TEMP/next.json"
 
-      # Nothing leaves this job carrying an API key. It looks only for the pattern, holds no key, and prints file
-      # names, never their lines. The uploads below go only when it passed.
+      # Nothing leaves this job carrying an API key or a subscription token: both start sk-ant-. It looks only for
+      # the pattern, holds neither, and prints file names, never their lines. The uploads below go only when it passed.
+      # Real keys and tokens carry about 100 characters after sk-ant- (api03-…, oat01-…), and the docs and tests quote
+      # at most 17 (MAV-440). 40 is well clear of both: a quoted prefix no longer fails the run, and a key cut to under
+      # half its length still does.
       - name: Check the uploads hold no key
         id: nokey
         if: always()
         working-directory: ${{ runner.temp }}
         run: |
-          if grep -rlE 'sk-ant-[A-Za-z0-9_-]+' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
+          if grep -rlE 'sk-ant-[A-Za-z0-9_-]{40,}' "$RUNNER_TEMP/transcript.jsonl" "$WS" 2>/dev/null; then
             echo "::error::Something shaped like an API key is in the files above, so nothing is uploaded."
             exit 1
           fi
@@ -761,7 +855,7 @@ jobs:
       issues: write # the walkthrough comment lives on the PR's issue thread
     steps:
       # Only the default branch's Bere, at the commit the review used: send runs no model and reads no PR code.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.review.outputs.base_sha }}
           path: .bere-base
@@ -798,11 +892,11 @@ Every step of the keyed jobs, and why none of them runs PR-controlled code:
 | `review` · download of the guides result | actions/download-artifact | automatic runs only; writes `guides.json` into `$RUNNER_TEMP/prep`; Bere only parses it |
 | `review` · Wait for more pushes | `sleep 60`, then `gh api` for the PR's head | the model starts only if the head is still the commit prep ran on |
 | `review` · Install the Agent SDK | `python3 -I -m venv`, then the venv's `pip install --isolated --require-hashes --no-deps --only-binary=:all:`, in `$RUNNER_TEMP` | the package list is a heredoc in this file, so the default branch's; only wheels with the hashes it names install, and nothing from the PR or the prep artifact reaches pip, the venv or its path. No key in this step |
-| `review` · Review | the Agent SDK script in this file, run by the venv's `python -I -` in `$RUNNER_TEMP`; the only step with the key | `-I` and the temp folder keep `PYTHON*` variables and the working directory off the interpreter's path. Claude Code starts in the default branch's checkout with user settings only. Its tools are limited to what a review uses, with Bash the only one that runs commands, and a hook denies every Bash command but `python3 -I <the default branch's bere.py> plan\|next\|run\|check --ws <this workspace>` with plain arguments, including the read-only commands Claude Code would otherwise run unasked. Read covers Bere and the workspace, Edit the workspace except the files only scripts write, and `/proc`, `/sys`, `/dev` and the web are denied. Step 20.1 reads the prep result instead of starting node, and never starts it where the key is. Verification scripts must be in the workspace and go through Bere's read-only runner, rooted at `BERE_REPO_DIR` whatever the workspace says, whose git also opens no bare repository and whose commands get neither the key nor the token. The PR tree is outside Claude Code's working folder and its `Read` rules: the model sees the PR through the workspace and the runner, not by reading its files. The transcript is written with the key and anything shaped like one blanked out |
+| `review` · Review | the Agent SDK script in this file, run by the venv's `python -I -` in `$RUNNER_TEMP`; the only step with a Claude credential: the subscription token when the environment has one, else the API key, never both | `-I` and the temp folder keep `PYTHON*` variables and the working directory off the interpreter's path. Claude Code starts in the default branch's checkout with user settings only. Its tools are limited to what a review uses, with Bash the only one that runs commands, and a hook denies every Bash command but `python3 -I <the default branch's bere.py> plan\|next\|run\|check --ws <this workspace>` with plain arguments, including the read-only commands Claude Code would otherwise run unasked. Read covers Bere and the workspace, Edit the workspace except the files only scripts write, and `/proc`, `/sys`, `/dev` and the web are denied. Step 20.1 reads the prep result instead of starting node, and never starts it where the key is. Verification scripts must be in the workspace and go through Bere's read-only runner, rooted at `BERE_REPO_DIR` whatever the workspace says, whose git also opens no bare repository and whose commands get neither the key nor the token. The PR tree is outside Claude Code's working folder and its `Read` rules: the model sees the PR through the workspace and the runner, not by reading its files. The transcript is written with the key or token and anything shaped like either blanked out |
 | `review` · Usage | `python3 -I bere.py usage` in `$RUNNER_TEMP` | parses the transcript as JSON |
 | `review` · Check the reviewer is unchanged | `find`, `sha256sum`, `diff` | over the default branch's Bere |
 | `review` · Check the review finished | `python3 -I bere.py next --finished` in `$RUNNER_TEMP` | Bere's own scripts; 20.1 reads the prep result as above |
-| `review` · Check the uploads hold no key | `grep -rlE 'sk-ant-…'` over the transcript and the workspace, in `$RUNNER_TEMP` | holds no key and prints file names only; the uploads run only if it found nothing |
+| `review` · Check the uploads hold no key | `grep -rlE 'sk-ant-[A-Za-z0-9_-]{40,}'` over the transcript and the workspace, in `$RUNNER_TEMP` | holds no key and prints file names only; a quoted prefix such as `sk-ant-oat` is too short to match, a real key is not; the uploads run only if it found nothing |
 | `review` · uploads (transcript, usage, workspace) | actions/upload-artifact | they read files |
 | `send` · all | checkout of the same default-branch commit, download of this run's workspace, `bere.py send` | no key in this job. The target comes from `target`, the config from the default branch's checkout |
 
@@ -852,18 +946,21 @@ Check before relying on it:
   default branch's sparse checkout: Bere's folder plus the root's files (cone mode), with no `.claude` or
   `CLAUDE.md`. The PR head is in `~/bere-pr`, where Claude Code never starts and no rule lets it read.
 - The SDK starts Claude Code with the step's whole environment, and its Bash tool passes that on: this is how
-  `BERE`, `WS`, `BERE_GUIDES_FROM` and the read-only `GH_TOKEN` reach Bere. `ANTHROPIC_API_KEY` reaches Bere's
-  process too, and the `git` and `gh` it starts, none of them PR code; the hook keeps every other command out.
-  Bere's read-only runner and the guides checker build a minimal environment for their commands, without the key
-  or the token, and step 20.1 never starts node while the key is in the environment. Before it starts Claude
-  Code, the script drops `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_OUTPUT`, `GITHUB_STATE` and `GITHUB_STEP_SUMMARY`,
+  `BERE`, `WS`, `BERE_GUIDES_FROM` and the read-only `GH_TOKEN` reach Bere. The Claude credential
+  (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`) reaches Bere's process too, and the `git` and `gh` it starts,
+  none of them PR code; the hook keeps every other command out. Bere's read-only runner and the guides checker
+  build a minimal environment for their commands, without the credential or `GH_TOKEN`, and step 20.1 never
+  starts node while either credential is in the environment. Before it starts Claude Code, the script drops the
+  credential the env block left empty, and `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_OUTPUT`, `GITHUB_STATE` and `GITHUB_STEP_SUMMARY`,
   so no command the model runs knows where to write the environment or outputs of the steps after it.
 - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is not set. It would strip the key from Bash commands' environment, but
   what it does besides is not settled for the bundled CLI (2.1.326): the docs describe a credential scrub and,
   on Linux, a separate process namespace, while a later CLI's own messages tie it to a subprocess sandbox pinned
   to the launch directory and a forced permission mode, which could stop Bere writing its workspace in
   `$RUNNER_TEMP`. Try it on a throwaway run before turning it on.
-- The transcript is written with the key, and anything shaped like `sk-ant-…`, replaced by `[redacted]`. Then
+- The transcript is written with the key or token in use, and anything shaped like `sk-ant-…` (keys are
+  `sk-ant-api…`, subscription tokens `sk-ant-oat…`), replaced by `[redacted]`. Its first line names which of the
+  two ran, never its value, so `Usage` can report a subscription run without a dollar bill. Then
   `Check the uploads hold no key` greps the transcript and the workspace for that shape. It prints file names
   only, holds no key, and fails the job before any upload if it finds one.
 - The SDK and its dependencies install from the hashed list in this file into a venv in `$RUNNER_TEMP`, before
@@ -902,6 +999,135 @@ Check before relying on it:
   on its own (`continue-on-error`) and says so, never a zero-cost review. On a skip there is no transcript, so
   it doesn't run.
 - Actions are pinned by SHA like ci.yml; update them together.
+
+### Dependabot PRs
+
+`main` requires the `bere` status, and the review skips bot PRs, so a Dependabot PR would never get one (MAV-405).
+`bere-prep.yml`'s `dependabot` job gives it one with no model, like the `release` job does for the Changesets PR:
+`bere.py dependabot` passes the bump while it holds only what a dependency bump writes, and fails it otherwise, with
+the first problem in the status and every one in the job's log. It passes when all of these hold:
+
+- The PR, read from the API rather than the event, was opened by `dependabot[bot]` from a `dependabot/` branch of
+  this repository. Any other PR on such a branch gets nothing from this path: no status, no write.
+- Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`,
+  `apps/next-example/package-lock.json` or a `.github/workflows/*.yml`.
+- In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
+  and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
+- In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
+  (prerelease and build included, as `scripts/check-pins.test.mjs` reads them) or a range of them: no `npm:` alias,
+  URL, git, file or workspace link, no dist-tag and no number. Every other key stays: `scripts`, the `pnpm` field and its
+  overrides and `allowBuilds` among them. `pnpm-workspace.yaml` is not on the list, so its `overrides` and
+  `allowBuilds` can't move either.
+- In `pnpm-lock.yaml`, read whole at the merge base and the head, only `importers`, `packages` and `snapshots`
+  change, and every new or changed package resolves by integrity alone, which pnpm writes only for the default
+  registry, registry.npmjs.org (the repository has no `.npmrc`). In the example's `package-lock.json`, only
+  `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
+  `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
+- Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
+  verified), with one parent. A person's push to the branch, or the "Update branch" button's merge commit, fails it;
+  comment `@dependabot rebase` to start over.
+- Every file it has to read whole could be read. A failed read is a problem like the others, so the status says so.
+
+A passing bump that moves a major version (the first number, or the second below 1.0, of a package in a manifest
+or an action's version comment) also gets the `coderabbit-review` label and a note that whoever merges it reads the
+release notes first. The note carries Bere's second-opinion marker for the head, so `bere-retry.yml` asks CodeRabbit
+again once its review limit resets. One ask per head: a head whose note is already there gets no label call and no
+second note. On a new head, a label an earlier head left on comes off first, since adding a label that is already on
+starts nothing, and the note goes out only after the label went on. With `second_opinion: []` there is no label.
+
+How it can post with Dependabot's token: workflows Dependabot starts on `pull_request` get a read-only
+`GITHUB_TOKEN` and no Actions secrets, but a `permissions` block raises the token's scopes
+([GitHub's docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions)).
+The job asks for `statuses: write`, `issues: write` (the note) and `pull-requests: write` (the label: adding one to a
+PR needs it, and `issues: write` alone gets a 403), and only `contents: read` besides. It needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
+no action at all: one step, the runner's own `gh` and `python3`. It reads `bere.py` and `.bere.json` from one commit
+of `main` through the API, checks nothing out, and reads the PR's files and commits as data. `bere.py` checks the
+author and branch again, refuses to post as a login outside `ci_post_as`, and before it writes reads the PR
+again: a new head, base branch or merge base mid-run sends nothing, since the file list follows a retarget and the old
+text doesn't. `bere.yml`'s run after it stops at `target` ("a bot opened it"), so nothing else posts
+`bere` on the PR.
+
+What it doesn't cover: people with write access can push to a `dependabot/` branch, and can already post a `bere`
+status from a workflow on a branch of their own, so the check guards against a bump that does more than a bump, not
+against them. Major bumps of packages that only the lockfile lists (a security update of a transitive dependency)
+get no label.
+
+### The CodeRabbit retry
+
+`bere-retry.yml` runs every 20 minutes and on a manual dispatch. It runs `bere.py coderabbit-retry`, which asks
+again on at most one open PR carrying the `coderabbit-review` label, and only when all of these hold:
+
+- Bere's latest `bere:second-opinion:<sha>` marker, in a comment by a login Bere posts as, is for the PR's current
+  head. A head that moved gets its own ask from its own review.
+- CodeRabbit (`coderabbitai[bot]` or `coderabbitai`) has no review on that head.
+- CodeRabbit's latest comment, which it edits in place, carries its rate-limit marker, was last edited after Bere's
+  latest ask on that head (the first ask or a retry), and the wait it states has passed. Only the numbers of the wait
+  are read, in hours and minutes; with none, the wait is an hour.
+- No `coderabbit-review` label went on anywhere in the repository in the last hour, by Bere or anyone. Each one
+  spends the same free review, so this also spaces retries after first asks. The time comes from the repository's
+  issue events, newest first, so no state is kept between runs.
+
+When several PRs are ready, the one waiting longest goes first. The ask is the label taken off and put back, since
+adding a label that is already on starts nothing and CodeRabbit ignores bot commands, then a note with no command in
+it and a `bere:second-opinion-retry:<sha>` marker. That marker counts as the latest ask for the checks above, so a PR
+is asked again only after CodeRabbit answers the retry with a new notice. Intake doesn't read it: the label still
+comes off on the next review once CodeRabbit has reviewed. `--dry-run` says which PR would be asked and sends nothing.
+
+What the workflow can do:
+
+- No secret and no environment. The job's token has `pull-requests: write` for the label (taking one off a PR or
+  putting it back needs it, and `issues: write` alone gets a 403) and to read the head and CodeRabbit's reviews,
+  `issues: write` for the note, and `contents: read` for the checkout, like every checkout here.
+- It checks out only Bere's folder at `main`, with no token left behind, and checks out no PR. A schedule always runs
+  the default branch's file; a dispatch from another branch runs that branch's file, which gets nothing a person with
+  write access doesn't already have.
+- `bere.py` refuses to write unless the token's login is in `ci_post_as`, like `send`, and asks nothing when
+  `second_opinion` is `[]`. Every write goes to the PR the checks chose, through three calls: delete the label, add
+  it, post the note. Just before them it reads the PR again and stops if it closed or its head moved. A failed delete
+  stops the run; a failed add is tried once more and then fails the run, naming the PR, since a PR without the label
+  drops out of every later run.
+- One run at a time (`concurrency`), so two runs can't both find the hour free.
+
+```yaml
+# Bere asks CodeRabbit again once its free-plan review limit resets (MAV-439). Bere runs only on pushes, so a PR whose
+# head doesn't move would otherwise wait for a person. No secret, no PR code, and its only writes are one label and one
+# note. Why each line: .cursor/skills/becket-reviewer/references/ci.md
+name: Bere retry
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time: two could both find the hour free and ask twice.
+    concurrency:
+      group: bere-retry
+      cancel-in-progress: false
+    permissions:
+      contents: read # the checkout of main below; nothing else reads the repository
+      issues: write # the note
+      pull-requests: write # the label off and on (a PR's label needs it); each PR's head and CodeRabbit's reviews
+    steps:
+      # Bere as it is on main, whatever ref started the run. No PR is checked out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .cursor/skills/becket-reviewer
+
+      - name: Ask CodeRabbit again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -I .cursor/skills/becket-reviewer/scripts/bere.py coderabbit-retry
+          --repo "$GITHUB_REPOSITORY" --repo-dir "$GITHUB_WORKSPACE"
+```
 
 ## 3. Identity, permissions and forks
 

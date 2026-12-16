@@ -27,15 +27,6 @@ export const colors = {
   },
   black: { value: 'oklch(20% 0 0)' },
   white: { value: 'oklch(99% 0 0)' },
-  // The `deprecated` note shows in the CSS variable API report and the MCP's get_theme (MAV-364, D19 B).
-  lightBackground: {
-    value: '{colors.neutral.50}',
-    deprecated: 'Use `background`, whose light value is the same. Removed in 1.0.',
-  },
-  lightText: {
-    value: '{colors.neutral.900}',
-    deprecated: 'Use `text`, whose light value is the same. Removed in 1.0.',
-  },
 };
 
 // `_dark` repeats `base` so Panda also emits a [data-theme='dark'] block: a dark region nested in a light page has to reset what the light block set above it.
@@ -285,6 +276,15 @@ export const sizes = {
   field: { value: '12.5rem' },
   /** Prose line length. Panda 2's default is 60ch; Becket keeps the 65ch measure it shipped with. */
   prose: { value: '65ch' },
+  // Panel widths: Drawer (xs), Toast (sm) and Dialog (md).
+  xs: { value: '20rem' },
+  sm: { value: '24rem' },
+  md: { value: '28rem' },
+  // Container max widths.
+  '3xl': { value: '48rem' },
+  '5xl': { value: '64rem' },
+  '6xl': { value: '72rem' },
+  '7xl': { value: '80rem' },
 };
 
 /** Fibonacci 1, 2, 3, 5 × 0.25rem (4, 8, 12, 20px at a 16px root), in rem so they follow text size. */
@@ -327,6 +327,11 @@ export const fontSizes = {
   'text-2xl': { value: '2em' },
 };
 
+// Badge's uppercase label.
+export const letterSpacings = {
+  wide: { value: '0.025em' },
+};
+
 export const fontWeights = {
   normal: { value: '400' },
   medium: { value: '500' },
@@ -346,11 +351,6 @@ export const shadows = {
   /** Readable on dark surfaces (black sm/md/lg wash out). */
   elevated: {
     value: '0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)',
-  },
-  // The recipes still read it until MAV-185 moves their focus styles onto `focusRing`.
-  outline: {
-    value: '0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}',
-    deprecated: 'Build the focus ring from the `focusRing` color (THEMING.md). Removed in 1.0.',
   },
 };
 

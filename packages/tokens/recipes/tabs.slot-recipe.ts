@@ -1,18 +1,26 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'tabs',
   description: 'ARIA tabs with list, tab, and panel slots',
   slots: ['root', 'list', 'tab', 'panel'],
   base: {
+    // A block, not a flex column: Safari sizes a flex or grid item that scrolls sideways without its
+    // classic horizontal scrollbar, which then covers the bottom of every tab until something lays
+    // the page out again. The panel's top margin stands in for the gap.
     root: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 'md',
+      display: 'flow-root',
     },
     list: {
       display: 'flex',
       gap: '1',
+      // A long list scrolls instead of the page (WCAG 1.4.10). Hidden, not auto, on the block axis:
+      // nothing should ever scroll the list up and down. A scroller clips at its border, so a tab
+      // can't overlap the line below with a negative margin; the underline sits on top of it.
+      overflowX: 'auto',
+      overflowY: 'hidden',
       borderBottomWidth: '1px',
       borderBottomStyle: 'solid',
       borderColor: 'border',
@@ -32,7 +40,6 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderBottomWidth: '2px',
       borderBottomStyle: 'solid',
       borderBottomColor: 'transparent',
-      mb: '-1px',
       _hover: { color: 'text' },
       '&[aria-selected="true"]': {
         color: 'text',
@@ -44,25 +51,22 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           borderBottomColor: 'Highlight',
         },
       },
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      // Inside the tab, because the scrolling list clips anything outside it: a 2px ring with a 2px
+      // canvas gap to the tab's edge, clear of the underline.
+      _focusVisible: { ...focusRingVisible, outlineOffset: '-4px' },
       _disabled: {
         opacity: 0.6,
         cursor: 'not-allowed',
       },
     },
     panel: {
+      marginBlockStart: 'md',
       fontFamily: 'sans',
       fontSize: 'md',
       color: 'text',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
   },
 });

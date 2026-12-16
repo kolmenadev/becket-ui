@@ -30,14 +30,14 @@ jobs:
       checks: read
     steps:
       # The reviewed code: the PR head, not the merge commit. No token left in .git/config.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       # Bere as it is on the base branch, outside the checkout.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref }}
           path: .bere-base
@@ -50,8 +50,8 @@ jobs:
           echo "BERE=$RUNNER_TEMP/bere-base/.cursor/skills/becket-reviewer/scripts/bere.py" >> "$GITHUB_ENV"
           echo "WS=$RUNNER_TEMP/bere" >> "$GITHUB_ENV"
 
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -122,3 +122,41 @@ jobs:
           [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=success -f context=bere \
             -f description="Version Packages PR: only bumps and changelogs, so no review."
+
+  # The same gap for Dependabot's PRs (MAV-405). `bere.py dependabot` passes one without a model only while it holds
+  # what a dependency bump writes, and fails it naming the first file that doesn't; the rules are in that command.
+  # Dependabot's runs get a read-only token unless the job asks for more, which a `permissions` block may:
+  # https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions
+  # This file is the PR's copy, so the job uses no action a bump could move, and checks nothing out: the runner's gh
+  # and python3 run Bere as it is on main, read through the API, on the PR's files and commits as data.
+  dependabot:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: bere-dependabot-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read # Bere and its config, from main
+      pull-requests: write # the PR, its files and its commits; a major bump's label
+      statuses: write # the `bere` commit status
+      issues: write # a major bump's note
+    steps:
+      - name: Check the bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # One commit of main for both files, so Bere and its config agree.
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          mkdir -p "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts"
+          for file in .bere.json .cursor/skills/becket-reviewer/scripts/bere.py; do
+            gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/$file?ref=$main" \
+              > "$RUNNER_TEMP/main/$file"
+          done
+          python3 -I "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts/bere.py" dependabot \
+            --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA" --repo-dir "$RUNNER_TEMP/main"

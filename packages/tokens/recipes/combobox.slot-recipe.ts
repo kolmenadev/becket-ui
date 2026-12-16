@@ -68,7 +68,8 @@ export const combobox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       display: 'flex',
       flexDirection: 'column',
       gap: '1',
-      outline: 'none',
+      // Not `outline: 'none'`: Panda rewrites that to a transparent 2px outline, which forced colors paint.
+      outlineStyle: 'none',
     },
     group: {
       display: 'flex',

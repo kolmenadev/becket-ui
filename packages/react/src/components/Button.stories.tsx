@@ -130,7 +130,8 @@ export const BrandTheme: Story = {
     <>
       <style>{brandThemeCSS}</style>
       <Stack gap="md" align="start">
-        <Text fontSize="sm" color="muted" maxW="34">
+        {/* Text takes no maxW prop (MAV-194); the size token sets the width. */}
+        <Text fontSize="sm" color="muted" style={{ maxWidth: 'var(--beckui--sizes-34)' }}>
           Injects <code>--beckui--colors-primary: oklch(0.82 0.14 280)</code> (violet)
           so theming is obvious. Default primary is yellow.
         </Text>

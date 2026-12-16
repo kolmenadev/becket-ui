@@ -1,5 +1,7 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
+import { focusRing, focusRingVisible } from './controlStyles';
+
 export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'pagination',
   description: 'Page links for a paged list, with previous and next',
@@ -32,11 +34,8 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       lineHeight: 'normal',
       fontVariantNumeric: 'tabular-nums',
       textDecoration: 'none',
-      _focusVisible: {
-        outline: '2px solid transparent',
-        outlineOffset: '2px',
-        boxShadow: 'outline',
-      },
+      ...focusRing,
+      _focusVisible: focusRingVisible,
       // Hover is scoped to plain page links: Panda 2 sorts selectors, so a later override on the
       // current or unavailable link can't be relied on to win.
       '&[href]:not([aria-current="page"])': {
@@ -47,11 +46,20 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
         backgroundColor: 'primary',
         color: 'textOnBrand',
         _hover: { backgroundColor: 'primaryHover' },
-        // The fill disappears in forced colors. An inset outline and an underline don't.
+        // Forced colors drop the brand fill. A Highlight fill is how Windows marks the selected or
+        // current item, and it leaves the outline free for the focus ring (WCAG 2.4.7). The
+        // underline marks the page without color.
         _highContrast: {
-          outline: '2px solid Highlight',
-          outlineOffset: '-2px',
+          forcedColorAdjust: 'none',
+          backgroundColor: 'Highlight',
+          color: 'HighlightText',
           textDecoration: 'underline',
+          // forced-color-adjust: none also keeps the ring's token color, so this names the system
+          // color Chrome repaints the other links' ring to. The 2px offset leaves a Canvas gap
+          // between the ring and the fill.
+          outlineColor: 'Highlight',
+          // The brand hover fill above would show through, since nothing repaints it here.
+          _hover: { backgroundColor: 'Highlight' },
         },
       },
       // Previous on the first page and Next on the last render without an href.
@@ -70,17 +78,15 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
     size: {
       // Same block padding as Button, so a page link and a button of one size are equally tall.
       sm: {
-        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
         root: {
-          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-sm))',
+          '--beckui-pagination-py': 'var(--beckui-button-py-sm)',
         },
         link: { fontSize: 'sm' },
         ellipsis: { fontSize: 'sm' },
       },
       md: {
-        // style-check keep: public API alias, removed in MAV-288 (the old variable still wins when set)
         root: {
-          '--beckui-pagination-py': 'var(--becket-pagination-py, var(--beckui-button-py-md))',
+          '--beckui-pagination-py': 'var(--beckui-button-py-md)',
         },
         link: { fontSize: 'md' },
         ellipsis: { fontSize: 'md' },

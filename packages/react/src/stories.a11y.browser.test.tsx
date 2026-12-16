@@ -3,13 +3,10 @@ import { composeStories, type composeStory } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { commands, server } from 'vitest/browser';
-// The faces Becket's font stacks name; contrast is measured on the text as it really renders.
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-700.css';
-import '@fontsource/jetbrains-mono/latin-400.css';
 
 import { assertNoAxeViolations } from '@becket-ui/a11y';
+// The faces Becket's font stacks name; contrast is measured on the text as it really renders.
+import '@becket-ui/tokens/fonts.css';
 import '@becket-ui/tokens/index.css';
 
 // Colors caught mid-transition would be measured as they fade in; freeze motion.
@@ -59,7 +56,7 @@ for (const [path, storyFile] of Object.entries(
         // SkipLink), its container stands in for the page's, so `region` flags only what leaves it.
         if (!container.querySelector('main')) container.setAttribute('role', 'main');
         await document.fonts.ready;
-        // baseElement, not container: Tooltip portals into document.body.
+        // baseElement, not container: anything a story renders outside its container is checked too.
         await assertNoAxeViolations(baseElement, {
           environment: 'browser',
           // The a11y standard (§3): critical and serious fail; moderate and minor are reported.

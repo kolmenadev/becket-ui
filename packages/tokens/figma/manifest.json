@@ -200,26 +200,6 @@
     "source": "oklch(99% 0 0)"
   },
   {
-    "panda": "colors.lightBackground",
-    "css": "--beckui--colors-light-background",
-    "figma": null,
-    "artifact": null,
-    "type": "color",
-    "dark": "oklch(0.96 0.012 78)",
-    "light": "oklch(0.96 0.012 78)",
-    "source": "{colors.neutral.50}"
-  },
-  {
-    "panda": "colors.lightText",
-    "css": "--beckui--colors-light-text",
-    "figma": null,
-    "artifact": null,
-    "type": "color",
-    "dark": "oklch(0.22 0.015 60)",
-    "light": "oklch(0.22 0.015 60)",
-    "source": "{colors.neutral.900}"
-  },
-  {
     "panda": "gradients.primary",
     "css": "--beckui--gradients-primary",
     "figma": "gradients/primary",
@@ -620,6 +600,76 @@
     "source": "65ch"
   },
   {
+    "panda": "sizes.xs",
+    "css": "--beckui--sizes-xs",
+    "figma": "sizes/xs",
+    "artifact": "size-xs",
+    "type": "dimension",
+    "dark": "20rem",
+    "light": "20rem",
+    "source": "20rem"
+  },
+  {
+    "panda": "sizes.sm",
+    "css": "--beckui--sizes-sm",
+    "figma": "sizes/sm",
+    "artifact": "size-sm",
+    "type": "dimension",
+    "dark": "24rem",
+    "light": "24rem",
+    "source": "24rem"
+  },
+  {
+    "panda": "sizes.md",
+    "css": "--beckui--sizes-md",
+    "figma": "sizes/md",
+    "artifact": "size-md",
+    "type": "dimension",
+    "dark": "28rem",
+    "light": "28rem",
+    "source": "28rem"
+  },
+  {
+    "panda": "sizes.3xl",
+    "css": "--beckui--sizes-3xl",
+    "figma": "sizes/3xl",
+    "artifact": "size-3xl",
+    "type": "dimension",
+    "dark": "48rem",
+    "light": "48rem",
+    "source": "48rem"
+  },
+  {
+    "panda": "sizes.5xl",
+    "css": "--beckui--sizes-5xl",
+    "figma": "sizes/5xl",
+    "artifact": "size-5xl",
+    "type": "dimension",
+    "dark": "64rem",
+    "light": "64rem",
+    "source": "64rem"
+  },
+  {
+    "panda": "sizes.6xl",
+    "css": "--beckui--sizes-6xl",
+    "figma": "sizes/6xl",
+    "artifact": "size-6xl",
+    "type": "dimension",
+    "dark": "72rem",
+    "light": "72rem",
+    "source": "72rem"
+  },
+  {
+    "panda": "sizes.7xl",
+    "css": "--beckui--sizes-7xl",
+    "figma": "sizes/7xl",
+    "artifact": "size-7xl",
+    "type": "dimension",
+    "dark": "80rem",
+    "light": "80rem",
+    "source": "80rem"
+  },
+  {
     "panda": "radii.none",
     "css": "--beckui--radii-none",
     "figma": "radii/none",
@@ -900,6 +950,16 @@
     "source": "700"
   },
   {
+    "panda": "letterSpacings.wide",
+    "css": "--beckui--letter-spacings-wide",
+    "figma": null,
+    "artifact": null,
+    "type": "dimension",
+    "dark": "0.025em",
+    "light": "0.025em",
+    "source": "0.025em"
+  },
+  {
     "panda": "lineHeights.normal",
     "css": "--beckui--line-heights-normal",
     "figma": "lineHeights/normal",
@@ -968,16 +1028,6 @@
     "dark": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)",
     "light": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)",
     "source": "0 12px 32px oklch(0% 0 0 / 0.55), 0 0 0 1px oklch(100% 0 0 / 0.08)"
-  },
-  {
-    "panda": "shadows.outline",
-    "css": "--beckui--shadows-outline",
-    "figma": null,
-    "artifact": null,
-    "type": "shadow",
-    "dark": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px oklch(0.75 0.15 78)",
-    "light": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px oklch(0.54 0.12 70)",
-    "source": "0 0 0 2px var(--beckui--colors-background), 0 0 0 4px {colors.focusRing}"
   },
   {
     "panda": "colors.background",

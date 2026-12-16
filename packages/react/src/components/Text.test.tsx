@@ -75,8 +75,10 @@ describe('Text', () => {
     expect(ref.current?.tagName).toBe('SPAN');
   });
 
-  it('turns style props and the css prop into classes', () => {
+  it('still turns other style props and the css prop from a JavaScript caller into classes', () => {
     render(
+      // The type takes fontSize and color only (MAV-194); a JavaScript caller on Panda can still pass these.
+      // @ts-expect-error
       <Text fontWeight="bold" css={{ textDecoration: 'underline' }} className="mine">
         Hi
       </Text>,

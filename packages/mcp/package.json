@@ -1,6 +1,6 @@
 {
   "name": "@becket-ui/mcp",
-  "version": "0.11.0",
+  "version": "0.13.0",
   "description": "MCP server that teaches coding agents to build UIs with Becket UI: components, props, examples, tokens and a usage review.",
   "type": "module",
   "license": "MIT",
@@ -36,26 +36,27 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsup && node scripts/build-data.mjs",
+    "build": "node scripts/build.mjs &&node scripts/build-data.mjs",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepack": "node ../../scripts/assert-built.mjs dist/server.js dist/data/catalog.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "2.5.0",
     "jpeg-js": "0.4.4",
     "pngjs": "7.0.0",
-    "unpdf": "1.8.1",
-    "zod": "^4.6.7"
+    "unpdf": "1.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@becket-ui/react": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
-    "@types/node": "^22.18.0",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/node": "22.20.7",
     "@types/pngjs": "6.0.5",
-    "tsup": "^8.5.1",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "5.1.2"
   }
 }

@@ -23,8 +23,7 @@ function ConfirmDialog({
       open={open}
       onOpenChange={onOpenChange}
       role={role}
-      title={ariaLabel ? undefined : 'Confirm'}
-      aria-label={ariaLabel}
+      {...(ariaLabel ? { 'aria-label': ariaLabel } : { title: 'Confirm' })}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -66,7 +65,7 @@ describe('Dialog', () => {
     ],
     [
       'a DialogTitle child',
-      <Dialog open>
+      <Dialog titleFromChild open>
         <DialogHeader>
           <DialogTitle>T</DialogTitle>
         </DialogHeader>
@@ -83,6 +82,8 @@ describe('Dialog', () => {
 
   it('does not warn about the name while closed', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Dialog>x</Dialog>);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -92,21 +93,84 @@ describe('Dialog', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     // A blank aria-label names nothing, so it warns like no label at all.
     render(<Dialog open aria-label="">x</Dialog>);
+    // No name source on purpose: the warning is for consumers without TypeScript.
+    // @ts-expect-error
     render(<Dialog open>x</Dialog>);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain('accessible name');
     warn.mockRestore();
   });
 
-  it('points labelledby and describedby at rendered title and body', () => {
+  it('renders no empty title for a boolean title from untyped code', () => {
+    // style-check keep: the spy silences the name warning, so it is installed before the render and restored after.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // as: plain JavaScript can pass `false`, which the props type rejects.
+    render(<Dialog open title={false as unknown as string}>x</Dialog>);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('dialog').hasAttribute('aria-labelledby')).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('keeps a typed value when a conditional title turns on and off', () => {
+    // as: `title={showHeading && 'Edit'}` is `false` while hidden, which the props type rejects; the casts stand in for it.
+    const { rerender } = render(
+      <Dialog open aria-label="Edit" title={false as unknown as string}>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Ada' } });
+    rerender(
+      <Dialog open aria-label="Edit" title="Edit">
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    // as: the heading is hidden again, so the title is `false` once more.
+    rerender(
+      <Dialog open aria-label="Edit" title={false as unknown as string}>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    // as: getByRole returns HTMLElement, and this textbox is the <input> above.
+    expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Ada');
+  });
+
+  it('requires a name source in its props type', () => {
+    // Compile-time checks: these lines fail `tsc` if the props type stops requiring a name.
+    expect(
+      <>
+        <Dialog title="T">x</Dialog>
+        <Dialog aria-label="T">x</Dialog>
+        <Dialog aria-labelledby="t">x</Dialog>
+        <Dialog titleFromChild>
+          <DialogTitle>T</DialogTitle>
+        </Dialog>
+        {/* @ts-expect-error no title, aria-label, aria-labelledby or titleFromChild */}
+        <Dialog open>x</Dialog>
+        {/* @ts-expect-error a title that can be undefined does not promise a name */}
+        <Dialog title={undefined}>x</Dialog>
+        {/* @ts-expect-error `false` renders nothing, so `cond && 'x'` does not promise a name */}
+        <Dialog title={Math.random() < 0.5 && 'Edit'}>x</Dialog>
+      </>,
+    ).toBeTruthy();
+  });
+
+  it('points labelledby at the rendered title, and is not described by its body', () => {
     render(<ConfirmDialog />);
     const dialog = screen.getByRole('dialog', { name: 'Confirm' });
     // `as string`: getElementById takes a string, and a missing attribute fails the assertion anyway.
     expect(document.getElementById(dialog.getAttribute('aria-labelledby') as string)?.textContent).toBe('Confirm');
-    // `as string`: same as above.
-    expect(document.getElementById(dialog.getAttribute('aria-describedby') as string)?.textContent).toContain(
-      'Native dialog body',
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('has no description from body text alone', () => {
+    render(
+      <Dialog open title="T">
+        Body text
+      </Dialog>,
     );
+    const dialog = screen.getByRole('dialog', { name: 'T' });
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+    expect(describedText(dialog)).toBe('');
   });
 
   it('sets no aria-modal: jsdom opens without showModal, where the dialog is not modal', () => {
@@ -123,8 +187,8 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toContain('mine');
     expect(dialog.getAttribute('aria-labelledby')?.split(' ')).toHaveLength(2);
-    expect(dialog.getAttribute('aria-describedby')?.split(' ')).toContain('mine-desc');
-    expect(dialog.getAttribute('aria-describedby')?.split(' ')).toHaveLength(2);
+    // The body adds no id of its own, so the consumer's is the only one.
+    expect(dialog.getAttribute('aria-describedby')).toBe('mine-desc');
   });
 
   it('omits labelledby when there is no title node', () => {
@@ -248,7 +312,7 @@ describe('Dialog', () => {
 
   it('names a close button from its visible text, not Close', () => {
     render(
-      <Dialog open>
+      <Dialog titleFromChild open>
         <DialogHeader>
           <DialogTitle>T</DialogTitle>
         </DialogHeader>
@@ -428,23 +492,22 @@ describe('Dialog', () => {
   describe('a consumer id on a part', () => {
     it('keeps it on DialogTitle and names the dialog through it', () => {
       render(
-        <Dialog open>
+        <Dialog titleFromChild open>
           <DialogTitle id="mine">Rename</DialogTitle>
         </Dialog>,
       );
       expect(screen.getByRole('dialog', { name: 'Rename' }).getAttribute('aria-labelledby')).toBe('mine');
     });
 
-    it('keeps it on DialogBody and describes the dialog through it', () => {
+    it('keeps it on DialogBody, which does not describe the dialog', () => {
       render(
-        <Dialog open>
+        <Dialog titleFromChild open>
           <DialogTitle>Rename</DialogTitle>
           <DialogBody id="mine">Links to the old name keep working.</DialogBody>
         </Dialog>,
       );
-      const dialog = screen.getByRole('dialog', { name: 'Rename' });
-      expect(dialog.getAttribute('aria-describedby')).toBe('mine');
-      expect(describedText(dialog)).toBe('Links to the old name keep working.');
+      expect(document.getElementById('mine')?.textContent).toBe('Links to the old name keep working.');
+      expect(screen.getByRole('dialog', { name: 'Rename' }).hasAttribute('aria-describedby')).toBe(false);
     });
   });
 
@@ -489,7 +552,17 @@ describe('Dialog', () => {
       expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Unsaved. Short note');
     });
 
-    it('falls back to the body when the description part goes away', () => {
+    it('describes the composed dialog with only the part, not the body after it', () => {
+      render(
+        <Dialog open title="T">
+          <DialogDescription>Short note</DialogDescription>
+          Body
+        </Dialog>,
+      );
+      expect(describedText(screen.getByRole('dialog', { name: 'T' }))).toBe('Short note');
+    });
+
+    it('leaves no description, not the body, when the part goes away', () => {
       const { rerender } = render(
         <Dialog open title="Edit">
           <DialogDescription>Short note</DialogDescription>
@@ -501,7 +574,7 @@ describe('Dialog', () => {
           Body text
         </Dialog>,
       );
-      expect(describedText(screen.getByRole('dialog', { name: 'Edit' }))).toBe('Body text');
+      expect(screen.getByRole('dialog', { name: 'Edit' }).hasAttribute('aria-describedby')).toBe(false);
     });
   });
 });

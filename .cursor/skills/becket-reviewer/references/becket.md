@@ -30,12 +30,17 @@ the becket-guides checklist (`checklist.md` § docs/CODING-STYLE.md), added to e
 | test | `*.test.*`, `*.spec.*`, `packages/a11y/**` | becket.mdc § Accessibility tests | yes |
 | app | `*.examples.tsx`, `apps/next-example/**` | checklist § building-with-becket · building-with-becket § 11. Before you finish | yes |
 | recipe | `packages/tokens/recipes/**`, `preset/**`, `*.recipe.ts` | becket.mdc § Sizing and spacing · § Brand vs status colors | yes |
-| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist | yes |
-| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper | yes |
+| component | `packages/react/src/components/**` | checklist § becket.mdc · becket.mdc § Golden rules, § Component API rules, § Accessibility & UX checklist, § Browser support | yes |
+| helper | `packages/react/src/helpers/**` | becket.mdc § Folder structure · § Shared gradient border helper · § Browser support | yes |
 | tokens | rest of `packages/tokens/**` | becket.mdc § Brand vs status colors | yes |
 | mcp | `packages/mcp/**` | checklist § building-with-becket (the code its tools suggest) | yes |
 | storybook | `apps/docs/**` | becket.mdc § Storybook rules | yes |
 | code | anything else | — | yes |
+
+Component and helper calls carry [becket.mdc § Browser support](../../../../.cursor-config/becket.mdc#browser-support):
+current stable Chrome, Edge, Firefox and Safari, no minimum versions. `<dialog>` and the Popover API are required
+with no fallback, so a direct `showModal()`, `showPopover()` or `togglePopover()` is not a finding. CSS anchor
+positioning is the one feature that needs a JS fallback. Cite the section as `becket.mdc § Browser support`.
 
 A section is found by the start of its heading (case and a leading number ignored) and runs to the next heading
 of the same or a higher level, so sub-sections come along. A heading that no longer exists shows as
@@ -60,11 +65,12 @@ checker loads `@typescript/typescript6`) and the base fetched.
   checklist that carry the ⚙ mark. That covers every level, so `prefer` and `review` findings reach the PR only
   as counts and CI annotations unless `guides_check.inline` lists them. When the check didn't run, that block is
   left out and the prompts cover the rules.
-- It is not run when the PR changes the checker, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` or
-  `packages/tokens/package.json` (that would run the PR's code; CI runs it), and it runs with only `PATH`,
-  `HOME` and `LC_ALL` in its environment. A crash (no report line) is `failed`, never a clean run.
+- It is not run when the PR changes the checker (its script, its code in `packages/cli/` or its rules in
+  `becket.config.json`), `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `packages/tokens/package.json`
+  or `.npmrc` (that would run the PR's code; CI runs it), and it runs with only `PATH`, `HOME` and `LC_ALL` in
+  its environment. A crash (no report line) is `failed`, never a clean run.
 - It is not run when the checkout tracks files under any `node_modules` folder, or when
-  `packages/tokens/node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
+  the root's `node_modules/@typescript/typescript6` is not pnpm's copy in `node_modules/.pnpm` (Node would
   load the first one it finds up the tree, including one the PR committed).
 
 ## 3. Risk files (`risk_paths`, `RISK_CONTENT`, `RISK_CONTENT_LIB`)
@@ -73,14 +79,15 @@ A risk file is reviewed on the risk setting (Opus at medium effort on a standard
 routing profile `deep`.
 
 - **Public API:** `packages/react/src/index.ts`, `packages/tokens/recipes/index.ts`, `packages/tokens/index.{d.ts,mjs}`,
-  every `packages/*/package.json` and `tsup.config.ts`.
+  every `packages/*/package.json` and `scripts/build.mjs`.
 - **APG widgets:** `<Name>.tsx` or a `<Name>/` folder for Dialog, Drawer, Menu, Tabs, Tooltip, Switch, Popover,
   Combobox, Select, Listbox, Toast, Accordion, Disclosure.
 - **Tokens and theme:** `packages/tokens/theme/**`, `preset/**`, `panda.config.ts`, `theme-base.css`.
 - **MCP server:** `packages/mcp/src/**`, because agents read and act on its text.
 - **Release and gates:** `.github/workflows/**`, `.changeset/config.json`, `scripts/check-publishable.mjs`,
-  `scripts/pack-check.mjs`, `.githooks/**`, the becket-guides checker, `.claude/settings*.json`, the root
-  `package.json` and `pnpm-workspace.yaml`.
+  `scripts/pack-check.mjs`, `scripts/api-report.mjs`, `.githooks/**`, the becket-guides checker (its scripts,
+  `packages/cli/**` and `becket.config.json`), `.claude/settings*.json`, the root `package.json` and
+  `pnpm-workspace.yaml`.
 - **Content, any file:** secrets and tokens (`NPM_TOKEN`, `api_key`…), `dangerouslySetInnerHTML`, `innerHTML`,
   `eval(`, process spawning.
 - **Content, library code only:** `as any`, `@ts-ignore`, `tabIndex={-1}`, `outline: none`.
@@ -105,7 +112,9 @@ failed `error` check sets the `bere` commit status to failure (`fail_status_on_e
 | `bere_version` | error | a file under `.cursor/skills/becket-reviewer/` changes, other than its tests, evals or `learnings.md`, and the `VERSION` value in `scripts/bere.py` doesn't go up: the minor for a change to what Bere posts or reads, the patch for a fix | Bere's own versioning (0.x) |
 
 "Consumer-facing" excludes tests, stories, examples, visual tests, `__markup__`, `dist`, package `scripts/`
-and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts.
+and `test/` folders, the shipped guides and Markdown. A package's `package.json` counts, unless, compared with the
+merge base, only its `devDependencies` (MAV-410) and its `scripts` other than the install, `prepare`, pack and
+publish hooks change.
 
 ## 5. Merge risk (step 18.17)
 
@@ -123,7 +132,7 @@ With `request_changes_at` at `major`, the default, every High or Moderate item b
 
 Findings outside the diff are named on their own line, "Outside the diff, unrated", and neither set the level nor block: no thread can track their fix, so a later run couldn't tell when they're gone.
 
-A High risk, a major finding verification couldn't settle, a reply on a blocking thread Bere couldn't judge, or a change to CI, scripts or Python tooling (`second_opinion_paths`) also asks CodeRabbit for a second opinion by labelling the PR `coderabbit-review` (`second_opinion`, step 18.17). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off and tells it to leave the guides, accessibility, public API and changesets to Bere. A point CodeRabbit already raised on the same lines isn't posted again (step 16.2).
+A High risk, a major finding verification couldn't settle, a reply on a blocking thread Bere couldn't judge, or a change to CI, scripts or Python tooling (`second_opinion_paths`) also asks CodeRabbit for a second opinion by labelling the PR `coderabbit-review` (`second_opinion`, step 18.17), where its yield says it still finds what Bere misses: a reason whose last 10 reviews in a file group found nothing Bere missed is skipped, except on 1 PR in 5, a High risk, a security finding or a workflow file (`second_opinion_yield`, MAV-392). The valid findings Bere missed become "Look for" learnings through `lessons --coderabbit` (`config.md` §3). CodeRabbit reviews nothing else here: `.coderabbit.yaml` turns its automatic reviews off and tells it to leave the guides, accessibility, public API and changesets to Bere. A point CodeRabbit already raised on the same lines isn't posted again (step 16.2).
 
 ## 6. Never reviewed (`BUILTIN_EXCLUDES`)
 

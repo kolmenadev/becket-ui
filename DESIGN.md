@@ -5,7 +5,7 @@ description:
 colors:
   primary: "oklch(0.75 0.15 78)"
   primaryHover: "oklch(0.78 0.132 78)"
-  secondary: "oklch(0.70 0.13 125)"
+  secondary: "oklch(0.7 0.13 125)"
   tertiary: "oklch(0.63 0.16 48)"
   background: "oklch(0.22 0.015 60)"
   background-light: "oklch(0.96 0.012 78)"
@@ -14,11 +14,11 @@ colors:
   muted: "oklch(0.84 0.012 72)"
   muted-light: "oklch(0.53 0.014 62)"
   surface: "oklch(0.35 0.015 60)"
-  surface-light: "oklch(99% 0 0)"
+  surface-light: "oklch(0.99 0 0)"
   surfaceSubtle: "oklch(0.35 0.015 60)"
   surfaceSubtle-light: "oklch(0.96 0.012 78)"
   surfaceRaised: "oklch(0.35 0.015 60)"
-  surfaceRaised-light: "oklch(99% 0 0)"
+  surfaceRaised-light: "oklch(0.99 0 0)"
   surfaceHover: "oklch(0.45 0.014 60)"
   surfaceHover-light: "oklch(0.94 0.012 78)"
   border: "oklch(0.45 0.014 60)"
@@ -41,13 +41,13 @@ colors:
   indicator: "oklch(0.75 0.15 78)"
   indicator-light: "oklch(0.54 0.12 70)"
   danger: "oklch(0.76 0.16 25)"
-  danger-light: "oklch(0.48 0.20 25)"
+  danger-light: "oklch(0.48 0.2 25)"
   warning: "oklch(0.74 0.16 42)"
   warning-light: "oklch(0.52 0.14 42)"
   success: "oklch(0.71 0.14 165)"
-  success-light: "oklch(0.50 0.12 165)"
+  success-light: "oklch(0.5 0.12 165)"
   info: "oklch(0.72 0.12 250)"
-  info-light: "oklch(0.50 0.13 250)"
+  info-light: "oklch(0.5 0.13 250)"
   backdrop: "oklch(0 0 0 / 0.55)"
 typography:
   display:
@@ -247,8 +247,8 @@ Mono (with Menlo, Consolas, monospace)
 
 **Character:** one plain, sturdy sans for everything, made distinct by weight rather than by a
 second face. Bold (700) carries headings and every button label. Regular (400) carries reading text.
-The mono is for code, keys and token names only. No font files ship: the app loads Inter and
-JetBrains Mono, or text falls back to the system font.
+The mono is for code, keys and token names only. The faces ship opt-in: the app imports
+`@becket-ui/tokens/fonts.css`, or loads its own, or text falls back to the system font.
 
 ### Hierarchy
 
@@ -369,9 +369,10 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 ### Navigation
 
 - **Tabs:** a 1px `border` line under the list. Each tab has a 2px underline that turns `indicator`
-  when it's selected, and in forced colors the selected line grows to 4px. **Links** are Becket
-  Yellow in dark and Honey Ink in light. Muted links stay underlined in running text, because their
-  color alone doesn't separate them from body text.
+  when it's selected, and in forced colors the selected line grows to 4px. A list wider than its
+  space scrolls sideways, so the focus ring sits inside each tab, where the scroll can't clip it.
+  **Links** are Becket Yellow in dark and Honey Ink in light. Muted links stay underlined in running
+  text, because their color alone doesn't separate them from body text.
 - **Menu:** a panel with the Raised shadow. Items hover with `surfaceHover`.
 
 ### Tooltip

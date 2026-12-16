@@ -50,3 +50,8 @@ test('checked, selected and current controls keep a non-color cue in forced colo
   );
   assert.match(rules, /\.beckui--heading--compound__gradient_true[\s\S]*?color: CanvasText/);
 });
+
+// Forced colors drop the tooltip's shadow, so its border is what separates it from the page.
+test('the tooltip keeps a system-color border in forced colors', () => {
+  assert.match(forcedColors.join('\n'), /\.beckui--tooltip \{\s*border-color: CanvasText;/);
+});

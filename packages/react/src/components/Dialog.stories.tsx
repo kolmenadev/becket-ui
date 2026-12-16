@@ -24,7 +24,7 @@ const meta: Meta<typeof Dialog> = {
     docs: {
       description: {
         component:
-          'Description: put a short `DialogDescription` first when the dialog needs one. Until 1.0 the body describes the dialog when there is none; from 1.0 it no longer does (MAV-355).',
+          "Description: put a short `DialogDescription` first when the dialog needs one. Without one, the dialog has no description: the body never describes it (MAV-355).\n\nFocus: Tab past the last control, or Shift+Tab past the first, either moves to the browser's own interface, with the next Tab back in the dialog, or wraps inside the dialog; the browser decides. That is what native `showModal()` does: the page behind stays inert, so focus never reaches it and there is no trap, and Becket doesn't wrap focus in JS the way the APG modal pattern does (MAV-269).",
       },
     },
   },
@@ -179,7 +179,6 @@ export const Controlled: Story = {
           Open dialog
         </Button>
         <Dialog
-          
           open={open}
           onOpenChange={(next) => (next ? setOpen(true) : setIsConfirming(true))}
           title="Edit profile"
@@ -200,7 +199,9 @@ export const Controlled: Story = {
             </>
           }
         >
-          <Text>{isConfirming ? 'Discard changes?' : 'Press Escape: the dialog asks before it closes.'}</Text>
+          <Text>
+            {isConfirming ? 'Discard changes?' : 'Press Escape: the dialog asks before it closes.'}
+          </Text>
         </Dialog>
       </>
     );
@@ -209,7 +210,7 @@ export const Controlled: Story = {
 
 export const CloseNaming: Story = {
   render: () => (
-    <Dialog defaultOpen>
+    <Dialog titleFromChild defaultOpen>
       <DialogHeader>
         <DialogTitle>Discard draft?</DialogTitle>
         <DialogClose aria-label="Close">

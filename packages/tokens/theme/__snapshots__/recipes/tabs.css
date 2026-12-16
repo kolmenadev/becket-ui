@@ -1,8 +1,6 @@
 @layer recipes.slots > @layer base
 .beckui--tabs__root {
-  gap: var(--beckui--spacing-md);
-  display: flex;
-  flex-direction: column;
+  display: flow-root;
 }
 
 @layer recipes.slots > @layer base
@@ -10,14 +8,16 @@
   gap: var(--beckui--spacing-1);
   border-color: var(--beckui--colors-border);
   display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
   border-bottom-width: 1px;
   border-bottom-style: solid;
 }
 
 @layer recipes.slots > @layer base
 .beckui--tabs__tab {
-  border: var(--beckui--borders-none);
-  background: var(--beckui--colors-transparent);
+  border: none;
+  background: transparent;
   padding-inline: var(--beckui--spacing-3);
   padding-block: var(--beckui--spacing-2);
   -webkit-appearance: none;
@@ -27,11 +27,19 @@
   font-weight: var(--beckui--font-weights-medium);
   font-size: var(--beckui--font-sizes-sm);
   cursor: pointer;
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   min-height: 24px;
   border-bottom-width: 2px;
   border-bottom-style: solid;
-  border-bottom-color: var(--beckui--colors-transparent);
-  margin-bottom: -1px;
+  border-bottom-color: transparent;
+}
+
+@layer recipes.slots > @layer base
+.beckui--tabs__tab:is(:hover, [data-hover]) {
+  color: var(--beckui--colors-text);
 }
 
 @layer recipes.slots > @layer base
@@ -41,35 +49,33 @@
 }
 
 @layer recipes.slots > @layer base
+.beckui--tabs__tab:is(:focus-visible, [data-focus-visible]) {
+  outline-width: 2px;
+  outline-offset: -4px;
+}
+
+@layer recipes.slots > @layer base
 .beckui--tabs__tab:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 @layer recipes.slots > @layer base
-.beckui--tabs__tab:is(:hover, [data-hover]) {
-  color: var(--beckui--colors-text);
-}
-
-@layer recipes.slots > @layer base
-.beckui--tabs__tab:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
-}
-
-@layer recipes.slots > @layer base
 .beckui--tabs__panel {
+  margin-block-start: var(--beckui--spacing-md);
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);
   color: var(--beckui--colors-text);
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
 }
 
 @layer recipes.slots > @layer base
 .beckui--tabs__panel:is(:focus-visible, [data-focus-visible]) {
-  outline: 2px solid transparent;
+  outline-width: 2px;
   outline-offset: 2px;
-  box-shadow: var(--beckui--shadows-outline);
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)

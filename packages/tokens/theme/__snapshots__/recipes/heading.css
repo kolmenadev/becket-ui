@@ -54,7 +54,7 @@
 @layer recipes > @layer compound_variants
 .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
   display: inline;
-  color: var(--beckui--colors-transparent);
+  color: transparent;
   background-image: var(--beckui--gradients-text);
   -webkit-background-clip: text;
   background-clip: text;

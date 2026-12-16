@@ -4,9 +4,12 @@ import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promi
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { runInContext } from 'node:vm';
+
+import * as recipes from '@becket-ui/tokens/recipes';
 
 import { buildBundle } from './bundle.mjs';
-import { checkSystem } from './checkSystem.mjs';
+import { checkSystem, loadBundle } from './checkSystem.mjs';
 import { buildReactLibs } from './reactLibs.mjs';
 
 function exitWith({ code, message }) {
@@ -66,6 +69,12 @@ try {
   exitWith({ code: 2, message: `${args.tokens} is not valid JSON: ${error.message}` });
 }
 if (!Array.isArray(tokens?.color?.themes)) exitWith({ code: 2, message: `${args.tokens} has no color.themes list` });
+let overrides;
+try {
+  overrides = JSON.parse(await read(join(repoRoot, '.design-sync', 'config.json')))?.overrides ?? {};
+} catch (error) {
+  exitWith({ code: 2, message: `.design-sync/config.json is not valid JSON: ${error.message}` });
+}
 
 let sha = args.sha;
 if (!sha) {
@@ -91,7 +100,8 @@ for (const name of names) {
   const folder = join(inDir, 'components', groupOfCard.get(name), name);
   sources.set(name, {
     declaration: await read(join(folder, `${name}.d.ts`)),
-    readme: await read(join(folder, `${name}.prompt.md`)),
+    // Story comments carry repo tickets (keep reasons, TODOs); the repo is public, its tickets aren't.
+    readme: (await read(join(folder, `${name}.prompt.md`))).replace(/^[ \t]*\/\/ style-check keep:.*\n/gm, '').replace(/ \(MAV-\d+\)/g, ''),
   });
 }
 
@@ -143,7 +153,19 @@ const declarations = [];
 for (const name of names) {
   declarations.push(sources.get(name).declaration);
   await write(`components/${name}/${name}.d.ts`, sources.get(name).declaration);
-  await write(`components/${name}/README.md`, sources.get(name).readme);
+  // The recipe is what renders, so its variant axes replace the converter's reading of the prop
+  // types, which can lag it. A recipe with no axes (Dialog) or no recipe adds no section.
+  const axes = Object.entries(
+    ['', 'Recipe'].map((suffix) => recipes[`${name[0].toLowerCase()}${name.slice(1)}${suffix}`]).find(Boolean)?.variantMap ?? {},
+  );
+  await write(
+    `components/${name}/README.md`,
+    axes.length === 0
+      ? sources.get(name).readme
+      : `${sources.get(name).readme.replace(/^(?:Visuals|Sizes):.*$\n?/gm, '').trimEnd()}\n\n## Variants\n\n${axes
+          .map(([axis, values]) => `- ${axis}: ${values.toSorted().join() === 'false,true' ? 'boolean' : values.join(' | ')}`)
+          .join('\n')}\n`,
+  );
 
   const script = await readFile(join(inDir, '_preview', `${name}.js`), 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return undefined;
@@ -152,6 +174,13 @@ for (const name of names) {
   // A component without a preview script has no card; MAV-68 reports it.
   if (script === undefined) continue;
   cards.push(name);
+  let stories = [];
+  try {
+    const exports = runInContext(`${script}\n;window.__dsPreview`, loadBundle(bundle)) ?? {};
+    stories = Object.keys(exports).filter((key) => /^[A-Z]/.test(key) && typeof exports[key] === 'function');
+  } catch {
+    // --check runs the script again and reports why it throws; the card falls back to Default.
+  }
   const group = groupOfCard.get(name);
   await write(
     `components/${name}/preview.html`,
@@ -170,6 +199,15 @@ for (const name of names) {
 <script src="../bundle.js"></script>
 <script>
 ${script.replace(/<\/(script)/gi, '<\\/$1')}
+</script>
+<script>
+var storyName = ${
+    // JSON.stringify leaves "<" alone, so a primaryStory holding "</script>" would end this script early.
+    JSON.stringify(overrides[name]?.primaryStory ?? (stories.includes('Default') ? 'Default' : (stories[0] ?? 'Default'))).replaceAll('<', '\\u003c')
+  };
+var story = window.__dsPreview && window.__dsPreview[storyName];
+if (typeof story === 'function') ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(story));
+else document.getElementById('root').textContent = '_preview/${name}.js exports no story named "' + storyName + '", so this card has nothing to show.';
 </script>
 </body>
 </html>
