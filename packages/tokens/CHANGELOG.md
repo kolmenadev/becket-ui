@@ -1,5 +1,81 @@
 # @becket-ui/tokens
 
+## 0.13.0
+
+### Minor Changes
+
+- 1858a77: Breaking: the `menu` recipe styles a button trigger and a popover. The `content` slot
+  loses `position: absolute`, `z-index: 20` and `margin-top`; it resets the popover's UA inset,
+  margin and color, places itself under the trigger with CSS anchor positioning (`anchor()` insets,
+  flipped with `position-try-fallbacks`) and keeps a `{spacing.1}` start margin as the gap. The
+  `trigger` slot loses the `summary` marker rules and `list-style`, and `root` loses
+  `position: relative`. Slot names stay. If you apply these classes to your own `<details>` markup,
+  the panel is no longer placed under its summary: move to a `popover` element anchored to its
+  trigger.
+
+  Components: Menu.
+
+- cfeef24: Breaking: the last breaking 0.x release before 1.0-rc.1 removes the tokens deprecated in
+  0.12.0 (MAV-288, decision A2), with their CSS variables. `defineBecketTheme` now throws
+  `Unknown Becket theme key` on `colors.lightBackground` and `colors.lightText`. Run the codemod and
+  clear the deprecation warnings before 1.0, as the migration guide, `docs/migrate/0.8-to-1.0.md`,
+  says under "Automated migration"; it lists each name under "When each deprecated name is removed".
+  None of these has a codemod, so search for them by hand (the guide's "Verify" step has the
+  `grep`).
+
+  Components: none.
+
+  | Removed                                                                           | Use instead                                                                                                                 |
+  | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | `colors.lightBackground` in `defineBecketTheme()`                                 | `colors: { background: { light: X } }`                                                                                      |
+  | `colors.lightText` in `defineBecketTheme()`                                       | `colors: { text: { light: X } }`                                                                                            |
+  | `lightBackground`, `lightText` in `BecketThemeColors` and `becketPublicColorKeys` | `background`, `text`                                                                                                        |
+  | `colors.lightBackground` token, `--beckui--colors-light-background`               | `--beckui--colors-background` under `[data-theme='light']`                                                                  |
+  | `colors.lightText` token, `--beckui--colors-light-text`                           | `--beckui--colors-text` under `[data-theme='light']`                                                                        |
+  | `shadows.outline` token, `--beckui--shadows-outline`                              | No shadow token: `outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px`, as Becket's recipes draw focus |
+
+- c39c477: Breaking: the `switch` recipe draws its state from the native checkbox. The `checked`
+  variant is gone: `:checked` on the new `control` slot styles the track and thumb after it. The
+  `wrap` slot is gone too, because `root` is now the `<label>` that holds the control, track, thumb
+  and label. Slots are `root`, `control`, `track`, `thumb` and `label`. The focus ring is drawn
+  around the track, and a disabled Switch dims its label too, as a Checkbox does. The thumb has no
+  shadow, and in forced colors the thumb is `CanvasText` (`HighlightText` when on) and the on track
+  `Highlight`. If you call `switchRecipe({ checked })`, drop `checked` and render a checkbox with
+  the `control` class before the track.
+
+  Components: Switch.
+
+- 71ccf31: Components: Table, Tabs. The table `container` slot, and the tab list scrolls instead of
+  the page. The tab focus ring now sits inside the tab (2px `focusRing` with a 2px gap), where the
+  scrolling list can't clip it. The tab panel and the table container ring with a native `focusRing`
+  outline and a 2px gap, like the other recipes, not the `shadows.outline` box-shadow. The 1px line
+  under the list no longer runs under the tabs' underline, so the list is 1px taller and the
+  underline sits on top of the line. The Tabs root is a block (`flow-root`) instead of a flex
+  column, and the panel's top margin keeps the `md` space the gap gave: Safari leaves a scrolling
+  flex item's horizontal scrollbar out of its height, which covered the tabs.
+- 2bbe292: Breaking: the `tooltip` recipe styles a popover. It drops `position: fixed` and
+  `z-index: 1000`, since the top layer stacks the tip, and resets the popover's UA styles (`inset`,
+  `margin`, `overflow`; border and padding were already set). It also sets the text properties a tip
+  would otherwise inherit from beside its trigger: `font-family`, `font-style`, `letter-spacing`,
+  `text-transform`, alongside the existing `font-weight`, `white-space` and `text-align`. Under
+  `[data-anchored]` each `placement` sets `position-area` and a flip fallback, and in forced colors
+  the border is `CanvasText`. The `placement` variant stays. If you put the recipe's class on your
+  own element, give it `popover` or your own `position` and stacking.
+
+  Components: Tooltip.
+
+### Patch Changes
+
+- 566a69d: Components: none. `fonts.css` is generated from @fontsource/inter 5.3.1. The Inter woff2
+  files it ships are unchanged from 5.3.0.
+- eef8f16: Components: Pagination. In forced colors, the current page link is now a Highlight fill
+  with HighlightText and an underline, the way Windows marks a current item, instead of an inset
+  outline. The outline is free for the focus ring again, so keyboard focus shows on the current page
+  too (WCAG 2.4.7), as the same 2px ring at a 2px offset that every other link gets.
+- 1ed8e55: Components: none. `index.css` is built with Panda 2.6, which orders some rules
+  differently inside their layers. No computed style changes: every reordered pair that sets the
+  same property differs in specificity or can't match the same element.
+
 ## 0.12.0
 
 ### Minor Changes
