@@ -5405,7 +5405,7 @@ else:
             self.assertIn(why, out)
             self.assertIn("Nothing to ask again.", out)
 
-    def test_the_workflow_holds_no_secret_checks_out_no_pr_and_may_write_only_issues(self):
+    def test_the_workflow_holds_no_secret_checks_out_no_pr_and_writes_only_issues_and_pull_requests(self):
         wf = (BERE.parents[4] / ".github/workflows/bere-retry.yml").read_text()
         self.assertIsNone(workflow_drift(wf, (BERE.parents[1] / "references/ci.md").read_text()))
         # Comments say what the steps don't do; only the steps themselves count.
@@ -5418,7 +5418,7 @@ else:
         self.assertNotIn("environment:", code)
         self.assertEqual(
             re.findall(r"^      ([\w-]+): (read|write)$", job, re.M),
-            [("contents", "read"), ("issues", "write"), ("pull-requests", "read")],
+            [("contents", "read"), ("issues", "write"), ("pull-requests", "write")],
         )
         # One action, pinned by SHA: the checkout of Bere's folder at main, with no token left in .git/config.
         self.assertEqual(re.findall(r"uses: (\S+)", job), ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"])

@@ -1075,8 +1075,9 @@ comes off on the next review once CodeRabbit has reviewed. `--dry-run` says whic
 
 What the workflow can do:
 
-- No secret and no environment. The job's token has `issues: write` for the label and the note, `pull-requests: read`
-  for the head and CodeRabbit's reviews, and `contents: read` for the checkout, like every checkout here.
+- No secret and no environment. The job's token has `pull-requests: write` for the label (taking one off a PR or
+  putting it back needs it, and `issues: write` alone gets a 403) and to read the head and CodeRabbit's reviews,
+  `issues: write` for the note, and `contents: read` for the checkout, like every checkout here.
 - It checks out only Bere's folder at `main`, with no token left behind, and checks out no PR. A schedule always runs
   the default branch's file; a dispatch from another branch runs that branch's file, which gets nothing a person with
   write access doesn't already have.
@@ -1110,8 +1111,8 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read # the checkout of main below; nothing else reads the repository
-      issues: write # the label off and on, and the note
-      pull-requests: read # each PR's head and CodeRabbit's reviews
+      issues: write # the note
+      pull-requests: write # the label off and on (a PR's label needs it); each PR's head and CodeRabbit's reviews
     steps:
       # Bere as it is on main, whatever ref started the run. No PR is checked out.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
