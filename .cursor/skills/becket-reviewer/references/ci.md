@@ -249,9 +249,9 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read # Bere and its config, from main
-      pull-requests: read # the PR, its files and its commits
+      pull-requests: write # the PR, its files and its commits; a major bump's label
       statuses: write # the `bere` commit status
-      issues: write # a major bump's label and note
+      issues: write # a major bump's note
     steps:
       - name: Check the bump
         env:
@@ -1038,8 +1038,8 @@ starts nothing, and the note goes out only after the label went on. With `second
 How it can post with Dependabot's token: workflows Dependabot starts on `pull_request` get a read-only
 `GITHUB_TOKEN` and no Actions secrets, but a `permissions` block raises the token's scopes
 ([GitHub's docs](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#changing-github_token-permissions)).
-The job asks for `statuses: write` and `issues: write` (the label and the note) and only read scopes besides. It
-needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
+The job asks for `statuses: write`, `issues: write` (the note) and `pull-requests: write` (the label: adding one to a
+PR needs it, and `issues: write` alone gets a 403), and only `contents: read` besides. It needs no secret. `bere-prep.yml` is the PR's copy, and a Dependabot PR can move a `uses:` pin in it, so the job uses
 no action at all: one step, the runner's own `gh` and `python3`. It reads `bere.py` and `.bere.json` from one commit
 of `main` through the API, checks nothing out, and reads the PR's files and commits as data. `bere.py` checks the
 author and branch again, refuses to post as a login outside `ci_post_as`, and before it writes reads the PR
@@ -1075,8 +1075,9 @@ comes off on the next review once CodeRabbit has reviewed. `--dry-run` says whic
 
 What the workflow can do:
 
-- No secret and no environment. The job's token has `issues: write` for the label and the note, `pull-requests: read`
-  for the head and CodeRabbit's reviews, and `contents: read` for the checkout, like every checkout here.
+- No secret and no environment. The job's token has `pull-requests: write` for the label (taking one off a PR or
+  putting it back needs it, and `issues: write` alone gets a 403) and to read the head and CodeRabbit's reviews,
+  `issues: write` for the note, and `contents: read` for the checkout, like every checkout here.
 - It checks out only Bere's folder at `main`, with no token left behind, and checks out no PR. A schedule always runs
   the default branch's file; a dispatch from another branch runs that branch's file, which gets nothing a person with
   write access doesn't already have.
@@ -1110,8 +1111,8 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read # the checkout of main below; nothing else reads the repository
-      issues: write # the label off and on, and the note
-      pull-requests: read # each PR's head and CodeRabbit's reviews
+      issues: write # the note
+      pull-requests: write # the label off and on (a PR's label needs it); each PR's head and CodeRabbit's reviews
     steps:
       # Bere as it is on main, whatever ref started the run. No PR is checked out.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

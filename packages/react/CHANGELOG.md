@@ -1,5 +1,70 @@
 # @becket-ui/react
 
+## 0.13.0
+
+### Minor Changes
+
+- 1858a77: Breaking: Menu renders a `<button>` trigger and a `popover="auto"` menu in the top layer,
+  not `<details>` and `<summary>`, so no `overflow` or stacking context clips it. Its ref is the
+  trigger `HTMLButtonElement`, not `HTMLDetailsElement`: change `useRef<HTMLDetailsElement>` to
+  `useRef<HTMLButtonElement>`. `className` and other props stay on the root, now a `div`, and the
+  new `triggerProps` reach the button. Selectors on `details`, `summary` or `details[open]` must
+  change: use `:popover-open` on the `[role="menu"]` element. `open` now controls the menu, with the
+  new `onOpenChange` (called once per change, however it closed); for a menu that starts open, use
+  `defaultOpen`, because `open` without `onOpenChange` keeps it open. The `details`-only `name` prop
+  is gone. The menu no longer sits inside the root's box, so `z-index` overrides and styles that
+  relied on its `position: absolute` under the root stop applying. A disabled `MenuItem` now renders
+  `aria-disabled`, not `disabled`: the arrow keys reach it and activating it does nothing. With no
+  JS, the button still opens the menu and Tab reaches its items.
+
+  Components: Menu.
+
+- c39c477: Breaking: Switch renders `<input type="checkbox" role="switch">` inside a `<label>` root,
+  not `<button role="switch">`, so it works and submits with no JS (runtime tier `none`, no
+  `'use client'`). Its ref is `HTMLInputElement`, not `HTMLButtonElement`: change
+  `useRef<HTMLButtonElement>` to `useRef<HTMLInputElement>`. Selectors on `button[role="switch"]`
+  must change; `getByRole('switch')` still finds it. Read the state from `checked`, not
+  `aria-checked`: tests use `toBeChecked()`. Enter no longer toggles a Switch. Inside a form, Enter
+  submits the form, as it does from a Checkbox. Space toggles it. With `name`, it submits with its
+  form (`on`, or its `value`, when checked), so server code that reads the form sees a new field.
+  Button-only props (`formAction`, `formMethod` and the like) are gone; native input props such as
+  `required` and `form` work, and native `onChange` fires before `onCheckedChange`. `className` and
+  `style` land on the label root, which always renders, with or without `label`.
+
+  Components: Switch.
+
+- 71ccf31: Components: Table. Adds `TableContainer`, a named, focusable region that scrolls a wide
+  `Table` sideways so the page doesn't (WCAG 1.4.10). Its type requires `aria-label` or
+  `aria-labelledby`. `Table` itself is unchanged.
+- 2bbe292: Breaking: Tooltip renders its tip right after the trigger, as a
+  `<span popover="manual" role="tooltip">`, not as a `<div hidden>` portaled to the end of `body` or
+  of the closest dialog. An open tip sits in the top layer, placed with CSS anchor positioning where
+  the browser has it and in JS elsewhere, with no inline `top`, `left` or `visibility` while closed.
+  Selectors such as `body > [role="tooltip"]` or `div[role="tooltip"]` must change, and structural
+  selectors around the trigger (`:last-child`, `+`) see one more element, hidden while closed. The
+  tip now takes the theme of the trigger's `data-theme` region, so a tooltip inside a nested region
+  changes color to match it. The tip is in the server HTML, closed, and the trigger's
+  `aria-describedby` names it before any JS runs. The ref is unchanged. New props: `open`,
+  `defaultOpen` and `onOpenChange` control the tip, and `className` and `id` go on it (`id` replaces
+  the generated id in `aria-describedby`).
+
+  Components: Tooltip.
+
+### Patch Changes
+
+- 948b491: Components: none. The package is built with esbuild directly instead of tsup. The code in
+  `dist` is the same; each file now ends with a newline after its `sourceMappingURL` comment, and
+  the source maps are pretty-printed.
+- Updated dependencies [566a69d]
+- Updated dependencies [1858a77]
+- Updated dependencies [eef8f16]
+- Updated dependencies [1ed8e55]
+- Updated dependencies [cfeef24]
+- Updated dependencies [c39c477]
+- Updated dependencies [71ccf31]
+- Updated dependencies [2bbe292]
+  - @becket-ui/tokens@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
