@@ -1,6 +1,6 @@
 {
   "name": "@becket-ui/mcp",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "MCP server that teaches coding agents to build UIs with Becket UI: components, props, examples, tokens and a usage review.",
   "type": "module",
   "license": "MIT",
@@ -43,7 +43,7 @@
     "prepack": "node ../../scripts/assert-built.mjs dist/server.js dist/data/catalog.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.5.0",
     "jpeg-js": "0.4.4",
     "pngjs": "7.0.0",
     "unpdf": "1.9.1",
@@ -52,6 +52,7 @@
   "devDependencies": {
     "@becket-ui/react": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
+    "@modelcontextprotocol/client": "2.5.0",
     "@types/node": "22.20.7",
     "@types/pngjs": "6.0.5",
     "esbuild": "0.28.2",
