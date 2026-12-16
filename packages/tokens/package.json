@@ -1,7 +1,7 @@
 {
   "name": "@becket-ui/tokens",
   "version": "0.13.0",
-  "description": "Becket design tokens, Panda recipes, and prebuilt CSS",
+  "description": "Becket UI: React UI component library and design system written for AI coding agents. Design tokens and the stylesheet.",
   "type": "module",
   "license": "MIT",
   "author": "Kolmena de Software",
@@ -15,10 +15,21 @@
     "url": "https://github.com/kolmenadev/becket-ui/issues"
   },
   "keywords": [
+    "react",
+    "react-components",
+    "ui-library",
+    "component-library",
     "design-system",
-    "panda-css",
-    "tokens",
-    "css"
+    "ui-kit",
+    "ai-agents",
+    "coding-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "mcp",
+    "css-variables",
+    "design-tokens",
+    "typescript"
   ],
   "main": "index.mjs",
   "types": "index.d.ts",

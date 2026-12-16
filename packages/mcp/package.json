@@ -1,7 +1,7 @@
 {
   "name": "@becket-ui/mcp",
   "version": "0.13.0",
-  "description": "MCP server that teaches coding agents to build UIs with Becket UI: components, props, examples, tokens and a usage review.",
+  "description": "Becket UI: React UI component library and design system written for AI coding agents. MCP server with exact props, tokens, rules and a usage check.",
   "type": "module",
   "license": "MIT",
   "author": "Kolmena de Software",
@@ -15,12 +15,23 @@
     "url": "https://github.com/kolmenadev/becket-ui/issues"
   },
   "keywords": [
-    "mcp",
-    "model-context-protocol",
-    "becket-ui",
-    "design-system",
     "react",
-    "ai"
+    "react-components",
+    "ui-library",
+    "component-library",
+    "design-system",
+    "ui-kit",
+    "ai-agents",
+    "coding-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "mcp",
+    "css-variables",
+    "design-tokens",
+    "typescript",
+    "mcp-server",
+    "model-context-protocol"
   ],
   "bin": {
     "becket-mcp": "dist/server.js"

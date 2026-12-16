@@ -7,16 +7,27 @@ import { fileURLToPath } from 'node:url';
 // style-check keep: exported for sync-package-readmes.test.mjs.
 export function packageReadme({ readme, name }) {
   const text = readme.replaceAll('\r\n', '\n');
-  // The tokens page has no component to import, so its intro and install example differ.
+  // The tokens page has no component to import, so its intro and install example differ. Each
+  // rewrite must match: a README edit that moves one of these texts fails the sync instead of
+  // shipping the React intro on the tokens page.
   return `# ${name}\n\n${(name === '@becket-ui/tokens'
-    ? text
-        .replace('React components, compiled CSS', 'Design tokens, compiled CSS')
-        .replace(
-          /Chakra-shaped[\s\S]*?start building\.\n\nAimed at[^\n]*\n/,
-          'The tokens, recipes and prebuilt CSS behind Becket UI. Import one stylesheet, set `data-theme`,\nand style with CSS variables. Apps that want components add `@becket-ui/react`.\n',
-        )
-        .replace('pnpm add @becket-ui/react @becket-ui/tokens', 'pnpm add @becket-ui/tokens')
-        .replace('import { Button } from "@becket-ui/react";\n', '')
+    ? [
+        // The agent pitch and its prompt are about components, which this package has none of.
+        [
+          /\*\*By humans, for agents\.\*\*[^\n]*\n\n[\s\S]*?(?=Status:)/,
+          'The design tokens, recipes and prebuilt CSS behind Becket UI. Import one stylesheet, set\n`data-theme`, and style with CSS variables. Apps that want components add `@becket-ui/react`.\n\n',
+        ],
+        [/## Give it to your agent\n[\s\S]*?(?=## Or install it yourself)/, ''],
+        ['## Or install it yourself', '## Install'],
+        ['React components, compiled CSS.', 'Design tokens, compiled CSS.'],
+        [/Chakra-shaped[\s\S]*?start building\.\n\nAimed at[^\n]*\n\n/, ''],
+        ['pnpm add @becket-ui/react @becket-ui/tokens', 'pnpm add @becket-ui/tokens'],
+        ['import { Button } from "@becket-ui/react";\n', ''],
+      ].reduce((page, [from, to]) => {
+        if (typeof from === 'string' ? !page.includes(from) : !from.test(page))
+          throw new Error(`README.md no longer contains ${from}; update scripts/sync-package-readmes.mjs.`);
+        return page.replace(from, to);
+      }, text)
     : text
   )
     .replace(/<p align="center">\s*<picture>[\s\S]*?<\/picture>\s*<\/p>\s*/, '')

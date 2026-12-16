@@ -1,7 +1,7 @@
 {
   "name": "@becket-ui/react",
   "version": "0.13.0",
-  "description": "React components with compiled CSS",
+  "description": "Becket UI: React UI component library and design system written for AI coding agents. 50 components with compiled CSS.",
   "type": "module",
   "license": "MIT",
   "author": "Kolmena de Software",
@@ -16,17 +16,28 @@
   },
   "keywords": [
     "react",
+    "react-components",
+    "ui-library",
+    "component-library",
     "design-system",
-    "components",
+    "ui-kit",
+    "ai-agents",
+    "coding-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "mcp",
+    "css-variables",
     "design-tokens",
-    "css-variables"
+    "typescript"
   ],
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "sideEffects": false,
   "files": [
     "dist",
-    "guides"
+    "guides",
+    "AGENTS.md"
   ],
   "exports": {
     ".": {

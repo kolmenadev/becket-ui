@@ -22,7 +22,7 @@ test('names the package on the first line and drops the centered logo', () => {
 test('points relative links at GitHub and relative images at raw', () => {
   const out = packageReadme({
     readme: 'See [Theming](./docs/THEMING.md) and ![shot](./docs/shot.png).\n',
-    name: '@becket-ui/tokens',
+    name: '@becket-ui/react',
   });
   assert.match(out, /\[Theming\]\(https:\/\/github\.com\/kolmenadev\/becket-ui\/blob\/main\/docs\/THEMING\.md\)/);
   assert.match(out, /!\[shot\]\(https:\/\/raw\.githubusercontent\.com\/kolmenadev\/becket-ui\/main\/docs\/shot\.png\)/);
@@ -43,12 +43,23 @@ test('the tokens page has its own intro and no component import with CRLF input'
   });
   assert.match(out, /Design tokens, compiled CSS/);
   assert.match(out, /pnpm add @becket-ui\/tokens\n/);
-  assert.doesNotMatch(out, />React components|Chakra-shaped|import \{ Button/);
+  assert.doesNotMatch(
+    out,
+    /React components, compiled CSS|Chakra-shaped|import \{ Button|By humans, for agents|Give it to your agent/,
+  );
+});
+
+test('the tokens page fails when the README no longer has a text it rewrites', () => {
+  assert.throws(
+    () => packageReadme({ readme: '# Becket UI\n\nSomething else.\n', name: '@becket-ui/tokens' }),
+    /README\.md no longer contains/,
+  );
 });
 
 test('the react page keeps the component intro', () => {
   const out = packageReadme({ readme: readFileSync(rootReadme, 'utf8'), name: '@becket-ui/react' });
   assert.match(out, /Chakra-shaped/);
+  assert.match(out, /By humans, for agents/);
   assert.match(out, /import \{ Button \} from "@becket-ui\/react"/);
 });
 
