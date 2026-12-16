@@ -11,10 +11,7 @@ gates, roadmap, and first-party dogfood in the Confluence
 
 ## Prerequisites
 
-- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS). The first `test:browser`
-  or `test:visual` run installs its browsers and needs Node 22 or 24: on Node 26 the unzip hangs, so
-  the config stops with an error instead (MAV-438). Later runs on Node 26 reuse the installed
-  browsers.
+- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS).
 - pnpm 12+ (repo `packageManager`: `pnpm@12.4.1`)
 
 ```bash

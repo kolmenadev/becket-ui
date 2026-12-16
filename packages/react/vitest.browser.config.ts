@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 import { webdriverio } from '@vitest/browser-webdriverio';
@@ -17,21 +16,7 @@ const chrome = {
 // behavior tests, not pixels, so the runner's Chrome version is fine there.
 if (!process.env.CI) {
   await Promise.all(
-    [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => {
-      // install() unzips with extract-zip, whose read stream (yauzl's fd-slicer) sets `destroyed`
-      // before its last buffered chunk drains. Node 26's resume() skips a destroyed stream, so the
-      // unzip stalls with nothing left to run and vitest exits 0 with no tests (MAV-438). A browser
-      // already in the cache needs no unzip and runs on Node 26, so only a missing one fails.
-      if (
-        Number(process.versions.node.split('.')[0]) >= 26 &&
-        !existsSync(computeExecutablePath({ browser, ...chrome }))
-      ) {
-        throw new Error(
-          `Unzipping ${browser} ${chrome.buildId} hangs on Node ${process.versions.node} (MAV-438). Run this once on Node 22 or 24 to install it into ${chrome.cacheDir}; later runs on Node 26 reuse it. If an earlier run hung, delete its half-unzipped ${browser} folder there first.`,
-        );
-      }
-      return install({ browser, ...chrome });
-    }),
+    [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => install({ browser, ...chrome })),
   );
 }
 
