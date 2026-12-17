@@ -134,7 +134,7 @@ English:
 - Section 6. Headline: What works now, and what doesn't yet. Body: Becket is a 0.x release, built by one person in the open. This table is kept current. Then four rows from `/status`: the check, client JavaScript, accessibility, API stability.
 - Section 7, questions (also `FAQPage`):
   - What is Becket UI? An open-source React UI component library and design system written for AI coding agents: components, usage rules an agent can read, and a check for what it writes.
-  - Which agents does it work with? Any agent that supports MCP. `TODO(miguel)`: list the tested ones.
+  - Which agents does it work with? It is built for agents that use MCP servers. `TODO(miguel)`: list the tested ones.
   - Do I need to know React? No. You need an agent that can install packages.
   - Can I use it on an app that already has a UI library? Becket is made for new projects. It is not designed to sit on top of another library.
   - Is it accessible? It is designed toward WCAG 2.2 AA and built on native elements. Conformance has not been verified yet; the open findings are on the status page.
@@ -154,7 +154,7 @@ Español:
 - Sección 6: Lo que ya funciona y lo que todavía no. Becket es una versión 0.x, hecha por una persona, en abierto. Esta tabla se mantiene al día.
 - Preguntas:
   - ¿Qué es Becket UI? Una librería de componentes y sistema de diseño en React, de código abierto, escrita para agentes de código con IA: componentes, reglas de uso que un agente puede leer y una revisión de lo que escribe.
-  - ¿Con qué agentes funciona? Con cualquiera que soporte MCP.
+  - ¿Con qué agentes funciona? Está hecho para agentes que usan servidores MCP. `TODO(miguel): review copy`
   - ¿Necesito saber React? No. Necesitas un agente que pueda instalar paquetes.
   - ¿Puedo usarlo en una app que ya tiene una librería de UI? Becket está hecho para proyectos nuevos. No está diseñado para ir encima de otra librería.
   - ¿Es accesible? Está diseñado hacia WCAG 2.2 AA y construido sobre elementos nativos. La conformidad aún no está verificada; los hallazgos abiertos están en la página de estado.
@@ -215,7 +215,7 @@ Pattern first, library second. Template: the question as H1 · a 50-word answer 
 # Becket UI
 
 > Becket UI is an open-source React UI component library and design
-> system written for AI coding agents. It ships 50 components styled with
+> system written for AI coding agents. It ships <count> components styled with
 > compiled CSS, an MCP server that returns exact props, tokens and usage
 > rules, and a check (review_usage) that reports non-Becket patterns with
 > fixes. MIT license, published by Kolmena. Requires React 19 or later.
