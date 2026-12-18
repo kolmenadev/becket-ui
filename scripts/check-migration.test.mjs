@@ -138,8 +138,19 @@ test('ends a table at a fence or another block', () => {
     '***\n',
     '- - -\n',
     '<div>Note.</div>\n',
+    '</details>\n',
+    '<!-- note -->\n',
   ])
     assert.deepEqual(check({ after }), [], after);
+});
+
+test('keeps a row that starts with inline HTML in the table', () => {
+  assert.deepEqual(
+    check({
+      row: '<code>7</code> | Prop renamed | `<A old />` | `<A new />` | Type error | None |',
+    }),
+    ['1.0-to-2.0.md:17: row <code>7</code> has an empty "Manual" cell'],
+  );
 });
 
 test('checks a row whose cells are all empty, not only a delimiter row', () => {

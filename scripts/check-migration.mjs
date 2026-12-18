@@ -72,11 +72,15 @@ export function checkMigration({ files, apiDiff = [] }) {
       }
       // Once a table has started, GitHub reads every line as a row, pipes or not, until a blank line
       // or another block: a heading, a fence (handled above), a quote, a list item, a thematic break
-      // or an HTML block.
+      // or an HTML block. Only CommonMark's HTML block starts 1 to 6 interrupt; any other tag, such
+      // as `<code>`, is inline and stays in the row.
       if (
         table
           ? line.trim() === '' ||
-            /^(#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s|([-*_])(\s*\3){2,}$|<[a-z/!?])/i.test(line.trim())
+            /^(#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s|([-*_])(\s*\3){2,}$)/.test(line.trim()) ||
+            /^<((script|pre|style|textarea)(\s|>|$)|!--|\?|![a-z]|!\[CDATA\[|\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(\s|\/?>|$))/i.test(
+              line.trim(),
+            )
           : !/^\|.*\|$/.test(line.trim())
       ) {
         table = null;
