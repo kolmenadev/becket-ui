@@ -12,6 +12,10 @@
 # Story markup snapshots: compared byte for byte, so formatting them breaks the test
 **/__markup__/
 
+# Written by packages/tokens/scripts/export-tokens.mjs; --check compares them byte for byte
+**/packages/tokens/figma/
+**/packages/tokens/theme/tokens.generated.mjs
+
 # API reports: compared byte for byte by pnpm api:check
 /api/*.api.md
 /api/*.api.json

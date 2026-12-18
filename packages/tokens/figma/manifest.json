@@ -15,8 +15,8 @@
     "figma": "colors/brand/hiveSage",
     "artifact": "brand-hiveSage",
     "type": "color",
-    "dark": "oklch(0.7 0.13 125)",
-    "light": "oklch(0.7 0.13 125)",
+    "dark": "oklch(0.70 0.13 125)",
+    "light": "oklch(0.70 0.13 125)",
     "source": "oklch(0.70 0.13 125)"
   },
   {
@@ -45,8 +45,8 @@
     "figma": "colors/secondary",
     "artifact": "secondary",
     "type": "color",
-    "dark": "oklch(0.7 0.13 125)",
-    "light": "oklch(0.7 0.13 125)",
+    "dark": "oklch(0.70 0.13 125)",
+    "light": "oklch(0.70 0.13 125)",
     "source": "{colors.brand.hiveSage}"
   },
   {
@@ -185,8 +185,8 @@
     "figma": "colors/black",
     "artifact": "black",
     "type": "color",
-    "dark": "oklch(0.2 0 0)",
-    "light": "oklch(0.2 0 0)",
+    "dark": "oklch(20% 0 0)",
+    "light": "oklch(20% 0 0)",
     "source": "oklch(20% 0 0)"
   },
   {
@@ -195,8 +195,8 @@
     "figma": "colors/white",
     "artifact": "white",
     "type": "color",
-    "dark": "oklch(0.99 0 0)",
-    "light": "oklch(0.99 0 0)",
+    "dark": "oklch(99% 0 0)",
+    "light": "oklch(99% 0 0)",
     "source": "oklch(99% 0 0)"
   },
   {
@@ -225,8 +225,8 @@
     "figma": "gradients/secondary",
     "artifact": null,
     "type": "gradient",
-    "dark": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.7 0.13 125))",
-    "light": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.7 0.13 125))",
+    "dark": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.70 0.13 125))",
+    "light": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.70 0.13 125))",
     "source": "linear-gradient(to right, {colors.primary}, {colors.secondary})"
   },
   {
@@ -1078,7 +1078,7 @@
     "artifact": "surface",
     "type": "color",
     "dark": "oklch(0.35 0.015 60)",
-    "light": "oklch(0.99 0 0)",
+    "light": "oklch(99% 0 0)",
     "source": {
       "base": "{colors.neutral.800}",
       "_dark": "{colors.neutral.800}",
@@ -1120,7 +1120,7 @@
     "artifact": "surfaceRaised",
     "type": "color",
     "dark": "oklch(0.35 0.015 60)",
-    "light": "oklch(0.99 0 0)",
+    "light": "oklch(99% 0 0)",
     "source": {
       "base": "{colors.neutral.800}",
       "_dark": "{colors.neutral.800}",
@@ -1213,8 +1213,8 @@
     "figma": "colors/backdrop",
     "artifact": "backdrop",
     "type": "color",
-    "dark": "oklch(0 0 0)",
-    "light": "oklch(0 0 0)",
+    "dark": "oklch(0 0 0 / 0.55)",
+    "light": "oklch(0 0 0 / 0.55)",
     "source": "oklch(0 0 0 / 0.55)"
   },
   {
@@ -1224,7 +1224,7 @@
     "artifact": "danger",
     "type": "color",
     "dark": "oklch(0.76 0.16 25)",
-    "light": "oklch(0.48 0.2 25)",
+    "light": "oklch(0.48 0.20 25)",
     "source": {
       "base": "oklch(0.76 0.16 25)",
       "_dark": "oklch(0.76 0.16 25)",
@@ -1252,7 +1252,7 @@
     "artifact": "success",
     "type": "color",
     "dark": "oklch(0.71 0.14 165)",
-    "light": "oklch(0.5 0.12 165)",
+    "light": "oklch(0.50 0.12 165)",
     "source": {
       "base": "oklch(0.71 0.14 165)",
       "_dark": "oklch(0.71 0.14 165)",
@@ -1266,7 +1266,7 @@
     "artifact": "info",
     "type": "color",
     "dark": "oklch(0.72 0.12 250)",
-    "light": "oklch(0.5 0.13 250)",
+    "light": "oklch(0.50 0.13 250)",
     "source": {
       "base": "oklch(0.72 0.12 250)",
       "_dark": "oklch(0.72 0.12 250)",
@@ -1364,7 +1364,7 @@
     "artifact": "textOnIndicator",
     "type": "color",
     "dark": "oklch(0.22 0.015 60)",
-    "light": "oklch(0.99 0 0)",
+    "light": "oklch(99% 0 0)",
     "source": {
       "base": "{colors.neutral.900}",
       "_dark": "{colors.neutral.900}",

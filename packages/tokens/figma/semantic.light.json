@@ -1,0 +1,194 @@
+{
+  "gradients": {
+    "text": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#996000",
+          "position": 0
+        },
+        {
+          "color": "#d4651c",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.54 0.12 70), oklch(0.63 0.16 48))"
+        }
+      }
+    }
+  },
+  "colors": {
+    "background": {
+      "$type": "color",
+      "$value": "{colors.neutral.50}"
+    },
+    "text": {
+      "$type": "color",
+      "$value": "{colors.neutral.900}"
+    },
+    "muted": {
+      "$type": "color",
+      "$value": "#726a64",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.53 0.014 62)"
+        }
+      }
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "{colors.white}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{colors.neutral.200}"
+    },
+    "borderControl": {
+      "$type": "color",
+      "$value": "{colors.neutral.600}"
+    },
+    "surfaceRaised": {
+      "$type": "color",
+      "$value": "{colors.white}"
+    },
+    "surfaceSubtle": {
+      "$type": "color",
+      "$value": "{colors.neutral.50}"
+    },
+    "surfaceHover": {
+      "$type": "color",
+      "$value": "{colors.neutral.100}"
+    },
+    "fillNeutral": {
+      "$type": "color",
+      "$value": "{colors.neutral.200}"
+    },
+    "fillNeutralHover": {
+      "$type": "color",
+      "$value": "{colors.neutral.300}"
+    },
+    "textOnNeutral": {
+      "$type": "color",
+      "$value": "{colors.neutral.900}"
+    },
+    "textOnBrand": {
+      "$type": "color",
+      "$value": "{colors.neutral.900}"
+    },
+    "backdrop": {
+      "$type": "color",
+      "$value": "#0000008c",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0 0 0 / 0.55)"
+        }
+      }
+    },
+    "danger": {
+      "$type": "color",
+      "$value": "#b2001b",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.48 0.20 25)"
+        }
+      }
+    },
+    "warning": {
+      "$type": "color",
+      "$value": "#a8471b",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.52 0.14 42)"
+        }
+      }
+    },
+    "success": {
+      "$type": "color",
+      "$value": "#007654",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.50 0.12 165)"
+        }
+      }
+    },
+    "info": {
+      "$type": "color",
+      "$value": "#1666aa",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.50 0.13 250)"
+        }
+      }
+    },
+    "accent": {
+      "$type": "color",
+      "$value": "#374a00",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.38 0.14 125)"
+        }
+      }
+    },
+    "link": {
+      "$type": "color",
+      "$value": "#996000",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.54 0.12 70)"
+        }
+      }
+    },
+    "linkHover": {
+      "$type": "color",
+      "$value": "#7b4c00",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.46 0.11 70)"
+        }
+      }
+    },
+    "linkVisited": {
+      "$type": "color",
+      "$value": "#5d7235",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.52 0.09 125)"
+        }
+      }
+    },
+    "focusRing": {
+      "$type": "color",
+      "$value": "#996000",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.54 0.12 70)"
+        }
+      }
+    },
+    "indicator": {
+      "$type": "color",
+      "$value": "#996000",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.54 0.12 70)"
+        }
+      }
+    },
+    "textOnIndicator": {
+      "$type": "color",
+      "$value": "{colors.white}"
+    }
+  },
+  "shadows": {
+    "raised": {
+      "$type": "shadow",
+      "$value": "{shadows.md}"
+    },
+    "overlay": {
+      "$type": "shadow",
+      "$value": "{shadows.lg}"
+    }
+  }
+}

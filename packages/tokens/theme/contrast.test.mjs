@@ -161,7 +161,8 @@ test('a known gap fails like a required pair once the version reaches its until'
   // both themes: no canvas text reaches 21:1.
   const copy = mkdtempSync(join(tmpdir(), 'becket-contrast-'));
   try {
-    cpSync(new URL('./color.mjs', import.meta.url), join(copy, 'color.mjs'));
+    for (const file of ['color.mjs', 'tokens.generated.mjs'])
+      cpSync(new URL(`./${file}`, import.meta.url), join(copy, file));
     writeFileSync(
       join(copy, 'contrast.mjs'),
       readFileSync(new URL('./contrast.mjs', import.meta.url), 'utf8').replace(

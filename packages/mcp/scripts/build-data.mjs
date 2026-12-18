@@ -125,43 +125,12 @@ writeFileSync(
   join(out, 'catalog.json'),
   JSON.stringify({ package: pkg.name, version: pkg.version, components, helpers }, null, 2) + '\n',
 );
-const css = read(join(repo, 'packages', 'tokens', 'index.css'));
-const [base, lightOverrides] = [':where(:root, :host) {', "[data-theme='light'] {"].map(
-  (selector) => {
-    let text = '';
-    const start = css.indexOf(selector);
-    if (start >= 0) {
-      const open = css.indexOf('{', start);
-      let depth = 0;
-      for (let i = open; i < css.length; i += 1) {
-        if (css[i] === '{') depth += 1;
-        if (css[i] === '}' && --depth === 0) {
-          text = css.slice(open + 1, i);
-          break;
-        }
-      }
-    }
-    return Object.fromEntries(
-      [...text.matchAll(/(--beckui--[\w-]+):\s*([^;}]+);?/g)].map(([, name, value]) => [
-        name,
-        value.trim(),
-      ]),
-    );
-  },
+// style-check keep: read once; the token map below looks up every token in it.
+const manifest = new Map(
+  JSON.parse(read(fileURLToPath(import.meta.resolve('@becket-ui/tokens/figma/manifest.json')))).map(
+    (entry) => [entry.css, entry],
+  ),
 );
-const light = { ...base, ...lightOverrides };
-// Scales are `calc(<unit> * n)`; the second replace shows the computed length so agents see 1.25rem, not a formula.
-const resolve = ({ table, value, depth = 0 }) =>
-  depth > 5
-    ? value
-    : value
-        .replace(/var\((--beckui--[\w-]+)\)/g, (whole, name) =>
-          table[name] ? resolve({ table, value: table[name], depth: depth + 1 }) : whole,
-        )
-        .replace(
-          /^calc\(([\d.]+)(r?em) \* ([\d.]+)\)$/,
-          (_, unit, suffix, factor) => `${Number((unit * factor).toFixed(4))}${suffix}`,
-        );
 
 // style-check keep: imported once; the token map below reads it for every token.
 const presetTheme = (await import('@becket-ui/tokens/preset')).becketPreset.theme.extend;
@@ -272,10 +241,9 @@ writeFileSync(
         group,
         keys
           .map((key) => `--beckui--${group}-${key}`)
-          .filter((name) => base[name])
+          .filter((name) => manifest.has(name))
           .map((name) => {
-            const dark = resolve({ table: base, value: base[name] });
-            const lightValue = resolve({ table: light, value: light[name] });
+            const { dark, light } = manifest.get(name);
             // style-check keep: read twice below, for the token and for the semantic token of that name.
             const [groupKey, tokenKey] = [group, name.replace(`--beckui--${group}-`, '')].map(
               (part) => part.replace(/-(\w)/g, (_, char) => char.toUpperCase()),
@@ -288,7 +256,7 @@ writeFileSync(
               token: name.replace(`--beckui--${group}-`, ''),
               cssVar: `var(${name})`,
               value: dark,
-              ...(lightValue !== dark ? { light: lightValue } : {}),
+              ...(light !== dark ? { light } : {}),
               ...(deprecated ? { deprecated } : {}),
             };
           }),
