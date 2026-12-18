@@ -40,7 +40,11 @@ export const tabs: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       borderBottomWidth: '2px',
       borderBottomStyle: 'solid',
       borderBottomColor: 'transparent',
-      _hover: { color: 'text' },
+      // A gray underline on hover, so a hovered tab doesn't read as half-selected next to the
+      // selected tab's indicator underline.
+      '&:not([aria-selected="true"])': {
+        _hover: { color: 'text', borderBottomColor: 'borderControl' },
+      },
       '&[aria-selected="true"]': {
         color: 'text',
         borderBottomColor: 'indicator',

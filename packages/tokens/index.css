@@ -2814,8 +2814,9 @@
       border-bottom-style: solid;
       border-bottom-color: transparent;
     }
-    .beckui--tabs__tab:is(:hover, [data-hover]) {
+    .beckui--tabs__tab:not([aria-selected="true"]):is(:hover, [data-hover]) {
       color: var(--beckui--colors-text);
+      border-bottom-color: var(--beckui--colors-border-control);
     }
     .beckui--tabs__tab[aria-selected="true"] {
       color: var(--beckui--colors-text);

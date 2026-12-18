@@ -9,7 +9,7 @@ import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
 import { Tab, TabList, TabPanel, Tabs } from './Tabs';
-import meta, { WithoutJSDetails, WithoutJSLinks } from './Tabs.stories';
+import meta, { Hover, WithoutJSDetails, WithoutJSLinks } from './Tabs.stories';
 
 afterEach(async () => {
   cleanup();
@@ -87,6 +87,35 @@ describe('Tabs', () => {
       .element(page.getByRole('tab', { name: 'First' }))
       .toHaveAttribute('aria-selected', 'true');
   });
+});
+
+describe('Tabs hover', () => {
+  it.each(['dark', 'light'])(
+    "underlines a hovered tab in borderControl, apart from the selected tab's indicator (%s)",
+    (theme) => {
+      render(
+        <div data-theme={theme}>
+          <span data-testid="control" style={{ color: 'var(--beckui--colors-border-control)' }} />
+          <span data-testid="indicator" style={{ color: 'var(--beckui--colors-indicator)' }} />
+          {createElement(composeStory(Hover, meta))}
+        </div>,
+      );
+
+      // The probes resolve each token to the color getComputedStyle writes for the underline.
+      expect(
+        ['Activity', 'Overview'].map(
+          (name) => getComputedStyle(page.getByRole('tab', { name }).element()).borderBottomColor,
+        ),
+      ).toEqual(
+        ['control', 'indicator'].map(
+          (probe) => getComputedStyle(page.getByTestId(probe).element()).color,
+        ),
+      );
+      expect(getComputedStyle(page.getByTestId('control').element()).color).not.toBe(
+        getComputedStyle(page.getByTestId('indicator').element()).color,
+      );
+    },
+  );
 });
 
 describe('Tabs at 320px', () => {
