@@ -6,7 +6,7 @@ import { HStack } from './Stack';
 import { Tooltip, type TooltipProps } from './Tooltip';
 
 const meta: Meta<typeof Tooltip> = {
-  tags: ['status:beta', 'runtime:enhanced'],
+  tags: ['status:beta', 'runtime:required'],
   title: 'Overlays/Tooltip',
   component: Tooltip,
   argTypes: {
@@ -25,6 +25,8 @@ const meta: Meta<typeof Tooltip> = {
         component:
           'Accessibility: WCAG 1.4.13. The tip stays open while the pointer moves from the trigger onto it (100ms grace), and while the trigger is hovered or focused through scroll and resize, where it follows the trigger. Escape closes only the tip, even inside a Dialog or Drawer; a second Escape closes the Dialog. The tip is a `popover="manual"` span right after its trigger, in the server HTML too, closed, so `aria-describedby` on the trigger resolves before any JS runs and before the delay has passed. Open, it sits in the top layer, above a Dialog, and takes the theme of the trigger\'s `data-theme` region. CSS anchor positioning places it where the browser has it; elsewhere it is placed in JS. `open`, `defaultOpen` and `onOpenChange` control it; `className` and `id` go on the tip. RTL: inside `dir="rtl"` the text aligns to the start. `placement="left"` and `"right"` stay physical: they mean the screen side, not the inline side.',
       },
+      withoutJS:
+        'Without JS, the tip never shows. It is in the server HTML and the trigger\'s `aria-describedby` names it, so a screen reader still reads it, but nothing opens on hover or focus. When the hint has to reach everyone before JS loads, show it as visible helper text next to the control (`helperText` on a `TextField`, or `Text color="muted"`). The native `title` attribute shows on hover with no JS, but never on keyboard focus or touch, so use it only for a hint nobody needs.',
     },
     controls: { include: ['placement', 'delayMs', 'disabled', 'content', 'defaultOpen'] },
   },

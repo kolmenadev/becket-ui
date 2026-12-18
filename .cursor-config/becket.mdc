@@ -464,7 +464,7 @@ Use JS only when the behavior is impossible without it. Build native first (HTML
 | JS-enhanced | `runtime:enhanced` | Usable without JS; JS adds APG behavior |
 | Needs JS | `runtime:required` | Does nothing useful without JS |
 
-Declare it: each component's Storybook meta `tags` carries exactly one `runtime:<tier>` tag. For `runtime:required`, offer and document a non-JS alternative.
+Declare it: each component's Storybook meta `tags` carries exactly one `runtime:<tier>` tag. For `runtime:required`, offer and document a non-JS alternative. Write what works before JS loads, and what to use instead, in the meta's `parameters.docs.withoutJS` (Markdown): the Docs page shows it directly under the tier badge. When the alternative is markup, add a story for it that renders as static HTML (Tabs `WithoutJSLinks`, `WithoutJSDetails`).
 
 Each meta also carries one `status:beta|stable|deprecated` tag. The tag records what the component is today, not its target: `runtime:none` means no `'use client'` and no client hook in the component file, and any other tier means it ships client code. `scripts/check-story-tags.mjs` enforces this in CI; the tier moves when the component does.
 
