@@ -1168,11 +1168,15 @@ jobs:
   runs the checker (step 20.1 reports "not run"; CI's own style check still runs on the PR). It posts the review
   and the `bere` status like an automatic run. A fork's new commits need a new read and a new manual run.
 - To review a fork locally instead, run Bere from a copy of main, not from the
-  fork's checkout (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
-  `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
-  and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
-  `node_modules`. Don't `pnpm install` a fork you don't trust; without it the guides check reports "not run"
-  (the dependencies are not installed by pnpm).
+  fork's code (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
+  `--repo-dir` pointing at the separate clone below). Bere then takes its config and the guides from the base
+  commit and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
+  `node_modules`. For a pull request whose author is not an OWNER, MEMBER or COLLABORATOR of the repo: read it
+  with `gh pr diff`, or in a separate clone (never the main checkout or one of its worktrees) with
+  `git -c core.hooksPath=/dev/null` on every command; fetch it, compare its head SHA with the pull request's,
+  then check it out. Run no `pnpm` command and no repo script there, and no commit, push or agent session with
+  project hooks. If its dependencies are really needed, use a disposable machine with no credentials. The guides
+  check then reports "not run" (the dependencies are not installed by pnpm), and on such a PR it stays "not run".
 
 ## 4. Keeping Bere's own tests in CI
 
