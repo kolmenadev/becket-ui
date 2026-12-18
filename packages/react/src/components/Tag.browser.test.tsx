@@ -38,3 +38,24 @@ describe('Tag long text', () => {
     }
   });
 });
+
+describe('Tag corners', () => {
+  it('rounds to the md radius by default and is a pill with radius="full"', () => {
+    render(
+      <>
+        <Tag as="button">Default</Tag>
+        <Tag as="button" radius="full">
+          Pill
+        </Tag>
+        <span data-testid="md token" style={{ borderRadius: 'var(--beckui--radii-md)' }} />
+      </>,
+    );
+
+    expect(
+      getComputedStyle(page.getByRole('button', { name: 'Default' }).element()).borderRadius,
+    ).toBe(getComputedStyle(page.getByTestId('md token').element()).borderRadius);
+    expect(
+      getComputedStyle(page.getByRole('button', { name: 'Pill' }).element()).borderRadius,
+    ).toBe('9999px');
+  });
+});

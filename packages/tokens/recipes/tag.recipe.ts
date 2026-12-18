@@ -69,7 +69,7 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
   defaultVariants: {
     size: 'md',
     variant: 'neutral',
-    radius: 'full',
+    radius: 'md',
     gradient: false,
   },
 });

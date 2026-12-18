@@ -55,7 +55,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
           badge({
             size,
             variant: variant ?? 'neutral',
-            radius: radius ?? 'full',
+            radius: radius ?? 'md',
             gradient: gradient ?? false,
           }),
           className,

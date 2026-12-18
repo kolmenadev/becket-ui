@@ -55,7 +55,7 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
           tag({
             size,
             variant: variant ?? 'neutral',
-            radius: radius ?? 'full',
+            radius: radius ?? 'md',
             gradient: gradient ?? false,
           }),
           className,
