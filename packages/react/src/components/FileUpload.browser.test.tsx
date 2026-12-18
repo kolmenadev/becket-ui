@@ -1,8 +1,9 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
+import { Button } from './Button';
 import { FileUpload } from './FileUpload';
 
 afterEach(cleanup);
@@ -70,4 +71,41 @@ describe('FileUpload', () => {
     render(<FileUpload label="Document" helperText="PDF only." invalid />);
     expect(getComputedStyle(page.getByRole('group').element()).borderColor).not.toBe(validBorder);
   });
+
+  it.each(['dark', 'light'])(
+    'fills the picker button on hover as an outline Button does (%s)',
+    async (theme) => {
+      render(
+        <div data-theme={theme}>
+          <FileUpload label="Document" />
+          <Button variant="outline">Save</Button>
+        </div>,
+      );
+      // The visible button is the input's second label.
+      const trigger = page.getByText('Choose file', { exact: true });
+      const button = page.getByRole('button', { name: 'Save' });
+      await userEvent.hover(trigger);
+      // style-check keep: inlining would change behavior: read before the pointer moves to the Button.
+      const triggerFill = [
+        getComputedStyle(trigger.element()).backgroundColor,
+        getComputedStyle(trigger.element()).color,
+      ].join(' ');
+      await userEvent.hover(button);
+      // Button animates its fill for 0.2s; the trigger doesn't.
+      await expect
+        .poll(() =>
+          [
+            getComputedStyle(button.element()).backgroundColor,
+            getComputedStyle(button.element()).color,
+          ].join(' '),
+        )
+        .toBe(triggerFill);
+      expect(triggerFill).not.toBe(
+        [
+          getComputedStyle(trigger.element()).backgroundColor,
+          getComputedStyle(trigger.element()).color,
+        ].join(' '),
+      );
+    },
+  );
 });
