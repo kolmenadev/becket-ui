@@ -51,14 +51,16 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           borderColor: 'indicator',
           backgroundImage: 'radial-gradient(circle, {colors.textOnIndicator} 32%, transparent 34%)',
           // Forced colors drop the gradient and repaint `indicator` as one system color, so the
-          // selected radio would match an empty one. Highlight stays, and the dot is a shape.
+          // selected radio would match an empty one. Highlight stays, and the dot is a box in a
+          // system color: a text glyph would get a Canvas backplate and vanish (MAV-465).
           _highContrast: {
             ...checkedHighContrast,
             '&::after': {
-              content: '"●"',
-              color: 'currentColor',
-              fontSize: 'xs',
-              lineHeight: '1',
+              content: '""',
+              width: '50%',
+              height: '50%',
+              borderRadius: 'full',
+              backgroundColor: 'HighlightText',
             },
           },
         },

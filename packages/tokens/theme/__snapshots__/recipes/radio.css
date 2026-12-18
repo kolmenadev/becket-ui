@@ -117,16 +117,16 @@
   align-items: center;
   justify-content: center;
   background-color: Highlight;
-  color: HighlightText;
   background-image: none;
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
 .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-  content: "●";
-  color: currentColor;
-  font-size: var(--beckui--font-sizes-xs);
-  line-height: 1;
+  border-radius: var(--beckui--radii-full);
+  content: "";
+  background-color: HighlightText;
+  width: 50%;
+  height: 50%;
 }
 
 @layer recipes.slots > @layer variants

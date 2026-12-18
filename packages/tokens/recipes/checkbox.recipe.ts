@@ -45,19 +45,11 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             maskSize: '80%',
           },
           // Forced colors repaint `indicator` as one system color, so the checked box would match
-          // the empty one. Highlight stays, and the check is a glyph, not a masked color.
+          // the empty one. Highlight stays, and the masked check takes a system color: a text glyph
+          // would get a Canvas backplate painted over the fill and vanish (MAV-465).
           _highContrast: {
             ...checkedHighContrast,
-            '&::after': {
-              content: '"✓"',
-              width: 'auto',
-              height: 'auto',
-              backgroundColor: 'transparent',
-              maskImage: 'none',
-              color: 'currentColor',
-              fontSize: 'sm',
-              lineHeight: '1',
-            },
+            '&::after': { backgroundColor: 'HighlightText' },
           },
         },
       },

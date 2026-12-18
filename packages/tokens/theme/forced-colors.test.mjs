@@ -33,9 +33,11 @@ while (from < recipes.length) {
 test('checked, selected and current controls keep a non-color cue in forced colors', () => {
   const rules = forcedColors.join('\n');
   assert.match(rules, /\.beckui--checkbox__control:is\(:checked[^}]*\+ \*/);
-  assert.match(rules, /content: "✓"/);
   assert.match(rules, /\.beckui--radio__control:is\(:checked[^}]*\+ \*/);
-  assert.match(rules, /content: "●"/);
+  // A text glyph gets a Canvas backplate over the Highlight fill, so the marks are shapes (MAV-465).
+  assert.match(rules, /\.beckui--checkbox__control:is\(:checked[^{]*::after[^{]*\{\s*background-color: HighlightText/);
+  assert.match(rules, /\.beckui--radio__control:is\(:checked[^{]*::after[^{]*\{[^}]*background-color: HighlightText/);
+  assert.doesNotMatch(rules, /content: "[^"]+"/);
   assert.match(
     rules,
     /\.beckui--tabs__tab\[aria-selected="true"\][\s\S]*?border-bottom-width: 4px/,

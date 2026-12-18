@@ -107,21 +107,12 @@
   align-items: center;
   justify-content: center;
   background-color: Highlight;
-  color: HighlightText;
   background-image: none;
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
 .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-  content: "✓";
-  background-color: transparent;
-  -webkit-mask-image: none;
-  mask-image: none;
-  color: currentColor;
-  font-size: var(--beckui--font-sizes-sm);
-  line-height: 1;
-  width: auto;
-  height: auto;
+  background-color: HighlightText;
 }
 
 @layer recipes.slots > @layer variants

@@ -8,6 +8,7 @@ import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
+import { Radio, RadioGroup } from './Radio';
 import { Switch } from './Switch';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
@@ -150,6 +151,34 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       { track: systemColor('Canvas'), border: 'solid 1px', thumb: systemColor('CanvasText') },
       { track: systemColor('Highlight'), border: 'solid 1px', thumb: systemColor('HighlightText') },
     ]);
+  });
+
+  it('draws the checked mark of Checkbox and Radio as a shape that differs from its fill', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Checkbox label="Checked" defaultChecked />
+        <RadioGroup legend="Plan" defaultValue="pro">
+          <Radio value="pro" label="Pro" />
+        </RadioGroup>
+      </>,
+    );
+
+    for (const control of [
+      page.getByRole('checkbox', { name: 'Checked' }).element(),
+      page.getByRole('radio', { name: 'Pro' }).element(),
+    ]) {
+      // as: the input is clipped to 1px and always renders the drawn indicator after it.
+      const indicator = control.nextElementSibling as Element;
+      const mark = getComputedStyle(indicator, '::after');
+      // A text glyph gets a Canvas backplate over the fill, which hid it (MAV-465).
+      expect(['none', '""']).toContain(mark.content);
+      expect(parseFloat(mark.width)).toBeGreaterThan(0);
+      expect(parseFloat(mark.height)).toBeGreaterThan(0);
+      expect(mark.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(mark.backgroundColor).not.toBe(getComputedStyle(indicator).backgroundColor);
+    }
   });
 
   it('outlines the open tooltip with a system-color border on the system background', async () => {

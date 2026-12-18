@@ -2874,19 +2874,10 @@
         align-items: center;
         justify-content: center;
         background-color: Highlight;
-        color: HighlightText;
         background-image: none;
       }
       .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-        content: "✓";
-        background-color: transparent;
-        -webkit-mask-image: none;
-        mask-image: none;
-        color: currentColor;
-        font-size: var(--beckui--font-sizes-sm);
-        line-height: 1;
-        width: auto;
-        height: auto;
+        background-color: HighlightText;
       }
       .beckui--pagination__link[aria-current="page"] {
         text-decoration: underline;
@@ -2904,14 +2895,14 @@
         align-items: center;
         justify-content: center;
         background-color: Highlight;
-        color: HighlightText;
         background-image: none;
       }
       .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-        content: "●";
-        color: currentColor;
-        font-size: var(--beckui--font-sizes-xs);
-        line-height: 1;
+        border-radius: var(--beckui--radii-full);
+        content: "";
+        background-color: HighlightText;
+        width: 50%;
+        height: 50%;
       }
       [data-status="current"] > .beckui--steps__marker {
         border-color: Highlight;
