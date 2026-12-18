@@ -1,0 +1,24 @@
+{
+  "breakpoints": {
+    "sm": {
+      "$type": "dimension",
+      "$value": "30rem"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "48rem"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "62rem"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "80rem"
+    },
+    "2xl": {
+      "$type": "dimension",
+      "$value": "96rem"
+    }
+  }
+}

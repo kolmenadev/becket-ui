@@ -1,4 +1,5 @@
 import { formatOklch, parseColorAlpha } from './color.mjs';
+import { colorFlat, colorThemed, neutralSteps } from './tokens.generated.mjs';
 
 export {
   colorDistance,
@@ -12,41 +13,6 @@ export {
 export { contrastPairs, checkBecketThemeContrast, resolveBecketColors } from './contrast.mjs';
 export { deriveBecketTheme } from './derive.mjs';
 
-const colorFlat = [
-  'primary',
-  'secondary',
-  'tertiary',
-  'primaryHover',
-  'secondaryHover',
-];
-
-const colorThemed = [
-  'background',
-  'text',
-  'muted',
-  'border',
-  'danger',
-  'warning',
-  'success',
-  'info',
-  'accent',
-  'surface',
-  'link',
-  'linkHover',
-  'linkVisited',
-  'borderControl',
-  'focusRing',
-  'indicator',
-  'surfaceRaised',
-  'surfaceSubtle',
-  'surfaceHover',
-  'fillNeutral',
-  'fillNeutralHover',
-  'textOnNeutral',
-  'textOnBrand',
-  'backdrop',
-];
-const neutralSteps = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900'];
 const densitySizes = {
   button: ['sm', 'md'],
   field: ['sm', 'md', 'lg'],

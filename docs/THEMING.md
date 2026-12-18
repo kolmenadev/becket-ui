@@ -262,6 +262,10 @@ For any other value, set `className` or `style` with a token variable:
 
 Apps on Panda can still pass other style props from JavaScript; the class only exists if their own Panda build generates it.
 
+## Machine-readable tokens
+
+The Panda preset is the source of every token. The build generates the rest from it, and `@becket-ui/tokens/figma/*` ships them. `@becket-ui/tokens/figma/manifest.json` lists each token once, with its Panda path, its CSS variable, its Figma name, its type and its resolved dark and light values: read it to map a token between code, CSS and design tools. The other files in `figma/` are [DTCG](https://www.designtokens.org/) sets for Tokens Studio: `primitives.json`, `semantic.dark.json` and `semantic.light.json` (the Dark and Light modes), `breakpoints.json`, `styles.json` (shadows, gradients and type styles), and `$themes.json` and `$metadata.json`, which tie them together. A color's value is the sRGB hex, mapped into the gamut, and its OKLCH stays in `$extensions["com.becket"].oklch`. Tokens in `em` or `ch` have no Figma unit, so they stay out of the sets and `$metadata.json` lists them. The files are generated, so change the preset rather than these files: `node scripts/export-tokens.mjs --check`, run by the tokens package's tests, fails when they or `index.css` drift from the preset.
+
 ## Power path (optional)
 
 Apps that already run Panda: `presets: [becketPreset]` and `theme.extend.tokens` / `semanticTokens`. Same visual result; they own codegen.

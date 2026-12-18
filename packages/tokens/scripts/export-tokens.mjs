@@ -1,6 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import {
@@ -11,12 +11,18 @@ import {
   parseColor,
 } from '@becket-ui/tokens/theme';
 
+import { parseColorAlpha } from '../theme/color.mjs';
+
 const { values: options } = parseArgs({
   options: {
     preset: { type: 'string' },
     'root-px': { type: 'string', default: '16' },
     manifest: { type: 'string' },
     'tokens-json': { type: 'string' },
+    dtcg: { type: 'string' },
+    module: { type: 'string' },
+    check: { type: 'boolean', default: false },
+    root: { type: 'string' },
   },
 });
 
@@ -30,8 +36,16 @@ if (!(Number(options['root-px']) > 0))
 // No default paths: each package's build names the output it owns. design-system's dist/tokens.json
 // falls under that package's `dist/**` Turbo output, so a cache hit restores it. figma/manifest.json
 // is not in Turbo's outputs, so a hit leaves the committed file as it is.
-if (!options.manifest && !options['tokens-json'])
-  fail('name an output: --manifest <path>, --tokens-json <path> or both');
+if (
+  !options.check &&
+  !options.manifest &&
+  !options['tokens-json'] &&
+  !options.dtcg &&
+  !options.module
+)
+  fail(
+    'name an output (--manifest <path>, --tokens-json <path>, --dtcg <dir>, --module <path>) or pass --check',
+  );
 
 const { becketPreset } = await import(
   options.preset ? pathToFileURL(resolve(options.preset)).href : '@becket-ui/tokens/preset'
@@ -73,11 +87,17 @@ function resolvePath({ path, mode, from, depth = 0 }) {
     // OKLCH mix with white: white has no hue, so the hue stays the base's (CSS powerless hue).
     const mix = source.match(/^color-mix\(in oklch, \{([\w.-]+)\} ([\d.]+)%, white\)$/);
     if (mix) {
-      const base = reference(mix[1]);
+      const base = reference(mix[1]).color;
       const share = Number(mix[2]) / 100;
-      return { L: base.L * share + (1 - share), C: base.C * share, h: base.h };
+      // style-check keep: read twice, as the color and as its text.
+      const color = { L: base.L * share + (1 - share), C: base.C * share, h: base.h };
+      return { color, text: formatOklch(color) };
     }
-    return parseColor(source) ?? fail(`${from}: can't parse the color "${source}"`);
+    // The text stays as the preset writes it, which is what index.css declares (alpha included).
+    return {
+      color: parseColor(source) ?? fail(`${from}: can't parse the color "${source}"`),
+      text: source,
+    };
   }
 
   const calc = source.match(/^calc\(\{([\w.-]+)\} \* ([\d.]+)\)$/);
@@ -90,7 +110,7 @@ function resolvePath({ path, mode, from, depth = 0 }) {
   }
   return source.replace(/\{([\w.-]+)\}/g, (_, target) => {
     const resolved = reference(target);
-    return typeof resolved === 'string' ? resolved : formatOklch(resolved);
+    return typeof resolved === 'string' ? resolved : resolved.text;
   });
 }
 
@@ -99,10 +119,10 @@ const colors = new Map();
 const artifactOwners = new Map();
 for (const [path, leaf] of leaves) {
   const [dark, light] = ['dark', 'light'].map((mode) => resolvePath({ path, mode, from: path }));
-  const [darkText, lightText] = [dark, light].map((color) =>
-    typeof color === 'string' ? color : formatOklch(color),
+  const [darkText, lightText] = [dark, light].map((value) =>
+    typeof value === 'string' ? value : value.text,
   );
-  if (typeof dark !== 'string') colors.set(path, { dark, light });
+  if (typeof dark !== 'string') colors.set(path, { dark: dark.color, light: light.color });
   // Only an alias, `calc(ref * n)` and `color-mix(in oklch, ref n%, white)` are resolved; anything
   // else would reach the outputs as an unresolved expression.
   for (const text of [darkText, lightText])
@@ -268,7 +288,8 @@ for (const entry of entries.values()) {
           : entry.source
       ).match(/^\{(colors\.[\w.-]+)\}$/);
       const target = alias && entries.get(alias[1]);
-      return target?.artifact ? `{${target.artifact}}` : entry[mode];
+      // The artifact grammar takes no percentages or alpha, so it gets the normalized color, not the text.
+      return target?.artifact ? `{${target.artifact}}` : formatOklch(colors.get(entry.panda)[mode]);
     });
     // Only neutral steps share a generated line, so a new color can't ship with a wrong description.
     const usage =
@@ -336,6 +357,230 @@ list.type.groups.push(
   },
 );
 
+const dtcg = {
+  primitives: {},
+  'semantic.dark': {},
+  'semantic.light': {},
+  breakpoints: {},
+  styles: {},
+};
+for (const entry of entries.values()) {
+  if (!entry.figma) continue;
+  const segments = entry.figma.split('/');
+  // oklch() has no DTCG or Figma form: the value is sRGB hex, mapped into the gamut first.
+  const toHex = (css) => {
+    const parsed = parseColorAlpha(css) ?? fail(`${entry.panda}: can't parse the color "${css}"`);
+    return `${formatHex(parsed.color)}${
+      parsed.alpha < 1
+        ? Math.round(parsed.alpha * 255)
+            .toString(16)
+            .padStart(2, '0')
+        : ''
+    }`;
+  };
+  // A token goes to the semantic sets when the preset makes it semantic or its value differs by theme.
+  for (const [set, mode] of segments[0] === 'breakpoints'
+    ? [['breakpoints', 'dark']]
+    : entry.dark !== entry.light ||
+        entry.panda
+          .split('.')
+          .reduce((node, key) => node?.[key], becketPreset.theme.extend.semanticTokens)
+      ? [
+          ['semantic.dark', 'dark'],
+          ['semantic.light', 'light'],
+        ]
+      : // Figma keeps shadows and gradients as styles, not variables.
+        [[['shadows', 'gradients'].includes(segments[0]) ? 'styles' : 'primitives', 'dark']]) {
+    // Builds the nested groups of a set this script owns.
+    const group = segments
+      .slice(0, -1)
+      .reduce((node, segment) => (node[segment] ??= {}), dtcg[set]);
+    const target = entries.get(
+      (typeof entry.source === 'object'
+        ? entry.source[mode === 'dark' ? 'base' : '_light']
+        : entry.source
+      ).match(/^\{([\w.-]+)\}$/)?.[1],
+    );
+    // An alias stays an alias, so Figma variables keep pointing at each other.
+    if (target?.figma) {
+      group[segments.at(-1)] = {
+        $type: entry.type,
+        $value: `{${target.figma.replaceAll('/', '.')}}`,
+      };
+      continue;
+    }
+    const text = entry[mode];
+    if (entry.type === 'color') {
+      group[segments.at(-1)] = {
+        $type: 'color',
+        $value: toHex(text),
+        $extensions: { 'com.becket': { oklch: text } },
+      };
+      continue;
+    }
+    if (entry.type === 'shadow') {
+      group[segments.at(-1)] = {
+        $type: 'shadow',
+        // Commas inside oklch() don't split the list.
+        $value: text.split(/,\s*(?![^()]*\))/).map((shadow) => {
+          const [, offsetX, offsetY, blur, spread = '0', color] =
+            shadow.match(/^(\S+) (\S+) (\S+)(?: (\S+))? (oklch\(.+\))$/) ??
+            fail(`${entry.panda}: can't read the shadow "${shadow}"`);
+          // DTCG dimensions need a unit, and CSS writes a zero without one.
+          const [x, y, size, grow] = [offsetX, offsetY, blur, spread].map((length) =>
+            length === '0' ? '0px' : length,
+          );
+          return { color: toHex(color), offsetX: x, offsetY: y, blur: size, spread: grow };
+        }),
+      };
+      continue;
+    }
+    if (entry.type === 'gradient') {
+      // The first part is the direction.
+      const [, ...stops] =
+        text.match(/^linear-gradient\((.+)\)$/)?.[1].split(/,\s*(?![^()]*\))/) ??
+        fail(`${entry.panda}: can't read the gradient "${text}"`);
+      group[segments.at(-1)] = {
+        $type: 'gradient',
+        $value: stops.map((color, index) => ({
+          color: toHex(color),
+          position: index / (stops.length - 1),
+        })),
+        // DTCG has no gradient direction, so the CSS keeps it.
+        $extensions: { 'com.becket': { css: text } },
+      };
+      continue;
+    }
+    group[segments.at(-1)] = {
+      $type: entry.type,
+      $value: ['fontWeight', 'number'].includes(entry.type) ? Number(text) : text,
+    };
+  }
+}
+function toReference(path) {
+  return `{${(entries.get(path)?.figma ?? fail(`a type style needs ${path} with a Figma name`)).replaceAll('/', '.')}}`;
+}
+dtcg.styles.typography = {
+  heading: Object.fromEntries(
+    Object.entries(heading.variants.size).map(([size, style]) => [
+      size,
+      {
+        $type: 'typography',
+        $value: {
+          fontFamily: toReference('fonts.sans'),
+          fontSize: toReference(`fontSizes.${style.fontSize}`),
+          fontWeight: toReference(`fontWeights.${heading.base.fontWeight}`),
+          lineHeight: toReference(`lineHeights.${heading.base.lineHeight}`),
+        },
+      },
+    ]),
+  ),
+  body: Object.fromEntries(
+    ['xs', 'sm', 'md', 'lg'].map((size) => [
+      size,
+      {
+        $type: 'typography',
+        $value: {
+          fontFamily: toReference('fonts.sans'),
+          fontSize: toReference(`fontSizes.${size}`),
+          fontWeight: toReference('fontWeights.normal'),
+          lineHeight: toReference('lineHeights.normal'),
+        },
+      },
+    ]),
+  ),
+};
+
+const { colors: colorTokens } = becketPreset.theme.extend.tokens;
+const semanticColorKeys = Object.keys(becketPreset.theme.extend.semanticTokens.colors);
+const defaultColors = { dark: {}, light: {} };
+// The flat keys are the brand roles (each points at a brand hue); black and white are raw values.
+const colorFlat = Object.keys(colorTokens).filter((key) =>
+  String(colorTokens[key].value).includes('{colors.'),
+);
+const neutralSteps = Object.keys(colorTokens.neutral);
+const pending = [
+  ...colorFlat,
+  ...neutralSteps.map((step) => `neutral.${step}`),
+  ...semanticColorKeys,
+];
+function toDefault(source) {
+  const alias = source.match(/^\{colors\.([\w.-]+)\}$/)?.[1];
+  // A theme sets primary, never the brand hue behind it, so a brand hue is written out.
+  if (alias?.startsWith('brand.')) return toDefault(leaves.get(`colors.${alias}`).source);
+  if (alias) {
+    pending.push(alias);
+    return `{${alias}}`;
+  }
+  const mix = source.match(/^color-mix\(in oklch, \{colors\.([\w.-]+)\} ([\d.]+)%, white\)$/);
+  if (!mix) return source;
+  pending.push(mix[1]);
+  return { mixWithWhite: mix[1], amount: Number(mix[2]) / 100 };
+}
+// A referenced token (white) joins the table, so a reference always resolves.
+while (pending.length > 0) {
+  const key = pending.shift();
+  if (key in defaultColors.dark) continue;
+  const { source } = leaves.get(`colors.${key}`);
+  defaultColors.dark[key] = toDefault(typeof source === 'object' ? source.base : source);
+  // light holds only what [data-theme='light'] changes; the rest is inherited from dark.
+  if (typeof source === 'object') defaultColors.light[key] = toDefault(source._light);
+}
+
+const json = (contents) => `${JSON.stringify(contents, null, 2)}\n`;
+const outputs = {
+  manifest: json([...entries.values()]),
+  dtcg: Object.fromEntries(
+    Object.entries({
+      $metadata: {
+        tokenSetOrder: Object.keys(dtcg),
+        $extensions: {
+          'com.becket': {
+            note: 'Figma has no em or ch unit and no var(), so these tokens stay in CSS: see manifest.json.',
+            skipped: [...entries.values()]
+              .filter((entry) => !entry.figma)
+              .map((entry) => entry.panda),
+          },
+        },
+      },
+      // Tokens Studio themes: the primitives in one collection, the semantic sets as its Dark and Light modes.
+      $themes: [
+        {
+          id: 'primitives',
+          name: 'Primitives',
+          group: 'Primitives',
+          selectedTokenSets: { primitives: 'enabled', breakpoints: 'enabled', styles: 'enabled' },
+        },
+        ...['dark', 'light'].map((mode) => ({
+          id: mode,
+          name: `${mode[0].toUpperCase()}${mode.slice(1)}`,
+          group: 'Mode',
+          selectedTokenSets: {
+            primitives: 'source',
+            breakpoints: 'source',
+            styles: 'source',
+            [`semantic.${mode}`]: 'enabled',
+          },
+        })),
+      ],
+      ...dtcg,
+    }).map(([name, contents]) => [`${name}.json`, json(contents)]),
+  ),
+  module: [
+    '// Generated from the preset by scripts/export-tokens.mjs. Edit the preset and rebuild: export-tokens.mjs --check fails on any drift.',
+    `export const defaultColors = ${JSON.stringify(defaultColors, null, 2)};`,
+    `export const colorFlat = ${JSON.stringify(colorFlat, null, 2)};`,
+    // textOnIndicator is set as a CSS variable, not a defineBecketTheme key (THEMING.md, "Semantic tokens").
+    `export const colorThemed = ${JSON.stringify(
+      semanticColorKeys.filter((key) => key !== 'textOnIndicator'),
+      null,
+      2,
+    )};`,
+    `export const neutralSteps = ${JSON.stringify(neutralSteps, null, 2)};`,
+    '',
+  ].join('\n'),
+};
+
 console.log(
   `export-tokens: ${entries.size} manifest entries, ` +
     `${[...entries.values()].filter((entry) => entry.figma).length} with a Figma name, ` +
@@ -349,12 +594,128 @@ console.log(
   `contrast: ${requiredChecked} required pair checks pass after hex rounding; ` +
     `${knownGapsBelow} known-gap checks sit below their minimum`,
 );
+
+if (options.check) {
+  const root = resolve(options.root ?? fileURLToPath(new URL('..', import.meta.url)));
+  // Each leaf by its path, a manifest row by its Panda name, so a drift names the token.
+  const flatten = (value, prefix) =>
+    value && typeof value === 'object'
+      ? Object.entries(value).flatMap(([key, child]) =>
+          flatten(child, [...prefix, child?.panda ?? key]),
+        )
+      : [[prefix.join('.'), JSON.stringify(value)]];
+  const drifts = [];
+  for (const [file, text] of [
+    ['figma/manifest.json', outputs.manifest],
+    ...Object.entries(outputs.dtcg).map(([name, contents]) => [`figma/${name}`, contents]),
+    ['theme/tokens.generated.mjs', outputs.module],
+  ]) {
+    const path = join(root, file);
+    if (!existsSync(path)) {
+      drifts.push(`${file} is missing`);
+      continue;
+    }
+    const committed = readFileSync(path, 'utf8');
+    if (committed === text) continue;
+    if (!file.endsWith('.json')) {
+      drifts.push(`${file} differs`);
+      continue;
+    }
+    const [before, after] = [committed, text].map(
+      (contents) => new Map(flatten(JSON.parse(contents), [])),
+    );
+    const tokens = [...new Set([...before.keys(), ...after.keys()])].filter(
+      (key) => before.get(key) !== after.get(key),
+    );
+    drifts.push(
+      `${file} differs at ${tokens.slice(0, 8).join(', ') || 'its formatting'}${tokens.length > 8 ? ` and ${tokens.length - 8} more` : ''}`,
+    );
+  }
+
+  const css = readFileSync(join(root, 'index.css'), 'utf8');
+  // The first block of each selector is Panda's token layer; the blocks hold no nested braces.
+  const [base, darkBlock, lightBlock] = [
+    ':where(:root, :host) {',
+    "[data-theme='dark'] {",
+    "[data-theme='light'] {",
+  ].map((selector) => {
+    const start = css.indexOf(selector);
+    return Object.fromEntries(
+      start < 0
+        ? []
+        : [
+            ...css
+              .slice(start, css.indexOf('}', start))
+              .matchAll(/(--beckui--[\w-]+):\s*([^;]+);/g),
+          ].map(([, name, value]) => [name, value.trim()]),
+    );
+  });
+  // Mirrors resolvePath on the CSS side: var() is substituted, then calc() and color-mix() computed.
+  const evaluate = ({ table, value, depth = 0 }) =>
+    depth > 8
+      ? value
+      : value
+          .replace(/var\((--beckui--[\w-]+)\)/g, (whole, name) =>
+            table[name] === undefined
+              ? whole
+              : evaluate({ table, value: table[name], depth: depth + 1 }),
+          )
+          .replace(
+            /calc\((-?[\d.]+)([a-z%]*) \* ([\d.]+)\)/g,
+            (_, magnitude, unit, factor) => `${Number((magnitude * factor).toFixed(4))}${unit}`,
+          )
+          .replace(
+            /color-mix\(in oklch, (oklch\([^)]*\)) ([\d.]+)%, white\)/g,
+            (whole, color, share) => {
+              const mixed = parseColor(color);
+              if (!mixed) return whole;
+              return formatOklch({
+                L: mixed.L * (share / 100) + (1 - share / 100),
+                C: mixed.C * (share / 100),
+                h: mixed.h,
+              });
+            },
+          );
+  const cssDrifts = new Set();
+  for (const entry of entries.values()) {
+    if (base[entry.css] === undefined) {
+      cssDrifts.add(`index.css: ${entry.panda} (${entry.css}) is not declared`);
+      continue;
+    }
+    for (const [mode, table] of [
+      ['dark', base],
+      ['dark', { ...base, ...darkBlock }],
+      ['light', { ...base, ...lightBlock }],
+    ]) {
+      const declared = evaluate({ table, value: table[entry.css] });
+      if (declared !== entry[mode])
+        cssDrifts.add(
+          `index.css: ${entry.panda} (${entry.css}) is ${declared} in ${mode}; the preset gives ${entry[mode]}`,
+        );
+    }
+  }
+  drifts.push(...cssDrifts);
+  if (drifts.length > 0)
+    fail(
+      `--check found drift from the preset. Run \`pnpm --filter @becket-ui/tokens build\` and commit the result.\n  ${drifts.join('\n  ')}`,
+    );
+  console.log(
+    `check: manifest, ${Object.keys(outputs.dtcg).length} DTCG files, tokens.generated.mjs and index.css match the preset`,
+  );
+  process.exit(0);
+}
+
 for (const [path, contents] of [
-  [options['tokens-json'], list],
-  [options.manifest, [...entries.values()]],
+  [options['tokens-json'], json(list)],
+  [options.manifest, outputs.manifest],
+  [options.module, outputs.module],
+  ...Object.entries(outputs.dtcg).map(([name, contents]) => [
+    options.dtcg && join(options.dtcg, name),
+    contents,
+  ]),
 ]) {
   if (!path) continue;
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(contents, null, 2)}\n`);
+  writeFileSync(path, contents);
   console.log(`wrote ${path}`);
 }

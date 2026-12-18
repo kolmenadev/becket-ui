@@ -1,0 +1,423 @@
+{
+  "colors": {
+    "brand": {
+      "becketYellow": {
+        "$type": "color",
+        "$value": "#e1a01d",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.75 0.15 78)"
+          }
+        }
+      },
+      "hiveSage": {
+        "$type": "color",
+        "$value": "#8cac4b",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.70 0.13 125)"
+          }
+        }
+      },
+      "combAmber": {
+        "$type": "color",
+        "$value": "#d4651c",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.63 0.16 48)"
+          }
+        }
+      }
+    },
+    "primary": {
+      "$type": "color",
+      "$value": "{colors.brand.becketYellow}"
+    },
+    "secondary": {
+      "$type": "color",
+      "$value": "{colors.brand.hiveSage}"
+    },
+    "tertiary": {
+      "$type": "color",
+      "$value": "{colors.brand.combAmber}"
+    },
+    "primaryHover": {
+      "$type": "color",
+      "$value": "#e5ac49",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.78 0.132 78)"
+        }
+      }
+    },
+    "secondaryHover": {
+      "$type": "color",
+      "$value": "#99b663",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.736 0.1144 125)"
+        }
+      }
+    },
+    "neutral": {
+      "50": {
+        "$type": "color",
+        "$value": "#f6f1e9",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.96 0.012 78)"
+          }
+        }
+      },
+      "100": {
+        "$type": "color",
+        "$value": "#f0eae2",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.94 0.012 78)"
+          }
+        }
+      },
+      "200": {
+        "$type": "color",
+        "$value": "#dfdad2",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.89 0.012 75)"
+          }
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": "#d0c9c2",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.84 0.012 72)"
+          }
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": "#b3ada6",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.75 0.012 70)"
+          }
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": "#948e88",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.65 0.012 65)"
+          }
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": "#787069",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.55 0.014 62)"
+          }
+        }
+      },
+      "700": {
+        "$type": "color",
+        "$value": "#5b544e",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.45 0.014 60)"
+          }
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": "#413933",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.35 0.015 60)"
+          }
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": "#201914",
+        "$extensions": {
+          "com.becket": {
+            "oklch": "oklch(0.22 0.015 60)"
+          }
+        }
+      }
+    },
+    "black": {
+      "$type": "color",
+      "$value": "#161616",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(20% 0 0)"
+        }
+      }
+    },
+    "white": {
+      "$type": "color",
+      "$value": "#fcfcfc",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(99% 0 0)"
+        }
+      }
+    }
+  },
+  "spacing": {
+    "0": {
+      "$type": "dimension",
+      "$value": "0rem"
+    },
+    "1": {
+      "$type": "dimension",
+      "$value": "0.25rem"
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": "0.5rem"
+    },
+    "3": {
+      "$type": "dimension",
+      "$value": "0.75rem"
+    },
+    "5": {
+      "$type": "dimension",
+      "$value": "1.25rem"
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "2rem"
+    },
+    "13": {
+      "$type": "dimension",
+      "$value": "3.25rem"
+    },
+    "21": {
+      "$type": "dimension",
+      "$value": "5.25rem"
+    },
+    "34": {
+      "$type": "dimension",
+      "$value": "8.5rem"
+    },
+    "unit": {
+      "$type": "dimension",
+      "$value": "0.25rem"
+    },
+    "xs": {
+      "$type": "dimension",
+      "$value": "{spacing.1}"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "{spacing.2}"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "{spacing.3}"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "{spacing.5}"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "{spacing.8}"
+    },
+    "2xl": {
+      "$type": "dimension",
+      "$value": "{spacing.13}"
+    }
+  },
+  "sizes": {
+    "0": {
+      "$type": "dimension",
+      "$value": "0rem"
+    },
+    "1": {
+      "$type": "dimension",
+      "$value": "0.25rem"
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": "0.5rem"
+    },
+    "3": {
+      "$type": "dimension",
+      "$value": "0.75rem"
+    },
+    "5": {
+      "$type": "dimension",
+      "$value": "1.25rem"
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "2rem"
+    },
+    "13": {
+      "$type": "dimension",
+      "$value": "3.25rem"
+    },
+    "21": {
+      "$type": "dimension",
+      "$value": "5.25rem"
+    },
+    "34": {
+      "$type": "dimension",
+      "$value": "8.5rem"
+    },
+    "55": {
+      "$type": "dimension",
+      "$value": "13.75rem"
+    },
+    "field": {
+      "$type": "dimension",
+      "$value": "12.5rem"
+    },
+    "xs": {
+      "$type": "dimension",
+      "$value": "20rem"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "24rem"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "28rem"
+    },
+    "3xl": {
+      "$type": "dimension",
+      "$value": "48rem"
+    },
+    "5xl": {
+      "$type": "dimension",
+      "$value": "64rem"
+    },
+    "6xl": {
+      "$type": "dimension",
+      "$value": "72rem"
+    },
+    "7xl": {
+      "$type": "dimension",
+      "$value": "80rem"
+    }
+  },
+  "radii": {
+    "none": {
+      "$type": "dimension",
+      "$value": "0rem"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "0.25rem"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "0.5rem"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "0.75rem"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "1.25rem"
+    },
+    "full": {
+      "$type": "dimension",
+      "$value": "9999px"
+    }
+  },
+  "fonts": {
+    "sans": {
+      "$type": "fontFamily",
+      "$value": "'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif"
+    },
+    "mono": {
+      "$type": "fontFamily",
+      "$value": "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'"
+    }
+  },
+  "fontSizes": {
+    "base": {
+      "$type": "dimension",
+      "$value": "1rem"
+    },
+    "xs": {
+      "$type": "dimension",
+      "$value": "0.75rem"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "0.875rem"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "1rem"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "1.25rem"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "1.5rem"
+    },
+    "2xl": {
+      "$type": "dimension",
+      "$value": "2rem"
+    },
+    "3xl": {
+      "$type": "dimension",
+      "$value": "3rem"
+    },
+    "4xl": {
+      "$type": "dimension",
+      "$value": "3.75rem"
+    },
+    "5xl": {
+      "$type": "dimension",
+      "$value": "4.5rem"
+    },
+    "6xl": {
+      "$type": "dimension",
+      "$value": "6rem"
+    }
+  },
+  "fontWeights": {
+    "normal": {
+      "$type": "fontWeight",
+      "$value": 400
+    },
+    "medium": {
+      "$type": "fontWeight",
+      "$value": 500
+    },
+    "bold": {
+      "$type": "fontWeight",
+      "$value": 700
+    }
+  },
+  "lineHeights": {
+    "normal": {
+      "$type": "number",
+      "$value": 1.5
+    },
+    "tight": {
+      "$type": "number",
+      "$value": 1.25
+    },
+    "loose": {
+      "$type": "number",
+      "$value": 1.75
+    }
+  }
+}
