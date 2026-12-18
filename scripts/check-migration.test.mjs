@@ -86,6 +86,15 @@ test('does not count a heading inside a code fence', () => {
   );
 });
 
+test('does not count a heading inside a tilde fence or a longer backtick fence', () => {
+  for (const after of ['\n~~~md\n## Help\n```\n~~~\n', '\n````md\n```md\n## Help\n```\n````\n'])
+    assert.deepEqual(
+      check({ headings: templateHeadings.filter((heading) => heading !== 'Help'), after }),
+      ['1.0-to-2.0.md: no "## Help" heading'],
+      after,
+    );
+});
+
 test('names the file, the row and the column of an empty cell', () => {
   assert.deepEqual(
     check({ row: '| 7 | Prop renamed | `<A old />` | `<A new />` |  | None | Rename it |' }),
@@ -100,6 +109,22 @@ test('names each column a short row leaves out', () => {
     '1.0-to-2.0.md:17: row 7 has an empty "Automated" cell',
     '1.0-to-2.0.md:17: row 7 has an empty "Manual" cell',
   ]);
+});
+
+test('checks a row that leaves out its outer pipes', () => {
+  assert.deepEqual(
+    check({ row: '| 7 | Prop renamed | `<A old />` | `<A new />` | Type error | None' }),
+    ['1.0-to-2.0.md:17: row 7 has an empty "Manual" cell'],
+  );
+});
+
+test('checks a row whose cells are all empty, not only a delimiter row', () => {
+  assert.deepEqual(
+    check({ row: '|  |  |  |  |  |  |  |' }),
+    ['#', 'Change', 'Before', 'After', 'Detection', 'Automated', 'Manual'].map(
+      (title) => `1.0-to-2.0.md:17: row ? has an empty "${title}" cell`,
+    ),
+  );
 });
 
 test('keeps an escaped pipe inside its cell', () => {
@@ -122,6 +147,20 @@ test(
       /^1\.0-to-2\.0\.md:21: row 1: the after snippet doesn't typecheck: error TS2322/,
     );
     assert.deepEqual(rest, []);
+  },
+);
+
+test(
+  'typechecks an after snippet in a tilde fence',
+  { skip: !isBuilt && 'run pnpm build first' },
+  () => {
+    assert.match(
+      check({
+        after:
+          '\n~~~tsx after 1\nimport { Button } from \'@becket-ui/react\';\nexport const save = <Button visual="primary">Save</Button>;\n~~~\n',
+      })[0],
+      /^1\.0-to-2\.0\.md:21: row 1: the after snippet doesn't typecheck: error TS2322/,
+    );
   },
 );
 
@@ -162,4 +201,14 @@ test('rejects an API diff entry that is not an export and a change', () => {
   assert.deepEqual(check({ apiDiff: [{ export: 'A', change: 'moved' }] }), [
     'API diff entry 1 is not { "export": string, "change": "removed|renamed|narrowed|signature" }',
   ]);
+});
+
+test('rejects an empty --api-diff path instead of skipping the API check', () => {
+  const result = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, 'check-migration.mjs'), '--template', '--api-diff='],
+    { encoding: 'utf8' },
+  );
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /^Usage: node scripts\/check-migration\.mjs/);
 });

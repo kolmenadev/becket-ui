@@ -39,24 +39,27 @@ export function checkMigration({ files, apiDiff = [] }) {
     const found = [];
     let section = '';
     let fence = null;
-    let header = null;
+    let table = null;
     for (const [index, line] of readFileSync(file, 'utf8').split(/\r?\n/).entries()) {
       // A fence can hold `## ` and `|` lines that aren't the guide's own headings or rows.
       if (fence) {
-        if (!/^\s*```\s*$/.test(line)) fence.code.push(line);
+        // Only a run of the opening character, at least as long as the opening one, closes a fence.
+        if (!(/^(`+|~+)$/.test(line.trim()) && line.trim().startsWith(fence.marker)))
+          fence.code.push(line);
         else {
           if (fence.isAfter) snippets.push(fence);
           fence = null;
         }
         continue;
       }
-      const opening = line.match(/^\s*```(.*)$/);
+      const opening = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
       if (opening) {
-        const [language, kind, row] = opening[1].trim().split(/\s+/);
+        const [language, kind, row] = opening[2].trim().split(/\s+/);
         fence = {
           file: name,
           line: index + 1,
           row,
+          marker: opening[1],
           isAfter: language === 'tsx' && kind === 'after',
           code: [],
         };
@@ -66,23 +69,26 @@ export function checkMigration({ files, apiDiff = [] }) {
         section = line.slice(3).trim();
         found.push(section);
       }
-      if (!/^\|.*\|$/.test(line.trim())) {
-        header = null;
+      // Once a table has started, GitHub reads a line with a pipe as a row even without outer pipes.
+      if (!/^\|.*\|$/.test(line.trim()) && !(table && /(?<!\\)\|/.test(line))) {
+        table = null;
         continue;
       }
-      if (/^\|[\s:|-]+\|$/.test(line.trim())) continue;
       // An escaped pipe stays inside its cell, as in GitHub's own table parser.
       const cells = line
         .trim()
-        .slice(1, -1)
+        .replace(/^\|/, '')
+        .replace(/(?<!\\)\|$/, '')
         .split(/(?<!\\)\|/)
         .map((cell) => cell.trim());
-      if (!header) {
-        header = cells;
+      if (!table) {
+        table = { header: cells, line: index };
         continue;
       }
+      // The delimiter row is the one under the header, and has dashes: `|  |  |` is an empty row.
+      if (index === table.line + 1 && cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
       // Walk the header, not the row: GitHub renders a cell missing from a short row as empty.
-      for (const [column, title] of header.entries())
+      for (const [column, title] of table.header.entries())
         if (!cells[column])
           problems.push(
             `${name}:${index + 1}: row ${cells[0] || '?'} has an empty "${title || column + 1}" cell`,
@@ -203,6 +209,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       json: { type: 'boolean' },
     },
   });
+  // An empty path would skip the API check the caller asked for and pass.
+  if (values['api-diff'] === '') {
+    console.error(
+      'Usage: node scripts/check-migration.mjs [--template] [--api-diff <file>] [--json] [guide.md ...]',
+    );
+    process.exit(2);
+  }
   const guides = join(root, 'docs', 'migrate');
   const files = positionals.length
     ? positionals
