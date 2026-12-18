@@ -288,8 +288,9 @@ Component padding has its own density variables, separate from the spacing scale
 doesn't shrink a stack's gaps. A medium button is 0.5rem by 1rem and a medium field is 0.5rem by
 0.75rem. Every control keeps a 24px minimum target (WCAG 2.5.8) that density can't lower.
 
-Layout uses logical properties (`paddingInline`, `insetInlineStart`) so it can mirror for RTL,
-although RTL isn't supported yet.
+Layout uses logical properties (`paddingInline`, `insetInlineStart`), so it mirrors under
+`dir="rtl"`, and so do the directional icons: the chevrons, the Breadcrumb separator and
+`ExternalLinkIcon`.
 
 ## Elevation & Depth
 

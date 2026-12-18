@@ -50,6 +50,8 @@ export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
             maskSize: 'contain',
             maskRepeat: 'no-repeat',
           },
+          // The chevron points along the trail, so it turns around under dir="rtl".
+          '&:dir(rtl) > li + li::before': { transform: 'scaleX(-1)' },
         },
       },
       slash: { list: { '& > li + li::before': { content: '"/" / ""' } } },

@@ -73,6 +73,11 @@
 }
 
 @layer recipes.slots > @layer variants
+.beckui--breadcrumb__list--separator_chevron:dir(rtl) > li + li::before {
+  transform: scaleX(-1);
+}
+
+@layer recipes.slots > @layer variants
 .beckui--breadcrumb__list--separator_slash > li + li::before {
   content: "/" / "";
 }

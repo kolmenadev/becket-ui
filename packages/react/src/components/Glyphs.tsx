@@ -20,6 +20,12 @@ function createGlyph(displayName: string, shapes: ReactNode) {
         strokeLinejoin="round"
         aria-hidden="true"
         focusable="false"
+        // These point along the reading direction, so the icon recipe mirrors them under
+        // dir="rtl" (becket.mdc "Text direction").
+        data-mirror={
+          ['ChevronLeftIcon', 'ChevronRightIcon', 'ExternalLinkIcon'].includes(displayName) ||
+          undefined
+        }
       >
         {shapes}
       </svg>

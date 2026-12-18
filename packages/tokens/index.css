@@ -481,6 +481,9 @@
       width: 100%;
       height: 100%;
     }
+    .beckui--icon:dir(rtl) > svg[data-mirror] {
+      transform: scaleX(-1);
+    }
     .beckui--image {
       display: block;
       max-width: 100%;
@@ -2994,6 +2997,9 @@
       mask-repeat: no-repeat;
       width: var(--beckui--font-sizes-text-md);
       height: var(--beckui--font-sizes-text-md);
+    }
+    .beckui--breadcrumb__list--separator_chevron:dir(rtl) > li + li::before {
+      transform: scaleX(-1);
     }
     .beckui--breadcrumb__list--separator_slash > li + li::before {
       content: "/" / "";

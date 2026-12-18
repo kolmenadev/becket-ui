@@ -16,6 +16,8 @@ export const icon: ReturnType<typeof defineRecipe> = defineRecipe({
       width: '100%',
       height: '100%',
     },
+    // :dir() reads the nearest `dir`, so an ltr region inside an rtl page keeps its arrows.
+    '&:dir(rtl) > svg[data-mirror]': { transform: 'scaleX(-1)' },
   },
   variants: {
     size: {
