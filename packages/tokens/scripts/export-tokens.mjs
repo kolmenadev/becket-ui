@@ -615,7 +615,8 @@ if (options.check) {
       drifts.push(`${file} is missing`);
       continue;
     }
-    const committed = readFileSync(path, 'utf8');
+    // A Windows checkout with core.autocrlf has CRLF line ends, which aren't drift.
+    const committed = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
     if (committed === text) continue;
     if (!file.endsWith('.json')) {
       drifts.push(`${file} differs`);

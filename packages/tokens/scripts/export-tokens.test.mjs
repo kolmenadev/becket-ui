@@ -352,3 +352,21 @@ test('--check fails and names the token when index.css is edited by hand', () =>
   );
   assert.doesNotMatch(result.stderr, /figma\//);
 });
+
+test('--check reads a CRLF checkout as no drift', () => {
+  const root = join(scratch, 'crlf');
+  mkdirSync(join(root, 'theme'), { recursive: true });
+  cpSync(fileURLToPath(new URL('../figma', import.meta.url)), join(root, 'figma'), {
+    recursive: true,
+  });
+  for (const file of ['figma/manifest.json', 'theme/tokens.generated.mjs', 'index.css'])
+    writeFileSync(
+      join(root, file),
+      readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8').replaceAll(
+        '\n',
+        '\r\n',
+      ),
+    );
+  const result = check({ root });
+  assert.equal(result.status, 0, result.stderr);
+});
