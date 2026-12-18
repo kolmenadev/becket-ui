@@ -399,7 +399,6 @@
       align-items: center;
       justify-content: center;
       white-space: nowrap;
-      text-overflow: ellipsis;
       font-weight: var(--beckui--font-weights-bold);
       letter-spacing: var(--beckui--letter-spacings-wide);
       line-height: var(--beckui--line-heights-tight);
@@ -409,6 +408,11 @@
       user-select: none;
       text-transform: uppercase;
       max-width: 100%;
+    }
+    .beckui--badge > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: var(--beckui--sizes-0);
     }
     .beckui--box {
       box-sizing: border-box;
@@ -834,7 +838,6 @@
       align-items: center;
       justify-content: center;
       white-space: nowrap;
-      text-overflow: ellipsis;
       font-weight: var(--beckui--font-weights-medium);
       line-height: var(--beckui--line-heights-tight);
       color: var(--beckui-label-color, inherit);
@@ -842,6 +845,11 @@
       -webkit-user-select: none;
       user-select: none;
       max-width: 100%;
+    }
+    .beckui--tag > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: var(--beckui--sizes-0);
     }
     .beckui--textField {
       border-width: 1px;

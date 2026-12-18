@@ -20,9 +20,11 @@ describe('Badge', () => {
       Failed: 'danger',
       Draft: 'info',
     })) {
-      const chip = screen.getByText(text);
-      expect(chip.style.getPropertyValue('--beckui-label-bg')).toBe(`var(--beckui--colors-${status})`);
-      expect(chip.style.getPropertyValue('--beckui-label-color')).toBe(
+      const chip = screen.getByText(text).parentElement;
+      expect(chip?.style.getPropertyValue('--beckui-label-bg')).toBe(
+        `var(--beckui--colors-${status})`,
+      );
+      expect(chip?.style.getPropertyValue('--beckui-label-color')).toBe(
         'var(--beckui--colors-background)',
       );
     }
@@ -35,7 +37,7 @@ describe('Badge', () => {
         Failed
       </Badge>,
     );
-    const style = screen.getByText('Failed').getAttribute('style') ?? '';
+    const style = screen.getByText('Failed').parentElement?.getAttribute('style') ?? '';
     expect(style).toContain('--beckui--colors-danger');
     expect(style).not.toMatch(/primary|secondary|tertiary|gradients/);
   });
@@ -47,12 +49,12 @@ describe('Badge', () => {
         <Badge customColors={{ border: 'var(--beckui--colors-text)' }}>Custom</Badge>
       </>,
     );
-    expect(screen.getByText('Draft').style.getPropertyValue('--beckui-label-border')).toBe(
-      'var(--beckui--colors-border-control)',
-    );
-    expect(screen.getByText('Custom').style.getPropertyValue('--beckui-label-border')).toBe(
-      'var(--beckui--colors-text)',
-    );
+    expect(
+      screen.getByText('Draft').parentElement?.style.getPropertyValue('--beckui-label-border'),
+    ).toBe('var(--beckui--colors-border-control)');
+    expect(
+      screen.getByText('Custom').parentElement?.style.getPropertyValue('--beckui-label-border'),
+    ).toBe('var(--beckui--colors-text)');
   });
 
   it('lets customColors override a status visual', () => {
@@ -61,9 +63,8 @@ describe('Badge', () => {
         Active
       </Badge>,
     );
-    expect(screen.getByText('Active').style.getPropertyValue('--beckui-label-color')).toBe(
-      'var(--beckui--colors-text)',
-    );
+    expect(
+      screen.getByText('Active').parentElement?.style.getPropertyValue('--beckui-label-color'),
+    ).toBe('var(--beckui--colors-text)');
   });
-
 });

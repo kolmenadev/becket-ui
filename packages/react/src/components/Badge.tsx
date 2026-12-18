@@ -34,6 +34,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       as: Component = 'span',
       className,
       style,
+      children,
       ...props
     },
     ref,
@@ -59,7 +60,9 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
           }),
           className,
         )}
-      />
+      >
+        <span>{children}</span>
+      </Component>
     );
   },
 );

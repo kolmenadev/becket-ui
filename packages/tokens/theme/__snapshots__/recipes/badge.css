@@ -9,7 +9,6 @@
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  text-overflow: ellipsis;
   font-weight: var(--beckui--font-weights-bold);
   letter-spacing: var(--beckui--letter-spacings-wide);
   line-height: var(--beckui--line-heights-tight);
@@ -19,6 +18,13 @@
   user-select: none;
   text-transform: uppercase;
   max-width: 100%;
+}
+
+@layer recipes > @layer base
+.beckui--badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: var(--beckui--sizes-0);
 }
 
 @layer recipes > @layer variants

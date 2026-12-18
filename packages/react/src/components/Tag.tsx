@@ -34,6 +34,7 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
       as: Component = 'span',
       className,
       style,
+      children,
       ...props
     },
     ref,
@@ -59,7 +60,9 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
           }),
           className,
         )}
-      />
+      >
+        <span>{children}</span>
+      </Component>
     );
   },
 );
