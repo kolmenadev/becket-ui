@@ -71,10 +71,12 @@ export function checkMigration({ files, apiDiff = [] }) {
         found.push(section);
       }
       // Once a table has started, GitHub reads every line as a row, pipes or not, until a blank line
-      // or another block: a heading, a fence (handled above), a quote or a list item.
+      // or another block: a heading, a fence (handled above), a quote, a list item, a thematic break
+      // or an HTML block.
       if (
         table
-          ? line.trim() === '' || /^(#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s)/.test(line.trim())
+          ? line.trim() === '' ||
+            /^(#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s|([-*_])(\s*\3){2,}$|<[a-z/!?])/i.test(line.trim())
           : !/^\|.*\|$/.test(line.trim())
       ) {
         table = null;
