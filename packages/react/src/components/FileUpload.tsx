@@ -47,18 +47,21 @@ export type FileUploadProps = Omit<
     onFilesChange?: (files: File[]) => void;
     /** Files that weren't added, with every reason. Their messages also show under the zone. */
     onFilesReject?: (rejections: FileRejection[]) => void;
-    /** Text of the picker button. Default "Choose file" or "Choose files". Defaults are English. */
-    buttonLabel?: ReactNode;
-    /** Text next to the button. Default "or drop it here" or "or drop them here". Defaults are English. */
-    dropLabel?: ReactNode;
-    /** Name of the list of chosen files. Default "Selected files". Defaults are English. */
-    listLabel?: string;
-    /** Accessible name of each remove button. Default `Remove ${file.name}`. Defaults are English. */
-    removeLabel?: (file: File) => string;
-    /** One message per file and reason. */
-    formatError?: (code: FileUploadErrorCode, file: File) => string;
-    /** Sizes in the file list and the default messages: B, kB, MB or GB. Defaults are English. */
-    formatSize?: (bytes: number) => string;
+    /** Visible and announced text. Defaults are English. */
+    labels?: {
+      /** Text of the picker button. Default "Choose file" or "Choose files". */
+      button?: ReactNode;
+      /** Text next to the button. Default "or drop it here" or "or drop them here". */
+      drop?: ReactNode;
+      /** Name of the list of chosen files. Default "Selected files". */
+      list?: string;
+      /** Accessible name of each remove button. Default `Remove ${file.name}`. */
+      remove?: (file: File) => string;
+      /** One message per file and reason. */
+      error?: (code: FileUploadErrorCode, file: File) => string;
+      /** Sizes in the file list and the default messages: B, kB, MB or GB. */
+      size?: (bytes: number) => string;
+    };
   };
 
 function fileKey(file: File) {
@@ -87,13 +90,24 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
       defaultFiles = [],
       onFilesChange,
       onFilesReject,
-      buttonLabel = multiple ? 'Choose files' : 'Choose file',
-      dropLabel = multiple ? 'or drop them here' : 'or drop it here',
-      listLabel = 'Selected files',
-      removeLabel = (file) => `Remove ${file.name}`,
+      labels,
+      id,
+      disabled,
+      className,
+      ...props
+    },
+    ref,
+  ) => {
+    // Typed, because the error default reads the size default, and TypeScript can't infer a
+    // pattern that refers to itself.
+    const {
+      button: buttonLabel = multiple ? 'Choose files' : 'Choose file',
+      drop: dropLabel = multiple ? 'or drop them here' : 'or drop it here',
+      list: listLabel = 'Selected files',
+      remove: removeLabel = (file) => `Remove ${file.name}`,
       // Plain arithmetic: a locale-aware format follows the browser, so it can differ from the
       // server render and from these English strings. Unit symbols have no plural.
-      formatSize = (bytes) => {
+      size: formatSize = (bytes) => {
         const { unit, divisor } = [
           { unit: 'GB', divisor: 1e9 },
           { unit: 'MB', divisor: 1e6 },
@@ -101,7 +115,7 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
         ].find((each) => bytes >= each.divisor) ?? { unit: 'B', divisor: 1 };
         return `${Math.round((bytes / divisor) * 10) / 10} ${unit}`;
       },
-      formatError = (code, file) =>
+      error: formatError = (code, file) =>
         ({
           'file-too-large': `${file.name} is larger than ${formatSize(maxSize ?? 0)}.`,
           'file-invalid-type': `${file.name} isn't an accepted file type.`,
@@ -111,13 +125,7 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
               : 'only one file can be added'
           }.`,
         })[code],
-      id,
-      disabled,
-      className,
-      ...props
-    },
-    ref,
-  ) => {
+    }: NonNullable<FileUploadProps['labels']> = labels ?? {};
     // style-check keep: a hook can't run conditionally, so `id ?? useId()` isn't allowed.
     const autoID = useId();
     const inputID = id ?? autoID;

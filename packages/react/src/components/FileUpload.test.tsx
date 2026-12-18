@@ -35,6 +35,7 @@ describe('FileUpload', () => {
     expect(picker().getAttribute('accept')).toBe('.pdf');
     // Both labels name it: the field label and the visible button.
     expect(screen.getByLabelText('Choose file')).toBe(picker());
+    expect(screen.getByText(/or drop it here/)).toBeTruthy();
     expect(picker().getAttribute('aria-describedby')).toContain(screen.getByText('PDF only.').id);
     await assertNoAxeViolations(container);
   });
@@ -315,21 +316,31 @@ describe('FileUpload', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('uses the strings it is given in place of the English defaults', async () => {
+  it('uses the labels it is given in place of the English defaults', async () => {
     render(
       <FileUpload
         label="Document"
-        buttonLabel="Elegir archivo"
-        dropLabel="o suéltalo aquí"
-        listLabel="Archivos elegidos"
-        removeLabel={(file) => `Quitar ${file.name}`}
+        multiple
+        accept=".pdf"
+        labels={{
+          button: 'Elegir archivos',
+          drop: 'o suéltalos aquí',
+          list: 'Archivos elegidos',
+          remove: (file) => `Quitar ${file.name}`,
+          error: (code, file) =>
+            `${file.name}: ${code === 'file-invalid-type' ? 'tipo no aceptado' : code}`,
+          size: (bytes) => `${bytes} octetos`,
+        }}
       />,
     );
-    await setup().upload(picker(), pdf);
-    expect(screen.getByLabelText('Elegir archivo')).toBe(picker());
-    expect(screen.getByText('o suéltalo aquí')).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Archivos elegidos' })).toBeTruthy();
+    await setup().upload(picker(), [pdf, image]);
+    expect(screen.getByLabelText('Elegir archivos')).toBe(picker());
+    expect(screen.getByText('o suéltalos aquí')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Archivos elegidos' }).textContent).toContain(
+      '8 octetos',
+    );
     expect(screen.getByRole('button', { name: 'Quitar report.pdf' })).toBeTruthy();
-    expect(screen.queryByText(/Choose file|drop it here/)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('photo.png: tipo no aceptado');
+    expect(screen.queryByText(/Choose files|drop them here/)).toBeNull();
   });
 });
