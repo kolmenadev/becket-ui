@@ -186,6 +186,11 @@
 }
 
 @layer recipes > @layer compound_variants
+.beckui--button--compound__gradient_true__variant_secondary:is(:hover, [data-hover]) {
+  background-image: var(--beckui--gradients-secondary-hover);
+}
+
+@layer recipes > @layer compound_variants
 .beckui--button--compound__gradient_true__variant_neutral {
   border-width: 0px;
   border-style: solid;
@@ -197,7 +202,7 @@
   background-clip: border-box;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  color: var(--beckui--colors-neutral-900);
+  color: var(--beckui--colors-text-on-brand);
 }
 
 @layer recipes > @layer compound_variants

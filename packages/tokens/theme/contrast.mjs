@@ -58,6 +58,14 @@ export const contrastPairs = [
     level: 'required',
     use: `label on a filled ${background} control`,
   })),
+  // The neutral gradient Button's stops, which are the same in both themes.
+  ...['neutral.100', 'neutral.200'].map((background) => ({
+    foreground: 'textOnBrand',
+    background,
+    minimum: text,
+    level: 'required',
+    use: `label over the ${background} stop of the neutral gradient fill`,
+  })),
   {
     foreground: 'textOnBrand',
     background: 'tertiary',

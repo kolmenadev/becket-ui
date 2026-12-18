@@ -260,6 +260,7 @@
     --beckui--gradients-primary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-tertiary));
     --beckui--gradients-primary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-tertiary));
     --beckui--gradients-secondary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-secondary));
+    --beckui--gradients-secondary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-secondary-hover));
     --beckui--gradients-neutral: linear-gradient(to right, var(--beckui--colors-neutral-100), var(--beckui--colors-neutral-200));
     --beckui--gradients-text: linear-gradient(to right, var(--beckui--colors-link), var(--beckui--colors-tertiary));
     --beckui--breakpoints-sm: 30rem;
@@ -1486,6 +1487,9 @@
       background-size: 100% 100%;
       color: var(--beckui--colors-text-on-brand);
     }
+    .beckui--button--compound__gradient_true__variant_secondary:is(:hover, [data-hover]) {
+      background-image: var(--beckui--gradients-secondary-hover);
+    }
     .beckui--button--compound__gradient_true__variant_neutral {
       border-width: 0px;
       border-style: solid;
@@ -1497,7 +1501,7 @@
       background-clip: border-box;
       background-repeat: no-repeat;
       background-size: 100% 100%;
-      color: var(--beckui--colors-neutral-900);
+      color: var(--beckui--colors-text-on-brand);
     }
     .beckui--button--compound__gradient_true__variant_outline {
       --beckui-gradient-edge: 2px;

@@ -109,6 +109,9 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       css: {
         ...filledGradient('{gradients.secondary}'),
         color: 'textOnBrand',
+        _hover: {
+          backgroundImage: '{gradients.secondaryHover}',
+        },
         ...forcedColorsEdge,
       },
     },
@@ -117,8 +120,8 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       gradient: true,
       css: {
         ...filledGradient('{gradients.neutral}'),
-        // The neutral gradient is a fixed light gray in both themes, not a brand fill, so its ink is fixed too.
-        color: 'neutral.900',
+        // The neutral gradient is a fixed light gray in both themes, so it takes the ink that is fixed too.
+        color: 'textOnBrand',
         ...forcedColorsEdge,
       },
     },

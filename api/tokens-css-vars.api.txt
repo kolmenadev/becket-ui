@@ -75,6 +75,7 @@
 --beckui--gradients-primary
 --beckui--gradients-primary-hover
 --beckui--gradients-secondary
+--beckui--gradients-secondary-hover
 --beckui--gradients-text
 --beckui--letter-spacings-wide
 --beckui--line-heights-loose

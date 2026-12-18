@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
@@ -104,6 +104,27 @@ describe('neutral Button ring', () => {
       '2px',
       primary.outlineColor,
     ]);
+  });
+});
+
+describe('gradient Button hover', () => {
+  it('changes the secondary gradient on hover', async () => {
+    render(
+      <Button variant="secondary" gradient>
+        Save
+      </Button>,
+    );
+    // style-check keep: read at rest and again on hover.
+    const button = page.getByRole('button', { name: 'Save' }).element();
+    // style-check keep: the resting value is read before the hover changes it.
+    const rest = getComputedStyle(button).backgroundImage;
+
+    await userEvent.hover(button);
+    // The background transition doesn't cover images, so the hover value applies at once.
+    expect(getComputedStyle(button).backgroundImage).not.toBe(rest);
+    expect(getComputedStyle(button).backgroundImage).toMatch(/^linear-gradient/);
+    // The pointer stays where it is, and would hover whatever the next test renders there.
+    await userEvent.unhover(button);
   });
 });
 
