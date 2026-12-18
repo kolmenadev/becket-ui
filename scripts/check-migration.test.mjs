@@ -118,6 +118,22 @@ test('checks a row that leaves out its outer pipes', () => {
   );
 });
 
+test('checks a line without pipes under a table as a row, as GitHub renders it', () => {
+  assert.deepEqual(
+    check({
+      row: '| 7 | Prop renamed | `<A old />` | `<A new />` | Type error | None | Rename it |\ncontinued text',
+    }),
+    ['Change', 'Before', 'After', 'Detection', 'Automated', 'Manual'].map(
+      (title) => `1.0-to-2.0.md:18: row continued text has an empty "${title}" cell`,
+    ),
+  );
+});
+
+test('ends a table at a fence or another block', () => {
+  for (const after of ['```md\n## Help\n```\nText.\n', '> Note.\n- Item\n1. Step\n'])
+    assert.deepEqual(check({ after }), [], after);
+});
+
 test('checks a row whose cells are all empty, not only a delimiter row', () => {
   assert.deepEqual(
     check({ row: '|  |  |  |  |  |  |  |' }),

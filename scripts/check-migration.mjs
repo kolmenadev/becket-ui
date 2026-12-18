@@ -54,6 +54,7 @@ export function checkMigration({ files, apiDiff = [] }) {
       }
       const opening = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
       if (opening) {
+        table = null;
         const [language, kind, row] = opening[2].trim().split(/\s+/);
         fence = {
           file: name,
@@ -69,8 +70,13 @@ export function checkMigration({ files, apiDiff = [] }) {
         section = line.slice(3).trim();
         found.push(section);
       }
-      // Once a table has started, GitHub reads a line with a pipe as a row even without outer pipes.
-      if (!/^\|.*\|$/.test(line.trim()) && !(table && /(?<!\\)\|/.test(line))) {
+      // Once a table has started, GitHub reads every line as a row, pipes or not, until a blank line
+      // or another block: a heading, a fence (handled above), a quote or a list item.
+      if (
+        table
+          ? line.trim() === '' || /^(#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s)/.test(line.trim())
+          : !/^\|.*\|$/.test(line.trim())
+      ) {
         table = null;
         continue;
       }
