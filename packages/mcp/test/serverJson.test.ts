@@ -53,12 +53,10 @@ describe('server.json', () => {
       manifest.version,
       manifest.version,
     ]);
-    // style-check keep: read twice, for the server and its package.
-    const committed = JSON.parse(readFileSync(join(__dirname, '..', 'server.json'), 'utf8'));
     expect(
-      [committed.version, committed.packages[0].version],
+      readFileSync(join(__dirname, '..', 'server.json'), 'utf8'),
       'packages/mcp/server.json carries a version: remove it; scripts/server-json.mjs adds it on publish',
-    ).toEqual([undefined, undefined]);
+    ).not.toMatch(/"version"/);
   });
 
   it('refuses to run without an output path', () => {
