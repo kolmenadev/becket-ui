@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFile, execSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,9 +11,9 @@ const fixture = resolve(process.argv[2] ?? join(root, 'scripts', 'types-compat.f
 const scratch = mkdtempSync(join(tmpdir(), 'becket-types-compat-'));
 
 try {
-  if (!existsSync(join(root, 'packages/react/dist/index.js')) || !existsSync(join(root, 'packages/tokens/dist/preset.js'))) {
-    execSync('pnpm --filter @becket-ui/tokens --filter @becket-ui/react build', { cwd: root, stdio: 'inherit' });
-  }
+  // Always built, so a stale dist can't pass for the branch's types; Turbo's cache makes a repeat
+  // nearly free. Its stdout goes to stderr: stdout carries only the result lines.
+  execSync('pnpm exec turbo run build --filter=@becket-ui/react --output-logs=errors-only', { cwd: root, stdio: ['ignore', 2, 'inherit'] });
   mkdirSync(join(scratch, 'packed'));
   execSync(`pnpm --filter @becket-ui/tokens --filter @becket-ui/react pack --pack-destination ${JSON.stringify(join(scratch, 'packed'))}`, {
     cwd: root,
