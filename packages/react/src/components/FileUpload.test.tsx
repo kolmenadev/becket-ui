@@ -39,6 +39,29 @@ describe('FileUpload', () => {
     await assertNoAxeViolations(container);
   });
 
+  it('leaves the limits to helperText: no hint of its own, and the helper text described once', () => {
+    const { unmount } = render(<FileUpload label="Document" accept=".pdf" maxSize={5_000_000} />);
+    expect(picker().hasAttribute('aria-describedby')).toBe(false);
+    expect(screen.queryByText(/\.pdf|MB/)).toBeNull();
+    unmount();
+
+    render(
+      <FileUpload
+        label="Document"
+        accept=".pdf,application/pdf"
+        maxSize={5_000_000}
+        helperText="PDF only, up to 5 MB."
+      />,
+    );
+    expect(
+      picker()
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(' '),
+    ).toBe('PDF only, up to 5 MB.');
+  });
+
   it('lists accepted files with a remove button each', async () => {
     const onFilesChange = vi.fn();
     const { container } = render(

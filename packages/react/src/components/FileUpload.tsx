@@ -33,9 +33,9 @@ export type FileUploadProps = Omit<
   Pick<TextFieldProps, 'label' | 'helperText' | 'errorText' | 'invalid'> & {
     /** Default `true`: a drop zone needs the room. `false` uses token `sizes.field`. */
     fullWidth?: boolean;
-    /** Accepted types, as in the native attribute: extensions and MIME types, e.g. ".pdf,image/*". */
+    /** Accepted types as in the native attribute (".pdf,image/*"). Describe them in `helperText`. */
     accept?: string;
-    /** Largest accepted file, in bytes. */
+    /** Largest accepted file, in bytes. Describe the limit in `helperText`. */
     maxSize?: number;
     /** Most files kept at once, when `multiple`. */
     maxFiles?: number;
@@ -245,7 +245,6 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
               aria-describedby={
                 [
                   props['aria-describedby'],
-                  accept || maxSize !== undefined ? `${inputID}-hint` : null,
                   // The same rules as FieldMessages below, error first as in Field.
                   invalid && (errorText ?? helperText) != null ? `${inputID}-error` : null,
                   helperText != null && (!invalid || errorText != null)
@@ -273,16 +272,6 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
             </label>{' '}
             {dropLabel}
           </span>
-          {(accept || maxSize !== undefined) && (
-            <span id={`${inputID}-hint`} className={styles.hint}>
-              {[
-                accept?.split(',').join(', '),
-                maxSize !== undefined ? `≤ ${formatSize(maxSize)}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          )}
         </div>
         {current.length > 0 && (
           <ul aria-label={listLabel} className={styles.files}>
