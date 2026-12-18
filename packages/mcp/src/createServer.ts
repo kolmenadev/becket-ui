@@ -95,7 +95,7 @@ export function createServer(data: Data = loadData()): McpServer {
     {
       title: 'Get the Becket app-code guide',
       description:
-        'Rules for writing app code with Becket: which component replaces each raw element, props-then-tokens styling, abstraction, state, accessibility. Read before writing UI.',
+        "Rules for writing app code with Becket: which component replaces each raw element, props-then-tokens styling, abstraction, state, accessibility. Each rule is tagged becket (using Becket) or house-style (the code style Becket UI's own code follows); pass kind to get one. Read before writing UI.",
       inputSchema: z.object({
         topic: z
           .string()
@@ -104,10 +104,16 @@ export function createServer(data: Data = loadData()): McpServer {
           .describe(
             'Section filter, e.g. "component", "tokens", "accessibility", "example", "checklist"',
           ),
+        kind: z
+          .enum(['becket', 'house-style', 'all'])
+          .optional()
+          .describe(
+            '"becket" for the rules about using Becket only, "house-style" for the code-style rules only; default "all"',
+          ),
       }),
       annotations: readOnly,
     },
-    async ({ topic }) => text(guidelines(data, topic)),
+    async ({ topic, kind }) => text(guidelines({ data, topic, kind })),
   );
 
   server.registerTool(
@@ -132,6 +138,10 @@ export function createServer(data: Data = loadData()): McpServer {
             file: z.string().optional(),
             line: z.number(),
             rule: z.string(),
+            ruleID: z
+              .string()
+              .optional()
+              .describe('The guide rule the check enforces, as kind:id (see get_guidelines)'),
             severity: z.enum(['primary', 'advisory']),
             message: z.string(),
             fix: z.string(),

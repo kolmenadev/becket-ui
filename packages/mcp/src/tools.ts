@@ -1,4 +1,4 @@
-import type { Component, Data } from './data';
+import type { Component, Data, GuideRule } from './data';
 
 export function installation(data: Data): string {
   const { version } = data.catalog;
@@ -123,16 +123,67 @@ export function theme(data: Data, group?: string): string {
     .join('\n\n')}`;
 }
 
-export function guidelines(data: Data, topic?: string): string {
-  const sections = data.guidelines.split(/\n(?=## )/);
-  if (!topic) return data.guidelines;
-  // style-check keep: the filter callback below runs once per section; inlined, the topic would be trimmed and lowercased on each.
-  const wanted = topic.trim().toLowerCase();
-  const matches = sections.filter((section) =>
-    section.split('\n')[0].toLowerCase().includes(wanted),
+export function guidelines({
+  data,
+  topic,
+  kind = 'all',
+}: {
+  data: Data;
+  topic?: string;
+  kind?: GuideRule['kind'] | 'all';
+}): string {
+  // style-check keep: read by the heading pass below, once per heading; inlined, the guide would be re-split per heading.
+  const lines = data.guidelines.split('\n');
+  // 1-based line numbers left out: every rule of the other kind with its tables and code, then each
+  // heading whose section held rules and now holds none, with the whole section. Text that isn't a
+  // rule (the intro, the worked example) stays for both kinds.
+  const dropped = new Set(
+    data.rules
+      .filter((rule) => kind !== 'all' && rule.kind !== kind)
+      .flatMap((rule) =>
+        Array.from({ length: rule.end - rule.line + 1 }, (_, at) => rule.line + at),
+      ),
   );
-  if (matches.length > 0) return matches.join('\n\n');
-  return `No section matches "${topic}". Sections:\n${sections
+  let isInFence = false;
+  lines.forEach((text, index) => {
+    if (/^\s*```/.test(text)) isInFence = !isInFence;
+    const level = isInFence ? 0 : (/^(#{2,6}) /.exec(text)?.[1].length ?? 0);
+    if (kind === 'all' || level === 0) return;
+    // The section runs to the next heading of the same or a higher level. A heading inside a code
+    // block can't end it, but the guide's code blocks hold none.
+    const next = lines.findIndex(
+      (later, at) => at > index && /^#{2,6} /.test(later) && later.indexOf(' ') <= level,
+    );
+    const inside = data.rules.filter(
+      (rule) => rule.line > index + 1 && rule.line <= (next === -1 ? lines.length : next),
+    );
+    if (inside.length > 0 && inside.every((rule) => rule.kind !== kind))
+      for (let line = index + 1; line <= (next === -1 ? lines.length : next); line += 1)
+        dropped.add(line);
+  });
+  const body =
+    kind === 'all'
+      ? data.guidelines
+      : lines
+          .filter((_, index) => !dropped.has(index + 1))
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n');
+  const sections = body.split(/\n(?=## )/);
+  // style-check keep: the filter callback below runs once per section; inlined, the topic would be trimmed and lowercased on each.
+  const wanted = topic?.trim().toLowerCase();
+  const matches = sections.filter(
+    (section) => wanted && section.split('\n')[0].toLowerCase().includes(wanted),
+  );
+  // style-check keep: read for every way out below, so each says which kind it returned.
+  const heading =
+    kind === 'all'
+      ? ''
+      : kind === 'becket'
+        ? 'Kind "becket" only: the rules for using Becket. The house-style rules (code style that isn\'t about Becket) are left out; pass kind "house-style" for them.\n\n'
+        : 'Kind "house-style" only: the code style Becket UI\'s own code follows, which isn\'t about Becket. The becket rules are left out; pass kind "becket" for them.\n\n';
+  if (!topic) return `${heading}${body}`;
+  if (matches.length > 0) return `${heading}${matches.join('\n\n')}`;
+  return `${heading}No section matches "${topic}". Sections:\n${sections
     .slice(1)
     .map((section) => `- ${section.split('\n')[0].replace(/^## /, '')}`)
     .join('\n')}`;

@@ -8,16 +8,23 @@ Becket for everything Becket can do, and keeps working in dark and light themes.
 Each rule says **Must** (required) or **Prefer / Avoid** (the default; deviate with a reason in a
 comment).
 
+Each rule ends with a hidden tag that names its kind and id, such as `<!-- rule becket:no-recipe-classes -->`.
+`becket` rules are about using Becket: components, tokens, props, accessibility, native first.
+`house-style` rules are the code style Becket UI's own code follows, each linked to its section of
+[CODING-STYLE](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md). They aren't
+about Becket, so an app with its own style guide can follow that instead. The MCP's
+`get_guidelines` takes `kind: "becket"` or `kind: "house-style"` to return one kind.
+
 ## 1. Setup, once per app
 
 - Install `@becket-ui/react` and `@becket-ui/tokens`. Import `@becket-ui/tokens/index.css` **once**,
-  at the app entry.
+  at the app entry. <!-- rule becket:setup-import-css-once -->
 - The theme lives on `<html data-theme="dark|light">` (dark is the default). Set it at the app root,
-  never inside a screen. There is **no provider** and no theme wrapper.
+  never inside a screen. There is **no provider** and no theme wrapper. <!-- rule becket:setup-theme-at-root -->
 - `index.css` already paints the page background, text color and font from the theme. Don't repeat
-  that on a wrapper `div`.
+  that on a wrapper `div`. <!-- rule becket:setup-no-repainted-background -->
 - Connect the Becket MCP server (`npx -y @becket-ui/mcp`) to your coding agent, and add this to the
-  app's `CLAUDE.md` (or Cursor rules) so the agent follows this guide:
+  app's `CLAUDE.md` (or Cursor rules) so the agent follows this guide: <!-- rule becket:setup-connect-mcp -->
 
 ```md claude-md
 UI code follows `node_modules/@becket-ui/react/guides/building-with-becket.md`. Before writing UI, call the becket-ui MCP's `get_guidelines`; before finishing, run `review_usage` on the changed files.
@@ -25,7 +32,7 @@ UI code follows `node_modules/@becket-ui/react/guides/building-with-becket.md`. 
 
 ## 2. Must use a Becket component when one exists
 
-Raw elements with inline styles are the most common mistake. Use this table:
+Raw elements with inline styles are the most common mistake. Use this table: <!-- rule becket:use-becket-component -->
 
 | Instead of                                           | Use                                                                                                                        |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -66,16 +73,16 @@ Raw elements with inline styles are the most common mistake. Use this table:
 
 Raw elements are fine for semantics Becket doesn't cover (`form`, `main`, `nav`, `section`). Render
 them through a layout component's `as` prop when they also lay things out:
-`<VStack as="form" gap="md">`.
+`<VStack as="form" gap="md">`. <!-- rule becket:raw-semantic-elements -->
 
 **Known gaps** (until these ship, an inline `style` with tokens is allowed, with a `TODO` naming the
-gap):
+gap): <!-- rule becket:known-gap-inline-style -->
 
-- Font weight on `Text`: no `weight` prop yet; use `Text as="strong"` for bold.
+- Font weight on `Text`: no `weight` prop yet; use `Text as="strong"` for bold. <!-- rule becket:gap-text-weight -->
 
 ## 2a. Choosing between neighbouring components
 
-When two Becket components could fit, pick by what the user sees happen.
+When two Becket components could fit, pick by what the user sees happen. <!-- rule becket:choose-by-behavior -->
 
 **Show a message**
 
@@ -122,139 +129,164 @@ When two Becket components could fit, pick by what the user sees happen.
 ## 3. Prefer props, then tokens. Never classes, never literals
 
 Style with component props, written inline where the component is used. That's Becket's design
-language: `gap`, `align`, `justify`, `variant`, `size`, `radius`, `invalid`, `columns`.
+language: `gap`, `align`, `justify`, `variant`, `size`, `radius`, `invalid`, `columns`. <!-- rule becket:style-with-props -->
 
 - **Spacing:** semantic `gap="xs|sm|md|lg|xl"` (or the Fibonacci steps `1 2 3 5 8 13 21 34`). Never
   pixel numbers, and never Panda's in-between keys (`4`, `6`, `10`, `12`): they exist but are off
-  the scale.
+  the scale. <!-- rule becket:spacing-tokens -->
 - **Style props accept only the values that `@becket-ui/tokens/index.css` ships;** any other value
-  typechecks, renders nothing and logs nothing. `review_usage` flags it.
+  typechecks, renders nothing and logs nothing. `review_usage` flags it. <!-- rule becket:style-values-shipped -->
 - **Sizes and ratios:** use the component's `size` prop rather than a width, since its steps are
   already on the scale. For fixed media, use the Fibonacci ratios (`AspectRatio ratio="3:2|8:5|13:8"`,
   or a portrait flip such as `"5:8"`), and `"16:9"` only for video. Don't bring in sizes or ratios
-  from another system (`4:3`, 40px avatars).
+  from another system (`4:3`, 40px avatars). <!-- rule becket:sizes-and-ratios -->
 - **When you need your own CSS** (a known gap above, or a one-off like `minWidth: 0`), use token
   variables: `var(--beckui--colors-muted)`, `var(--beckui--spacing-lg)`, `var(--beckui--sizes-4xl)`,
   `var(--beckui--radii-md)`; inside running text, `var(--beckui--spacing-text-2)` (em-based). Never hex,
-  `rgb()`, or raw `px`/`rem`/`em` values for spacing and color, since they ignore the app's theme overrides.
-- **Must not** write or copy `.beckui--*` class names. They're generated, not API.
+  `rgb()`, or raw `px`/`rem`/`em` values for spacing and color, since they ignore the app's theme overrides. <!-- rule becket:css-token-variables -->
+- **Must not** write or copy `.beckui--*` class names. They're generated, not API. <!-- rule becket:no-recipe-classes -->
 - **Avoid** named styled wrappers, CSS files per screen, or style objects defined away from the
-  element. A reader shouldn't have to look anything up to see how an element looks.
+  element. A reader shouldn't have to look anything up to see how an element looks. <!-- rule becket:no-styled-wrappers -->
 - **Colors carry meaning:** `primary` (yellow), `secondary` (sage) and `tertiary` (amber) are brand
   identity; `danger`, `warning`, `success` and `info` are status only. For a status chip use
-  `Badge` or `Tag` with `variant="success|warning|danger|info"`, never a brand variant.
+  `Badge` or `Tag` with `variant="success|warning|danger|info"`, never a brand variant. <!-- rule becket:color-meaning -->
 
 ## 4. Avoid hasty abstraction: inline first, extract on the third copy
 
 Write markup inline. Extract a local component only when the same markup appears **three times** in
-the same feature. Then:
+the same feature
+([CODING-STYLE § Avoid hasty abstraction](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#avoid-hasty-abstraction)).
+Then: <!-- rule house-style:inline-first -->
 
 - Build it only from Becket components and tokens; a helper made of raw `div`s and `span`s is the
-  same mistake, just moved.
-- Keep it in the same file, or next to it, until a second feature needs it.
-- Name it for what it shows (`MemberName`), not how (`TitleCell`).
+  same mistake, just moved
+  ([CODING-STYLE § Prefer design-system components over raw elements](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-design-system-components-over-raw-elements)). <!-- rule house-style:helpers-from-becket -->
+- Keep it in the same file, or next to it, until a second feature needs it
+  ([CODING-STYLE § Prefer code colocation](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-code-colocation)). <!-- rule house-style:helpers-colocated -->
+- Name it for what it shows (`MemberName`), not how (`TitleCell`)
+  ([CODING-STYLE § Prefer descriptive names](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-descriptive-names)). <!-- rule house-style:helpers-named-for-content -->
 
 ## 5. Prefer inversion of control: compose, don't configure
 
 Pass content in instead of adding flags: `children`, element props (`actions={<Button>…</Button>}`),
 and Becket's compound parts (`CardHeader` / `CardBody` / `CardFooter`, `DialogHeader` /
 `DialogFooter`, `TabList` / `Tab` / `TabPanel`). A screen component with `showX`, `isY` and
-`variantZ` booleans is a sign to invert.
+`variantZ` booleans is a sign to invert. This is house style at **prefer** strength: follow it
+unless you have a reason not to
+([CODING-STYLE § Prefer inversion of control](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-inversion-of-control)). <!-- rule house-style:compose-dont-configure -->
 
 ## 6. Prefer native HTML and zero JavaScript
 
 Becket is native-first. Prefer the components and props that work without client JavaScript.
 Interactive ones (`Tabs`, `Menu`, `Tooltip`, controlled `Dialog` / `Drawer`) ship JS. Use them when
-the interaction needs them, not for static content. Put `'use client'` only on the leaf component
-that holds state or handlers, never on a whole page or barrel file.
+the interaction needs them, not for static content. <!-- rule becket:native-first -->
+
+Put `'use client'` only on the leaf component that holds state or handlers, never on a whole page
+or barrel file. <!-- rule becket:use-client-on-leaf -->
 
 ## 7. State and effects
 
 - **Derive, don't sync:** compute values from props and state during render
   (`const activeCount = members.filter((m) => m.isActive).length`). Don't mirror them into state
-  with an effect.
+  with an effect
+  ([CODING-STYLE § Prefer derived values over synced state](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-derived-values-over-synced-state)). <!-- rule house-style:derive-dont-sync -->
 - **Effects** are only for syncing with something outside React (subscriptions, timers, storage).
-  Theme and analytics belong at the app root.
+  Theme and analytics belong at the app root
+  ([CODING-STYLE § Use effects only to sync with something outside React](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#use-effects-only-to-sync-with-something-outside-react)). <!-- rule house-style:effects-sync-outside -->
 - **Must not mutate** state, props or shared constants. Create new values with spread, `map`,
-  `filter` or `toSorted()`.
-- Keep each piece of state in one place, as low in the tree as it can live.
+  `filter` or `toSorted()`
+  ([CODING-STYLE § Must not mutate arrays or objects you don't own](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#must-not-mutate-arrays-or-objects-you-dont-own)). <!-- rule house-style:no-mutation -->
+- Keep each piece of state in one place, as low in the tree as it can live
+  ([CODING-STYLE § Prefer derived values over synced state](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-derived-values-over-synced-state)). <!-- rule house-style:state-in-one-place -->
 
 ## 8. Accessibility (WCAG 2.2 AA)
 
 - Every control has a name: a visible label (`TextField label`, `FieldLabel`, `Switch label`) or
   `aria-label` when the label is visual only, such as a `Switch` in a table row:
-  ``aria-label={`Access for ${member.name}`}``.
+  ``aria-label={`Access for ${member.name}`}``. <!-- rule becket:a11y-control-name -->
 - Every `Dialog` and `Drawer` has a name: `title`, `aria-label` or `aria-labelledby`. When a
-  `DialogTitle` or `DrawerTitle` child names it, pass `titleFromChild`. The props type requires one.
-- One `h1` per page. Headings follow the document outline (`Heading as="h2"` for sections).
-- Use `Button` for actions and `Link` for navigation, never a clickable `div`.
-- Don't rely on color alone for status: keep the text ("Active", "Invited").
+  `DialogTitle` or `DrawerTitle` child names it, pass `titleFromChild`. The props type requires one. <!-- rule becket:a11y-dialog-name -->
+- One `h1` per page. Headings follow the document outline (`Heading as="h2"` for sections). <!-- rule becket:a11y-heading-outline -->
+- Use `Button` for actions and `Link` for navigation, never a clickable `div`. <!-- rule becket:a11y-button-or-link -->
+- Don't rely on color alone for status: keep the text ("Active", "Invited"). <!-- rule becket:a11y-not-color-alone -->
 - An invalid field says what's wrong in text: `invalid` with `errorText` on `TextField`, `Select`
-  and `Textarea` (`helperText` stays as the hint), or a `FieldError` inside `Field`.
+  and `Textarea` (`helperText` stays as the hint), or a `FieldError` inside `Field`. <!-- rule becket:a11y-error-text -->
 - Mark a required field with `required` and a visible "(required)" in its label, or say once above
-  the form which fields are required.
+  the form which fields are required. <!-- rule becket:a11y-required-field -->
 - Announce loading through a status region that is already in the page, and mount the `Spinner` inside it
   with `role={undefined}` so the regions don't nest: `<div role="status">{isLoading ? <Spinner role={undefined} /> : null}</div>`.
   A live region inserted together with its text is not reliably announced. `Spinner` reads "Loading" by
-  default; set `label` to say what is loading ("Saving").
+  default; set `label` to say what is loading ("Saving"). <!-- rule becket:a11y-loading-status -->
 - `Alert` is `role="status"` by default. Pass `role="alert"` only for urgent errors the user must
   act on now; it interrupts the screen reader. Toasts never take focus, so anything the user must
-  act on also belongs on the page, not only in a toast.
+  act on also belongs on the page, not only in a toast. <!-- rule becket:a11y-alert-role -->
 
 ### Default strings
 
 Becket ships English defaults for a few strings ("Close", "Loading", "Previous"). Override them
-through props. There is no provider.
+through props. There is no provider. <!-- rule becket:strings-override-props -->
 
 1. One string takes one named prop, `<purpose>Label`, with an English default. Where the string is
    the accessible name of a native element, the native `aria-label` is the override (`Breadcrumb`).
-   `Spinner` keeps its `label` prop.
+   `Spinner` keeps its `label` prop. <!-- rule becket:strings-one-prop -->
 2. Two or more strings take `labels={{ … }}`, a partial object. A string that contains a number is a
-   function (`labels.page(n)`), so you can use `Intl.PluralRules`.
-3. No provider and no context for strings.
-4. Components never format numbers, dates or currency. Format them yourself.
-5. Every JSDoc on a string prop says "Defaults are English."
+   function (`labels.page(n)`), so you can use `Intl.PluralRules`. <!-- rule becket:strings-labels-object -->
+3. No provider and no context for strings. <!-- rule becket:strings-no-provider -->
+4. Components never format numbers, dates or currency. Format them yourself. <!-- rule becket:strings-no-formatting -->
+5. Every JSDoc on a string prop says "Defaults are English." <!-- rule becket:strings-jsdoc-english -->
 6. Catalog keys `becket.<component>.<part>.<purpose>` identify strings in docs and tests only. There
-   is no runtime lookup.
+   is no runtime lookup. <!-- rule becket:strings-catalog-keys -->
 7. A visible close glyph defaults to `CloseIcon` with `aria-hidden`, so no visible text needs
-   translating.
+   translating. <!-- rule becket:strings-close-glyph -->
 
 An icon-only `DialogClose` or `DrawerClose` is named "Close". Pass `aria-label` to it to change the
-name.
+name. <!-- rule becket:strings-close-name -->
 
 ### Text direction
 
 - Layout mirrors through logical properties in the recipes. In your own styles, use them too
-  (`marginInlineStart`, `paddingInlineEnd`, `textAlign: 'start'`), never `left` or `right`.
+  (`marginInlineStart`, `paddingInlineEnd`, `textAlign: 'start'`), never `left` or `right`. <!-- rule becket:rtl-logical-properties -->
 - Icons that mirror under `dir="rtl"`: `ChevronLeftIcon`, `ChevronRightIcon`, the `Breadcrumb`
   separator, `Steps` connectors, `ExternalLinkIcon`. Never mirror `CheckIcon`, `CloseIcon`,
   `CopyIcon`, `InfoIcon`, `WarningIcon`, `SunIcon`, `MoonIcon`, `MenuIcon`, `LinkIcon`, numbers or
-  media controls.
+  media controls. <!-- rule becket:rtl-mirrored-icons -->
 - Plan for text expansion, about 30% and up to 200% for strings under 10 characters: no fixed widths
-  on text containers.
+  on text containers. <!-- rule becket:text-expansion -->
 - User-generated strings whose direction can differ from the page (`Avatar` `name`, `Breadcrumb`
   items, `Tag` text, `Table` cells) use `dir="auto"` or `<bdi>`. Set `dir` and `lang` once on
-  `<html>`, like the theme.
-- No CSS `text-transform` on user text.
+  `<html>`, like the theme. <!-- rule becket:rtl-user-strings -->
+- No CSS `text-transform` on user text. <!-- rule becket:no-text-transform -->
 - Numbers, dates, currency and plurals are yours. Plural strings use function labels with CLDR
-  categories, never `count === 1`.
+  categories, never `count === 1`. <!-- rule becket:plural-categories -->
 
 ## 9. TypeScript and naming
 
 - Type props explicitly (`type MemberTableProps = { … }`). Let TypeScript infer locals. Must not use
-  `any`.
+  `any`
+  ([CODING-STYLE § Prefer inference inside, explicit types at boundaries](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-inference-inside-explicit-types-at-boundaries),
+  [§ Must not use `any`](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#must-not-use-any)). <!-- rule house-style:explicit-prop-types -->
 - Use string unions and `as const` data instead of `enum`:
   `const roles = ['owner', 'admin', 'member'] as const`. Constants are camelCase like any other
-  name; UPPER_SNAKE_CASE is for environment variables only.
-- Use stable keys from data (`key={member.id}`), never the array index for lists that change.
+  name; UPPER_SNAKE_CASE is for environment variables only
+  ([CODING-STYLE § Prefer unions and `as const` over enums](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-unions-and-as-const-over-enums),
+  [§ Name consistency](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#name-consistency)). <!-- rule house-style:unions-not-enums -->
+- Use stable keys from data (`key={member.id}`), never the array index for lists that change
+  ([CODING-STYLE § Must use stable keys](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#must-use-stable-keys)). <!-- rule house-style:stable-keys -->
 - Callback props are `onX`; handlers inside are `handleX`. Booleans start with `is`, `has`, `should`
-  or `can`.
+  or `can`
+  ([CODING-STYLE § Name props `onX` and handlers `handleX`](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#name-props-onx-and-handlers-handlex),
+  [§ Boolean](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#boolean)). <!-- rule house-style:callback-and-boolean-names -->
 - Functions say what they do (`selectActiveMembers`, `formatSeatCount`), not `getX`. Keep
-  initialisms in one case (`userID`, `inviteURL`).
+  initialisms in one case (`userID`, `inviteURL`)
+  ([CODING-STYLE § Avoid implied keywords in function names](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#avoid-implied-keywords-in-function-names),
+  [§ Initialisms](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#initialisms)). <!-- rule house-style:function-names -->
 - Sort imports: third-party (React, then `@becket-ui/react`), then absolute app modules, then
-  relative.
+  relative
+  ([CODING-STYLE § Prefer sorted imports](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-sorted-imports)). <!-- rule house-style:sorted-imports -->
 - Comment **why**, not what. A `TODO` names its ticket or issue:
-  `// TODO (<ticket or issue>): use Text weight`.
+  `// TODO (<ticket or issue>): use Text weight`
+  ([CODING-STYLE § Comment why, not how](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#comment-why-not-how),
+  [§ TODO comments must have a ticket number](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#todo-comments-must-have-a-ticket-number)). <!-- rule house-style:comment-why -->
 
 ## 10. Example: a settings screen
 
@@ -386,10 +418,13 @@ decision is a prop with a token value.
 
 ## 11. Before you finish
 
-- [ ] No flex or grid `div`s, no `h1`–`h6` / `p` / `span` with font styles, no 1px divider `div`s.
-- [ ] Where two components could fit (Dialog or Drawer, Alert or a toast, Select or Combobox), the choice follows § 2a.
-- [ ] No hex or `rgb()` colors, no pixel spacing, no `.beckui--*` classes.
-- [ ] Every inline `style` uses tokens and has a `TODO (<reference>)` naming the gap it covers.
-- [ ] Local helpers exist only for markup used three or more times, and are built from Becket.
-- [ ] Every control has an accessible name; status isn't shown by color alone.
-- [ ] Theme is set at the app root; `index.css` is imported once.
+- [ ] No flex or grid `div`s, no `h1`–`h6` / `p` / `span` with font styles, no 1px divider `div`s. <!-- rule becket:use-becket-component -->
+- [ ] Where two components could fit (Dialog or Drawer, Alert or a toast, Select or Combobox), the choice follows § 2a. <!-- rule becket:choose-by-behavior -->
+- [ ] No hex or `rgb()` colors, no pixel spacing. <!-- rule becket:css-token-variables -->
+- [ ] No `.beckui--*` classes. <!-- rule becket:no-recipe-classes -->
+- [ ] Every inline `style` uses tokens and has a `TODO (<reference>)` naming the gap it covers. <!-- rule becket:known-gap-inline-style -->
+- [ ] Local helpers exist only for markup used three or more times, and are built from Becket. <!-- rule house-style:inline-first -->
+- [ ] Every control has an accessible name. <!-- rule becket:a11y-control-name -->
+- [ ] Status isn't shown by color alone. <!-- rule becket:a11y-not-color-alone -->
+- [ ] Theme is set at the app root. <!-- rule becket:setup-theme-at-root -->
+- [ ] `index.css` is imported once. <!-- rule becket:setup-import-css-once -->

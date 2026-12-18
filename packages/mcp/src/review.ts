@@ -3,10 +3,36 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { Data } from './data';
 
+// The rule in building-with-becket.md each check enforces, as kind:id. rules.test.ts fails on an id
+// the guide doesn't have, and gives the reason for each null: a notice about the review, not a rule.
+export const guideRules = {
+  'no-chakra': 'becket:use-becket-component',
+  'no-recipe-classes': 'becket:no-recipe-classes',
+  'no-raw-flex-or-grid': 'becket:use-becket-component',
+  'no-raw-heading': 'becket:use-becket-component',
+  'no-raw-text': 'becket:use-becket-component',
+  'no-raw-divider': 'becket:use-becket-component',
+  'no-raw-controls': 'becket:use-becket-component',
+  'no-color-literals': 'becket:css-token-variables',
+  'no-pixel-spacing': 'becket:spacing-tokens',
+  'theme-at-root': 'becket:setup-theme-at-root',
+  'no-custom-overlay': 'becket:use-becket-component',
+  'no-custom-menu': 'becket:use-becket-component',
+  'no-custom-tabs': 'becket:use-becket-component',
+  'no-custom-tooltip': 'becket:use-becket-component',
+  'no-custom-listbox': 'becket:use-becket-component',
+  'unknown-export': 'becket:use-becket-component',
+  'style-value-missing': 'becket:style-values-shipped',
+  'line-skipped': null,
+  'style-values-skipped': null,
+} satisfies Record<string, string | null>;
+
 export type Finding = {
   file?: string;
   line: number;
-  rule: string;
+  rule: keyof typeof guideRules;
+  // The guide rule the check enforces, as kind:id; printed at the end of the finding.
+  ruleID?: string;
   // primary: the guide fails it. advisory: worth a look, never a failure (a pattern that can be right).
   severity: 'primary' | 'advisory';
   message: string;
@@ -17,7 +43,7 @@ export type Finding = {
 // css: the rule also reads .css files; the others match JSX.
 // style-check keep: the reviewUsage callback runs once per line; inlined, the array and its regexes would be rebuilt on every line.
 const lineRules: {
-  rule: string;
+  rule: Finding['rule'];
   severity: Finding['severity'];
   css?: true;
   pattern: RegExp;
@@ -457,7 +483,9 @@ export function reviewUsage({
       });
     }
   }
-  return findings.toSorted((a, b) => a.line - b.line);
+  return findings
+    .map((finding) => ({ ...finding, ruleID: guideRules[finding.rule] ?? undefined }))
+    .toSorted((a, b) => a.line - b.line);
 }
 
 // Symlinks are never followed, so a link inside the working directory can't lead out of it.
@@ -530,7 +558,7 @@ export function formatReview(findings: Finding[]): string {
     items
       .map(
         (finding) =>
-          `- ${finding.file ? `${finding.file}:` : 'line '}${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}`,
+          `- ${finding.file ? `${finding.file}:` : 'line '}${finding.line} [${finding.rule}] ${finding.message} Fix: ${finding.fix}${finding.ruleID ? ` [${finding.ruleID}]` : ''}`,
       )
       .join('\n'),
   );

@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, copyFileSync } from
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseRules } from './check-rules.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..', '..');
 const reactDir = join(repo, 'packages', 'react');
@@ -297,6 +299,16 @@ writeFileSync(
   ) + '\n',
 );
 copyFileSync(join(reactDir, 'guides', 'building-with-becket.md'), join(out, 'guidelines.md'));
+// Each rule's kind, id and lines in guidelines.md, so get_guidelines can return one kind (MAV-102).
+const { rules, problems } = parseRules({
+  guide: read(join(reactDir, 'guides', 'building-with-becket.md')),
+  codingStyle: read(join(repo, 'docs', 'CODING-STYLE.md')),
+});
+if (problems.length > 0)
+  throw new Error(
+    `building-with-becket.md has ${problems.length} rule tag problem(s); run node packages/mcp/scripts/check-rules.mjs.`,
+  );
+writeFileSync(join(out, 'rules.json'), JSON.stringify(rules, null, 2) + '\n');
 // The style-prop values index.css ships a class for (MAV-359). review_usage flags any other literal:
 // the types reject it (MAV-194), but plain JavaScript and casts don't.
 writeFileSync(
