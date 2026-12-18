@@ -755,6 +755,10 @@
     .beckui--select::placeholder, .beckui--select[data-placeholder] {
       color: var(--beckui--colors-muted);
     }
+    .beckui--select[readonly] {
+      border-color: var(--beckui--colors-border);
+      background-color: var(--beckui--colors-background);
+    }
     .beckui--select:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
       outline-width: 2px;
@@ -861,6 +865,10 @@
     .beckui--textField::placeholder, .beckui--textField[data-placeholder] {
       color: var(--beckui--colors-muted);
     }
+    .beckui--textField[readonly] {
+      border-color: var(--beckui--colors-border);
+      background-color: var(--beckui--colors-background);
+    }
     .beckui--textField:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
       outline-width: 2px;
@@ -891,6 +899,10 @@
     }
     .beckui--textarea::placeholder, .beckui--textarea[data-placeholder] {
       color: var(--beckui--colors-muted);
+    }
+    .beckui--textarea[readonly] {
+      border-color: var(--beckui--colors-border);
+      background-color: var(--beckui--colors-background);
     }
     .beckui--textarea:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);

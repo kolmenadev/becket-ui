@@ -84,6 +84,10 @@ export const Disabled: Story = {
   args: { disabled: true, defaultValue: countries[4] },
 };
 
+export const ReadOnly: Story = {
+  args: { readOnly: true, defaultValue: countries[8] },
+};
+
 export const Sizes: Story = {
   render: (args) => (
     <VStack gap="md">

@@ -22,6 +22,12 @@
 }
 
 @layer recipes > @layer base
+.beckui--textField[readonly] {
+  border-color: var(--beckui--colors-border);
+  background-color: var(--beckui--colors-background);
+}
+
+@layer recipes > @layer base
 .beckui--textField:is(:focus-visible, [data-focus-visible]) {
   border-color: var(--beckui--colors-focus-ring);
   outline-width: 2px;

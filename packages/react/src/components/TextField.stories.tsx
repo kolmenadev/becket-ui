@@ -109,6 +109,14 @@ export const Disabled: Story = {
   },
 };
 
+export const ReadOnly: Story = {
+  args: {
+    label: 'Order number',
+    defaultValue: 'BK-20481',
+    readOnly: true,
+  },
+};
+
 export const Sizes: Story = {
   render: () => (
     <Stack gap="md">
