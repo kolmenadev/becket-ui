@@ -130,7 +130,7 @@ test('checks a line without pipes under a table as a row, as GitHub renders it',
 });
 
 test('ends a table at a fence or another block', () => {
-  for (const after of ['```md\n## Help\n```\nText.\n', '> Note.\n- Item\n1. Step\n'])
+  for (const after of ['```md\n## Help\n```\nText.\n', '> Note.\n', '- Item\n', '1. Step\n'])
     assert.deepEqual(check({ after }), [], after);
 });
 
