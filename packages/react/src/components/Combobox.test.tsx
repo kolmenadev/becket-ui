@@ -202,11 +202,23 @@ describe('Combobox', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('says politely when nothing matches', async () => {
-    render(<Combobox label="Fruit" options={fruits} labels={{ empty: 'Nothing found' }} />);
-    await userEvent.setup().type(input(), 'zz');
-    expect(status().textContent).toBe('Nothing found');
+  it('says politely when nothing matches, repeating the query', async () => {
+    render(<Combobox label="Fruit" options={fruits} />);
+    await userEvent.setup().type(input(), 'Mexco');
+    expect(status().textContent).toBe('No results for “Mexco”');
     expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('announces a translated no-results message built from the query', async () => {
+    render(
+      <Combobox
+        label="Fruit"
+        options={fruits}
+        labels={{ empty: (query) => `Nada para «${query}»` }}
+      />,
+    );
+    await userEvent.setup().type(input(), 'Mexco');
+    expect(status().textContent).toBe('Nada para «Mexco»');
   });
 
   it('debounces onSearch, shows loading, then the server results', async () => {
@@ -322,7 +334,7 @@ describe('Combobox', () => {
     await userEvent.setup().type(input(), 'ab');
     expect(onSearch).not.toHaveBeenCalled();
     expect(status().textContent).toBe('');
-    expect(screen.queryByText('No results')).toBeNull();
+    expect(screen.queryByText(/^No results/)).toBeNull();
   });
 
   it('still counts the suggestions it shows before a query reaches minQueryLength', async () => {

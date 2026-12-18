@@ -63,7 +63,8 @@ export type ComboboxProps = Omit<
       /** Name of the options group, shown only next to suggestions. */
       results?: string;
       loading?: string;
-      empty?: string;
+      /** Shown when nothing matches, with the text the user typed, so a typo shows. */
+      empty?: (query: string) => string;
       /** Shown when `onSearch` rejects. */
       error?: string;
       /** Announced to screen readers as results change; pick the plural with `Intl.PluralRules`. */
@@ -206,7 +207,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
         : hasError
           ? (labels?.error ?? "Couldn't load results")
           : shownOptions.length === 0 && hasTyped && query.trim() !== '' && !isBelowMinimum
-            ? (labels?.empty ?? 'No results')
+            ? (labels?.empty?.(query.trim()) ?? `No results for “${query.trim()}”`)
             : '';
     const isExpanded = isOpen && shownOptions.length > 0;
     const optionID = (index: number) => `${inputID}-option-${index}`;
