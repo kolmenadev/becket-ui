@@ -660,7 +660,7 @@ describe('overlays', () => {
         }),
       ),
     ).toMatch(
-      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer, and get_guidelines\("choosing"\) to pick between them\. A non-modal popup .* add "TODO \(<reference>\)" on the line, naming your ticket or issue for it\.\n\nFix them and run review_usage again\. A line with "TODO \(<reference>\)" is treated as an acknowledged gap\.$/,
+      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer, and get_guidelines\("choosing"\) to pick between them\. A non-modal popup .* add a TODO that names your ticket or issue for it on the line, such as "TODO \(GH-12\)"\.\n\nFix them and run review_usage again\. A line with a TODO that names a ticket or issue, such as "TODO \(GH-12\)", is treated as an acknowledged gap\.$/,
     );
   });
 
@@ -789,6 +789,18 @@ describe('overlays', () => {
       [7, 'style-value-missing'],
       [8, 'style-value-missing'],
     ]);
+  });
+
+  it('checks a line of many unclosed TODOs in linear time', () => {
+    // 20,000 unclosed `TODO (` took over a second with the old `[^)]*\)` pattern; now a few ms.
+    // style-check keep: the timer starts before the work it measures.
+    const start = performance.now();
+    expect(
+      reviewUsage({ code: `<Stack gap="7" /> // ${'TODO (x '.repeat(20000)}`, data }).map(
+        ({ rule }) => rule,
+      ),
+    ).toEqual(['line-skipped', 'style-value-missing']);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
 

@@ -119,7 +119,7 @@ const lineRules: {
       /<(?!(?:Dialog|Drawer)\b)[A-Za-z][\w.]*[^<]{0,400}?\srole\s*=\s*\{?\s*['"`](?:alert)?dialog['"`]|(?:^|\s)aria-modal\b|<dialog(?![\w-])/,
     message:
       'Builds a modal by hand (role="dialog", role="alertdialog", aria-modal or a raw <dialog>).',
-    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer, and get_guidelines("choosing") to pick between them. A non-modal popup (a date picker panel) has no Becket component yet: keep it and add "TODO (<reference>)" on the line, naming your ticket or issue for it.',
+    fix: 'Use <Dialog> for a centered modal or <Drawer> for a side panel; for a confirm, pass role="alertdialog" to either. See get_component_example for Dialog or Drawer, and get_guidelines("choosing") to pick between them. A non-modal popup (a date picker panel) has no Becket component yet: keep it and add a TODO that names your ticket or issue for it on the line, such as "TODO (GH-12)".',
   },
   // Becket's Menu, Tabs, Tooltip, Select and Combobox set these roles themselves and take none from
   // the caller, so app code that writes one is building the widget. `\s` before `role` keeps a
@@ -288,8 +288,12 @@ export function reviewUsage({
       });
       return;
     }
-    // A reference can't start with `<`, so a copied placeholder such as `TODO (<reference>)` doesn't count.
-    if (/TODO\s*\(\s*[^)\s<][^)]*\)/.test(text)) return;
+    // A reference can't start with `<`, so a copied placeholder such as `TODO (<reference>)` doesn't
+    // count. The `)` is found with includes, not `[^)]*\)`, which rescans the rest of the line from
+    // every unclosed `TODO (` and turns quadratic.
+    // style-check keep: read twice, for where the reference starts and the `)` after it.
+    const reference = /TODO\s*\(\s*[^)\s<]/.exec(text);
+    if (reference && text.includes(')', reference.index + reference[0].length)) return;
     for (const { pattern, css, ...rule } of lineRules) {
       if (
         pattern.test(rule.rule === 'no-color-literals' ? continued : text) &&
@@ -434,8 +438,13 @@ export function reviewUsage({
       if (value === undefined || !list || list.values.includes(value)) continue;
       // +1 steps past the whitespace before the prop, so a prop on its own line gets that line.
       const before = code.slice(0, tag.index + tag[0].length + attribute.index + 1).split('\n');
-      // A reference can't start with `<`, so a copied placeholder such as `TODO (<reference>)` doesn't count.
-      if (/TODO\s*\(\s*[^)\s<][^)]*\)/.test(code.split('\n')[before.length - 1])) continue;
+      // style-check keep: inlined at both reads, the whole code would be split twice per prop.
+      const line = code.split('\n')[before.length - 1];
+      // The same reference rule as the line rules above, with the same linear `)` lookup: this path
+      // has no 2,000-character limit.
+      // style-check keep: read twice, for where the reference starts and the `)` after it.
+      const reference = /TODO\s*\(\s*[^)\s<]/.exec(line);
+      if (reference && line.includes(')', reference.index + reference[0].length)) continue;
       // Only a short token-like value is echoed; anything else is document text that must not reach the agent.
       const shown = `${prop}="${/^[\w.#%-]{1,24}$/.test(value) ? value : '<unrecognised value>'}"`;
       findings.push({
@@ -532,5 +541,5 @@ export function formatReview(findings: Finding[]): string {
   if (primary.length === 0) {
     return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, overlays, menus, tabs, tooltips, listboxes, colors, spacing, style values, theme, imports).${advisories}`;
   }
-  return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with "TODO (<reference>)" is treated as an acknowledged gap.`;
+  return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with a TODO that names a ticket or issue, such as "TODO (GH-12)", is treated as an acknowledged gap.`;
 }

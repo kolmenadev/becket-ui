@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 // style-check keep: inlined in the loop below, the path would be rebuilt for every case.
 const script = join(dirname(fileURLToPath(import.meta.url)), 'check-snippet.mjs');
-const snippet = "```md claude-md\nUI code follows the guide. Run `review_usage` before you finish.\n```\n";
+const snippet =
+  '```md claude-md\nUI code follows the guide. Run `review_usage` before you finish.\n```\n';
 
 test('passes on the repo as it is', () => {
   const result = spawnSync(process.execPath, [script], { encoding: 'utf8' });
@@ -31,6 +32,22 @@ for (const { name, guide, design, mcp, status, reported } of [
     mcp: `Add this:\n\n${snippet.replace('before you finish', 'at the end')}`,
     status: 1,
     reported: ['packages/mcp/README.md'],
+  },
+  {
+    name: 'passes when a Windows checkout has CRLF line ends',
+    guide: `# Guide\n\n${snippet}`.replaceAll('\n', '\r\n'),
+    design: `Add this:\n\n${snippet}`.replaceAll('\n', '\r\n'),
+    mcp: `Add this:\n\n${snippet}`,
+    status: 0,
+    reported: [],
+  },
+  {
+    name: 'fails a doc whose closing fence is broken',
+    guide: `# Guide\n\n${snippet}`,
+    design: `Add this:\n\n${snippet.replace(/```\n$/, '```broken\n')}`,
+    mcp: `Add this:\n\n${snippet}`,
+    status: 1,
+    reported: ['docs/CLAUDE-DESIGN.md'],
   },
   {
     name: 'exits 2 when the guide has no block',
