@@ -1,4 +1,12 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  fstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { Data } from './data';
@@ -30,13 +38,45 @@ export function doctor({
     );
   }
 
+  // style-check keep: reads the four packages' manifests, index.html and package.json.
+  // A repo can commit any of them as a symlink to /dev/zero, a FIFO or a file outside the working
+  // directory, and readFileSync follows it: /dev/zero never ends and opening a FIFO blocks. So the
+  // file is stat'ed before it's opened, and read only when it's a regular file of 1 MB or less whose
+  // real path is under the working directory, where a workspace's hoisted node_modules and pnpm's
+  // store are too. The open descriptor is checked again, in case the file changed in between.
+  const readSmallFile = (file: string): string | undefined => {
+    try {
+      const real = realpathSync(file);
+      const fromBase = relative(base, real);
+      if (fromBase === '..' || fromBase.startsWith(`..${sep}`) || isAbsolute(fromBase))
+        return undefined;
+      // style-check keep: read twice; inlined, the file would be stat'ed twice.
+      const before = statSync(real);
+      if (!before.isFile() || before.size > 1024 * 1024) return undefined;
+      const descriptor = openSync(real, 'r');
+      try {
+        // style-check keep: read three times; inlined, the descriptor would be stat'ed three times.
+        const opened = fstatSync(descriptor);
+        if (!opened.isFile() || opened.size > 1024 * 1024) return undefined;
+        // style-check keep: filled by readSync, then cut to what it read.
+        const bytes = Buffer.alloc(opened.size);
+        return bytes.subarray(0, readSync(descriptor, bytes)).toString('utf8');
+      } finally {
+        closeSync(descriptor);
+      }
+    } catch {
+      return undefined;
+    }
+  };
+
   // style-check keep: four packages are looked up. Resolved the way Node does, walking up from the app
   // (a workspace hoists packages to its root) but no further than the working directory. Only `version`
   // is read, so following a package manager's node_modules symlinks (pnpm's store) exposes nothing else.
   const installed = (name: string): string | undefined => {
     for (let folder = app; ; folder = dirname(folder)) {
       try {
-        return JSON.parse(readFileSync(join(folder, 'node_modules', name, 'package.json'), 'utf8'))
+        // An unreadable manifest is an empty string, which JSON.parse throws on like a missing one.
+        return JSON.parse(readSmallFile(join(folder, 'node_modules', name, 'package.json')) ?? '')
           .version;
       } catch {
         // Not installed in this folder: try the parent.
@@ -132,9 +172,7 @@ export function doctor({
   checks.push(
     sources.some(
       ({ file, code }) => extname(file) !== '.css' && /data-theme|dataset\.theme/.test(code),
-    ) ||
-      (existsSync(join(app, 'index.html')) &&
-        /data-theme/.test(readFileSync(join(app, 'index.html'), 'utf8')))
+    ) || /data-theme/.test(readSmallFile(join(app, 'index.html')) ?? '')
       ? { id: 'data-theme', passes: true, message: 'The app sets data-theme.' }
       : {
           id: 'data-theme',
@@ -149,9 +187,9 @@ export function doctor({
     devDependencies?: Record<string, string>;
   } = {};
   try {
-    manifest = JSON.parse(readFileSync(join(app, 'package.json'), 'utf8'));
+    manifest = JSON.parse(readSmallFile(join(app, 'package.json')) ?? '');
   } catch {
-    // No package.json: becket-installed already reports the missing install.
+    // No readable package.json: becket-installed already reports the missing install.
   }
   const chakra = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter(
     (name) => name.startsWith('@chakra-ui/'),
