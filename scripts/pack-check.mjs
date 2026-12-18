@@ -324,7 +324,7 @@ try {
   const mcp = packedFiles('@becket-ui/mcp');
   assertIncludes({
     files: mcp,
-    needles: ['dist/server.js', 'dist/data/catalog.json', 'dist/data/theme.json', 'dist/data/guidelines.md', 'dist/data/style-values.json', 'README.md'],
+    needles: ['dist/server.js', 'dist/data/catalog.json', 'dist/data/theme.json', 'dist/data/guidelines.md', 'dist/data/rules.json', 'dist/data/style-values.json', 'README.md'],
     label: '@becket-ui/mcp',
   });
   assertNone({ files: mcp, needles: ['src/', 'test/', 'scripts/'], label: '@becket-ui/mcp' });
