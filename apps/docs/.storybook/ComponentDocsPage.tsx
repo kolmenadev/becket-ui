@@ -1,6 +1,7 @@
 import {
   Controls,
   Description,
+  Markdown,
   Primary,
   Source,
   Stories,
@@ -43,8 +44,12 @@ export function ComponentDocsPage() {
           )}
         </HStack>
       )}
-      {runtime === 'required' && (
-        <Text>Needs JS; see the story description for the non-JS alternative.</Text>
+      {preparedMeta.parameters.docs?.withoutJS ? (
+        <Markdown>{preparedMeta.parameters.docs.withoutJS}</Markdown>
+      ) : (
+        runtime === 'required' && (
+          <Text>Needs JS; see the story description for the non-JS alternative.</Text>
+        )
       )}
       {preparedMeta.component && (
         <Source
