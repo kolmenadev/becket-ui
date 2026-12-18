@@ -1,11 +1,15 @@
+import { composeStory } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
 import { Tab, TabList, TabPanel, Tabs } from './Tabs';
+import meta, { WithoutJSDetails, WithoutJSLinks } from './Tabs.stories';
 
 afterEach(async () => {
   cleanup();
@@ -131,5 +135,38 @@ describe('Tabs at 320px', () => {
         return Math.max(bounds.left - tab.left, tab.right - bounds.right);
       })
       .toBeLessThan(1);
+  });
+});
+
+// The non-JS alternatives on the docs page, as server HTML with no React root to hydrate them (MAV-87).
+describe('Tabs without JS', () => {
+  it('reaches every section of the Without JS Links story from its links, as static HTML', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => container.remove());
+    // The links set the test page's hash; later tests start without it.
+    onTestFinished(() => history.replaceState(null, '', location.pathname + location.search));
+    container.innerHTML = renderToStaticMarkup(createElement(composeStory(WithoutJSLinks, meta)));
+
+    for (const name of ['Overview', 'Activity', 'Settings']) {
+      await userEvent.click(page.getByRole('link', { name }));
+      expect(document.querySelector(':target h3')?.textContent).toBe(name);
+    }
+  });
+
+  it('opens one section at a time in the Without JS Details story, as static HTML', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => container.remove());
+    container.innerHTML = renderToStaticMarkup(createElement(composeStory(WithoutJSDetails, meta)));
+    // style-check keep: read before the first click and after every one below.
+    const sections = Array.from(container.querySelectorAll('details'));
+
+    expect(sections.map((section) => section.open)).toEqual([true, false, false]);
+    // Overview last: it starts open, so a click on it first would only close it.
+    for (const name of ['Activity', 'Settings', 'Overview']) {
+      await userEvent.click(page.getByText(name, { exact: true }));
+      expect(sections.map((section) => section.open)).toEqual(
+        sections.map((section) => section.querySelector('summary')?.textContent === name),
+      );
+    }
   });
 });
