@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.kolmenadev/becket-ui",
+  "title": "Becket UI",
+  "description": "Teaches coding agents to build UIs with Becket UI: components, props, examples, tokens, review.",
+  "repository": {
+    "url": "https://github.com/kolmenadev/becket-ui",
+    "source": "github",
+    "id": "1370920495",
+    "subfolder": "packages/mcp"
+  },
+  "websiteUrl": "https://github.com/kolmenadev/becket-ui/tree/main/packages/mcp#readme",
+  "version": "0.13.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@becket-ui/mcp",
+      "version": "0.13.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
