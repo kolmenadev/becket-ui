@@ -4,7 +4,7 @@
 
 **Code style: read `guidelines/guides/building-with-becket.md` before writing any screen.** It's Becket's coding guide (the same file ships as `@becket-ui/react/guides/building-with-becket.md`). The short version:
 - Use a Becket component whenever one exists: layout is `VStack`/`HStack`/`Flex`/`SimpleGrid`, text is `Heading`/`Text`, dividers are `Separator`. Never a flex `div`, `h1`–`h6`, `p`/`span` with font styles, or a 1px divider `div`.
-- Style with props, then tokens. No pixel spacing, no hex, no `.beckui--*` classes. An inline `style` (with tokens) is only for a known gap, with a `// TODO (MAV-…)` naming the ticket. Page wrappers are `Container as="main"`; plain padded or tinted blocks are `Box`.
+- Style with props, then tokens. No pixel spacing, no hex, no `.beckui--*` classes. An inline `style` (with tokens) is only for a known gap, with a `// TODO (<ticket>)` naming the gap. Page wrappers are `Container as="main"`; plain padded or tinted blocks are `Box`.
 - Write markup inline; extract a local helper only on the third copy, built from Becket components.
 - Before finishing, run the guide's checklist.
 

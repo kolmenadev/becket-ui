@@ -41,6 +41,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: pnpm lint:style --base origin/${{ github.base_ref }}
       - run: node scripts/assert-no-wcag-claims.mjs
+      - run: node scripts/check-snippet.mjs
       - run: node scripts/sync-package-readmes.mjs --check
       - run: pnpm publish:check
       - run: node scripts/check-example-themes.mjs

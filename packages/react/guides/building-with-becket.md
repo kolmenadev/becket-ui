@@ -16,6 +16,12 @@ comment).
   never inside a screen. There is **no provider** and no theme wrapper.
 - `index.css` already paints the page background, text color and font from the theme. Don't repeat
   that on a wrapper `div`.
+- Connect the Becket MCP server (`npx -y @becket-ui/mcp`) to your coding agent, and add this to the
+  app's `CLAUDE.md` (or Cursor rules) so the agent follows this guide:
+
+```md claude-md
+UI code follows `node_modules/@becket-ui/react/guides/building-with-becket.md`. Before writing UI, call the becket-ui MCP's `get_guidelines`; before finishing, run `review_usage` on the changed files.
+```
 
 ## 2. Must use a Becket component when one exists
 
@@ -63,9 +69,9 @@ them through a layout component's `as` prop when they also lay things out:
 `<VStack as="form" gap="md">`.
 
 **Known gaps** (until these ship, an inline `style` with tokens is allowed, with a `TODO` naming the
-ticket):
+gap):
 
-- Font weight on `Text`: no `weight` prop yet (MAV-106). Use `Text as="strong"` for bold.
+- Font weight on `Text`: no `weight` prop yet; use `Text as="strong"` for bold.
 
 ## 2a. Choosing between neighbouring components
 
@@ -247,7 +253,8 @@ name.
   initialisms in one case (`userID`, `inviteURL`).
 - Sort imports: third-party (React, then `@becket-ui/react`), then absolute app modules, then
   relative.
-- Comment **why**, not what. A `TODO` names its ticket: `// TODO (MAV-106): use Text weight`.
+- Comment **why**, not what. A `TODO` names its ticket or issue:
+  `// TODO (<ticket or issue>): use Text weight`.
 
 ## 10. Example: a settings screen
 
@@ -382,7 +389,7 @@ decision is a prop with a token value.
 - [ ] No flex or grid `div`s, no `h1`–`h6` / `p` / `span` with font styles, no 1px divider `div`s.
 - [ ] Where two components could fit (Dialog or Drawer, Alert or a toast, Select or Combobox), the choice follows § 2a.
 - [ ] No hex or `rgb()` colors, no pixel spacing, no `.beckui--*` classes.
-- [ ] Every inline `style` uses tokens and has a `TODO (MAV-…)` naming the gap it covers.
+- [ ] Every inline `style` uses tokens and has a `TODO (<reference>)` naming the gap it covers.
 - [ ] Local helpers exist only for markup used three or more times, and are built from Becket.
 - [ ] Every control has an accessible name; status isn't shown by color alone.
 - [ ] Theme is set at the app root; `index.css` is imported once.

@@ -72,11 +72,12 @@ To match an app that pins an older Becket, pin the server to the same version:
 `@becket-ui/mcp@<version>`.
 
 Then ask your agent something like "build a settings page with Becket UI". It should call
-`get_guidelines` and `list_components` first, and `review_usage` before it finishes. Add a line to
-your app's `CLAUDE.md` (or Cursor rules) to make that the habit:
+`get_guidelines` and `list_components` first, and `review_usage` before it finishes. Add this to your
+app's `CLAUDE.md` (or Cursor rules) to make that the habit:
 
-> UI uses Becket UI. Before writing UI, call the becket-ui MCP's `get_guidelines`; before finishing,
-> run `review_usage` on the changed files.
+```md claude-md
+UI code follows `node_modules/@becket-ui/react/guides/building-with-becket.md`. Before writing UI, call the becket-ui MCP's `get_guidelines`; before finishing, run `review_usage` on the changed files.
+```
 
 ## Brand themes
 
@@ -95,8 +96,8 @@ the CSS file. Already know your colors? Ask for `set_theme` with them directly.
 - WebP and GIF aren't read yet; export the logo as SVG or PNG. For an image pasted in chat, the
   agent passes the colors it sees.
 
-`review_usage` is heuristic (line patterns, not a parser). A line with a `TODO` that names a ticket
-in parentheses counts as an acknowledged gap.
+`review_usage` is heuristic (line patterns, not a parser). A line containing `TODO (…)` with any
+reference counts as an acknowledged gap.
 
 `review_usage` takes `code`, `paths`, or both. `paths` are files or folders under the working
 directory (`.tsx`, `.jsx`, `.ts`, `.css`; `node_modules`, `dist`, `build`, `.git`, `.next` and
