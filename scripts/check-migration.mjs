@@ -81,10 +81,11 @@ export function checkMigration({ files, apiDiff = [] }) {
         header = cells;
         continue;
       }
-      for (const [column, cell] of cells.entries())
-        if (cell === '')
+      // Walk the header, not the row: GitHub renders a cell missing from a short row as empty.
+      for (const [column, title] of header.entries())
+        if (!cells[column])
           problems.push(
-            `${name}:${index + 1}: row ${cells[0] || '?'} has an empty "${header[column] ?? column + 1}" cell`,
+            `${name}:${index + 1}: row ${cells[0] || '?'} has an empty "${title || column + 1}" cell`,
           );
       if (section === 'Breaking changes') breakingRows.push(line);
     }
@@ -138,6 +139,8 @@ export function checkMigration({ files, apiDiff = [] }) {
       symlinkSync(
         realpathSync(join(root, 'packages', 'react', 'node_modules', '@types', types)),
         join(folder, 'node_modules', '@types', types),
+        // A junction needs no admin rights or Developer Mode on Windows; other systems ignore the type.
+        'junction',
       );
     for (const [index, snippet] of snippets.entries())
       writeFileSync(join(folder, `snippet-${index}.tsx`), snippet.code.join('\n'));

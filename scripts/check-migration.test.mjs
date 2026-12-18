@@ -93,6 +93,15 @@ test('names the file, the row and the column of an empty cell', () => {
   );
 });
 
+test('names each column a short row leaves out', () => {
+  assert.deepEqual(check({ row: '| 7 | Prop renamed | `<A old />` |' }), [
+    '1.0-to-2.0.md:17: row 7 has an empty "After" cell',
+    '1.0-to-2.0.md:17: row 7 has an empty "Detection" cell',
+    '1.0-to-2.0.md:17: row 7 has an empty "Automated" cell',
+    '1.0-to-2.0.md:17: row 7 has an empty "Manual" cell',
+  ]);
+});
+
 test('keeps an escaped pipe inside its cell', () => {
   assert.deepEqual(
     check({ row: "| 1 | Union narrowed | `'a' \\| 'b'` | `'a'` | Type error | None | Drop `b` |" }),
