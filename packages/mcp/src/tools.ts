@@ -171,8 +171,11 @@ export function guidelines({
   const sections = body.split(/\n(?=## )/);
   // style-check keep: the filter callback below runs once per section; inlined, the topic would be trimmed and lowercased on each.
   const wanted = topic?.trim().toLowerCase();
-  const matches = sections.filter(
-    (section) => wanted && section.split('\n')[0].toLowerCase().includes(wanted),
+  const matches = sections.filter((section) =>
+    section
+      .split('\n')[0]
+      .toLowerCase()
+      .includes(wanted ?? ''),
   );
   // style-check keep: read for every way out below, so each says which kind it returned.
   const heading =
@@ -181,7 +184,8 @@ export function guidelines({
       : kind === 'becket'
         ? 'Kind "becket" only: the rules for using Becket. The house-style rules (code style that isn\'t about Becket) are left out; pass kind "house-style" for them.\n\n'
         : 'Kind "house-style" only: the code style Becket UI\'s own code follows, which isn\'t about Becket. The becket rules are left out; pass kind "becket" for them.\n\n';
-  if (!topic) return `${heading}${body}`;
+  // A blank topic, `" "` included, is no filter: the whole guide, as when topic is left out.
+  if (!wanted) return `${heading}${body}`;
   if (matches.length > 0) return `${heading}${matches.join('\n\n')}`;
   return `${heading}No section matches "${topic}". Sections:\n${sections
     .slice(1)

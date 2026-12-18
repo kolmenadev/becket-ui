@@ -183,6 +183,13 @@ describe('get_guidelines kind', () => {
       /^Kind "becket" only[^\n]*\n\nNo section matches "abstraction"/,
     );
   });
+
+  it('reads a blank topic as no topic', () => {
+    expect(guidelines({ data, topic: ' ' })).toBe(data.guidelines);
+    expect(guidelines({ data, kind: 'becket', topic: '\t' })).toBe(
+      guidelines({ data, kind: 'becket' }),
+    );
+  });
 });
 
 describe('review_usage rule IDs', () => {
