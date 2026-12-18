@@ -2880,6 +2880,11 @@
       box-shadow: var(--beckui--shadows-overlay);
     }
     @media (forced-colors: active) {
+      .beckui--alert__dismiss {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
+      }
       .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
         border-color: Highlight;
         display: inline-flex;
@@ -2899,6 +2904,11 @@
         line-height: 1;
         width: auto;
         height: auto;
+      }
+      .beckui--dialog__close, .beckui--drawer__close {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
       }
       .beckui--pagination__link[aria-current="page"] {
         text-decoration: underline;

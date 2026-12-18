@@ -4,12 +4,16 @@ import { commands, page, server, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
+import { Alert } from './Alert';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
+import { Dialog } from './Dialog';
+import { Drawer } from './Drawer';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
 import { Switch } from './Switch';
 import { TextField } from './TextField';
+import { ToastProvider, useToast } from './Toast';
 import { Tooltip } from './Tooltip';
 
 declare module 'vitest/browser' {
@@ -20,6 +24,12 @@ declare module 'vitest/browser' {
 }
 
 afterEach(cleanup);
+
+// style-check keep: useToast needs a component inside the provider, so the call can't be inlined.
+function ShowToast() {
+  const { show } = useToast();
+  return <Button onClick={() => show({ title: 'Saved', duration: null })}>Show toast</Button>;
+}
 
 // Only Chrome can emulate forced colors over WebDriver.
 describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
@@ -89,6 +99,49 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       'secondary gradient solid 1px',
       'neutral solid 1px',
       'neutral gradient solid 1px',
+    ]);
+  });
+
+  it('draws a border on the icon-only close and dismiss buttons', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Alert onDismiss={() => {}} dismissLabel="Dismiss alert">
+          Saved.
+        </Alert>
+        <ToastProvider dismissLabel="Dismiss toast">
+          <ShowToast />
+        </ToastProvider>
+      </>,
+    );
+    // Before the modals open, which make the rest of the page inert.
+    await userEvent.click(page.getByRole('button', { name: 'Show toast' }));
+    render(
+      <>
+        <Dialog open onOpenChange={() => {}} title="Rename" closeLabel="Close dialog">
+          Body
+        </Dialog>
+        <Drawer open onOpenChange={() => {}} title="Filters" closeLabel="Close drawer">
+          Body
+        </Drawer>
+      </>,
+    );
+
+    // Only the glyph is drawn otherwise, and forced colors show no hover fill either.
+    expect(
+      ['Dismiss alert', 'Dismiss toast', 'Close dialog', 'Close drawer'].map((name) => {
+        // style-check keep: read twice for the style and the width.
+        const style = getComputedStyle(
+          page.getByRole('button', { name, includeHidden: true }).element(),
+        );
+        return `${name} ${style.borderStyle} ${style.borderWidth}`;
+      }),
+    ).toEqual([
+      'Dismiss alert solid 1px',
+      'Dismiss toast solid 1px',
+      'Close dialog solid 1px',
+      'Close drawer solid 1px',
     ]);
   });
 
