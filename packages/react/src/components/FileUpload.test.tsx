@@ -76,6 +76,19 @@ describe('FileUpload', () => {
     await assertNoAxeViolations(container);
   });
 
+  it.each([
+    [4, '4 B'],
+    [1500, '1.5 kB'],
+    [5_000_000, '5 MB'],
+    [2_500_000_000, '2.5 GB'],
+  ])('lists a file of %i bytes as %s by default', (bytes, text) => {
+    // Only `size` is read, so a stand-in avoids allocating gigabytes.
+    const file = new File([], 'data.bin', { lastModified: 1 });
+    Object.defineProperty(file, 'size', { value: bytes });
+    render(<FileUpload label="Document" defaultFiles={[file]} />);
+    expect(screen.getByRole('listitem').textContent).toContain(text);
+  });
+
   it('adds new picks to the list when multiple, and replaces the file when not', async () => {
     const user = setup();
     const { unmount } = render(<FileUpload label="Document" multiple />);

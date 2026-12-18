@@ -57,7 +57,7 @@ export type FileUploadProps = Omit<
     removeLabel?: (file: File) => string;
     /** One message per file and reason. */
     formatError?: (code: FileUploadErrorCode, file: File) => string;
-    /** Sizes in the file list and in the default messages. Default: B, kB, MB or GB. */
+    /** Sizes in the file list and the default messages: B, kB, MB or GB. Defaults are English. */
     formatSize?: (bytes: number) => string;
   };
 
@@ -91,18 +91,15 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
       dropLabel = multiple ? 'or drop them here' : 'or drop it here',
       listLabel = 'Selected files',
       removeLabel = (file) => `Remove ${file.name}`,
+      // Plain arithmetic: a locale-aware format follows the browser, so it can differ from the
+      // server render and from these English strings. Unit symbols have no plural.
       formatSize = (bytes) => {
         const { unit, divisor } = [
-          { unit: 'gigabyte', divisor: 1e9 },
-          { unit: 'megabyte', divisor: 1e6 },
-          { unit: 'kilobyte', divisor: 1e3 },
-        ].find((each) => bytes >= each.divisor) ?? { unit: 'byte', divisor: 1 };
-        return new Intl.NumberFormat(undefined, {
-          style: 'unit',
-          unit,
-          unitDisplay: 'short',
-          maximumFractionDigits: 1,
-        }).format(bytes / divisor);
+          { unit: 'GB', divisor: 1e9 },
+          { unit: 'MB', divisor: 1e6 },
+          { unit: 'kB', divisor: 1e3 },
+        ].find((each) => bytes >= each.divisor) ?? { unit: 'B', divisor: 1 };
+        return `${Math.round((bytes / divisor) * 10) / 10} ${unit}`;
       },
       formatError = (code, file) =>
         ({
