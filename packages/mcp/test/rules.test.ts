@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -19,19 +19,23 @@ beforeAll(() => {
 
 // style-check keep: called by every check-rules test below.
 function checkRules(...texts: string[]) {
-  // style-check keep: the map callback below writes every file into it; inlined, each text would get its own folder.
+  // style-check keep: the map callback below writes every file into it, and finally removes it.
   const folder = mkdtempSync(join(tmpdir(), 'becket-rules-'));
-  return spawnSync(
-    process.execPath,
-    [
-      join(__dirname, '..', 'scripts', 'check-rules.mjs'),
-      ...texts.map((text, index) => {
-        writeFileSync(join(folder, `${index}.md`), text);
-        return join(folder, `${index}.md`);
-      }),
-    ],
-    { encoding: 'utf8' },
-  );
+  try {
+    return spawnSync(
+      process.execPath,
+      [
+        join(__dirname, '..', 'scripts', 'check-rules.mjs'),
+        ...texts.map((text, index) => {
+          writeFileSync(join(folder, `${index}.md`), text);
+          return join(folder, `${index}.md`);
+        }),
+      ],
+      { encoding: 'utf8' },
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 // LF, so the needles below match on a Windows checkout too.
