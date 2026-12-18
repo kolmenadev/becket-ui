@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -8,32 +8,91 @@ import { fileURLToPath } from 'node:url';
 
 const folder = mkdtempSync(join(tmpdir(), 'becket prepare '));
 after(() => rmSync(folder, { recursive: true, force: true }));
-// Git stops looking for a repository above the temp folder, so a TMPDIR inside a checkout can't
-// turn the "outside" half into an inside one.
-const env = { ...process.env, GIT_CEILING_DIRECTORIES: dirname(folder) };
+const env = {
+  // GIT_DIR and the rest, set when this runs inside a git hook, would point every git call below at
+  // the checkout running the tests instead of the throwaway repos.
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
+  // Git stops looking for a repository above the temp folder, so a TMPDIR inside a checkout can't
+  // turn the "outside" half into an inside one.
+  GIT_CEILING_DIRECTORIES: dirname(folder),
+  // A hooks path or commit signing in the user's own config stays out of the repos under test.
+  GIT_CONFIG_GLOBAL: join(folder, 'no-global-config'),
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 
-test('prepare succeeds outside a Git checkout and configures hooks inside one', () => {
-  // Without the rev-parse guard, `git config --local` prints "fatal: --local can only be used
-  // inside a git repository" and prepare still exits 0, so stderr is what shows the guard works.
-  assert.equal(
-    spawnSync(process.execPath, [fileURLToPath(new URL('./prepare.mjs', import.meta.url))], {
-      cwd: folder,
-      env,
-      encoding: 'utf8',
-    }).stderr,
-    '',
-  );
-  execFileSync('git', ['init', '-q'], { cwd: folder, env });
-  execFileSync(process.execPath, [fileURLToPath(new URL('./prepare.mjs', import.meta.url))], {
-    cwd: folder,
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' });
+const prepare = (cwd) =>
+  spawnSync(process.execPath, [fileURLToPath(new URL('./prepare.mjs', import.meta.url))], {
+    cwd,
     env,
+    encoding: 'utf8',
   });
-  assert.equal(
-    execFileSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
-      cwd: folder,
-      env,
-      encoding: 'utf8',
-    }).trim(),
-    '.githooks',
-  );
+// `--get` exits 1 when the key is unset, which execFileSync would throw on.
+const hooksPath = (repo) =>
+  spawnSync('git', ['config', '--get', 'core.hooksPath'], { cwd: repo, env, encoding: 'utf8' })
+    .stdout;
+
+function makeRepo(name) {
+  const repo = join(folder, name);
+  mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'config', 'user.email', 'test@example.com');
+  git(repo, 'config', 'user.name', 'Prepare tests');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+  return repo;
+}
+
+test('prepare prints nothing outside a Git checkout', () => {
+  assert.equal(prepare(folder).stderr, '');
+});
+
+test('prepare leaves a fresh clone without a hooks path', () => {
+  const repo = makeRepo('fresh');
+  assert.equal(prepare(repo).status, 0);
+  assert.equal(hooksPath(repo), '');
+});
+
+test('prepare removes the .githooks path an earlier install set', () => {
+  const repo = makeRepo('migrated');
+  git(repo, 'config', 'core.hooksPath', '.githooks');
+  prepare(repo);
+  assert.equal(hooksPath(repo), '');
+});
+
+test('prepare keeps a hooks path the user chose', () => {
+  const repo = makeRepo('own hooks');
+  for (const value of [join(folder, 'my hooks'), '.githooks/extra', 'hooks']) {
+    git(repo, 'config', 'core.hooksPath', value);
+    prepare(repo);
+    assert.equal(hooksPath(repo).trim(), value);
+  }
+});
+
+test("a branch's .githooks never run on checkout, merge or worktree add", () => {
+  // An existing clone, so the test also covers the migration on its next install.
+  const repo = makeRepo('outside pr');
+  git(repo, 'config', 'core.hooksPath', '.githooks');
+  prepare(repo);
+  git(repo, 'switch', '-q', '-c', 'pr');
+  mkdirSync(join(repo, '.githooks'));
+  for (const hook of ['post-checkout', 'post-merge', 'reference-transaction'])
+    writeFileSync(
+      join(repo, '.githooks', hook),
+      `#!/bin/sh\necho ${hook} >> '${join(folder, 'hook ran')}'\n`,
+      { mode: 0o755 },
+    );
+  git(repo, 'add', '.githooks');
+  git(repo, 'commit', '-q', '-m', 'hooks');
+  git(repo, 'checkout', '-q', 'main');
+
+  git(repo, 'checkout', '-q', 'pr');
+  git(repo, 'checkout', '-q', 'main');
+  git(repo, 'checkout', '-q', '--detach', 'pr');
+  git(repo, 'checkout', '-q', 'main');
+  git(repo, 'merge', '-q', '--ff-only', 'pr');
+  git(repo, 'status');
+  git(repo, 'worktree', 'add', '-q', join(folder, 'pr worktree'), 'pr');
+  git(join(folder, 'pr worktree'), 'status');
+
+  assert.equal(existsSync(join(folder, 'hook ran')), false, 'a hook from the branch ran');
 });

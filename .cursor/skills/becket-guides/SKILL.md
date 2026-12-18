@@ -156,9 +156,10 @@ like the git hook does.
 When it blocks, fix the findings, or mark a finding the guide allows you to keep with a
 `// style-check keep: <reason>` line (step 6). Never commit again just to get past it.
 
-The same gate runs for every contributor as a git hook: `.githooks/pre-commit` calls
-`--staged --once`, and `pnpm install` sets `core.hooksPath` to `.githooks`. Both gates share one
-record of the findings they've seen, so a commit that passed one passes the other. CI runs
+There is no git hook for this gate: a hook that ships in the repo runs from whatever branch is
+checked out, an outside PR's included (MAV-516). `pnpm install` removes the
+`core.hooksPath=.githooks` that earlier versions set. `--staged --once` runs the gate by hand and
+shares the Claude Code hook's record of the findings it has seen. CI runs
 `pnpm lint:style --base origin/<base>` on pull requests in warn mode.
 
 ## 8. Changing the checker
