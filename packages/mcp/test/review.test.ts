@@ -767,7 +767,7 @@ describe('overlays', () => {
     ).toEqual([]);
   });
 
-  it('takes any reference in a TODO, and still flags a TODO without one', () => {
+  it('takes any reference in a TODO, and still flags a TODO without one or with the placeholder', () => {
     expect(
       reviewUsage({
         code: [
@@ -775,15 +775,19 @@ describe('overlays', () => {
           'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO (MAV-106): use Text weight',
           'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO: later',
           'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO ( ): later',
+          'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO (<reference>): later',
           '<Stack gap="7" /> {/* TODO (GH-12): move to the scale */}',
           '<Stack gap="7" /> {/* TODO: later */}',
+          '<Stack gap="7" /> {/* TODO (<reference>) */}',
         ].join('\n'),
         data,
       }).map(({ line, rule }) => [line, rule]),
     ).toEqual([
       [3, 'no-raw-text'],
       [4, 'no-raw-text'],
-      [6, 'style-value-missing'],
+      [5, 'no-raw-text'],
+      [7, 'style-value-missing'],
+      [8, 'style-value-missing'],
     ]);
   });
 });

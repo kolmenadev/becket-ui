@@ -288,7 +288,8 @@ export function reviewUsage({
       });
       return;
     }
-    if (/TODO\s*\(\s*[^)\s][^)]*\)/.test(text)) return;
+    // A reference can't start with `<`, so a copied placeholder such as `TODO (<reference>)` doesn't count.
+    if (/TODO\s*\(\s*[^)\s<][^)]*\)/.test(text)) return;
     for (const { pattern, css, ...rule } of lineRules) {
       if (
         pattern.test(rule.rule === 'no-color-literals' ? continued : text) &&
@@ -433,7 +434,8 @@ export function reviewUsage({
       if (value === undefined || !list || list.values.includes(value)) continue;
       // +1 steps past the whitespace before the prop, so a prop on its own line gets that line.
       const before = code.slice(0, tag.index + tag[0].length + attribute.index + 1).split('\n');
-      if (/TODO\s*\(\s*[^)\s][^)]*\)/.test(code.split('\n')[before.length - 1])) continue;
+      // A reference can't start with `<`, so a copied placeholder such as `TODO (<reference>)` doesn't count.
+      if (/TODO\s*\(\s*[^)\s<][^)]*\)/.test(code.split('\n')[before.length - 1])) continue;
       // Only a short token-like value is echoed; anything else is document text that must not reach the agent.
       const shown = `${prop}="${/^[\w.#%-]{1,24}$/.test(value) ? value : '<unrecognised value>'}"`;
       findings.push({
