@@ -100,7 +100,8 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       alignItems: 'center',
       fontFamily: 'sans',
       fontWeight: 'medium',
-      lineHeight: '1',
+      // Tight is the md box's height (20px at 16px text), so the box centres on the first line of a wrapped label.
+      lineHeight: 'tight',
     },
     description: {
       fontFamily: 'sans',

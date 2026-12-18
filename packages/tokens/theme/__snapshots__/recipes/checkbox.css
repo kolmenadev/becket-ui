@@ -90,7 +90,7 @@
   align-items: center;
   font-family: var(--beckui--fonts-sans);
   font-weight: var(--beckui--font-weights-medium);
-  line-height: 1;
+  line-height: var(--beckui--line-heights-tight);
 }
 
 @layer recipes.slots > @layer base

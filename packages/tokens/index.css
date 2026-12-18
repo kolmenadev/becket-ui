@@ -1900,7 +1900,7 @@
       align-items: center;
       font-family: var(--beckui--fonts-sans);
       font-weight: var(--beckui--font-weights-medium);
-      line-height: 1;
+      line-height: var(--beckui--line-heights-tight);
     }
     .beckui--checkbox__description {
       font-family: var(--beckui--fonts-sans);
@@ -2586,7 +2586,7 @@
       align-items: center;
       font-family: var(--beckui--fonts-sans);
       font-weight: var(--beckui--font-weights-medium);
-      line-height: 1;
+      line-height: var(--beckui--line-heights-tight);
     }
     .beckui--radio__description {
       font-family: var(--beckui--fonts-sans);

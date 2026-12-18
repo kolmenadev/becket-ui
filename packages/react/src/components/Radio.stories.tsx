@@ -95,6 +95,28 @@ export const Sizes: Story = {
   ),
 };
 
+export const LongLabel: Story = {
+  render: () => (
+    // Narrowed to the field width so each label wraps to three lines; Stack has no width prop.
+    <Stack gap="lg" style={{ maxWidth: 'var(--beckui--sizes-field)' }}>
+      <RadioGroup size="sm" name="long-sm" legend="Small" defaultValue="all">
+        <Radio
+          value="all"
+          label="Email me product updates, security notices and the monthly digest"
+        />
+        <Radio value="none" label="None" />
+      </RadioGroup>
+      <RadioGroup size="md" name="long-md" legend="Medium" defaultValue="all">
+        <Radio
+          value="all"
+          label="Email me product updates, security notices and the monthly digest"
+        />
+        <Radio value="none" label="None" />
+      </RadioGroup>
+    </Stack>
+  ),
+};
+
 export const Controlled: Story = {
   render: function ControlledRadioGroup() {
     const [value, setValue] = useState('pro');

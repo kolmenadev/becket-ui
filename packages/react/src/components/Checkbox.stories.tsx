@@ -70,6 +70,23 @@ export const Sizes: Story = {
   ),
 };
 
+export const LongLabel: Story = {
+  render: () => (
+    // Narrowed to the field width so each label wraps to three lines; Stack has no width prop.
+    <Stack gap="md" style={{ maxWidth: 'var(--beckui--sizes-field)' }}>
+      <Checkbox
+        size="sm"
+        label="Email me product updates, security notices and the monthly digest"
+      />
+      <Checkbox
+        size="md"
+        label="Email me product updates, security notices and the monthly digest"
+        defaultChecked
+      />
+    </Stack>
+  ),
+};
+
 export const Controlled: Story = {
   render: function ControlledCheckbox() {
     const [checked, setChecked] = useState(false);
