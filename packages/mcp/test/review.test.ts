@@ -660,7 +660,7 @@ describe('overlays', () => {
         }),
       ),
     ).toMatch(
-      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer, and get_guidelines\("choosing"\) to pick between them\. A non-modal popup .* add "TODO \(MAV-98\)" on the line\.\n\nFix them/,
+      /^1 issue\(s\):\n- line 2 \[no-custom-overlay\] Builds a modal by hand .* Fix: Use <Dialog> for a centered modal or <Drawer> for a side panel.* See get_component_example for Dialog or Drawer, and get_guidelines\("choosing"\) to pick between them\. A non-modal popup .* add "TODO \(<reference>\)" on the line, naming your ticket or issue for it\.\n\nFix them and run review_usage again\. A line with "TODO \(<reference>\)" is treated as an acknowledged gap\.$/,
     );
   });
 
@@ -765,6 +765,26 @@ describe('overlays', () => {
         data,
       }),
     ).toEqual([]);
+  });
+
+  it('takes any reference in a TODO, and still flags a TODO without one', () => {
+    expect(
+      reviewUsage({
+        code: [
+          'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO (GH-12): use Text weight',
+          'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO (MAV-106): use Text weight',
+          'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO: later',
+          'const plan = <span style={{ fontWeight: 600 }}>Plan</span>; // TODO ( ): later',
+          '<Stack gap="7" /> {/* TODO (GH-12): move to the scale */}',
+          '<Stack gap="7" /> {/* TODO: later */}',
+        ].join('\n'),
+        data,
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([
+      [3, 'no-raw-text'],
+      [4, 'no-raw-text'],
+      [6, 'style-value-missing'],
+    ]);
   });
 });
 
