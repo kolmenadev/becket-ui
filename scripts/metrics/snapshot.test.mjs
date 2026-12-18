@@ -18,6 +18,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const repository = 'https://api.github.com/repos/kolmenadev/becket-ui';
 const react = 'https://api.npmjs.org/downloads/point/last-week/@becket-ui/react';
 const tokens = 'https://api.npmjs.org/downloads/point/last-week/@becket-ui/tokens';
+const answers = {
+  [repository]: {
+    status: 200,
+    body: { full_name: 'kolmenadev/becket-ui', stargazers_count: 42, forks_count: 7 },
+  },
+  [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
+  [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
+};
 
 // The script finds the workspace from its own location, so the fixture repo gets a copy of it, with
 // two public packages, two private ones and a public one outside the scope. `fetch` is replaced
@@ -48,9 +56,17 @@ function snapshot({ responses, output = 'snapshot.json', linkTo }) {
     writeFileSync(
       join(folder, 'fetch-stub.mjs'),
       `const responses = ${JSON.stringify(responses)};
+import { rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+const folder = ${JSON.stringify(folder)};
 globalThis.fetch = async (url, init) => {
   if (new Headers(init?.headers).has('authorization')) throw new Error('sent credentials to ' + url);
   if (!(url in responses)) throw new Error('no stubbed answer for ' + url);
+  // A path replaced with a symlink while the request is in flight.
+  if (responses[url].swap) {
+    rmSync(join(folder, responses[url].swap.path), { recursive: true, force: true });
+    symlinkSync(join(folder, responses[url].swap.to), join(folder, responses[url].swap.path));
+  }
   if (responses[url].cause) {
     throw new TypeError('fetch failed', {
       cause: Object.assign(new AggregateError([], responses[url].cause.message), { code: responses[url].cause.code }),
@@ -199,28 +215,54 @@ for (const [body, reason] of [
 
 // `C:metrics` and `\metrics` are folder names on POSIX, inside the repo; Windows doesn't allow them.
 for (const folder of ['repo', join('repo', 'C:metrics'), join('repo', '\\metrics')]) {
-  test(`refuses to write the snapshot in ${folder}`, { skip: process.platform === 'win32' }, () => {
-    const result = snapshot({ responses: {}, output: join(folder, 'snapshot.json') });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /outside the repo/);
-    assert.equal(result.written, undefined);
-  });
+  test(
+    `refuses to write the snapshot in ${folder}`,
+    { skip: process.platform === 'win32' && folder !== 'repo' },
+    () => {
+      const result = snapshot({ responses: {}, output: join(folder, 'snapshot.json') });
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, /outside the repo/);
+      assert.equal(result.written, undefined);
+    },
+  );
 }
 
 test('refuses to write through a symlink, even from outside the repo', () => {
-  const result = snapshot({
-    responses: {
-      [repository]: {
-        status: 200,
-        body: { full_name: 'kolmenadev/becket-ui', stargazers_count: 42, forks_count: 7 },
-      },
-      [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
-      [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
-    },
-    linkTo: join('repo', 'package.json'),
-  });
+  const result = snapshot({ responses: answers, linkTo: join('repo', 'package.json') });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /is a symlink/);
   // `written` reads through the link: the repo file it points to is unchanged.
   assert.deepEqual(result.written, { private: true, workspaces: ['apps/docs', 'packages/*'] });
+});
+
+// The swap happens while the GitHub request is in flight, after every check before the requests.
+test('refuses a file swapped for a symlink into the repo during the requests', () => {
+  const result = snapshot({
+    responses: {
+      ...answers,
+      [repository]: {
+        ...answers[repository],
+        swap: { path: join('out', 'snapshot.json'), to: join('repo', 'package.json') },
+      },
+    },
+    output: join('out', 'snapshot.json'),
+  });
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(result.written, { private: true, workspaces: ['apps/docs', 'packages/*'] });
+});
+
+test('refuses a folder swapped for a symlink into the repo during the requests', () => {
+  const result = snapshot({
+    responses: {
+      ...answers,
+      [repository]: {
+        ...answers[repository],
+        swap: { path: 'out', to: join('repo', 'packages', 'react') },
+      },
+    },
+    output: join('out', 'package.json'),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /outside the repo/);
+  assert.deepEqual(result.written, { name: '@becket-ui/react' });
 });
