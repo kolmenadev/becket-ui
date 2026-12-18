@@ -10,13 +10,11 @@
     "subfolder": "packages/mcp"
   },
   "websiteUrl": "https://github.com/kolmenadev/becket-ui/tree/main/packages/mcp#readme",
-  "version": "0.13.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@becket-ui/mcp",
-      "version": "0.13.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

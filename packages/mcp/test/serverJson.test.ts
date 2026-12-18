@@ -1,13 +1,27 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Ajv } from 'ajv';
 import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 
-// The MCP Registry listing (MAV-456). `changeset version` bumps package.json but not server.json,
-// so on every Version Packages PR this test fails until server.json carries the new version.
-const server = JSON.parse(readFileSync(join(__dirname, '..', 'server.json'), 'utf8'));
+// The MCP Registry listing (MAV-456). server.json leaves the version out, so a release can't leave
+// it stale; scripts/server-json.mjs adds package.json's version when the listing is published.
 const manifest = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+// style-check keep: one generated listing, read by every test below.
+const server = (() => {
+  const folder = mkdtempSync(join(tmpdir(), 'becket-server-json-'));
+  try {
+    execFileSync(process.execPath, [
+      join(__dirname, '..', 'scripts', 'server-json.mjs'),
+      join(folder, 'server.json'),
+    ]);
+    return JSON.parse(readFileSync(join(folder, 'server.json'), 'utf8'));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+})();
 
 describe('server.json', () => {
   it('validates against the Registry schema it names', () => {
@@ -34,15 +48,31 @@ describe('server.json', () => {
     ]);
   });
 
-  it('carries the version of the package it describes', () => {
+  it('takes its version from package.json when generated, never from the repo copy', () => {
+    expect([server.version, server.packages[0].version]).toEqual([
+      manifest.version,
+      manifest.version,
+    ]);
+    // style-check keep: read twice, for the server and its package.
+    const committed = JSON.parse(readFileSync(join(__dirname, '..', 'server.json'), 'utf8'));
     expect(
-      [server.version, server.packages[0].version],
-      'packages/mcp/server.json is stale: set its "version" and packages[0].version to the version in packages/mcp/package.json',
-    ).toEqual([manifest.version, manifest.version]);
+      [committed.version, committed.packages[0].version],
+      'packages/mcp/server.json carries a version: remove it; scripts/server-json.mjs adds it on publish',
+    ).toEqual([undefined, undefined]);
+  });
+
+  it('refuses to run without an output path', () => {
+    expect(() =>
+      execFileSync(process.execPath, [join(__dirname, '..', 'scripts', 'server-json.mjs')], {
+        stdio: 'pipe',
+      }),
+    ).toThrow(/Usage: node packages\/mcp\/scripts\/server-json\.mjs/);
   });
 
   it('starts the way the README says: npx over stdio', () => {
-    expect(readFileSync(join(__dirname, '..', 'README.md'), 'utf8')).toContain(`npx -y ${manifest.name}`);
+    expect(readFileSync(join(__dirname, '..', 'README.md'), 'utf8')).toContain(
+      `npx -y ${manifest.name}`,
+    );
     // npx runs a package's bin without naming it only when there is exactly one.
     expect(Object.keys(manifest.bin)).toHaveLength(1);
     expect(server.packages[0]).toMatchObject({ runtimeHint: 'npx', transport: { type: 'stdio' } });
