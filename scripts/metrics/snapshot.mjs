@@ -12,8 +12,7 @@ import {
   readFileSync,
   realpathSync,
   statSync,
-  unlinkSync,
-  writeSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,61 +76,59 @@ const [repository, ...downloads] = await Promise.all(
   process.exit(1);
 });
 
+// Serialized before the open, so data that can't be read (an npm answer of `null`) fails with the
+// output untouched.
+// style-check keep: inlined into the write, a throw would come after the truncate.
+const payload = `${JSON.stringify(
+  {
+    date: new Date().toISOString().slice(0, 10),
+    github: {
+      repository: repository.full_name,
+      stars: repository.stargazers_count,
+      forks: repository.forks_count,
+    },
+    npm: {
+      period: 'last-week',
+      downloads: Object.fromEntries(downloads.map((entry) => [entry.package, entry.downloads])),
+    },
+  },
+  null,
+  2,
+)}\n`;
+
 // Opened once, without truncating, and written through the descriptor. A symlink or folder swapped
 // in during the requests is caught after the open: O_NOFOLLOW and O_EXCL don't follow a symlinked
 // file (O_NOFOLLOW is POSIX-only: `?? 0`), and the checks below bind the descriptor to a real path
 // outside the repo, which covers a swapped parent folder and Windows. Node has no openat, so a swap
 // that lands between the open and these checks, and is undone before them, isn't caught.
-// style-check keep: set by the open, read when a refusal cleans up.
-let isCreated = false;
 // style-check keep: assigned in either branch of the open.
 let output;
 try {
   output = openSync(process.argv[2], constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0));
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
-  // O_EXCL, so a file created here is this run's own, and a refusal below can remove it.
   output = openSync(process.argv[2], constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
-  isCreated = true;
 }
 // style-check keep: resolved once, so the containment and identity checks see the same path.
 const real = realpathSync(process.argv[2]);
-// style-check keep: decides both the refusal and whether its file may be removed.
+// style-check keep: decides both the refusal and which message it prints.
 const isSameFile = [fstatSync(output, { bigint: true }), statSync(real, { bigint: true })].every(
   // bigint, because Windows file IDs don't fit a double.
   (stats, _, [opened]) => stats.isFile() && stats.dev === opened.dev && stats.ino === opened.ino,
 );
 // Before the truncate, so nothing is emptied.
 if (!isSameFile || !isOutsideRepo(real)) {
-  // Only the file this run created, and only once it's known to be the descriptor's, so a refused
-  // run leaves nothing behind and removes nothing it didn't make.
-  if (isCreated && isSameFile) unlinkSync(real);
+  // A file this run created stays, empty: Node has no unlinkat, so removing it by path could remove
+  // whatever a swap put there instead. The message names it.
   console.error(
     isSameFile
-      ? `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed`
+      ? `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed (an empty ${real} may be left)`
       : `metrics snapshot: ${process.argv[2]} changed while the snapshot was taken`,
   );
   process.exit(1);
 }
 ftruncateSync(output);
-writeSync(
-  output,
-  `${JSON.stringify(
-    {
-      date: new Date().toISOString().slice(0, 10),
-      github: {
-        repository: repository.full_name,
-        stars: repository.stargazers_count,
-        forks: repository.forks_count,
-      },
-      npm: {
-        period: 'last-week',
-        downloads: Object.fromEntries(downloads.map((entry) => [entry.package, entry.downloads])),
-      },
-    },
-    null,
-    2,
-  )}\n`,
-);
+// writeFileSync, not writeSync: it writes every byte or throws, so a short write can't pass as success.
+writeFileSync(output, payload);
 closeSync(output);
 console.log(`metrics snapshot written to ${process.argv[2]}`);

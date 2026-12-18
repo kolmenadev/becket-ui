@@ -106,7 +106,8 @@ globalThis.fetch = async (url, init) => {
         },
       ),
       written: existsSync(join(folder, output))
-        ? JSON.parse(readFileSync(join(folder, output), 'utf8'))
+        ? // An empty file reads as null: a refused run can leave one (see the folder-swap test).
+          JSON.parse(readFileSync(join(folder, output), 'utf8') || 'null')
         : undefined,
     };
   } finally {
@@ -268,7 +269,17 @@ for (const name of ['package.json', 'snapshot.json']) {
     assert.match(result.stderr, /outside the repo/);
     assert.deepEqual(
       result.written,
-      name === 'package.json' ? { name: '@becket-ui/react' } : undefined,
+      // The empty file the run created stays: removing it by path could remove a repo file.
+      name === 'package.json' ? { name: '@becket-ui/react' } : null,
     );
   });
 }
+
+test('leaves no file when an npm answer is null', () => {
+  const result = snapshot({
+    responses: { ...answers, [react]: { status: 200, body: null } },
+    output: join('out', 'snapshot.json'),
+  });
+  assert.notEqual(result.status, 0);
+  assert.equal(result.written, undefined);
+});
