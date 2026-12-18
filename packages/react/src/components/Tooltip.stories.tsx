@@ -6,7 +6,7 @@ import { HStack } from './Stack';
 import { Tooltip, type TooltipProps } from './Tooltip';
 
 const meta: Meta<typeof Tooltip> = {
-  tags: ['status:beta', 'runtime:enhanced'],
+  tags: ['status:beta', 'runtime:required'],
   title: 'Overlays/Tooltip',
   component: Tooltip,
   argTypes: {
