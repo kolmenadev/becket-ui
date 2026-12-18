@@ -12,6 +12,7 @@ import {
   readFileSync,
   realpathSync,
   statSync,
+  unlinkSync,
   writeSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -29,17 +30,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // symlinks in the script's own path (macOS: /var is /private/var). An absolute result is a path on
 // another Windows drive.
 // style-check keep: checked at two different times, before the requests and after the open.
-function refuseInsideRepo(realPath) {
+function isOutsideRepo(realPath) {
   const fromRoot = relative(root, realPath);
-  if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) return;
+  return fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot);
+}
+
+// The folder, before any request, so a bad path fails fast.
+if (!isOutsideRepo(realpathSync(dirname(resolve(process.argv[2]))))) {
   console.error(
     `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed`,
   );
   process.exit(1);
 }
-
-// The folder, before any request, so a bad path fails fast.
-refuseInsideRepo(realpathSync(dirname(resolve(process.argv[2]))));
 
 // The folder check doesn't see where a symlinked file points.
 if (lstatSync(process.argv[2], { throwIfNoEntry: false })?.isSymbolicLink()) {
@@ -76,25 +78,39 @@ const [repository, ...downloads] = await Promise.all(
 });
 
 // Opened once, without truncating, and written through the descriptor. A symlink or folder swapped
-// in during the requests is caught after the open: O_NOFOLLOW refuses a symlinked file where the
-// platform has it (Windows doesn't: `?? 0`), and the checks below bind the descriptor to a real
-// path outside the repo, which covers a swapped parent folder and Windows. Node has no openat, so a
-// swap that lands between the open and these checks, and is undone before them, isn't caught.
-const output = openSync(
-  process.argv[2],
-  constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
-);
+// in during the requests is caught after the open: O_NOFOLLOW and O_EXCL don't follow a symlinked
+// file (O_NOFOLLOW is POSIX-only: `?? 0`), and the checks below bind the descriptor to a real path
+// outside the repo, which covers a swapped parent folder and Windows. Node has no openat, so a swap
+// that lands between the open and these checks, and is undone before them, isn't caught.
+// style-check keep: set by the open, read when a refusal cleans up.
+let isCreated = false;
+// style-check keep: assigned in either branch of the open.
+let output;
+try {
+  output = openSync(process.argv[2], constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  // O_EXCL, so a file created here is this run's own, and a refusal below can remove it.
+  output = openSync(process.argv[2], constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
+  isCreated = true;
+}
 // style-check keep: resolved once, so the containment and identity checks see the same path.
 const real = realpathSync(process.argv[2]);
-refuseInsideRepo(real);
-// Before the truncate, so nothing is emptied: the descriptor and the real path are the same plain
-// file (bigint, because Windows file IDs don't fit a double).
-if (
-  ![fstatSync(output, { bigint: true }), statSync(real, { bigint: true })].every(
-    (stats, _, [opened]) => stats.isFile() && stats.dev === opened.dev && stats.ino === opened.ino,
-  )
-) {
-  console.error(`metrics snapshot: ${process.argv[2]} changed while the snapshot was taken`);
+// style-check keep: decides both the refusal and whether its file may be removed.
+const isSameFile = [fstatSync(output, { bigint: true }), statSync(real, { bigint: true })].every(
+  // bigint, because Windows file IDs don't fit a double.
+  (stats, _, [opened]) => stats.isFile() && stats.dev === opened.dev && stats.ino === opened.ino,
+);
+// Before the truncate, so nothing is emptied.
+if (!isSameFile || !isOutsideRepo(real)) {
+  // Only the file this run created, and only once it's known to be the descriptor's, so a refused
+  // run leaves nothing behind and removes nothing it didn't make.
+  if (isCreated && isSameFile) unlinkSync(real);
+  console.error(
+    isSameFile
+      ? `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed`
+      : `metrics snapshot: ${process.argv[2]} changed while the snapshot was taken`,
+  );
   process.exit(1);
 }
 ftruncateSync(output);

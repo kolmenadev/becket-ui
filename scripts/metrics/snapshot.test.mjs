@@ -251,18 +251,24 @@ test('refuses a file swapped for a symlink into the repo during the requests', (
   assert.deepEqual(result.written, { private: true, workspaces: ['apps/docs', 'packages/*'] });
 });
 
-test('refuses a folder swapped for a symlink into the repo during the requests', () => {
-  const result = snapshot({
-    responses: {
-      ...answers,
-      [repository]: {
-        ...answers[repository],
-        swap: { path: 'out', to: join('repo', 'packages', 'react') },
+// `package.json` exists in the folder the swap points to; `snapshot.json` would be created there.
+for (const name of ['package.json', 'snapshot.json']) {
+  test(`refuses a folder swapped for a symlink into the repo during the requests (${name})`, () => {
+    const result = snapshot({
+      responses: {
+        ...answers,
+        [repository]: {
+          ...answers[repository],
+          swap: { path: 'out', to: join('repo', 'packages', 'react') },
+        },
       },
-    },
-    output: join('out', 'package.json'),
+      output: join('out', name),
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /outside the repo/);
+    assert.deepEqual(
+      result.written,
+      name === 'package.json' ? { name: '@becket-ui/react' } : undefined,
+    );
   });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /outside the repo/);
-  assert.deepEqual(result.written, { name: '@becket-ui/react' });
-});
+}
