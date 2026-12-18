@@ -1407,6 +1407,13 @@
       position-area: right;
       position-try-fallbacks: flip-inline;
     }
+    @media (forced-colors: active) {
+      .beckui--button--variant_primary, .beckui--button--variant_secondary, .beckui--button--variant_neutral {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
+      }
+    }
   }
   @layer compound_variants {
     .beckui--badge--compound__gradient_true {
@@ -1615,6 +1622,11 @@
       }
     }
     @media (forced-colors: active) {
+      .beckui--button--compound__gradient_true__variant_primary, .beckui--button--compound__gradient_true__variant_secondary, .beckui--button--compound__gradient_true__variant_neutral {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
+      }
       .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
         background: none;
         -webkit-background-clip: border-box;

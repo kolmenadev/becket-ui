@@ -12,6 +12,12 @@ export const focusRing = {
 
 export const focusRingVisible = { outlineWidth: '2px', outlineOffset: '2px' };
 
+// Forced colors drop fills and box-shadows, so a button drawn only with those shows as plain text
+// (WCAG 1.4.11). A border only there keeps the normal-colors size.
+export const forcedColorsEdge = {
+  _highContrast: { borderWidth: '1px', borderStyle: 'solid', borderColor: 'ButtonText' },
+};
+
 /** Shared chrome for native text input, select, and textarea. */
 export const controlChrome = {
   width: '100%',

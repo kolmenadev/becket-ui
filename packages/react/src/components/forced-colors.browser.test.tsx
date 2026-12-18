@@ -57,6 +57,41 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     }
   });
 
+  it('draws a border on primary, secondary and neutral buttons, with and without gradient', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        {/* as const: Button's variant takes only these literals. */}
+        {(['primary', 'secondary', 'neutral'] as const).flatMap((variant) =>
+          [false, true].map((gradient) => (
+            <Button key={`${variant}-${gradient}`} variant={variant} gradient={gradient}>
+              {gradient ? `${variant} gradient` : variant}
+            </Button>
+          )),
+        )}
+      </>,
+    );
+
+    // Forced colors drop the fill, the gradient and the neutral inset shadow, so only a border is left.
+    expect(
+      page
+        .getByRole('button')
+        .elements()
+        .map(
+          (button) =>
+            `${button.textContent} ${getComputedStyle(button).borderStyle} ${getComputedStyle(button).borderWidth}`,
+        ),
+    ).toEqual([
+      'primary solid 1px',
+      'primary gradient solid 1px',
+      'secondary solid 1px',
+      'secondary gradient solid 1px',
+      'neutral solid 1px',
+      'neutral gradient solid 1px',
+    ]);
+  });
+
   it('fills the current page link and rings it on keyboard focus', async () => {
     await commands.emulateForcedColors('active');
     onTestFinished(() => commands.emulateForcedColors(''));

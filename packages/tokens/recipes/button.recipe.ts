@@ -1,5 +1,5 @@
 import { defineRecipe } from '@pandacss/dev';
-import { focusRing, focusRingVisible } from './controlStyles';
+import { focusRing, focusRingVisible, forcedColorsEdge } from './controlStyles';
 import { buttonSizeStyles } from './density';
 import { filledGradient, outlineGradient } from './gradientStyles';
 
@@ -34,11 +34,13 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         backgroundColor: 'primary',
         color: 'textOnBrand',
         _hover: { backgroundColor: 'primaryHover' },
+        ...forcedColorsEdge,
       },
       secondary: {
         backgroundColor: 'secondary',
         color: 'textOnBrand',
         _hover: { backgroundColor: 'secondaryHover' },
+        ...forcedColorsEdge,
       },
       neutral: {
         backgroundColor: 'fillNeutral',
@@ -49,6 +51,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         _hover: {
           backgroundColor: 'fillNeutralHover',
         },
+        ...forcedColorsEdge,
       },
       outline: {
         borderWidth: '2px',
@@ -87,6 +90,8 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         _hover: {
           backgroundImage: '{gradients.primaryHover}',
         },
+        // The gradient's 0px border comes later in the CSS than the variant's edge.
+        ...forcedColorsEdge,
       },
     },
     {
@@ -95,6 +100,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
       css: {
         ...filledGradient('{gradients.secondary}'),
         color: 'textOnBrand',
+        ...forcedColorsEdge,
       },
     },
     {
@@ -104,6 +110,7 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         ...filledGradient('{gradients.neutral}'),
         // The neutral gradient is a fixed light gray in both themes, not a brand fill, so its ink is fixed too.
         color: 'neutral.900',
+        ...forcedColorsEdge,
       },
     },
     {
