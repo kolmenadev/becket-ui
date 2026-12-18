@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Both APIs are public and read without a token, so no secret, cookie or environment variable is
 // read here, and a snapshot can be taken from any machine.
-import { globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { constants, globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,8 +14,13 @@ if (process.argv.length !== 3) {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Snapshots are internal numbers: they never go in the repo. The folder's real path, because Node
-// resolves symlinks in the script's own path (macOS: /var is /private/var).
-if (!/^\.\.(?:[\\/]|$)/.test(relative(root, realpathSync(dirname(resolve(process.argv[2])))))) {
+// resolves symlinks in the script's own path (macOS: /var is /private/var). Outside means `..`, or
+// an absolute result: a folder on another Windows drive.
+if (
+  !/^(?:\.\.(?:[\\/]|$)|[A-Za-z]:|[\\/])/.test(
+    relative(root, realpathSync(dirname(resolve(process.argv[2])))),
+  )
+) {
   console.error(
     `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed`,
   );
@@ -35,7 +40,8 @@ const [repository, ...downloads] = await Promise.all(
   ].map(async (url) => {
     const response = await fetch(url, { headers: { accept: 'application/json' } }).catch(
       (error) => {
-        throw new Error(`${url}: ${error.message}`);
+        // Node's fetch rejects every network failure as "fetch failed"; the cause says which one.
+        throw new Error(`${url}: ${error.cause?.message ?? error.message}`);
       },
     );
     if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);
@@ -64,5 +70,8 @@ writeFileSync(
     null,
     2,
   )}\n`,
+  // The folder check above doesn't see where a symlinked file points, so a symlink fails to open.
+  // Windows has no O_NOFOLLOW, and `undefined` adds nothing to the flags.
+  { flag: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW },
 );
 console.log(`metrics snapshot written to ${process.argv[2]}`);

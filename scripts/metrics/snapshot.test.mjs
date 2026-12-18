@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +23,7 @@ const tokens = 'https://api.npmjs.org/downloads/point/last-week/@becket-ui/token
 // two public packages, two private ones and a public one outside the scope. `fetch` is replaced
 // before the script loads: a request with no stubbed answer, or one carrying credentials, throws,
 // so the tests never reach the network.
-function snapshot({ responses, output = 'snapshot.json' }) {
+function snapshot({ responses, output = 'snapshot.json', linkTo }) {
   const folder = mkdtempSync(join(tmpdir(), 'becket-metrics-fixture-'));
   try {
     mkdirSync(join(folder, 'repo', 'scripts', 'metrics'), { recursive: true });
@@ -50,10 +51,12 @@ function snapshot({ responses, output = 'snapshot.json' }) {
 globalThis.fetch = async (url, init) => {
   if (new Headers(init?.headers).has('authorization')) throw new Error('sent credentials to ' + url);
   if (!(url in responses)) throw new Error('no stubbed answer for ' + url);
+  if (responses[url].cause) throw new TypeError('fetch failed', { cause: new Error(responses[url].cause) });
   return new Response(JSON.stringify(responses[url].body), { status: responses[url].status });
 };
 `,
     );
+    if (linkTo) symlinkSync(join(folder, linkTo), join(folder, output));
     // Properties evaluate in order: the script runs before `written` reads what it left.
     return {
       ...spawnSync(
@@ -137,15 +140,19 @@ for (const status of [404, 500]) {
   });
 }
 
-test('a request that never gets an answer names the URL and writes no file', () => {
+test('a network failure names the URL and its cause, and writes no file', () => {
   const result = snapshot({
     responses: {
+      [repository]: { cause: 'getaddrinfo ENOTFOUND api.github.com' },
       [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
       [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
     },
   });
   assert.notEqual(result.status, 0);
-  assert.ok(result.stderr.includes(`${repository}: no stubbed answer`), result.stderr);
+  assert.ok(
+    result.stderr.includes(`${repository}: getaddrinfo ENOTFOUND api.github.com`),
+    result.stderr,
+  );
   assert.equal(result.written, undefined);
 });
 
@@ -154,4 +161,21 @@ test('refuses to write the snapshot inside the repo', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /outside the repo/);
   assert.equal(result.written, undefined);
+});
+
+test('refuses to write through a symlink, even from outside the repo', () => {
+  const result = snapshot({
+    responses: {
+      [repository]: {
+        status: 200,
+        body: { full_name: 'kolmenadev/becket-ui', stargazers_count: 42, forks_count: 7 },
+      },
+      [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
+      [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
+    },
+    linkTo: join('repo', 'package.json'),
+  });
+  assert.notEqual(result.status, 0);
+  // `written` reads through the link: the repo file it points to is unchanged.
+  assert.deepEqual(result.written, { private: true, workspaces: ['apps/docs', 'packages/*'] });
 });
