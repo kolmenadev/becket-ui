@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { page } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
@@ -75,5 +76,41 @@ describe('Checkbox', () => {
       // as: the input is clipped to 1px and always renders the drawn box after it.
       getComputedStyle(screen.getByRole('checkbox').nextElementSibling as Element).borderTopColor,
     ).toBe(getComputedStyle(screen.getByTestId('border')).color);
+  });
+
+  it('shows a dash on the checked fill, and reads as mixed, when the app sets indeterminate', async () => {
+    onTestFinished(() => document.documentElement.removeAttribute('data-theme'));
+    render(
+      <>
+        <Checkbox
+          label="Select all"
+          ref={(input) => {
+            if (input) input.indeterminate = true;
+          }}
+        />
+        {/* Resolves the fill and mark tokens of the active theme. */}
+        <span
+          data-testid="tokens"
+          style={{
+            color: 'var(--beckui--colors-text-on-indicator)',
+            backgroundColor: 'var(--beckui--colors-indicator)',
+          }}
+        />
+      </>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Select all' })).toBePartiallyChecked();
+
+    // as: the input is clipped to 1px and always renders the drawn box after it.
+    const box = screen.getByRole('checkbox').nextElementSibling as Element;
+    expect(getComputedStyle(box, '::after').maskImage).toContain('M4 8h8');
+    for (const theme of ['dark', 'light']) {
+      document.documentElement.setAttribute('data-theme', theme);
+      expect(getComputedStyle(box).backgroundColor).toBe(
+        getComputedStyle(screen.getByTestId('tokens')).backgroundColor,
+      );
+      expect(getComputedStyle(box, '::after').backgroundColor).toBe(
+        getComputedStyle(screen.getByTestId('tokens')).color,
+      );
+    }
   });
 });

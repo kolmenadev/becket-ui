@@ -18,6 +18,7 @@ export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' |
 
 /**
  * Toggles one option, or picks several from a list; for a setting that applies at once, use Switch.
+ * For a partial selection, set `indeterminate` on the input through `ref`, and the box shows a dash.
  * @public
  */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(

@@ -153,12 +153,18 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     ]);
   });
 
-  it('draws the checked mark of Checkbox and Radio as a shape that differs from its fill', async () => {
+  it('draws the checked and indeterminate marks as shapes that differ from their fill', async () => {
     await commands.emulateForcedColors('active');
     onTestFinished(() => commands.emulateForcedColors(''));
     render(
       <>
         <Checkbox label="Checked" defaultChecked />
+        <Checkbox
+          label="Indeterminate"
+          ref={(input) => {
+            if (input) input.indeterminate = true;
+          }}
+        />
         <RadioGroup legend="Plan" defaultValue="pro">
           <Radio value="pro" label="Pro" />
         </RadioGroup>
@@ -167,6 +173,7 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
 
     for (const control of [
       page.getByRole('checkbox', { name: 'Checked' }).element(),
+      page.getByRole('checkbox', { name: 'Indeterminate' }).element(),
       page.getByRole('radio', { name: 'Pro' }).element(),
     ]) {
       // as: the input is clipped to 1px and always renders the drawn indicator after it.

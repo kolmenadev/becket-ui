@@ -53,6 +53,32 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           },
         },
       },
+      // After `_checked`, so a checked input that is also indeterminate shows the dash, as the
+      // native control does.
+      _indeterminate: {
+        '& + *': {
+          color: 'textOnIndicator',
+          backgroundColor: 'indicator',
+          borderColor: 'indicator',
+          '&::after': {
+            content: '""',
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'currentColor',
+            maskImage:
+              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8h8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E\")",
+            maskRepeat: 'no-repeat',
+            maskPosition: 'center',
+            maskSize: '80%',
+          },
+          // As for the check: Highlight stays, and the dash takes a system color.
+          _highContrast: {
+            ...checkedHighContrast,
+            '&::after': { backgroundColor: 'HighlightText' },
+          },
+        },
+      },
       _focusVisible: {
         // The native input is clipped to 1px, so the outline goes on the drawn box next to it.
         '& + *': focusRingVisible,

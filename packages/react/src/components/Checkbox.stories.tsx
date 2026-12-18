@@ -66,6 +66,19 @@ export const Invalid: Story = {
   },
 };
 
+export const Indeterminate: Story = {
+  args: { label: 'Select all' },
+  render: (args) => (
+    <Checkbox
+      {...args}
+      // indeterminate is a DOM property with no HTML attribute, so the app sets it through the ref.
+      ref={(input) => {
+        if (input) input.indeterminate = true;
+      }}
+    />
+  ),
+};
+
 export const Disabled: Story = {
   args: { label: 'Disabled', disabled: true, defaultChecked: true },
 };
