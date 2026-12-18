@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 
 import '@becket-ui/tokens/index.css';
 
@@ -45,4 +45,35 @@ describe('Checkbox', () => {
       ).toBeLessThanOrEqual(1);
     },
   );
+
+  it('draws a danger edge on the box when invalid, in dark and light', () => {
+    onTestFinished(() => document.documentElement.removeAttribute('data-theme'));
+    render(
+      <>
+        <Checkbox label="Accept terms" invalid />
+        {/* Resolves the danger token of the active theme. */}
+        <span data-testid="danger" style={{ color: 'var(--beckui--colors-danger)' }} />
+      </>,
+    );
+    for (const theme of ['dark', 'light']) {
+      document.documentElement.setAttribute('data-theme', theme);
+      expect(
+        // as: the input is clipped to 1px and always renders the drawn box after it.
+        getComputedStyle(screen.getByRole('checkbox').nextElementSibling as Element).borderTopColor,
+      ).toBe(getComputedStyle(screen.getByTestId('danger')).color);
+    }
+  });
+
+  it('keeps the normal edge on a required box that is not marked invalid', () => {
+    render(
+      <>
+        <Checkbox label="Accept terms" required />
+        <span data-testid="border" style={{ color: 'var(--beckui--colors-border-control)' }} />
+      </>,
+    );
+    expect(
+      // as: the input is clipped to 1px and always renders the drawn box after it.
+      getComputedStyle(screen.getByRole('checkbox').nextElementSibling as Element).borderTopColor,
+    ).toBe(getComputedStyle(screen.getByTestId('border')).color);
+  });
 });

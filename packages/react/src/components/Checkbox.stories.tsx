@@ -18,6 +18,8 @@ const meta: Meta<typeof Checkbox> = {
     disabled: { control: { type: 'boolean' } },
     label: { control: { type: 'text' } },
     description: { control: { type: 'text' } },
+    invalid: { control: { type: 'boolean' } },
+    errorText: { control: { type: 'text' } },
   },
   parameters: {
     docs: {
@@ -26,7 +28,7 @@ const meta: Meta<typeof Checkbox> = {
           'Accessibility: WCAG 2.5.8 target size. The label row is the target, and it is at least 24px high; `sm` with a one-line label measures 24px in Chrome and Firefox.',
       },
     },
-    controls: { include: ['size', 'disabled', 'label', 'description'] },
+    controls: { include: ['size', 'disabled', 'label', 'description', 'invalid', 'errorText'] },
   },
 };
 export default meta;
@@ -54,6 +56,13 @@ export const Checked: Story = {
   args: {
     defaultChecked: true,
     label: 'Checked',
+  },
+};
+
+export const Invalid: Story = {
+  args: {
+    description: 'You can unsubscribe anytime.',
+    errorText: 'Accept the terms to continue.',
   },
 };
 

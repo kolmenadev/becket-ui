@@ -1872,6 +1872,9 @@
       outline-width: 2px;
       outline-offset: 2px;
     }
+    .beckui--checkbox__control[aria-invalid=true] + * {
+      border-color: var(--beckui--colors-danger);
+    }
     .beckui--checkbox__indicator {
       border-width: 2px;
       border-style: solid;

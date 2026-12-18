@@ -181,6 +181,24 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     }
   });
 
+  it('keeps the edge of an invalid Checkbox visible', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Checkbox label="Accept terms" invalid />
+        <span data-testid="canvas" style={{ backgroundColor: 'Canvas' }} />
+      </>,
+    );
+    // as: the input is clipped to 1px and always renders the drawn box after it.
+    const box = page.getByRole('checkbox', { name: 'Accept terms' }).element()
+      .nextElementSibling as Element;
+    expect(getComputedStyle(box)).toMatchObject({ borderTopStyle: 'solid', borderTopWidth: '2px' });
+    expect(getComputedStyle(box).borderTopColor).not.toBe(
+      getComputedStyle(page.getByTestId('canvas').element()).backgroundColor,
+    );
+  });
+
   it('outlines the open tooltip with a system-color border on the system background', async () => {
     await commands.emulateForcedColors('active');
     onTestFinished(() => commands.emulateForcedColors(''));

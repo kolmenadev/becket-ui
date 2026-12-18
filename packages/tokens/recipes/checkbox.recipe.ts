@@ -57,6 +57,13 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         // The native input is clipped to 1px, so the outline goes on the drawn box next to it.
         '& + *': focusRingVisible,
       },
+      // Not `_invalid`: it matches `:invalid` too, which paints every required box that is still
+      // unchecked danger before the user has done anything.
+      '&[aria-invalid=true]': {
+        '& + *': {
+          borderColor: 'danger',
+        },
+      },
     },
     indicator: {
       // At rest here, on the element the focus rule above widens.

@@ -58,6 +58,11 @@
 }
 
 @layer recipes.slots > @layer base
+.beckui--checkbox__control[aria-invalid=true] + * {
+  border-color: var(--beckui--colors-danger);
+}
+
+@layer recipes.slots > @layer base
 .beckui--checkbox__indicator {
   border-width: 2px;
   border-style: solid;
