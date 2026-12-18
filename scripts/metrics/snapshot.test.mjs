@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const repository = 'https://api.github.com/repos/kolmenadev/becket-ui';
+const react = 'https://api.npmjs.org/downloads/point/last-week/@becket-ui/react';
+const tokens = 'https://api.npmjs.org/downloads/point/last-week/@becket-ui/tokens';
+
+// The script finds the workspace from its own location, so the fixture repo gets a copy of it, with
+// two public packages, two private ones and a public one outside the scope. `fetch` is replaced
+// before the script loads: a request with no stubbed answer, or one carrying credentials, throws,
+// so the tests never reach the network.
+function snapshot({ responses, output = 'snapshot.json' }) {
+  const folder = mkdtempSync(join(tmpdir(), 'becket-metrics-fixture-'));
+  try {
+    mkdirSync(join(folder, 'repo', 'scripts', 'metrics'), { recursive: true });
+    copyFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'snapshot.mjs'),
+      join(folder, 'repo', 'scripts', 'metrics', 'snapshot.mjs'),
+    );
+    writeFileSync(
+      join(folder, 'repo', 'package.json'),
+      JSON.stringify({ private: true, workspaces: ['apps/docs', 'packages/*'] }),
+    );
+    for (const [path, json] of Object.entries({
+      'apps/docs': { name: 'docs', private: true },
+      'packages/react': { name: '@becket-ui/react' },
+      'packages/tokens': { name: '@becket-ui/tokens' },
+      'packages/cli': { name: '@becket-ui/cli', private: true },
+      'packages/vendored': { name: 'left-pad' },
+    })) {
+      mkdirSync(join(folder, 'repo', path), { recursive: true });
+      writeFileSync(join(folder, 'repo', path, 'package.json'), JSON.stringify(json));
+    }
+    writeFileSync(
+      join(folder, 'fetch-stub.mjs'),
+      `const responses = ${JSON.stringify(responses)};
+globalThis.fetch = async (url, init) => {
+  if (new Headers(init?.headers).has('authorization')) throw new Error('sent credentials to ' + url);
+  if (!(url in responses)) throw new Error('no stubbed answer for ' + url);
+  return new Response(JSON.stringify(responses[url].body), { status: responses[url].status });
+};
+`,
+    );
+    // Properties evaluate in order: the script runs before `written` reads what it left.
+    return {
+      ...spawnSync(
+        process.execPath,
+        [
+          '--import',
+          pathToFileURL(join(folder, 'fetch-stub.mjs')).href,
+          join(folder, 'repo', 'scripts', 'metrics', 'snapshot.mjs'),
+          join(folder, output),
+        ],
+        // A token in the environment must not reach the request.
+        {
+          encoding: 'utf8',
+          env: { ...process.env, GITHUB_TOKEN: 'test-token', NPM_TOKEN: 'test-token' },
+        },
+      ),
+      written: existsSync(join(folder, output))
+        ? JSON.parse(readFileSync(join(folder, output), 'utf8'))
+        : undefined,
+    };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('writes the date, one download count per public package, and the stars and forks', () => {
+  const result = snapshot({
+    responses: {
+      [repository]: {
+        status: 200,
+        body: { full_name: 'kolmenadev/becket-ui', stargazers_count: 42, forks_count: 7 },
+      },
+      [react]: {
+        status: 200,
+        body: {
+          package: '@becket-ui/react',
+          downloads: 1200,
+          start: '2026-12-09',
+          end: '2026-12-15',
+        },
+      },
+      [tokens]: {
+        status: 200,
+        body: {
+          package: '@becket-ui/tokens',
+          downloads: 900,
+          start: '2026-12-09',
+          end: '2026-12-15',
+        },
+      },
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.written.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(result.written.github, {
+    repository: 'kolmenadev/becket-ui',
+    stars: 42,
+    forks: 7,
+  });
+  assert.deepEqual(result.written.npm, {
+    period: 'last-week',
+    downloads: { '@becket-ui/react': 1200, '@becket-ui/tokens': 900 },
+  });
+});
+
+for (const status of [404, 500]) {
+  test(`an HTTP ${status} names the URL and the status, exits non-zero and writes no file`, () => {
+    const result = snapshot({
+      responses: {
+        [repository]: {
+          status: 200,
+          body: { full_name: 'kolmenadev/becket-ui', stargazers_count: 42, forks_count: 7 },
+        },
+        [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
+        [tokens]: { status, body: { error: 'failed' } },
+      },
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(`${tokens} answered HTTP ${status}`), result.stderr);
+    assert.equal(result.written, undefined);
+  });
+}
+
+test('a request that never gets an answer names the URL and writes no file', () => {
+  const result = snapshot({
+    responses: {
+      [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
+      [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
+    },
+  });
+  assert.notEqual(result.status, 0);
+  assert.ok(result.stderr.includes(`${repository}: no stubbed answer`), result.stderr);
+  assert.equal(result.written, undefined);
+});
+
+test('refuses to write the snapshot inside the repo', () => {
+  const result = snapshot({ responses: {}, output: join('repo', 'snapshot.json') });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /outside the repo/);
+  assert.equal(result.written, undefined);
+});
