@@ -149,9 +149,11 @@ kept name with a written reason never deadlocks. Wire it in `.claude/settings.lo
   "command": "node \"$CLAUDE_PROJECT_DIR/.cursor/skills/becket-guides/scripts/style-check.mjs\" --hook" }] }] } }
 ```
 
-The hook runs the copy of the checker inside the checkout being committed, even when the session
-started in another one (a worktree). A branch that changes the rules is checked by its own rules,
-like the git hook does.
+The hook checks only commits in its own checkout, the one the script sits in. A commit into another
+checkout (`git -C <path> commit`, `cd <path> && git commit`, another worktree included) prints
+`style check skipped: commit in another checkout` and passes, without loading anything from there:
+that checkout's checker, or the TypeScript it holds, is its code, an outside PR's included
+(MAV-517). CI checks those commits.
 
 When it blocks, fix the findings, or mark a finding the guide allows you to keep with a
 `// style-check keep: <reason>` line (step 6). Never commit again just to get past it.

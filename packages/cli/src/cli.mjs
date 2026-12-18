@@ -2,7 +2,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { loadConfig } from './config.mjs';
 import { check } from './engine.mjs';
@@ -31,30 +31,21 @@ if (args.includes('--hook')) {
     ),
     (commit[1] ?? '.').replace(/^["']|["']$/g, ''),
   );
-  // A branch can change these rules, and the git hook always runs the committing checkout's copy.
-  // Run that copy here too, so both gates report the same findings and pass on the same retry. The
-  // copy sits where this entry script sits, relative to its checkout's root.
-  // realpath follows an npm bin symlink to the script itself.
-  const entry = realpathSync(process.argv[1]);
-  // An entry outside any work tree (a global install) has no checkout copy to defer to.
-  const entryRoot = spawnSync('git', ['-C', dirname(entry), 'rev-parse', '--show-toplevel'], {
-    encoding: 'utf8',
-  });
-  const own =
-    entryRoot.status === 0 &&
-    join(
-      execFileSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], {
-        encoding: 'utf8',
-      }).trim(),
-      relative(entryRoot.stdout.trim(), entry),
-    );
-  if (own && existsSync(own) && realpathSync(own) !== entry)
-    process.exit(
-      spawnSync(process.execPath, [own, ...args], {
-        input: JSON.stringify(event),
-        stdio: ['pipe', 'inherit', 'inherit'],
-      }).status ?? 1,
-    );
+  // Only a commit in the checkout this script sits in is checked. Another checkout's checker, and
+  // the TypeScript the engine loads from the checked repo, are that checkout's code, an outside PR's
+  // included (MAV-517); CI checks those commits. realpath follows an npm bin symlink to the script,
+  // and an entry outside any work tree (a global install) has no checkout of its own.
+  if (
+    spawnSync(
+      'git',
+      ['-C', dirname(realpathSync(process.argv[1])), 'rev-parse', '--show-toplevel'],
+      { encoding: 'utf8' },
+    ).stdout !==
+    spawnSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout
+  ) {
+    console.log('style check skipped: commit in another checkout');
+    process.exit(0);
+  }
   // `commit -a` stages tracked changes at commit time, so check the working tree instead.
   mode = /\bcommit\b[^|;&]*\s-[a-zA-Z]*a/.test(command) ? 'head' : 'staged';
   base = 'HEAD';
