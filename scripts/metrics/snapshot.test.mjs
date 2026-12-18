@@ -56,10 +56,22 @@ globalThis.fetch = async (url, init) => {
       cause: Object.assign(new AggregateError([], responses[url].cause.message), { code: responses[url].cause.code }),
     });
   }
+  if ('text' in responses[url]) return new Response(responses[url].text);
+  if (responses[url].breakOff) {
+    // A body that breaks off rejects like undici's: "terminated", with the socket error as cause.
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError('terminated', { cause: new Error(responses[url].breakOff) }));
+        },
+      }),
+    );
+  }
   return new Response(JSON.stringify(responses[url].body), { status: responses[url].status });
 };
 `,
     );
+    mkdirSync(dirname(join(folder, output)), { recursive: true });
     if (linkTo) symlinkSync(join(folder, linkTo), join(folder, output));
     // Properties evaluate in order: the script runs before `written` reads what it left.
     return {
@@ -139,7 +151,7 @@ for (const status of [404, 500]) {
       },
     });
     assert.notEqual(result.status, 0);
-    assert.ok(result.stderr.includes(`${tokens} answered HTTP ${status}`), result.stderr);
+    assert.ok(result.stderr.includes(`${tokens}: HTTP ${status}\n`), result.stderr);
     assert.equal(result.written, undefined);
   });
 }
@@ -163,12 +175,37 @@ for (const [cause, reason] of [
   });
 }
 
-test('refuses to write the snapshot inside the repo', () => {
-  const result = snapshot({ responses: {}, output: join('repo', 'snapshot.json') });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /outside the repo/);
-  assert.equal(result.written, undefined);
-});
+for (const [body, reason] of [
+  [{ text: 'not json' }, /JSON/],
+  [{ breakOff: 'other side closed' }, /other side closed/],
+]) {
+  test(`a body that fails (${reason.source}) names the URL, and writes no file`, () => {
+    const result = snapshot({
+      responses: {
+        [repository]: {
+          status: 200,
+          body: { full_name: 'kolmenadev/becket-ui', stargazers_count: 42, forks_count: 7 },
+        },
+        [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
+        [tokens]: body,
+      },
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(`metrics snapshot failed: ${tokens}: `), result.stderr);
+    assert.match(result.stderr, reason);
+    assert.equal(result.written, undefined);
+  });
+}
+
+// `C:metrics` and `\metrics` are folder names on POSIX, inside the repo; Windows doesn't allow them.
+for (const folder of ['repo', join('repo', 'C:metrics'), join('repo', '\\metrics')]) {
+  test(`refuses to write the snapshot in ${folder}`, { skip: process.platform === 'win32' }, () => {
+    const result = snapshot({ responses: {}, output: join(folder, 'snapshot.json') });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /outside the repo/);
+    assert.equal(result.written, undefined);
+  });
+}
 
 test('refuses to write through a symlink, even from outside the repo', () => {
   const result = snapshot({
