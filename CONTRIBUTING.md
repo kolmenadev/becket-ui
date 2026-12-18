@@ -280,6 +280,16 @@ Components: Stack, Flex, Grid, SimpleGrid.
 
 `.changeset/README.md` has the full format.
 
+Becket supports consumers on TypeScript 5.0 and later, with `moduleResolution` `"bundler"` or
+`"node16"`. `pnpm test:types-compat` packs `@becket-ui/react` and `@becket-ui/tokens` (build first:
+it packs what's built), installs the tarballs into a scratch app, and type-checks
+`scripts/types-compat.fixture.tsx`, which imports every public entry point, with `strict` and
+`skipLibCheck: false`. It runs each compiler pinned as a root devDependency, in both modes:
+`typescript-5.0` (the floor), `typescript-5.9` (the last 5.x), `@typescript/typescript6` and
+`typescript` (7). A declaration that needs a newer compiler than the floor (`NoInfer` needs 5.4)
+fails it, naming the compiler and the file. Errors inside Panda's and React's own declarations don't
+count. The JavaScript compilers take most of a minute each, so it isn't part of `pnpm test`.
+
 Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned to exact versions;
 only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and
 `pnpm test:pins` fails on any range.

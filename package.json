@@ -40,7 +40,8 @@
     "example:prepare": "node scripts/prepare-next-example.mjs",
     "example:dev": "pnpm example:prepare && npm --prefix apps/next-example run dev",
     "example:build": "pnpm example:prepare && npm --prefix apps/next-example run build",
-    "prepare": "node scripts/prepare.mjs"
+    "prepare": "node scripts/prepare.mjs",
+    "test:types-compat": "node --test scripts/types-compat.test.mjs"
   },
   "workspaces": [
     "apps/docs",
@@ -58,6 +59,8 @@
     "prettier": "3.10.2",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
+    "typescript-5.0": "npm:typescript@5.0.4",
+    "typescript-5.9": "npm:typescript@5.9.3",
     "yaml": "2.9.1"
   }
 }
