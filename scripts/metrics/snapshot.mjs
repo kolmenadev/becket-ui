@@ -111,19 +111,21 @@ try {
 }
 // style-check keep: resolved once, so the containment and identity checks see the same path.
 const real = realpathSync(process.argv[2]);
-// style-check keep: decides both the refusal and which message it prints.
-const isSameFile = [fstatSync(output, { bigint: true }), statSync(real, { bigint: true })].every(
-  // bigint, because Windows file IDs don't fit a double.
-  (stats, _, [opened]) => stats.isFile() && stats.dev === opened.dev && stats.ino === opened.ino,
-);
 // Before the truncate, so nothing is emptied.
-if (!isSameFile || !isOutsideRepo(real)) {
+if (
+  ![fstatSync(output, { bigint: true }), statSync(real, { bigint: true })].every(
+    // bigint, because Windows file IDs don't fit a double.
+    (stats, _, [opened]) => stats.isFile() && stats.dev === opened.dev && stats.ino === opened.ino,
+  )
+) {
+  console.error(`metrics snapshot: ${process.argv[2]} changed while the snapshot was taken`);
+  process.exit(1);
+}
+if (!isOutsideRepo(real)) {
   // A file this run created stays, empty: Node has no unlinkat, so removing it by path could remove
   // whatever a swap put there instead. The message names it.
   console.error(
-    isSameFile
-      ? `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed (an empty ${real} may be left)`
-      : `metrics snapshot: ${process.argv[2]} changed while the snapshot was taken`,
+    `metrics snapshot: write ${process.argv[2]} outside the repo; snapshots are never committed (an empty ${real} may be left)`,
   );
   process.exit(1);
 }
