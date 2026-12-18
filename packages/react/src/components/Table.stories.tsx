@@ -60,8 +60,10 @@ export const Default: Story = {
       </Tbody>
       <Tfoot>
         <Tr>
-          <Th>Total</Th>
-          <Td colSpan={2}>52</Td>
+          <Th scope="row" colSpan={2}>
+            Total
+          </Th>
+          <Td>52</Td>
         </Tr>
       </Tfoot>
     </Table>
