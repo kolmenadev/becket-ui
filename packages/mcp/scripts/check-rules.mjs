@@ -11,7 +11,8 @@ export function parseRules({ guide, codingStyle }) {
   // GitHub's heading anchors, so a house-style rule can't link to a CODING-STYLE section that's gone.
   const anchors = new Set();
   let isInFence = false;
-  for (const text of codingStyle.split('\n')) {
+  // \r?\n: a Windows checkout has CRLF, and a heading's \r would end its anchor in `-`.
+  for (const text of codingStyle.split(/\r?\n/)) {
     if (/^\s*```/.test(text)) isInFence = !isInFence;
     else if (!isInFence && /^#{1,6} /.test(text))
       anchors.add(
@@ -28,7 +29,7 @@ export function parseRules({ guide, codingStyle }) {
   let open = null;
   let isInBlock = false;
   isInFence = false;
-  guide.split('\n').forEach((text, index) => {
+  guide.split(/\r?\n/).forEach((text, index) => {
     if (/^\s*```/.test(text)) {
       isInFence = !isInFence;
       isInBlock = false;
@@ -57,7 +58,7 @@ export function parseRules({ guide, codingStyle }) {
     units.push(open);
     isInBlock = true;
   });
-  if (open) open.end = guide.split('\n').length;
+  if (open) open.end = guide.split(/\r?\n/).length;
 
   const rules = [];
   const problems = [];
@@ -122,13 +123,14 @@ export function parseRules({ guide, codingStyle }) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  // Optional paths, `[guide] [coding-style]`, so tests can check a broken copy.
+  const [guidePath, codingStylePath] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
   const { rules, problems } = parseRules({
     guide: readFileSync(
-      process.argv.slice(2).find((arg) => !arg.startsWith('--')) ??
-        join(repo, 'packages', 'react', 'guides', 'building-with-becket.md'),
+      guidePath ?? join(repo, 'packages', 'react', 'guides', 'building-with-becket.md'),
       'utf8',
     ),
-    codingStyle: readFileSync(join(repo, 'docs', 'CODING-STYLE.md'), 'utf8'),
+    codingStyle: readFileSync(codingStylePath ?? join(repo, 'docs', 'CODING-STYLE.md'), 'utf8'),
   });
   if (process.argv.includes('--json')) console.log(JSON.stringify({ rules, problems }, null, 2));
   else {

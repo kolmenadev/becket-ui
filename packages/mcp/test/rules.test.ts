@@ -18,21 +18,28 @@ beforeAll(() => {
 });
 
 // style-check keep: called by every check-rules test below.
-function checkRules(guide?: string) {
-  const args = [join(__dirname, '..', 'scripts', 'check-rules.mjs')];
-  if (guide !== undefined) {
-    const path = join(mkdtempSync(join(tmpdir(), 'becket-rules-')), 'guide.md');
-    writeFileSync(path, guide);
-    args.push(path);
-  }
-  return spawnSync(process.execPath, args, { encoding: 'utf8' });
+function checkRules(...texts: string[]) {
+  // style-check keep: the map callback below writes every file into it; inlined, each text would get its own folder.
+  const folder = mkdtempSync(join(tmpdir(), 'becket-rules-'));
+  return spawnSync(
+    process.execPath,
+    [
+      join(__dirname, '..', 'scripts', 'check-rules.mjs'),
+      ...texts.map((text, index) => {
+        writeFileSync(join(folder, `${index}.md`), text);
+        return join(folder, `${index}.md`);
+      }),
+    ],
+    { encoding: 'utf8' },
+  );
 }
 
+// LF, so the needles below match on a Windows checkout too.
 // style-check keep: the guide text every broken-copy test below starts from.
 const guide = readFileSync(
   join(__dirname, '..', '..', 'react', 'guides', 'building-with-becket.md'),
   'utf8',
-);
+).replaceAll('\r\n', '\n');
 
 describe('check-rules.mjs', () => {
   it('passes the guide: every rule tagged once, no id repeated', () => {
@@ -42,6 +49,18 @@ describe('check-rules.mjs', () => {
     expect(result.stdout.split('\n')[0]).toBe('line | kind | id');
     expect(result.stdout).toMatch(/\n\d+ \| becket \| use-becket-component\n/);
     expect(result.stdout).toMatch(/\n\d+ \| house-style \| compose-dont-configure\n/);
+  });
+
+  it('passes a Windows checkout, where the guide and CODING-STYLE have CRLF line endings', () => {
+    const result = checkRules(
+      guide.replaceAll('\n', '\r\n'),
+      readFileSync(join(__dirname, '..', '..', '..', 'docs', 'CODING-STYLE.md'), 'utf8').replace(
+        /\r?\n/g,
+        '\r\n',
+      ),
+    );
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
   });
 
   it('fails a new bullet with no tag, naming its line', () => {
