@@ -1150,9 +1150,15 @@ jobs:
   can only comment locally, the `bere` status carries the block: make it a required status check (Settings →
   Rules → Rulesets) for that to hold. It fails on a failed `error` check and, with `request_changes_workflow`
   on, while a blocking finding is open.
+- The PR author's resolution does not lift a block, even when the author is a Bere login such as `mkolmena`: a
+  thread the author resolved keeps blocking, and the walkthrough names who resolved it (MAV-522). A blocking thread
+  settles only on Bere's own verdict (`addressed` or `justified`, recorded in the walkthrough's hidden state), or
+  when an owner, member or collaborator other than the author resolves it. A reaction lifts nothing unless the CI
+  bot left it (MAV-524), and a thread whose replies can't be read to the start keeps blocking and
+  fails `bere` (MAV-523).
 - Resolving a thread starts no workflow run, so a block from that thread stays until Bere runs again. After
-  resolving the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the keyed run follows it, and
-  doesn't show on the PR itself), or run Bere locally:
+  someone other than the author resolves the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the
+  keyed run follows it, and doesn't show on the PR itself), or run Bere locally:
   with no new commit, a block Bere left still triggers a follow-up run that re-checks it and lifts it.
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.

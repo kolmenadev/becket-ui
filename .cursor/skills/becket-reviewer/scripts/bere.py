@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.36.2"
+VERSION = "0.37.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -546,11 +546,12 @@ STAGES = [
             "18.8",
             "18.9",
             "18.10",
-            "18.11",
             "18.13",
             "18.14",
             "18.15",
             "19.3",
+            # After 19.3: the hidden state records the threads this run's follow-up settled.
+            "18.11",
             "18.16",
             "18.17",
             "18.18",
@@ -878,11 +879,11 @@ def require_poster(ws):
 
 
 # style-check keep: two callers (cmd_intake, cmd_send), each past 250 lines with this inlined
-def fetch_threads(repo, number, *, logins, pr_author, trusted):
+def fetch_threads(repo, number, *, logins, pr_author, trusted, settled):
     o, r = repo.split("/", 1)
     out, cur = [], None
     for _ in range(5):
-        # GraphQL, because REST doesn't say whether a thread is resolved or outdated.
+        # GraphQL, because REST doesn't say whether a thread is resolved or outdated, or who resolved it.
         out_ = gh(
             [
                 "api",
@@ -890,7 +891,7 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted):
                 "-f",
                 "query=query($o:String!,$r:String!,$n:Int!,$c:String){repository(owner:$o,name:$r){"
                 "pullRequest(number:$n){reviewThreads(first:100,after:$c){pageInfo{hasNextPage endCursor} nodes{id "
-                "isResolved "
+                "isResolved resolvedBy{login} "
                 "isOutdated path line originalLine comments(first:1){nodes{databaseId "
                 "body author{login __typename}}} latest:comments(last:100){pageInfo{hasPreviousPage startCursor} "
                 "nodes{databaseId body authorAssociation author{login __typename}}}}}}}}",
@@ -964,7 +965,23 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted):
                 out.append(
                     {
                         "thread_id": t["id"],
-                        "resolved": bool(t.get("isResolved")),
+                        # A resolve settles the thread only when Bere's own record says it was fixed or justified
+                        # for the author's last word, or someone other than the PR's author resolved it: GitHub lets
+                        # only the author or an account with write access resolve, so that someone is an owner,
+                        # member or collaborator. The author's own resolve never counts, even when the author is a
+                        # Bere login, and nor does one GitHub can't name or one on a PR whose author is unknown
+                        # (MAV-522).
+                        "resolved": bool(t.get("isResolved"))
+                        and (
+                            # -1 matches no comment, so a thread with no record is never settled by one.
+                            settled.get(t["id"], -1) == (others[-1].get("databaseId") if others else 0)
+                            or bool(pr_author)
+                            and (t.get("resolvedBy") or {}).get("login") not in (None, "", pr_author)
+                        ),
+                        "resolved_by": ((t.get("resolvedBy") or {}).get("login") or "")
+                        if t.get("isResolved")
+                        else None,
+                        "history_read": not more.get("hasPreviousPage"),
                         "outdated": bool(t.get("isOutdated")),
                         "path": t.get("path"),
                         "line": t.get("line"),
@@ -972,30 +989,33 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted):
                         "comment_id": c.get("databaseId"),
                         "body": body[:2500],
                         "fingerprint": m.group(1),
-                        # Bere's "Addressed" reply answers the thread, though the token couldn't resolve it. Only a
-                        # Bere login's reply counts, and a later reply from someone else doesn't undo it. A history
-                        # that couldn't be read to the start counts as answered: no follow-up beats a second one.
-                        # Answered: Bere reacted to the author's last word (its own comment when the author only
-                        # pushed), or its last final reply came after that word. A newer reply from the author
-                        # reopens the thread. A history that couldn't be read to the start counts as answered: no
-                        # follow-up beats a second one.
-                        "answered": bool(more.get("hasPreviousPage"))
-                        or max(
-                            (
-                                k
-                                for k, x in enumerate(replies)
-                                if "<!-- bere:followup -->" in str(x.get("body"))
-                                and (x.get("author") or {}).get("login", "")
-                                + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
-                                in logins
-                            ),
-                            default=-1,
-                        )
-                        > max((k for k, x in enumerate(replies) if x in others), default=-1)
-                        or (
-                            not t.get("isResolved")
+                        # Answered: Bere's last final reply, marked and from a Bere login, came after the author's
+                        # last word; Bere's record says it fixed or justified that word; or the CI bot, a Bere login
+                        # REST marks as a bot, reacted to it (to Bere's own comment when the author only pushed). A
+                        # newer reply from the author reopens the thread. A person's reaction never counts, whatever
+                        # the login: the maintainer signs in as the login Bere posts as locally, and a thumbs-up isn't
+                        # a verdict (MAV-524).
+                        # A history that couldn't be read to the start is never answered: what an unread page holds
+                        # can't be weighed (MAV-523).
+                        "answered": not more.get("hasPreviousPage")
+                        and (
+                            max(
+                                (
+                                    k
+                                    for k, x in enumerate(replies)
+                                    if "<!-- bere:followup -->" in str(x.get("body"))
+                                    and (x.get("author") or {}).get("login", "")
+                                    + ("[bot]" if (x.get("author") or {}).get("__typename") == "Bot" else "")
+                                    in logins
+                                ),
+                                default=-1,
+                            )
+                            > max((k for k, x in enumerate(replies) if x in others), default=-1)
+                            or settled.get(t["id"], -1) == (others[-1].get("databaseId") if others else 0)
+                            or not t.get("isResolved")
                             and any(
-                                (r.get("user") or {}).get("login") in logins
+                                (r.get("user") or {}).get("type") == "Bot"
+                                and (r.get("user") or {}).get("login") in logins
                                 for r in gh_api(
                                     "GET",
                                     "repos/{}/pulls/comments/{}/reactions".format(
@@ -1490,15 +1510,6 @@ def cmd_intake(args):
     standing = []
     pr["coderabbit_review_at"] = ""
     if pr.get("source") == "gh":
-        review_threads = fetch_threads(
-            pr["repo"],
-            pr["number"],
-            logins=bere_logins,
-            pr_author=pr.get("author", ""),
-            trusted=set(cfg["follow_up"].get("trusted_associations") or []),
-        )
-        pr["threads_complete"] = review_threads is not None
-        review_threads = review_threads or []
         # GitHub counts each reviewer's last approve, request or dismissal. A Bere login whose last one requested
         # changes still blocks: a later run lifts it once nothing does, for each login (laptop and CI apart).
         last = {}
@@ -1543,6 +1554,24 @@ def cmd_intake(args):
                 except Exception:
                     prior = {}
             ticks = re.findall(r"- \[x\] <!-- bere:action:([a-z_]+) -->", body)
+    if pr.get("source") == "gh":
+        review_threads = fetch_threads(
+            pr["repo"],
+            pr["number"],
+            logins=bere_logins,
+            pr_author=pr.get("author", ""),
+            trusted=set(cfg["follow_up"].get("trusted_associations") or []),
+            # Only whole comment ids: a malformed record settles nothing.
+            settled={
+                k: v
+                for k, v in (prior.get("settled") if isinstance(prior.get("settled"), dict) else {}).items()
+                if type(v) is int
+            },
+        )
+        # A thread whose replies couldn't be read to the start can't show its block is gone, as a thread list that
+        # couldn't be read can't (MAV-523).
+        pr["threads_complete"] = review_threads is not None and all(t["history_read"] for t in review_threads)
+        review_threads = review_threads or []
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -5362,11 +5391,21 @@ def s_18_11(ws):
     flt = read_json(ws.f("filtered.json"), {"inline": []})
     posted = set(flt.get("inline", [])) | set(flt.get("outside", []))
     prints = sorted(set((prior.get("fingerprints") or []) + [f["fingerprint"] for f in fs if f["id"] in posted]))[-400:]
+    # Bere's record of the threads it found fixed or justified, each with the author's reply it weighed (0 for a fix
+    # pushed with no reply). A later run takes it as settling the thread until the author writes again, so Bere's own
+    # resolve, or its reaction on a laptop, is told apart from the author's (MAV-522, MAV-524). This run's verdicts
+    # replace the earlier ones.
+    settled = dict(prior.get("settled") if isinstance(prior.get("settled"), dict) else {})
+    for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", []):
+        settled.pop(t.get("thread_id"), None)
+        if t.get("verdict") in ("addressed", "justified"):
+            settled[t["thread_id"]] = t.get("reply_id") or 0
     st = {
         "v": 1,
         "head_sha": ws.pr.get("head_sha", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
+        "settled": settled,
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
     write_text(
@@ -5833,6 +5872,16 @@ def s_18_17(ws):
             ),
             "blocks": True,
             "thread_id": t.get("thread_id"),
+            # Why a thread that looks done on GitHub still counts (MAV-522, MAV-523).
+            "note": "resolved by `{}`{}, which doesn't settle it".format(
+                t["resolved_by"], ", the pull request's author" if t["resolved_by"] == pr.get("author") else ""
+            )
+            if t.get("resolved_by")
+            else "resolved by an account GitHub doesn't name, which doesn't settle it"
+            if t.get("resolved_by") == ""
+            else "its replies couldn't be read to the start, so whether it was answered can't be told"
+            if not t.get("history_read", True)
+            else "",
         }
         for t in read_json(ws.f("context", "review-threads.json"), [])
         if not t["resolved"] and not t.get("answered") and t.get("thread_id") not in done
@@ -6108,7 +6157,7 @@ def s_18_17(ws):
     write_text(
         ws.f("out", "merge-risk.md"),
         # Everything between the markers, so a follow-up run replaces all of it for the new head.
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}{}\n<!-- bere:risk-end -->\n".format(
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -6125,6 +6174,11 @@ def s_18_17(ws):
             if drivers or errs
             else "Nothing at major or above is open, and no error check failed."
             + (f" {lesser:d} lesser finding{'s stay' if lesser != 1 else ' stays'} open." if lesser else ""),
+            "".join(
+                "\n\nStill open: [{}]({}): {}.".format(x["title"], x["url"], x["note"])
+                for x in open_items
+                if x.get("note")
+            ),
             "\n\nOutside the diff, unrated: {}.".format(
                 "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
             )
@@ -7520,6 +7574,8 @@ def cmd_send(args):
                 logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
                 pr_author=pr.get("author", ""),
                 trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
+                # Intake read Bere's record, and a thread it answered got no follow-up action to check here.
+                settled={},
             )
             or []
         )
