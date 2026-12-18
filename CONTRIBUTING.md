@@ -99,14 +99,15 @@ ship compiled `dist/` only.
 or `deprecated`) and one `runtime:` tag (`none`, `optional`, `enhanced` or `required`; the tiers in
 `.cursor-config/becket.mdc`). The docs Storybook turns them into badges: the runtime tier next to
 the component in the sidebar (No JS, No-JS mode, JS-enhanced, Needs JS), and both on the component's
-Docs page, with the import line. `scripts/check-story-tags.mjs` fails CI when a meta lacks either
-tag, names an unknown one, or says `runtime:none` for a component with client code (or a client tier
-for one without). It can't tell `optional`, `enhanced` and `required` apart, so choose between them
-from the tiers in `becket.mdc`, and change the tag in the same PR as the component. The Foundations
-pages are generated from `packages/tokens/figma/manifest.json` by
-`apps/docs/scripts/build-foundations.mjs`, and aren't committed. Only the docs package's `storybook`
-and `build-storybook` run it first, so on a fresh checkout use `pnpm --filter docs storybook` to see
-them; the `@becket-ui/react` scripts skip it.
+Docs page, with the import line. A meta's `parameters.docs.withoutJS` (Markdown) shows directly
+under the tier badge: what works before JS loads, and the non-JS alternative.
+`scripts/check-story-tags.mjs` fails CI when a meta lacks either tag, names an unknown one, or says
+`runtime:none` for a component with client code (or a client tier for one without). It can't tell
+`optional`, `enhanced` and `required` apart, so choose between them from the tiers in `becket.mdc`,
+and change the tag in the same PR as the component. The Foundations pages are generated from
+`packages/tokens/figma/manifest.json` by `apps/docs/scripts/build-foundations.mjs`, and aren't
+committed. Only the docs package's `storybook` and `build-storybook` run it first, so on a fresh
+checkout use `pnpm --filter docs storybook` to see them; the `@becket-ui/react` scripts skip it.
 
 MCP server (`packages/mcp`): build it with its dependencies, then run its tests.
 
