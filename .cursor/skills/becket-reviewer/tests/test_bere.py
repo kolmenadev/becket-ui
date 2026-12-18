@@ -6051,5 +6051,138 @@ else:
         self.assertNotIn("${{", code.split("run: |")[1])
 
 
+# "List PR files" as GitHub would give it for what Changesets 3.1.0 wrote in a scratch clone of main (MAV-508):
+# `normal` is one `changeset version`; `pre-mode` is `pre enter rc`, a major changeset for react and one `version`;
+# `pre-exit` is `pre exit` and one `version` after that.
+RELEASE_FIXTURES = Path(__file__).resolve().parent / "fixtures/release"
+
+
+class ReleaseGate(unittest.TestCase):
+    def gate(self, files):
+        if not shutil.which("jq"):
+            self.skipTest("jq is not installed")
+        tmp = Path(tempfile.mkdtemp(prefix="bere-release-", dir=ROOT.name))
+        (tmp / "files.json").write_text(json.dumps(files))
+        (tmp / "bin").mkdir()
+        # gh's --jq is gojq; jq reads the same filter the same way, since it uses no feature the two treat apart.
+        (tmp / "bin/gh").write_text(
+            f"""#!{sys.executable} -I
+import subprocess, sys
+a = sys.argv[1:]
+if a[1].endswith("/files"):
+    sys.exit(subprocess.run(["jq", "-r", a[a.index("--jq") + 1], {str(tmp / "files.json")!r}]).returncode)
+if "/statuses/" in a[1]:
+    with open({str(tmp / "statuses.log")!r}, "a") as log:
+        log.write(" ".join(a) + "\\n")
+    sys.exit(0)
+print({"c" * 40!r})
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        # The workflow's own step, run as GitHub runs it (bash -e), so the filter tested is the one that ships.
+        r = subprocess.run(
+            [
+                "bash",
+                "-e",
+                "-c",
+                (BERE.parents[4] / ".github/workflows/bere-prep.yml")
+                .read_text()
+                .split("- name: Pass the release PR\n")[1]
+                .split("run: |\n")[1]
+                .split("\n\n")[0]
+                .replace("\n          ", "\n")
+                .removeprefix("          "),
+            ],
+            capture_output=True,
+            text=True,
+            env={
+                "PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                "GITHUB_REPOSITORY": "o/r",
+                "PR": "7",
+                "HEAD_SHA": "c" * 40,
+            },
+        )
+        return r, (tmp / "statuses.log").read_text() if (tmp / "statuses.log").exists() else ""
+
+    def test_a_normal_version_packages_pr_passes_as_before(self):
+        r, statuses = self.gate(json.loads((RELEASE_FIXTURES / "normal.json").read_text()))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"repos/o/r/statuses/{'c' * 40} -f state=success -f context=bere", statuses)
+
+    def test_a_pre_mode_version_packages_pr_passes_with_or_without_a_pre_json_change_to_its_changesets(self):
+        files = json.loads((RELEASE_FIXTURES / "pre-mode.json").read_text())
+        # The shape the ticket names: x.md moved unchanged into pre/, and react from 0.13.0 to 1.0.0-rc.0.
+        self.assertIn(
+            {
+                "filename": ".changeset/pre/one-point-oh.md",
+                "status": "renamed",
+                "previous_filename": ".changeset/one-point-oh.md",
+                "additions": 0,
+                "deletions": 0,
+                "changes": 0,
+            },
+            files,
+        )
+        self.assertIn(
+            '-  "version": "0.13.0",\n+  "version": "1.0.0-rc.0",',
+            next(f["patch"] for f in files if f["filename"] == "packages/react/package.json"),
+        )
+        # Changesets 3.1.0 leaves pre.json alone in `version`; older ones list each consumed changeset in it.
+        for lines in (
+            ['-  "changesets": []', '+  "changesets": [', '+    "one-point-oh",', '+    "rule-kinds-mcp"', "+  ]"],
+            ['   "changesets": [', '-    "one-point-oh"', '+    "one-point-oh",', '+    "brave-dogs-sing"', "   ]"],
+            None,
+        ):
+            with self.subTest(lines=lines):
+                r, statuses = self.gate(
+                    files + [{"filename": ".changeset/pre.json", "status": "modified", "patch": "\n".join(lines)}]
+                    if lines
+                    else files
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("-f state=success -f context=bere", statuses)
+
+    def test_a_changed_or_misplaced_rename_or_a_pre_json_change_outside_changesets_fails_and_names_the_file(self):
+        # style-check keep: read once, not once per case in the loop below
+        files = json.loads((RELEASE_FIXTURES / "pre-mode.json").read_text())
+        moved = {
+            "filename": ".changeset/pre/one-point-oh.md",
+            "status": "renamed",
+            "previous_filename": ".changeset/one-point-oh.md",
+            "changes": 0,
+        }
+        pre_json = {"filename": ".changeset/pre.json", "status": "modified"}
+        for name, extra in [
+            ("edited on the way", {**moved, "changes": 2, "patch": "@@ -4 +4 @@\n-Becket UI 1.0.\n+Becket UI 2.0."}),
+            ("into another folder", {**moved, "filename": ".changeset/other/one-point-oh.md"}),
+            ("into a deeper folder", {**moved, "filename": ".changeset/pre/rc/one-point-oh.md"}),
+            ("under another name", {**moved, "filename": ".changeset/pre/two-point-oh.md"}),
+            ("from outside .changeset", {**moved, "previous_filename": "docs/one-point-oh.md"}),
+            ("from a .changeset folder", {**moved, "previous_filename": ".changeset/pre/one-point-oh.md"}),
+            ("a pre.json mode", {**pre_json, "patch": '@@ -2 +2 @@\n-  "mode": "pre",\n+  "mode": "exit",'}),
+            (
+                "a pre.json initial version",
+                {**pre_json, "patch": '-    "@becket-ui/react": "0.13.0"\n+    "@becket-ui/react": "0.1.0"'},
+            ),
+            ("a pre.json key", {**pre_json, "patch": '@@ -1,3 +1,4 @@\n {\n+  "tag": "next",'}),
+            ("a pre.json with no patch", pre_json),
+            ("an added pre.json", {**pre_json, "status": "added", "patch": "@@ -0,0 +1 @@\n+{}"}),
+        ]:
+            with self.subTest(name):
+                r, statuses = self.gate(
+                    [f for f in files if f["filename"] != ".changeset/pre/one-point-oh.md"] + [extra]
+                )
+                self.assertEqual(r.returncode, 1, name)
+                self.assertIn(f"The release PR changes more than Changesets writes: {extra['filename']}", r.stdout)
+                self.assertEqual(statuses, "")
+
+    def test_a_pre_exit_version_packages_pr_still_fails_on_what_pre_exit_removes(self):
+        # Out of MAV-508's scope: only the two pre-mode shapes were added, so the PR that leaves pre mode needs review.
+        r, statuses = self.gate(json.loads((RELEASE_FIXTURES / "pre-exit.json").read_text()))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(".changeset/pre.json\n.changeset/pre/claude-md-snippet-mcp.md\n", r.stdout)
+        self.assertEqual(statuses, "")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
