@@ -9,11 +9,11 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from 'react';
-import { fileUpload as fileUploadRecipe } from '@becket-ui/tokens/recipes';
+import { field, fileUpload as fileUploadRecipe } from '@becket-ui/tokens/recipes';
 
 import { assignRef } from '../helpers/nativeDialog';
 import { Field, FieldLabel, FieldMessages } from './Field';
-import { CloseIcon, UploadIcon } from './Glyphs';
+import { CloseIcon, UploadIcon, WarningIcon } from './Glyphs';
 import type { TextFieldProps } from './TextField';
 
 /** @public */
@@ -130,7 +130,6 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
     const [rejectionCount, setRejectionCount] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const styles = fileUploadRecipe();
-    const isInvalid = invalid || rejections.length > 0;
 
     // style-check keep: keeps the native input's files equal to the list, so a form submits them.
     useEffect(() => {
@@ -197,7 +196,9 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
           aria-disabled={disabled || undefined}
           className={styles.dropzone}
           data-dragging={isDragging || undefined}
-          data-invalid={isInvalid || undefined}
+          // Only the app's `invalid`: a rejected file is the file's error, said in its message,
+          // not the field's, and the files that were accepted are fine.
+          data-invalid={invalid || undefined}
           data-disabled={disabled || undefined}
           onDragEnter={(event) => {
             if (disabled) return;
@@ -238,7 +239,7 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
               accept={accept}
               multiple={multiple}
               disabled={disabled}
-              aria-invalid={isInvalid || undefined}
+              aria-invalid={invalid || undefined}
               aria-describedby={
                 [
                   props['aria-describedby'],
@@ -295,21 +296,23 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
             ))}
           </ul>
         )}
-        {/* Present from the first render, so a rejection is announced as it appears. */}
+        <FieldMessages helperText={helperText} errorText={errorText} />
+        {/* Present from the first render, so a rejection is announced as it appears. After the
+            helper text and with FieldError's glyph and text, like every other field error. */}
         <div id={`${inputID}-rejections`} role="alert">
           {rejections.length > 0 && (
             <ul key={rejectionCount} className={styles.errors}>
               {rejections.flatMap((rejection) =>
                 rejection.errors.map((code) => (
-                  <li key={`${fileKey(rejection.file)}-${code}`}>
-                    {formatError(code, rejection.file)}
+                  <li key={`${fileKey(rejection.file)}-${code}`} className={field().error}>
+                    <WarningIcon size="sm" />
+                    <span>{formatError(code, rejection.file)}</span>
                   </li>
                 )),
               )}
             </ul>
           )}
         </div>
-        <FieldMessages helperText={helperText} errorText={errorText} />
       </Field>
     );
   },

@@ -105,11 +105,12 @@ describe('FileUpload', () => {
     ]);
   });
 
-  it('rejects a file that is too large or of the wrong type, and says why next to the control', async () => {
+  it('rejects a file that is too large or of the wrong type, and says why below the helper text', async () => {
     const onFilesReject = vi.fn();
     const { container } = render(
       <FileUpload
         label="Document"
+        helperText="PDF only."
         multiple
         accept=".pdf,application/pdf"
         maxSize={1024}
@@ -125,10 +126,20 @@ describe('FileUpload', () => {
     expect(alert.textContent).toContain('scan.pdf is larger than');
     expect(alert.textContent).toContain("photo.png isn't an accepted file type.");
     expect(picker().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
-    expect(picker().getAttribute('aria-invalid')).toBe('true');
+    // A rejected file doesn't make the field invalid: report.pdf was added.
+    expect(picker().hasAttribute('aria-invalid')).toBe(false);
+    expect(screen.getByRole('group').hasAttribute('data-invalid')).toBe(false);
     expect(
       screen.getAllByRole('listitem').filter((item) => item.closest('[role="alert"]') === null),
     ).toHaveLength(1);
+    // FieldError's glyph marks each message without color (WCAG 1.4.1).
+    for (const message of alert.querySelectorAll('li')) {
+      expect(message.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    }
+    expect(
+      screen.getByText('PDF only.').compareDocumentPosition(alert) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await assertNoAxeViolations(container);
   });
 
@@ -300,6 +311,7 @@ describe('FileUpload', () => {
       screen.getByText('Attach the signed copy.').id,
     );
     expect(picker().getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('group').hasAttribute('data-invalid')).toBe(true);
     await assertNoAxeViolations(container);
   });
 
