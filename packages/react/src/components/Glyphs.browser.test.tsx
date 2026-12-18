@@ -38,8 +38,8 @@ describe('Glyphs', () => {
     ).toEqual([transform, transform, transform]);
     expect(
       getComputedStyle(
-        page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').nth(1).element(),
-        '::before',
+        page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').nth(0).element(),
+        '::after',
       ).transform,
     ).toBe(transform);
     // `!`: as above.
