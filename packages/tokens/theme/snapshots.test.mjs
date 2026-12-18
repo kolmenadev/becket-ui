@@ -14,7 +14,7 @@ const css = readFileSync(join(snapshots, '..', '..', 'index.css'), 'utf8').repla
   '',
 );
 
-// The `head { body }` rules of a stylesheet, in order. Layers, media and supports blocks only group rules, so the
+// The `head { body }` rules of a stylesheet, in order. Layers, media, supports and container blocks only group rules, so the
 // path says which ones a rule sits in. A `;` ends a statement such as `@layer a, b;`, so it is not part of the next head.
 function rules(text, path = []) {
   const found = [];
@@ -27,7 +27,7 @@ function rules(text, path = []) {
       start = i + 1;
     } else if (text[i] === '}' && --depth === 0) {
       const body = text.slice(start, i);
-      if (/^@(layer|media|supports)\b/.test(head)) found.push(...rules(body, [...path, head]));
+      if (/^@(layer|media|supports|container)\b/.test(head)) found.push(...rules(body, [...path, head]));
       else found.push({ path, head, body });
       start = i + 1;
     }

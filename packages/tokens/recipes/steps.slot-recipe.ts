@@ -67,6 +67,13 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       horizontal: {
         root: {
           flexDirection: 'row',
+          // The list is its own container, so below the sm breakpoint its steps stack the way
+          // `vertical` draws them, in CSS alone (WCAG 1.4.10). A container is sized as if it were
+          // empty, so the width keeps it from collapsing in a flex row; wrapping lets each step
+          // take a line of its own.
+          containerType: 'inline-size',
+          width: '100%',
+          flexWrap: 'wrap',
           '& > li': { flex: '1' },
           '& > li:not(:last-child)::after': {
             content: '""',
@@ -79,6 +86,19 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           },
           '& > li[data-status="complete"]:not(:last-child)::after': {
             borderColor: 'primary',
+          },
+          '@container (width < token(breakpoints.sm))': {
+            '& > li': { flexBasis: '100%', paddingBottom: 'md' },
+            '& > li:not(:last-child)::after': {
+              position: 'absolute',
+              top: 'var(--beckui-steps-marker)',
+              bottom: 0,
+              insetInlineStart: 'calc(var(--beckui-steps-marker) / 2 - 1px)',
+              marginTop: 0,
+              borderTopWidth: 0,
+              borderInlineStartWidth: '2px',
+              borderInlineStartStyle: 'solid',
+            },
           },
         },
       },

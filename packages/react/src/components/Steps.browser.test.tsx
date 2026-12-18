@@ -1,11 +1,17 @@
+import { composeStories } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Step, Steps } from './Steps';
+import * as stories from './Steps.stories';
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await page.viewport(1024, 768);
+});
 
 describe('Steps', () => {
   it('draws the current marker with a thicker ring and bold text, without changing its size', async () => {
@@ -37,4 +43,27 @@ describe('Steps', () => {
       upcoming.box.height,
     ]);
   });
+
+  // WCAG 1.4.10: at 320px the horizontal steps stack instead of scrolling sideways.
+  // as const: each name indexes the composed stories, which takes the literal story keys.
+  it.each(['Horizontal', 'WithDescriptions', 'AllComplete', 'Sizes'] as const)(
+    'stacks %s in a 320px container instead of scrolling sideways',
+    async (name) => {
+      await page.viewport(320, 568);
+      render(createElement(composeStories(stories)[name]));
+
+      const lists = page.getByRole('list').elements();
+      expect(lists.length).toBeGreaterThan(0);
+      for (const list of lists) {
+        expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+        // Stacked, not only squeezed: each step starts below the one before it.
+        const tops = [...list.children].map((step) => step.getBoundingClientRect().top);
+        expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+        expect(new Set(tops).size).toBe(tops.length);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        document.documentElement.clientWidth,
+      );
+    },
+  );
 });
