@@ -3111,8 +3111,11 @@
     .beckui--field__label--size_md {
       font-size: var(--beckui--font-sizes-sm);
     }
-    .beckui--field__helper--size_md, .beckui--field__error--size_md {
+    .beckui--field__helper--size_md {
       font-size: var(--beckui--font-sizes-xs);
+    }
+    .beckui--field__error--size_md {
+      font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--field__label--size_lg {
       font-size: var(--beckui--font-sizes-md);
