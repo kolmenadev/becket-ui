@@ -27,7 +27,6 @@
 @layer recipes.slots > @layer base
 .beckui--avatar__initials {
   line-height: 1;
-  text-transform: uppercase;
 }
 
 @layer recipes.slots > @layer variants

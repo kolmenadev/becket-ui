@@ -16,7 +16,6 @@
   vertical-align: middle;
   -webkit-user-select: none;
   user-select: none;
-  text-transform: uppercase;
   max-width: 100%;
 }
 
@@ -103,6 +102,5 @@
   -webkit-background-clip: padding-box, border-box;
   background-clip: padding-box, border-box;
   color: var(--beckui-label-color, var(--beckui--colors-accent));
-  text-transform: uppercase;
 }
 

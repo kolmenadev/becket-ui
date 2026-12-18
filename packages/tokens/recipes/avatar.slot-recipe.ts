@@ -23,7 +23,7 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       userSelect: 'none',
     },
     image: { width: '100%', height: '100%', objectFit: 'cover' },
-    initials: { lineHeight: 1, textTransform: 'uppercase' },
+    initials: { lineHeight: 1 },
   },
   variants: {
     size: {

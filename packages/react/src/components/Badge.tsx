@@ -20,7 +20,7 @@ export type BadgeProps = ComponentPropsWithoutRef<'span'> & {
 };
 
 /**
- * A short count or status in bold capitals, next to a label; for a category or keyword, use Tag.
+ * A short count or status in bold, next to a label; for a category or keyword, use Tag.
  * @public
  */
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(

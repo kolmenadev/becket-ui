@@ -406,7 +406,6 @@
       vertical-align: middle;
       -webkit-user-select: none;
       user-select: none;
-      text-transform: uppercase;
       max-width: 100%;
     }
     .beckui--badge > span {
@@ -1439,7 +1438,6 @@
       -webkit-background-clip: padding-box, border-box;
       background-clip: padding-box, border-box;
       color: var(--beckui-label-color, var(--beckui--colors-accent));
-      text-transform: uppercase;
     }
     .beckui--button--compound__gradient_true__variant_primary {
       border-width: 0px;
@@ -1730,7 +1728,6 @@
     }
     .beckui--avatar__initials {
       line-height: 1;
-      text-transform: uppercase;
     }
     .beckui--blockquote__root {
       margin: var(--beckui--spacing-0);

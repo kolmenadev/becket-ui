@@ -59,3 +59,20 @@ describe('Badge corners', () => {
     ).toBe('9999px');
   });
 });
+
+// innerText applies text-transform, so it reads what the user sees.
+describe('Badge case', () => {
+  it('shows its text in the case it is written in', () => {
+    render(
+      <>
+        <Badge>istanbul</Badge>
+        <Badge variant="outline" gradient>
+          straße
+        </Badge>
+      </>,
+    );
+
+    expect(page.getByText('istanbul').element()).toHaveProperty('innerText', 'istanbul');
+    expect(page.getByText('straße').element()).toHaveProperty('innerText', 'straße');
+  });
+});

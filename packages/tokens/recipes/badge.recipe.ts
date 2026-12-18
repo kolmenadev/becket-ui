@@ -24,7 +24,6 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
     // text-overflow reaches only a block's own text, not the box's anonymous flex item, so the
     // component wraps its children in a span that truncates at the inline end.
     '& > span': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
-    textTransform: 'uppercase',
   },
   variants: {
     size: {
@@ -69,7 +68,6 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
       css: {
         ...outlineGradient('var(--beckui-label-gradient, {gradients.primary})'),
         color: 'var(--beckui-label-color, {colors.accent})',
-        textTransform: 'uppercase',
       },
     },
   ],
