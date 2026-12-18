@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Both APIs are public and read without a token, so no secret, cookie or environment variable is
 // read here, and a snapshot can be taken from any machine.
-import { constants, globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { globSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,13 @@ if (
   process.exit(1);
 }
 
+// The folder check doesn't see where a symlinked file points: lstat, not O_NOFOLLOW, so Windows is
+// covered too.
+if (lstatSync(process.argv[2], { throwIfNoEntry: false })?.isSymbolicLink()) {
+  console.error(`metrics snapshot: ${process.argv[2]} is a symlink; write to a plain file`);
+  process.exit(1);
+}
+
 // Every request finishes before anything is written, so a failed one leaves no partial file.
 const [repository, ...downloads] = await Promise.all(
   [
@@ -40,8 +47,9 @@ const [repository, ...downloads] = await Promise.all(
   ].map(async (url) => {
     const response = await fetch(url, { headers: { accept: 'application/json' } }).catch(
       (error) => {
-        // Node's fetch rejects every network failure as "fetch failed"; the cause says which one.
-        throw new Error(`${url}: ${error.cause?.message ?? error.message}`);
+        // Node's fetch rejects every network failure as "fetch failed"; the cause says which one. A
+        // connect that fails on every address gives an AggregateError: a code and an empty message.
+        throw new Error(`${url}: ${error.cause?.message || error.cause?.code || error.message}`);
       },
     );
     if (!response.ok) throw new Error(`${url} answered HTTP ${response.status}`);
@@ -70,8 +78,5 @@ writeFileSync(
     null,
     2,
   )}\n`,
-  // The folder check above doesn't see where a symlinked file points, so a symlink fails to open.
-  // Windows has no O_NOFOLLOW, and `undefined` adds nothing to the flags.
-  { flag: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW },
 );
 console.log(`metrics snapshot written to ${process.argv[2]}`);

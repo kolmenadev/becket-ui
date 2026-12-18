@@ -51,7 +51,11 @@ function snapshot({ responses, output = 'snapshot.json', linkTo }) {
 globalThis.fetch = async (url, init) => {
   if (new Headers(init?.headers).has('authorization')) throw new Error('sent credentials to ' + url);
   if (!(url in responses)) throw new Error('no stubbed answer for ' + url);
-  if (responses[url].cause) throw new TypeError('fetch failed', { cause: new Error(responses[url].cause) });
+  if (responses[url].cause) {
+    throw new TypeError('fetch failed', {
+      cause: Object.assign(new AggregateError([], responses[url].cause.message), { code: responses[url].cause.code }),
+    });
+  }
   return new Response(JSON.stringify(responses[url].body), { status: responses[url].status });
 };
 `,
@@ -140,21 +144,24 @@ for (const status of [404, 500]) {
   });
 }
 
-test('a network failure names the URL and its cause, and writes no file', () => {
-  const result = snapshot({
-    responses: {
-      [repository]: { cause: 'getaddrinfo ENOTFOUND api.github.com' },
-      [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
-      [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
-    },
+for (const [cause, reason] of [
+  [{ message: 'getaddrinfo ENOTFOUND api.github.com' }, 'getaddrinfo ENOTFOUND api.github.com'],
+  // Every address refused: Node's AggregateError has a code and an empty message.
+  [{ message: '', code: 'ECONNREFUSED' }, 'ECONNREFUSED'],
+]) {
+  test(`a network failure names the URL and "${reason}", and writes no file`, () => {
+    const result = snapshot({
+      responses: {
+        [repository]: { cause },
+        [react]: { status: 200, body: { package: '@becket-ui/react', downloads: 1200 } },
+        [tokens]: { status: 200, body: { package: '@becket-ui/tokens', downloads: 900 } },
+      },
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(`${repository}: ${reason}\n`), result.stderr);
+    assert.equal(result.written, undefined);
   });
-  assert.notEqual(result.status, 0);
-  assert.ok(
-    result.stderr.includes(`${repository}: getaddrinfo ENOTFOUND api.github.com`),
-    result.stderr,
-  );
-  assert.equal(result.written, undefined);
-});
+}
 
 test('refuses to write the snapshot inside the repo', () => {
   const result = snapshot({ responses: {}, output: join('repo', 'snapshot.json') });
@@ -176,6 +183,7 @@ test('refuses to write through a symlink, even from outside the repo', () => {
     linkTo: join('repo', 'package.json'),
   });
   assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /is a symlink/);
   // `written` reads through the link: the repo file it points to is unchanged.
   assert.deepEqual(result.written, { private: true, workspaces: ['apps/docs', 'packages/*'] });
 });
