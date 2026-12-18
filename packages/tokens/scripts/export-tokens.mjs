@@ -683,6 +683,16 @@ if (options.check) {
       cssDrifts.add(`index.css: ${entry.panda} (${entry.css}) is not declared`);
       continue;
     }
+    // A value the preset sets for `_dark` or `_light` has to be declared in that block, so a region
+    // nested in the other theme resets it; the merged tables below would fill a gap from the base.
+    for (const [condition, block] of [
+      ['_dark', darkBlock],
+      ['_light', lightBlock],
+    ])
+      if (Object.hasOwn(Object(entry.source), condition) && block[entry.css] === undefined)
+        cssDrifts.add(
+          `index.css: ${entry.panda} (${entry.css}) is not declared in [data-theme='${condition.slice(1)}']`,
+        );
     for (const [mode, table] of [
       ['dark', base],
       ['dark', { ...base, ...darkBlock }],

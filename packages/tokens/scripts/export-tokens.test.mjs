@@ -353,6 +353,28 @@ test('--check fails and names the token when index.css is edited by hand', () =>
   assert.doesNotMatch(result.stderr, /figma\//);
 });
 
+test('--check fails when the dark block drops a value the preset sets for _dark', () => {
+  const root = join(scratch, 'no-dark');
+  mkdirSync(join(root, 'theme'), { recursive: true });
+  for (const file of ['figma', 'theme/tokens.generated.mjs'])
+    cpSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), join(root, file), {
+      recursive: true,
+    });
+  writeFileSync(
+    join(root, 'index.css'),
+    readFileSync(fileURLToPath(new URL('../index.css', import.meta.url)), 'utf8').replace(
+      /(\[data-theme='dark'\] \{[^}]*?)\n\s*--beckui--colors-background: [^;]+;/,
+      '$1',
+    ),
+  );
+  const result = check({ root });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /index\.css: colors\.background \(--beckui--colors-background\) is not declared in \[data-theme='dark'\]/,
+  );
+});
+
 test('--check reads a CRLF checkout as no drift', () => {
   const root = join(scratch, 'crlf');
   mkdirSync(join(root, 'theme'), { recursive: true });
