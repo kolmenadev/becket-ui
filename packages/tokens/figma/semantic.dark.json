@@ -1,0 +1,174 @@
+{
+  "gradients": {
+    "text": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#e1a01d",
+          "position": 0
+        },
+        {
+          "color": "#d4651c",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.63 0.16 48))"
+        }
+      }
+    }
+  },
+  "colors": {
+    "background": {
+      "$type": "color",
+      "$value": "{colors.neutral.900}"
+    },
+    "text": {
+      "$type": "color",
+      "$value": "{colors.neutral.50}"
+    },
+    "muted": {
+      "$type": "color",
+      "$value": "{colors.neutral.300}"
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "{colors.neutral.800}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{colors.neutral.700}"
+    },
+    "borderControl": {
+      "$type": "color",
+      "$value": "{colors.neutral.500}"
+    },
+    "surfaceRaised": {
+      "$type": "color",
+      "$value": "{colors.neutral.800}"
+    },
+    "surfaceSubtle": {
+      "$type": "color",
+      "$value": "{colors.neutral.800}"
+    },
+    "surfaceHover": {
+      "$type": "color",
+      "$value": "{colors.neutral.700}"
+    },
+    "fillNeutral": {
+      "$type": "color",
+      "$value": "{colors.neutral.800}"
+    },
+    "fillNeutralHover": {
+      "$type": "color",
+      "$value": "{colors.neutral.700}"
+    },
+    "textOnNeutral": {
+      "$type": "color",
+      "$value": "{colors.neutral.50}"
+    },
+    "textOnBrand": {
+      "$type": "color",
+      "$value": "{colors.neutral.900}"
+    },
+    "backdrop": {
+      "$type": "color",
+      "$value": "#0000008c",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0 0 0 / 0.55)"
+        }
+      }
+    },
+    "danger": {
+      "$type": "color",
+      "$value": "#ff8a82",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.76 0.16 25)"
+        }
+      }
+    },
+    "warning": {
+      "$type": "color",
+      "$value": "#fd8453",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.74 0.16 42)"
+        }
+      }
+    },
+    "success": {
+      "$type": "color",
+      "$value": "#28bc8b",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.71 0.14 165)"
+        }
+      }
+    },
+    "info": {
+      "$type": "color",
+      "$value": "#67aaed",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.72 0.12 250)"
+        }
+      }
+    },
+    "accent": {
+      "$type": "color",
+      "$value": "#bfdf86",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.86 0.12 125)"
+        }
+      }
+    },
+    "link": {
+      "$type": "color",
+      "$value": "{colors.primary}"
+    },
+    "linkHover": {
+      "$type": "color",
+      "$value": "#e5ac4c",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.78 0.13 78)"
+        }
+      }
+    },
+    "linkVisited": {
+      "$type": "color",
+      "$value": "#93b25a",
+      "$extensions": {
+        "com.becket": {
+          "oklch": "oklch(0.72 0.12 125)"
+        }
+      }
+    },
+    "focusRing": {
+      "$type": "color",
+      "$value": "{colors.primary}"
+    },
+    "indicator": {
+      "$type": "color",
+      "$value": "{colors.primary}"
+    },
+    "textOnIndicator": {
+      "$type": "color",
+      "$value": "{colors.neutral.900}"
+    }
+  },
+  "shadows": {
+    "raised": {
+      "$type": "shadow",
+      "$value": "{shadows.elevated}"
+    },
+    "overlay": {
+      "$type": "shadow",
+      "$value": "{shadows.elevated}"
+    }
+  }
+}

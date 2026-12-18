@@ -18,6 +18,7 @@ function checkTokensWith(edit) {
       'scripts/check-tokens.mjs',
       'theme/color.mjs',
       'theme/contrast.mjs',
+      'theme/tokens.generated.mjs',
       'theme/scale.test.mjs',
     ]) {
       cpSync(new URL(`../${file}`, import.meta.url), join(copy, file), { recursive: true });
@@ -92,9 +93,9 @@ test('a known gap that now passes in every theme must be promoted to required', 
 
 test('a required pair below its minimum fails the build with its ratio', () => {
   const run = checkTokensWith({
-    file: 'theme/contrast.mjs',
-    find: "primary: 'oklch(0.75 0.15 78)'",
-    replace: "primary: 'oklch(0.55 0.15 78)'",
+    file: 'theme/tokens.generated.mjs',
+    find: '"primary": "oklch(0.75 0.15 78)"',
+    replace: '"primary": "oklch(0.55 0.15 78)"',
   });
   assert.equal(run.status, 1);
   assert.match(run.stdout, /label on a filled primary control\s+dark\s+3\.52:1\s+4\.5:1\s+required\s+FAIL/);

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "primitives",
+    "name": "Primitives",
+    "group": "Primitives",
+    "selectedTokenSets": {
+      "primitives": "enabled",
+      "breakpoints": "enabled",
+      "styles": "enabled"
+    }
+  },
+  {
+    "id": "dark",
+    "name": "Dark",
+    "group": "Mode",
+    "selectedTokenSets": {
+      "primitives": "source",
+      "breakpoints": "source",
+      "styles": "source",
+      "semantic.dark": "enabled"
+    }
+  },
+  {
+    "id": "light",
+    "name": "Light",
+    "group": "Mode",
+    "selectedTokenSets": {
+      "primitives": "source",
+      "breakpoints": "source",
+      "styles": "source",
+      "semantic.light": "enabled"
+    }
+  }
+]
