@@ -144,7 +144,7 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
         ['colors.backgroundColor', 'colors.background'],
         ['colors.foreground', 'colors.text'],
         ['colors.textColor', 'colors.text'],
-        // The keys removed before 1.0 (MAV-288), still in older themes.
+        // The keys removed before 1.0, still in older themes.
         ['colors.lightBackground', 'colors.background: { light }'],
         ['colors.lightText', 'colors.text: { light }'],
         ['colors.error', 'colors.danger'],
@@ -172,7 +172,7 @@ export function setTheme({ input, data }: { input: SetThemeInput; data: Data }):
     rounded: [string, string][];
     shadows: [string, string][];
   } = {
-    // A new theme shouldn't reach for a deprecated token, so those are left out (MAV-364).
+    // A new theme shouldn't reach for a deprecated token, so those are left out.
     colors: data.theme.colors
       .filter(({ deprecated }) => !deprecated)
       .map(({ token }) => {

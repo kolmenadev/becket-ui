@@ -1,6 +1,7 @@
 {
   "name": "@becket-ui/mcp",
   "version": "0.13.0",
+  "mcpName": "io.github.kolmenadev/becket-ui",
   "description": "MCP server that teaches coding agents to build UIs with Becket UI: components, props, examples, tokens and a usage review.",
   "type": "module",
   "license": "MIT",
@@ -55,6 +56,8 @@
     "@modelcontextprotocol/client": "2.5.0",
     "@types/node": "22.20.7",
     "@types/pngjs": "6.0.5",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "esbuild": "0.28.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

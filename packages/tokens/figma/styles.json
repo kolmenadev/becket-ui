@@ -1,0 +1,256 @@
+{
+  "gradients": {
+    "primary": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#e1a01d",
+          "position": 0
+        },
+        {
+          "color": "#d4651c",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.63 0.16 48))"
+        }
+      }
+    },
+    "primaryHover": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#e5ac49",
+          "position": 0
+        },
+        {
+          "color": "#d4651c",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.63 0.16 48))"
+        }
+      }
+    },
+    "secondary": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#e1a01d",
+          "position": 0
+        },
+        {
+          "color": "#8cac4b",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.75 0.15 78), oklch(0.70 0.13 125))"
+        }
+      }
+    },
+    "neutral": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#f0eae2",
+          "position": 0
+        },
+        {
+          "color": "#dfdad2",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.94 0.012 78), oklch(0.89 0.012 75))"
+        }
+      }
+    }
+  },
+  "shadows": {
+    "sm": {
+      "$type": "shadow",
+      "$value": [
+        {
+          "color": "#00000014",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "3px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "md": {
+      "$type": "shadow",
+      "$value": [
+        {
+          "color": "#0000001f",
+          "offsetX": "0px",
+          "offsetY": "3px",
+          "blur": "6px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "lg": {
+      "$type": "shadow",
+      "$value": [
+        {
+          "color": "#00000029",
+          "offsetX": "0px",
+          "offsetY": "8px",
+          "blur": "16px",
+          "spread": "0px"
+        }
+      ]
+    },
+    "elevated": {
+      "$type": "shadow",
+      "$value": [
+        {
+          "color": "#0000008c",
+          "offsetX": "0px",
+          "offsetY": "12px",
+          "blur": "32px",
+          "spread": "0px"
+        },
+        {
+          "color": "#ffffff14",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "blur": "0px",
+          "spread": "1px"
+        }
+      ]
+    }
+  },
+  "typography": {
+    "heading": {
+      "sm": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.sm}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "md": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.md}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "lg": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.lg}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "xl": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.xl}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "2xl": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.2xl}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "3xl": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.3xl}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "4xl": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.4xl}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "5xl": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.5xl}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      },
+      "6xl": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.6xl}",
+          "fontWeight": "{fontWeights.bold}",
+          "lineHeight": "{lineHeights.tight}"
+        }
+      }
+    },
+    "body": {
+      "xs": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.xs}",
+          "fontWeight": "{fontWeights.normal}",
+          "lineHeight": "{lineHeights.normal}"
+        }
+      },
+      "sm": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.sm}",
+          "fontWeight": "{fontWeights.normal}",
+          "lineHeight": "{lineHeights.normal}"
+        }
+      },
+      "md": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.md}",
+          "fontWeight": "{fontWeights.normal}",
+          "lineHeight": "{lineHeights.normal}"
+        }
+      },
+      "lg": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{fonts.sans}",
+          "fontSize": "{fontSizes.lg}",
+          "fontWeight": "{fontWeights.normal}",
+          "lineHeight": "{lineHeights.normal}"
+        }
+      }
+    }
+  }
+}

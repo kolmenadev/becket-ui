@@ -1,0 +1,31 @@
+{
+  "tokenSetOrder": [
+    "primitives",
+    "semantic.dark",
+    "semantic.light",
+    "breakpoints",
+    "styles"
+  ],
+  "$extensions": {
+    "com.becket": {
+      "note": "Figma has no em or ch unit and no var(), so these tokens stay in CSS: see manifest.json.",
+      "skipped": [
+        "spacing.text-unit",
+        "spacing.text-1",
+        "spacing.text-2",
+        "spacing.text-3",
+        "spacing.text-5",
+        "spacing.text-8",
+        "spacing.text-13",
+        "sizes.prose",
+        "fontSizes.text-xs",
+        "fontSizes.text-sm",
+        "fontSizes.text-md",
+        "fontSizes.text-lg",
+        "fontSizes.text-xl",
+        "fontSizes.text-2xl",
+        "letterSpacings.wide"
+      ]
+    }
+  }
+}

@@ -112,13 +112,13 @@ for your app, hand it off to Claude Code:
    import "@becket-ui/tokens/index.css";
    ```
 
-   Tell Claude Code to follow Becket's coding guide, which ships with the package. For example, add
-   this line to your app's `CLAUDE.md`: "UI code follows
-   `node_modules/@becket-ui/react/guides/building-with-becket.md`."
+   Connect the Becket MCP server to Claude Code ([packages/mcp](../packages/mcp/README.md)), so it
+   can look up exact props and check its own code. Then tell Claude Code to follow Becket's coding
+   guide, which ships with the package, by adding this to your app's `CLAUDE.md`:
 
-   For the best results, also connect the Becket MCP server to Claude Code
-   ([packages/mcp](../packages/mcp/README.md)). It can then look up exact props and check its own
-   code with `review_usage`.
+   ```md claude-md
+   UI code follows `node_modules/@becket-ui/react/guides/building-with-becket.md`. Before writing UI, call the becket-ui MCP's `get_guidelines`; before finishing, run `review_usage` on the changed files.
+   ```
 
 2. In Claude Design, open **Export** and choose **Hand off to Claude Code**. It packages the design
    (screens, component choices, intent) and gives you a command or link for Claude Code, local or on

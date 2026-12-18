@@ -15,8 +15,10 @@ const meta: Meta<typeof Menu> = {
     docs: {
       description: {
         component:
-          'A `<button>` that opens a `popover="auto"` menu in the top layer, so no `overflow` or stacking context clips it. With no JS the button still opens it, and Tab reaches the items. The ref is the trigger. Keyboard (APG menu button): Enter, Space and ArrowDown open on the first item, ArrowUp on the last; the arrows, Home and End move; Escape and an activated item close it and return focus to the trigger. A disabled item stays focusable but does nothing. Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox. RTL: inside `dir="rtl"` the menu lines up with the trigger on the right, and items align to the start.',
+          'A `<button>` that opens a `popover="auto"` menu in the top layer, so no `overflow` or stacking context clips it. The ref is the trigger. Keyboard (APG menu button): Enter, Space and ArrowDown open on the first item, ArrowUp on the last; the arrows, Home and End move; Escape and an activated item close it and return focus to the trigger. A disabled item stays focusable but does nothing. Accessibility: WCAG 2.5.8 target size. The trigger is at least 24px high and wide, and each item at least 24px high; the trigger measures 39px high in Chrome and Firefox. RTL: inside `dir="rtl"` the menu lines up with the trigger on the right, and items align to the start.',
       },
+      withoutJS:
+        'Without JS, the menu still opens and closes through the Popover API: the trigger toggles it with `popovertarget`, and Escape or a click outside closes it. Tab reaches the items, which act as plain buttons, so an action that has to work before JS loads is a `MenuItem type="submit"` inside a `<form>`. A `disabled` item is only `aria-disabled`, which JS enforces, so leave it out of such a form. JS adds the APG keys (the arrows, Home and End), moves focus into the menu when it opens, and closes it when an item is chosen.',
     },
     controls: { include: ['label'] },
   },
