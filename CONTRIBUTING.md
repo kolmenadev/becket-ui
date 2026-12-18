@@ -12,7 +12,7 @@ gates, roadmap, and first-party dogfood in the Confluence
 ## Prerequisites
 
 - Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS).
-- pnpm 12+ (repo `packageManager`: `pnpm@12.4.1`)
+- pnpm 12+ (repo `packageManager`: `pnpm@12.26.0`)
 
 ```bash
 pnpm install
