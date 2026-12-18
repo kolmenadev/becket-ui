@@ -43,7 +43,22 @@ export type StyleValues = {
   textColorValues: string[];
 };
 
-export type Data = { catalog: Catalog; theme: Theme; guidelines: string; styleValues: StyleValues };
+// line and end are 1-based and inclusive: the rule plus the tables or code that belong to it.
+export type GuideRule = {
+  line: number;
+  end: number;
+  kind: 'becket' | 'house-style';
+  id: string;
+  isRestatement: boolean;
+};
+
+export type Data = {
+  catalog: Catalog;
+  theme: Theme;
+  guidelines: string;
+  rules: GuideRule[];
+  styleValues: StyleValues;
+};
 
 export function loadData(dataDir = join(dirname(fileURLToPath(import.meta.url)), 'data')): Data {
   const read = (file: string) => readFileSync(join(dataDir, file), 'utf8');
@@ -53,6 +68,8 @@ export function loadData(dataDir = join(dirname(fileURLToPath(import.meta.url)),
     // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
     theme: JSON.parse(read('theme.json')) as Theme,
     guidelines: read('guidelines.md'),
+    // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
+    rules: JSON.parse(read('rules.json')) as GuideRule[],
     // JSON.parse returns any; scripts/build-data.mjs writes the file in this shape.
     styleValues: JSON.parse(read('style-values.json')) as StyleValues,
   };
