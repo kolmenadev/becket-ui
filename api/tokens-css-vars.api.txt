@@ -153,6 +153,7 @@
 --beckui-field-py-lg
 --beckui-field-py-md
 --beckui-field-py-sm
+--beckui-gradient-edge
 --beckui-pagination-py
 --beckui-select-arrow
 --beckui-steps-marker

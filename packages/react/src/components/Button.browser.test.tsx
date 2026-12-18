@@ -4,9 +4,12 @@ import { page } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
+import { Badge } from './Badge';
+import { Box } from './Box';
 import { Button } from './Button';
-import { Card } from './Card';
+import { Card, CardBody } from './Card';
 import { Dialog } from './Dialog';
+import { Tag } from './Tag';
 
 afterEach(cleanup);
 
@@ -102,4 +105,69 @@ describe('neutral Button ring', () => {
       primary.outlineColor,
     ]);
   });
+});
+
+describe('outline gradient', () => {
+  it.each(['dark', 'light'])(
+    'shows the surface inside the edge of a Button, Tag and Badge on surface and surfaceRaised (%s)',
+    async (theme) => {
+      render(
+        <div data-theme={theme} data-testid="surfaces">
+          <Box background="surface" padding="md">
+            <Button variant="outline" gradient>
+              Save
+            </Button>
+            <Tag variant="outline" gradient>
+              New
+            </Tag>
+            <Badge variant="outline" gradient>
+              Beta
+            </Badge>
+          </Box>
+          <Card variant="elevated">
+            <CardBody>
+              <Button variant="outline" gradient>
+                Edit
+              </Button>
+              <Tag variant="outline" gradient>
+                Hot
+              </Tag>
+              <Badge variant="outline" gradient>
+                Pro
+              </Badge>
+            </CardBody>
+          </Card>
+        </div>,
+      );
+      await document.fonts.ready;
+
+      // style-check keep: the screenshot and every sample below are measured against this box.
+      const surfaces = page.getByTestId('surfaces').element();
+      const image = new Image();
+      image.src = `data:image/png;base64,${await page.screenshot({ element: surfaces, save: false })}`;
+      await image.decode();
+      // as: a new OffscreenCanvas always has a 2d context.
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
+      context.drawImage(image, 0, 0);
+      // The screenshot is in device pixels, the layout in CSS pixels.
+      // style-check keep: read inside the loop's callback, so inlined it would be measured for every sample.
+      const scale = image.width / surfaces.getBoundingClientRect().width;
+
+      for (const name of ['Save', 'New', 'Beta', 'Edit', 'Hot', 'Pro']) {
+        const { left, top, height } = page.getByText(name, { exact: true }).element().getBoundingClientRect();
+        // 4px in from the start: past the 2px edge, before the text. 4px out: the surface beside it.
+        const samples = [left + 4, left - 4].map((x) =>
+          context
+            .getImageData(
+              Math.round((x - surfaces.getBoundingClientRect().left) * scale),
+              Math.round((top + height / 2 - surfaces.getBoundingClientRect().top) * scale),
+              1,
+              1,
+            )
+            .data.join(),
+        );
+        expect(samples[0], name).toBe(samples[1]);
+      }
+    },
+  );
 });

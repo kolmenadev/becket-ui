@@ -1430,15 +1430,25 @@
       color: var(--beckui-label-color, var(--beckui--colors-text-on-brand));
     }
     .beckui--badge--compound__gradient_true__variant_outline {
-      border-width: 2px;
+      --beckui-gradient-edge: 2px;
+      overflow: visible;
+      border-width: var(--beckui-gradient-edge);
       border-style: solid;
       border-color: transparent;
-      background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
-      background-origin: border-box;
-      -webkit-background-clip: padding-box, border-box;
-      background-clip: padding-box, border-box;
+      position: relative;
+      background-image: none;
       color: var(--beckui-label-color, var(--beckui--colors-accent));
       text-transform: uppercase;
+    }
+    .beckui--badge--compound__gradient_true__variant_outline::before {
+      inset: calc(-1 * var(--beckui-gradient-edge));
+      padding: var(--beckui-gradient-edge);
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      content: "";
+      position: absolute;
+      background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
+      -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
     .beckui--button--compound__gradient_true__variant_primary {
       border-width: 0px;
@@ -1483,14 +1493,24 @@
       color: var(--beckui--colors-neutral-900);
     }
     .beckui--button--compound__gradient_true__variant_outline {
-      border-width: 2px;
+      --beckui-gradient-edge: 2px;
+      overflow: visible;
+      border-width: var(--beckui-gradient-edge);
       border-style: solid;
       border-color: transparent;
-      background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui--gradients-primary);
-      background-origin: border-box;
-      -webkit-background-clip: padding-box, border-box;
-      background-clip: padding-box, border-box;
+      position: relative;
+      background-image: none;
       color: var(--beckui--colors-accent);
+    }
+    .beckui--button--compound__gradient_true__variant_outline::before {
+      inset: calc(-1 * var(--beckui-gradient-edge));
+      padding: var(--beckui-gradient-edge);
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      content: "";
+      position: absolute;
+      background-image: var(--beckui--gradients-primary);
+      -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
     .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
       display: inline;
@@ -1557,14 +1577,24 @@
       background-size: 100% 100%;
     }
     .beckui--tag--compound__gradient_true__variant_outline {
-      border-width: 2px;
+      --beckui-gradient-edge: 2px;
+      overflow: visible;
+      border-width: var(--beckui-gradient-edge);
       border-style: solid;
       border-color: transparent;
-      background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
-      background-origin: border-box;
-      -webkit-background-clip: padding-box, border-box;
-      background-clip: padding-box, border-box;
+      position: relative;
+      background-image: none;
       color: var(--beckui-label-color, var(--beckui--colors-accent));
+    }
+    .beckui--tag--compound__gradient_true__variant_outline::before {
+      inset: calc(-1 * var(--beckui-gradient-edge));
+      padding: var(--beckui-gradient-edge);
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      content: "";
+      position: absolute;
+      background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
+      -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
     @media (width >= 30rem) {
       .beckui--hide--compound__asContents_true__below_sm {

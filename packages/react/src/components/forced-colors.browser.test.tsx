@@ -5,6 +5,7 @@ import { commands, page, server, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Alert } from './Alert';
+import { Badge } from './Badge';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Dialog } from './Dialog';
@@ -12,6 +13,7 @@ import { Drawer } from './Drawer';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
 import { Switch } from './Switch';
+import { Tag } from './Tag';
 import { TextField } from './TextField';
 import { ToastProvider, useToast } from './Toast';
 import { Tooltip } from './Tooltip';
@@ -100,6 +102,33 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       'neutral solid 1px',
       'neutral gradient solid 1px',
     ]);
+  });
+
+  it('keeps the outline gradient edge of a Button, Tag and Badge', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Button variant="outline" gradient>
+          Save
+        </Button>
+        <Tag variant="outline" gradient>
+          New
+        </Tag>
+        <Badge variant="outline" gradient>
+          Beta
+        </Badge>
+      </>,
+    );
+
+    // Forced colors drop the gradient and repaint the transparent border the edge sits on.
+    expect(
+      ['Save', 'New', 'Beta'].map((name) => {
+        // style-check keep: read three times for the style, width and color.
+        const style = getComputedStyle(page.getByText(name, { exact: true }).element());
+        return `${name} ${style.borderStyle} ${style.borderWidth} ${style.borderTopColor === 'rgba(0, 0, 0, 0)' ? 'transparent' : 'painted'}`;
+      }),
+    ).toEqual(['Save solid 2px painted', 'New solid 2px painted', 'Beta solid 2px painted']);
   });
 
   it('draws a border on the icon-only close and dismiss buttons', async () => {
