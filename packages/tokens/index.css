@@ -2518,9 +2518,6 @@
     .beckui--radio__legend {
       padding: var(--beckui--spacing-0);
       font-family: var(--beckui--fonts-sans);
-      font-weight: var(--beckui--font-weights-medium);
-      line-height: var(--beckui--line-heights-tight);
-      color: var(--beckui--colors-text);
       margin-bottom: var(--beckui--spacing-1);
     }
     .beckui--radio__root {
@@ -3110,9 +3107,6 @@
     .beckui--pagination__link--size_md, .beckui--pagination__ellipsis--size_md {
       font-size: var(--beckui--font-sizes-md);
     }
-    .beckui--radio__legend--size_sm {
-      font-size: var(--beckui--font-sizes-sm);
-    }
     .beckui--radio__indicator--size_sm {
       width: var(--beckui--font-sizes-md);
       height: var(--beckui--font-sizes-md);
@@ -3123,9 +3117,6 @@
     }
     .beckui--radio__description--size_sm {
       font-size: var(--beckui--font-sizes-xs);
-    }
-    .beckui--radio__legend--size_md {
-      font-size: var(--beckui--font-sizes-md);
     }
     .beckui--radio__indicator--size_md {
       width: var(--beckui--font-sizes-lg);

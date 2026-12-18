@@ -17,13 +17,12 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       minWidth: 0,
       borderWidth: 0,
     },
+    // The text style comes from the Field label recipe, which RadioGroup adds, so the legend matches
+    // the labels of the other fields in a form. The margin is Field's gap below its label.
     legend: {
       padding: 0,
       marginBottom: '1',
       fontFamily: 'sans',
-      fontWeight: 'medium',
-      lineHeight: 'tight',
-      color: 'text',
     },
     root: {
       position: 'relative',
@@ -115,13 +114,11 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         indicator: { width: '{fontSizes.md}', height: '{fontSizes.md}' },
         label: { fontSize: 'sm', minHeight: '{fontSizes.md}' },
         description: { fontSize: 'xs' },
-        legend: { fontSize: 'sm' },
       },
       md: {
         indicator: { width: '{fontSizes.lg}', height: '{fontSizes.lg}' },
         label: { fontSize: 'md', minHeight: '{fontSizes.lg}' },
         description: { fontSize: 'sm' },
-        legend: { fontSize: 'md' },
       },
     },
   },

@@ -11,7 +11,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
-import { radio as radioRecipe } from '@becket-ui/tokens/recipes';
+import { field as fieldRecipe, radio as radioRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeIDs } from '../helpers/mergeIDs';
 import { useOptionalField } from './Field';
@@ -86,7 +86,11 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
           aria-describedby={mergeIDs(describedByProp, field?.describedBy)}
           className={mergeClassName(styles.group, className)}
         >
-          {legend != null ? <legend className={styles.legend}>{legend}</legend> : null}
+          {legend != null ? (
+            <legend className={mergeClassName(fieldRecipe({ size }).label, styles.legend)}>
+              {legend}
+            </legend>
+          ) : null}
           {children}
         </fieldset>
       </RadioGroupContext.Provider>

@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { Field, FieldError } from './Field';
 import { Stack } from './Stack';
 import { Text } from './Text';
+import { TextField } from './TextField';
 import { Radio, RadioGroup, type RadioGroupProps } from './Radio';
 
 const meta: Meta<typeof RadioGroup> = {
@@ -138,6 +139,17 @@ export const Invalid: Story = {
       </RadioGroup>
       <FieldError>Pick a notification level</FieldError>
     </Field>
+  ),
+};
+
+export const WithTextField: Story = {
+  render: () => (
+    <Stack gap="lg">
+      <TextField label="Name" />
+      <RadioGroup name="with-text-field-plan" legend="Plan">
+        <PlanRadios />
+      </RadioGroup>
+    </Stack>
   ),
 };
 

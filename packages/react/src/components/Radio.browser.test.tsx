@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import '@becket-ui/tokens/index.css';
 
+import { TextField } from './TextField';
 import { Radio, RadioGroup } from './Radio';
 
 afterEach(cleanup);
@@ -45,6 +46,34 @@ describe('Radio', () => {
       expect(
         Math.abs(circle.top + circle.height / 2 - (lines[0].top + lines[0].height / 2)),
       ).toBeLessThanOrEqual(1);
+    },
+  );
+
+  // as const: TextField and RadioGroup both take these literals.
+  it.each(['sm', 'md'] as const)(
+    'styles the %s legend like the Field label above it, with the same gap below',
+    (size) => {
+      render(
+        <>
+          <TextField size={size} label="Name" />
+          <RadioGroup size={size} legend="Plan">
+            <Radio value="free" label="Free" />
+          </RadioGroup>
+        </>,
+      );
+      const label = getComputedStyle(screen.getByText('Name'));
+      expect(getComputedStyle(screen.getByText('Plan'))).toMatchObject({
+        fontSize: label.fontSize,
+        fontWeight: label.fontWeight,
+        lineHeight: label.lineHeight,
+        color: label.color,
+        // Field spaces its label from the control with a flex gap; a legend sits outside the
+        // fieldset's flex box, so it carries the same length as a margin.
+        marginBottom: getComputedStyle(
+          // as: TextField renders its input directly in the Field root.
+          screen.getByRole('textbox', { name: 'Name' }).parentElement as Element,
+        ).rowGap,
+      });
     },
   );
 });
