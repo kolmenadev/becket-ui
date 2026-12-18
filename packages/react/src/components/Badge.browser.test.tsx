@@ -5,6 +5,7 @@ import { page } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Badge } from './Badge';
+import { Tag } from './Tag';
 
 afterEach(cleanup);
 
@@ -74,5 +75,33 @@ describe('Badge case', () => {
 
     expect(page.getByText('istanbul').element()).toHaveProperty('innerText', 'istanbul');
     expect(page.getByText('straße').element()).toHaveProperty('innerText', 'straße');
+  });
+});
+
+describe('Badge sizes', () => {
+  it('steps up from sm to lg, and matches the height of a Tag of the same size', () => {
+    render(
+      <>
+        <Badge size="sm">Badge sm</Badge>
+        <Badge size="md">Badge md</Badge>
+        <Badge size="lg">Badge lg</Badge>
+        <Tag size="sm">Tag sm</Tag>
+        <Tag size="md">Tag md</Tag>
+        <Tag size="lg">Tag lg</Tag>
+      </>,
+    );
+
+    // The text sits in an inner span, so its parent is the chip.
+    const heights = Object.fromEntries(
+      ['Badge sm', 'Badge md', 'Badge lg', 'Tag sm', 'Tag md', 'Tag lg'].map((text) => [
+        text,
+        page.getByText(text).element().parentElement?.getBoundingClientRect().height ?? 0,
+      ]),
+    );
+    expect(heights['Badge md']).toBeGreaterThan(heights['Badge sm']);
+    expect(heights['Badge lg']).toBeGreaterThan(heights['Badge md']);
+    expect(heights['Badge sm']).toBe(heights['Tag sm']);
+    expect(heights['Badge md']).toBe(heights['Tag md']);
+    expect(heights['Badge lg']).toBe(heights['Tag lg']);
   });
 });

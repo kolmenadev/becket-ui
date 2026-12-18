@@ -1,5 +1,6 @@
 import { defineRecipe } from '@pandacss/dev';
 import { filledGradient, outlineGradient } from './gradientStyles';
+import { tagSizeStyles } from './density';
 
 export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
   className: 'badge',
@@ -26,11 +27,7 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
     '& > span': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
   },
   variants: {
-    size: {
-      sm: { fontSize: 'xs', px: '2', py: '1' },
-      md: { fontSize: 'xs', px: '3', py: '1' },
-      lg: { fontSize: 'sm', px: '3', py: '2' },
-    },
+    size: tagSizeStyles,
     variant: {
       primary: {},
       secondary: {},
