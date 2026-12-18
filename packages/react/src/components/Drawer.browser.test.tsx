@@ -6,7 +6,9 @@ import { page, server, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
+import { Checkbox } from './Checkbox';
 import { Drawer, DrawerDescription } from './Drawer';
+import { VStack } from './Stack';
 
 afterEach(async () => {
   cleanup();
@@ -297,6 +299,52 @@ describe('Drawer', () => {
       ]);
     },
   );
+
+  it('keeps the footer in view and scrolls the body, not the panel, under content taller than the viewport', async () => {
+    render(
+      <Drawer defaultOpen title="Ships from" footer={<Button>Apply</Button>}>
+        <VStack gap="sm">
+          {Array.from({ length: 40 }, (_, index) => `Country ${index + 1}`).map((country) => (
+            <Checkbox key={country} label={country} />
+          ))}
+        </VStack>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Country 1' })).toHaveFocus();
+    expect(
+      page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect().top,
+    ).toBeGreaterThan(window.innerHeight);
+
+    // Each option is a tab stop, so a keyboard user reaches the end of the list by moving focus.
+    page.getByRole('checkbox', { name: 'Country 40' }).element().focus();
+
+    expect(
+      page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    // The body scrolled the option into view; the panel around it didn't move.
+    expect(page.getByRole('dialog', { name: 'Ships from' }).element().scrollTop).toBe(0);
+  });
+
+  it('sits the footer at the end of the panel under short content', async () => {
+    render(
+      <Drawer defaultOpen title="Filters" footer={<Button>Done</Button>}>
+        Drawer body.
+      </Drawer>,
+    );
+
+    // The panel fills the viewport's height, so the footer sits within its md padding of the
+    // viewport's bottom, not right under the text.
+    expect(
+      window.innerHeight -
+        page.getByRole('button', { name: 'Done' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThan(24);
+  });
 
   it('sits a start drawer on the right edge under dir="rtl"', async () => {
     render(

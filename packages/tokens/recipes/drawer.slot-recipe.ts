@@ -10,6 +10,11 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     root: {
       maxHeight: '100%',
       height: '100%',
+      // A column, so the body takes the height left between header and footer and scrolls on its
+      // own: the footer stays at the end, in view. Only when open: a display here would override the
+      // browser's `display: none` for a closed dialog.
+      '&[open]': { display: 'flex' },
+      flexDirection: 'column',
       overflow: 'auto',
       p: 'md',
       borderWidth: '0',
@@ -42,6 +47,12 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontFamily: 'sans',
       fontSize: 'md',
       lineHeight: 'normal',
+      flex: '1',
+      overflowY: 'auto',
+      // The scroll box clips what overflows it, so a field's focus ring at its edge needs room
+      // inside: padding for the 2px ring and its 2px gap, and a margin that keeps the text in place.
+      p: 'xs',
+      m: '-xs',
     },
     footer: {
       display: 'flex',
