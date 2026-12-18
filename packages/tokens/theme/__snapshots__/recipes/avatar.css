@@ -29,6 +29,13 @@
   line-height: 1;
 }
 
+@layer recipes.slots > @layer base
+.beckui--avatar__glyph {
+  display: none;
+  width: 70%;
+  height: 70%;
+}
+
 @layer recipes.slots > @layer variants
 .beckui--avatar__root--size_sm {
   --beckui-avatar-size: var(--beckui--sizes-5);
@@ -37,6 +44,11 @@
 @layer recipes.slots > @layer variants
 .beckui--avatar__initials--size_sm {
   display: none;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--avatar__glyph--size_sm {
+  display: block;
 }
 
 @layer recipes.slots > @layer variants

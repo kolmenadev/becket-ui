@@ -1729,6 +1729,11 @@
     .beckui--avatar__initials {
       line-height: 1;
     }
+    .beckui--avatar__glyph {
+      display: none;
+      width: 70%;
+      height: 70%;
+    }
     .beckui--blockquote__root {
       margin: var(--beckui--spacing-0);
       gap: var(--beckui--spacing-sm);
@@ -2972,6 +2977,9 @@
     }
     .beckui--avatar__initials--size_sm {
       display: none;
+    }
+    .beckui--avatar__glyph--size_sm {
+      display: block;
     }
     .beckui--avatar__root--size_md {
       --beckui-avatar-size: var(--beckui--sizes-8);
