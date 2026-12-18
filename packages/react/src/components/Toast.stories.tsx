@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 
 import { Button } from './Button';
+import { Dialog } from './Dialog';
 import { Flex } from './Flex';
 import { ToastProvider, useToast, type ToastProviderProps } from './Toast';
 
@@ -110,6 +111,47 @@ export const Stacked: StoryObj<ToastProviderProps> = {
   render: (args) => (
     <ToastProvider {...args}>
       <ShowOnMount />
+    </ToastProvider>
+  ),
+};
+
+// style-check keep: useToast needs the provider above it, so it runs in a child component.
+function ArchiveDialog() {
+  // style-check keep: a hook, so it can't be called inside the click handler.
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        Open dialog
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Archive project">
+        <Button
+          size="sm"
+          onClick={() =>
+            toast.show({
+              status: 'warning',
+              title: 'Project archived',
+              action: (
+                <Button size="sm" variant="neutral">
+                  Undo
+                </Button>
+              ),
+            })
+          }
+        >
+          Archive
+        </Button>
+      </Dialog>
+    </>
+  );
+}
+
+// While a Dialog or Drawer is open, toasts render inside it: the page behind a modal is inert.
+export const FromDialog: StoryObj<ToastProviderProps> = {
+  render: (args) => (
+    <ToastProvider {...args}>
+      <ArchiveDialog />
     </ToastProvider>
   ),
 };

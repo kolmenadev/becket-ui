@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { toast as toastRecipe } from '@becket-ui/tokens/recipes';
 
 import { Alert, type AlertStatus } from './Alert';
@@ -70,22 +71,45 @@ export function ToastProvider({
   // Where focus was before it entered the region, so a dismissed toast can give it back.
   const returnFocus = useRef<HTMLElement | null>(null);
   const region = useRef<HTMLElement>(null);
+  // While a modal dialog is open, everything outside it is inert, the top layer included: a toast
+  // there would be neither announced nor reachable. So the region renders inside the open modal.
+  const [modal, setModal] = useState<Element | null>(null);
+  // style-check keep: called on show and by the toggle and close listeners below.
+  const followModal = useCallback(() => {
+    // A nested modal opens from inside the one under it, so the last one in the document is on top.
+    setModal([...document.querySelectorAll('dialog:modal')].at(-1) ?? null);
+  }, []);
+  // Neither event bubbles, so listen in the capture phase. `close` is for browsers that fire no
+  // toggle event on a dialog.
+  // style-check keep: dialogs open and close outside React.
+  useEffect(() => {
+    document.addEventListener('toggle', followModal, true);
+    document.addEventListener('close', followModal, true);
+    return () => {
+      document.removeEventListener('toggle', followModal, true);
+      document.removeEventListener('close', followModal, true);
+    };
+  }, [followModal]);
   const dismiss = useCallback((id: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
-  const show = useCallback((toast: ToastOptions) => {
-    count.current += 1;
-    const id = toast.id ?? `toast-${count.current}`;
-    // The version is new on every show, so a replacement restarts its timer with its own duration.
-    // It keeps its place in the list: moving its <li> would drop the focus that is inside it.
-    setToasts((current) => {
-      const next = { ...toast, id, version: count.current };
-      return current.some((each) => each.id === id)
-        ? current.map((each) => (each.id === id ? next : each))
-        : [...current, next];
-    });
-    return id;
-  }, []);
+  const show = useCallback(
+    (toast: ToastOptions) => {
+      followModal();
+      count.current += 1;
+      const id = toast.id ?? `toast-${count.current}`;
+      // The version is new on every show, so a replacement restarts its timer with its own duration.
+      // It keeps its place in the list: moving its <li> would drop the focus that is inside it.
+      setToasts((current) => {
+        const next = { ...toast, id, version: count.current };
+        return current.some((each) => each.id === id)
+          ? current.map((each) => (each.id === id ? next : each))
+          : [...current, next];
+      });
+      return id;
+    },
+    [followModal],
+  );
   // Removing the focused node drops focus to the page, and browsers don't all fire blur then, which
   // would leave hasFocus set and every toast paused. After each commit, if the focus the region had
   // was dropped to the page, give it back. A replacement that keeps the node mounted keeps focus,
@@ -99,64 +123,69 @@ export function ToastProvider({
     setHasFocus(false);
   });
   const styles = toastRecipe();
+  // Both lists are live regions from the first render: a region added together with its message
+  // isn't announced. That is also why the region moves into a modal when it opens, not when a toast
+  // shows. Assertive and polite can't share one list, because a live region's politeness can't
+  // change per message.
+  // style-check keep: the same region renders in place, or inside the open modal.
+  const notifications = (
+    <section
+      ref={region}
+      aria-label={label}
+      className={styles.region}
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerLeave={() => setIsHovered(false)}
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          returnFocus.current =
+            event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+        setHasFocus(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+      }}
+    >
+      {/* as const: aria-live only takes these two literals. */}
+      {(['assertive', 'polite'] as const).map((politeness) => (
+        <ol key={politeness} aria-live={politeness} className={styles.list}>
+          {toasts
+            .filter((toast) => (toast.status === 'danger') === (politeness === 'assertive'))
+            .map((toast) => (
+              <li key={toast.id} className={styles.item}>
+                <ToastTimer
+                  key={toast.version}
+                  id={toast.id}
+                  duration={
+                    toast.duration !== undefined
+                      ? toast.duration
+                      : toast.status === 'danger' || toast.action
+                        ? null
+                        : duration
+                  }
+                  isPaused={isHovered || hasFocus}
+                  onExpire={dismiss}
+                />
+                <Alert
+                  role="none"
+                  status={toast.status}
+                  title={toast.title}
+                  actions={toast.action}
+                  dismissLabel={dismissLabel}
+                  onDismiss={() => dismiss(toast.id)}
+                >
+                  {toast.description}
+                </Alert>
+              </li>
+            ))}
+        </ol>
+      ))}
+    </section>
+  );
 
   return (
     <ToastContext.Provider value={useMemo(() => ({ show, dismiss }), [show, dismiss])}>
       {children}
-      {/* Both lists are live regions from the first render: a region added together with its
-          message isn't announced. Assertive and polite can't share one list, because a live
-          region's politeness can't change per message. */}
-      <section
-        ref={region}
-        aria-label={label}
-        className={styles.region}
-        onPointerEnter={() => setIsHovered(true)}
-        onPointerLeave={() => setIsHovered(false)}
-        onFocus={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget))
-            returnFocus.current =
-              event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-          setHasFocus(true);
-        }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
-        }}
-      >
-        {/* as const: aria-live only takes these two literals. */}
-        {(['assertive', 'polite'] as const).map((politeness) => (
-          <ol key={politeness} aria-live={politeness} className={styles.list}>
-            {toasts
-              .filter((toast) => (toast.status === 'danger') === (politeness === 'assertive'))
-              .map((toast) => (
-                <li key={toast.id} className={styles.item}>
-                  <ToastTimer
-                    key={toast.version}
-                    id={toast.id}
-                    duration={
-                      toast.duration !== undefined
-                        ? toast.duration
-                        : toast.status === 'danger' || toast.action
-                          ? null
-                          : duration
-                    }
-                    isPaused={isHovered || hasFocus}
-                    onExpire={dismiss}
-                  />
-                  <Alert
-                    role="none"
-                    status={toast.status}
-                    title={toast.title}
-                    actions={toast.action}
-                    dismissLabel={dismissLabel}
-                    onDismiss={() => dismiss(toast.id)}
-                  >
-                    {toast.description}
-                  </Alert>
-                </li>
-              ))}
-          </ol>
-        ))}
-      </section>
+      {modal ? createPortal(notifications, modal) : notifications}
     </ToastContext.Provider>
   );
 }
