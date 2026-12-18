@@ -28,7 +28,7 @@ describe('Alert', () => {
         <Alert status="info">a</Alert>
         <Alert status="success">b</Alert>
         <Alert status="danger">c</Alert>
-        <Alert status="danger" statusLabel="Problem">
+        <Alert status="danger" labels={{ status: 'Problem' }}>
           d
         </Alert>
       </>,
@@ -53,18 +53,34 @@ describe('Alert', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('dismisses from the keyboard with a named button', async () => {
+  it('dismisses from the keyboard with a button named "Dismiss"', async () => {
     const user = userEvent.setup();
     const onDismiss = vi.fn();
     const { container } = render(
-      <Alert title="Saved" status="success" onDismiss={onDismiss} dismissLabel="Close notice">
+      <Alert title="Saved" status="success" onDismiss={onDismiss}>
         Your changes are live.
       </Alert>,
     );
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close notice' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.getByRole('img', { name: 'Success' })).toBeTruthy();
     await user.keyboard('{Enter}');
     expect(onDismiss).toHaveBeenCalledTimes(1);
+    await assertNoAxeViolations(container);
+  });
+
+  it('takes the dismiss and status names from labels', async () => {
+    const { container } = render(
+      <Alert
+        status="warning"
+        title="Saved offline"
+        onDismiss={() => {}}
+        labels={{ dismiss: 'Close notice', status: 'Heads up' }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Close notice' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Heads up' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
     await assertNoAxeViolations(container);
   });
 

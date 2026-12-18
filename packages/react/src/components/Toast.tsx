@@ -170,7 +170,7 @@ export function ToastProvider({
                   status={toast.status}
                   title={toast.title}
                   actions={toast.action}
-                  dismissLabel={dismissLabel}
+                  labels={{ dismiss: dismissLabel }}
                   onDismiss={() => dismiss(toast.id)}
                 >
                   {toast.description}

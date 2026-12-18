@@ -48,8 +48,10 @@ status?: AlertStatus;
 title?: ReactNode;
 actions?: ReactNode;
 onDismiss?: () => void;
-dismissLabel?: string;
-statusLabel?: string;
+labels?: {
+dismiss?: string;
+status?: string;
+};
 role?: 'status' | 'alert' | 'none';
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -60,8 +62,10 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
     title?: ReactNode;
     actions?: ReactNode;
     onDismiss?: () => void;
-    dismissLabel?: string;
-    statusLabel?: string;
+    labels?: {
+        dismiss?: string;
+        status?: string;
+    };
     role?: 'status' | 'alert' | 'none';
     as?: ElementType;
 };

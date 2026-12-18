@@ -15,10 +15,8 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
   actions?: ReactNode;
   /** When set, the alert shows a dismiss button that calls it. The alert doesn't hide itself. */
   onDismiss?: () => void;
-  /** Accessible name of the dismiss button. Default "Dismiss". Defaults are English. */
-  dismissLabel?: string;
-  /** Names the icon for screen readers. Defaults are English: "Info", "Success", "Warning", "Error". */
-  statusLabel?: string;
+  /** The dismiss button's name ("Dismiss") and the icon's name ("Info", "Success", "Warning" or "Error" by `status`). Defaults are English. */
+  labels?: { dismiss?: string; status?: string };
   /**
    * Default `status`: announced politely when the alert appears or changes. Use `alert` only for
    * urgent errors the user must act on now; it interrupts whatever is being read. `none` for a
@@ -39,8 +37,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
       title,
       actions,
       onDismiss,
-      dismissLabel = 'Dismiss',
-      statusLabel,
+      labels,
       role = 'status',
       as: Component = 'div',
       className,
@@ -65,7 +62,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         <Glyph
           className={styles.icon}
           aria-label={
-            statusLabel ??
+            labels?.status ??
             { info: 'Info', success: 'Success', warning: 'Warning', danger: 'Error' }[status]
           }
         />
@@ -77,7 +74,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(
         {onDismiss && (
           <button
             type="button"
-            aria-label={dismissLabel}
+            aria-label={labels?.dismiss ?? 'Dismiss'}
             className={styles.dismiss}
             onClick={onDismiss}
           >
