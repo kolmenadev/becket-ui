@@ -736,7 +736,6 @@
       border-radius: var(--beckui--radii-md);
       transition: border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease;
       background-position: calc(100% - var(--beckui--spacing-3) - var(--beckui-select-arrow)) center, calc(100% - var(--beckui--spacing-3)) center;
-      padding-inline-end: var(--beckui--spacing-8);
       font-family: var(--beckui--fonts-sans);
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
@@ -1279,16 +1278,19 @@
     .beckui--select--size_sm {
       padding-inline: var(--beckui-field-px-sm);
       padding-block: var(--beckui-field-py-sm);
+      padding-inline-end: calc(var(--beckui-field-px-sm) + var(--beckui--spacing-3) + var(--beckui-select-arrow) * 2);
       font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--select--size_md {
       padding-inline: var(--beckui-field-px-md);
       padding-block: var(--beckui-field-py-md);
+      padding-inline-end: calc(var(--beckui-field-px-md) + var(--beckui--spacing-3) + var(--beckui-select-arrow) * 2);
       font-size: var(--beckui--font-sizes-md);
     }
     .beckui--select--size_lg {
       padding-inline: var(--beckui-field-px-lg);
       padding-block: var(--beckui-field-py-lg);
+      padding-inline-end: calc(var(--beckui-field-px-lg) + var(--beckui--spacing-3) + var(--beckui-select-arrow) * 2);
       font-size: var(--beckui--font-sizes-lg);
     }
     .beckui--select--invalid_true {
@@ -1354,15 +1356,24 @@
       padding-block: var(--beckui-field-py-sm);
       font-size: var(--beckui--font-sizes-sm);
     }
+    .beckui--textField--size_sm[role=combobox] {
+      padding-inline-end: calc(var(--beckui-field-px-sm) + var(--beckui--spacing-8));
+    }
     .beckui--textField--size_md {
       padding-inline: var(--beckui-field-px-md);
       padding-block: var(--beckui-field-py-md);
       font-size: var(--beckui--font-sizes-md);
     }
+    .beckui--textField--size_md[role=combobox] {
+      padding-inline-end: calc(var(--beckui-field-px-md) + var(--beckui--spacing-8));
+    }
     .beckui--textField--size_lg {
       padding-inline: var(--beckui-field-px-lg);
       padding-block: var(--beckui-field-py-lg);
       font-size: var(--beckui--font-sizes-lg);
+    }
+    .beckui--textField--size_lg[role=combobox] {
+      padding-inline-end: calc(var(--beckui-field-px-lg) + var(--beckui--spacing-8));
     }
     .beckui--textField--invalid_true {
       border-color: var(--beckui--colors-danger);
@@ -1910,9 +1921,6 @@
     .beckui--combobox__control {
       position: relative;
       width: 100%;
-    }
-    .beckui--combobox__control input {
-      padding-inline-end: var(--beckui--spacing-8);
     }
     .beckui--combobox__toggle {
       border: none;
