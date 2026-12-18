@@ -44,6 +44,7 @@
 
 @layer recipes.slots > @layer base
 .beckui--dialog__body {
+  text-wrap: pretty;
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);
   line-height: var(--beckui--line-heights-normal);

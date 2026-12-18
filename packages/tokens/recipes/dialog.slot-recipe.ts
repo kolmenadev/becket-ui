@@ -51,6 +51,8 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontFamily: 'sans',
       fontSize: 'md',
       lineHeight: 'normal',
+      // Avoids a one-word last line in a narrow panel; browsers without it wrap as usual.
+      textWrap: 'pretty',
     },
     footer: {
       display: 'flex',

@@ -44,6 +44,7 @@
 .beckui--drawer__body {
   padding: var(--beckui--spacing-xs);
   margin: calc(var(--beckui--spacing-xs) * -1);
+  text-wrap: pretty;
   flex: 1 1 0%;
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);

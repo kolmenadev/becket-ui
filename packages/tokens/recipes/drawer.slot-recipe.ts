@@ -47,6 +47,8 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontFamily: 'sans',
       fontSize: 'md',
       lineHeight: 'normal',
+      // Avoids a one-word last line in a narrow panel; browsers without it wrap as usual.
+      textWrap: 'pretty',
       flex: '1',
       overflowY: 'auto',
       // The scroll box clips what overflows it, so a field's focus ring at its edge needs room

@@ -152,6 +152,16 @@ describe('Drawer', () => {
     expect(getComputedStyle(drawer.element()).outlineWidth).toBe('0px');
   });
 
+  // Firefox has no `pretty` yet: it drops the value and wraps as usual.
+  it.runIf(server.browser === 'chrome')('wraps the body text with text-wrap: pretty', async () => {
+    render(<FiltersDrawer />);
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(page.getByText('Drawer body.')).toBeVisible();
+    expect(getComputedStyle(page.getByText('Drawer body.').element()).textWrap).toMatch(/pretty/);
+  });
+
   describe('light dismiss', () => {
     // A synthetic click: WebdriverIO can't click at coordinates the dialog's own box doesn't cover,
     // and the backdrop click the browser dispatches is this same event on the dialog.
