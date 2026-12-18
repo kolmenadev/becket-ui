@@ -1251,9 +1251,11 @@ export function ToastProvider(input: ToastProviderProps): JSX.Element;
 // @public (undocumented)
 export type ToastProviderProps = {
     children?: ReactNode;
-    label?: string;
     duration?: number;
-    dismissLabel?: string;
+    labels?: {
+        region?: string;
+        dismiss?: string;
+    };
 };
 
 // @public

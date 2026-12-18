@@ -65,7 +65,7 @@ describe('ToastProvider', () => {
     expect(within(liveList('assertive')).getByText('Upload failed')).toBeTruthy();
     act(() => vi.advanceTimersByTime(10_000));
     expect(screen.getByText('Upload failed')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Dismiss notification' }));
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText('Upload failed')).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe('ToastProvider', () => {
     expect(screen.getByText('Export started')).toBeTruthy();
     fireEvent.pointerLeave(region);
 
-    act(() => screen.getByRole('button', { name: 'Dismiss notification' }).focus());
+    act(() => screen.getByRole('button', { name: 'Dismiss' }).focus());
     act(() => vi.advanceTimersByTime(5000));
     expect(screen.getByText('Export started')).toBeTruthy();
     act(() => screen.getByRole('button', { name: 'Show' }).focus());
@@ -141,9 +141,7 @@ describe('ToastProvider', () => {
     expect(liveList('polite').children).toHaveLength(1);
 
     await user.tab();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Dismiss notification' }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dismiss' }));
     await user.keyboard('{Enter}');
     expect(liveList('polite').children).toHaveLength(0);
   });
@@ -341,7 +339,7 @@ describe('ToastProvider', () => {
 
   it('names the region and the dismiss button with the strings it is given', async () => {
     render(
-      <ToastProvider label="Avisos" dismissLabel="Cerrar aviso">
+      <ToastProvider labels={{ region: 'Avisos', dismiss: 'Cerrar aviso' }}>
         <Trigger toast={{ title: 'Guardado' }} />
       </ToastProvider>,
     );
@@ -350,6 +348,22 @@ describe('ToastProvider', () => {
       .click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByRole('region', { name: 'Avisos' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cerrar aviso' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+  });
+
+  it('names the region "Notifications" and each dismiss button "Dismiss" by default', async () => {
+    const { container } = render(
+      <ToastProvider>
+        <Trigger toast={{ title: 'Saved' }} />
+        <Trigger toast={{ status: 'danger', title: 'Upload failed' }} />
+      </ToastProvider>,
+    );
+    // style-check keep: one user-event session for both clicks; inlined, each click starts a new one.
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    for (const trigger of screen.getAllByRole('button', { name: 'Show' }))
+      await user.click(trigger);
+    expect(screen.getByRole('region', { name: 'Notifications' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Dismiss' })).toHaveLength(2);
+    await assertNoAxeViolations(container);
   });
 });

@@ -67,12 +67,12 @@ export default {
   tags: ['status:beta', 'runtime:required'],
   title: 'Feedback/Toast',
   component: ToastProvider,
-  args: { duration: 5000, label: 'Notifications' },
+  args: { duration: 5000, labels: { region: 'Notifications', dismiss: 'Dismiss' } },
   argTypes: {
     duration: { control: { type: 'number' } },
-    label: { control: { type: 'text' } },
+    labels: { control: { type: 'object' } },
   },
-  parameters: { controls: { include: ['duration', 'label'] } },
+  parameters: { controls: { include: ['duration', 'labels'] } },
 } satisfies Meta<typeof ToastProvider>;
 
 // Toasts pause while the pointer or focus is on them; `danger` ones and ones with an action stay until dismissed.

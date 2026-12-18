@@ -45,7 +45,7 @@ describe.each([
     await expect.element(page.getByText('Item archived')).toBeVisible();
     // An inert button can't take focus, so focus proves that neither the toast nor the live list
     // it is in is inert, and so hidden from assistive technology.
-    for (const name of ['Undo', 'Dismiss notification']) {
+    for (const name of ['Undo', 'Dismiss']) {
       const button = page.getByRole('button', { name }).element();
       button.focus();
       expect(document.activeElement).toBe(button);
@@ -55,7 +55,7 @@ describe.each([
     await expect.poll(() => document.querySelector('dialog')?.open).toBe(false);
 
     await expect.element(page.getByText('Item archived')).toBeVisible();
-    for (const name of ['Undo', 'Dismiss notification']) {
+    for (const name of ['Undo', 'Dismiss']) {
       const button = page.getByRole('button', { name }).element();
       button.focus();
       expect(document.activeElement).toBe(button);

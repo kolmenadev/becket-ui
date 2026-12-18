@@ -44,12 +44,10 @@ export type ToastAPI = {
 /** @public */
 export type ToastProviderProps = {
   children?: ReactNode;
-  /** Name of the notifications region landmark. Default "Notifications". Defaults are English. */
-  label?: string;
   /** Default auto-dismiss time in milliseconds. Default 5000. */
   duration?: number;
-  /** Accessible name of each toast's dismiss button. Default "Dismiss notification". Defaults are English. */
-  dismissLabel?: string;
+  /** The notifications region's name ("Notifications") and each toast's dismiss button name ("Dismiss"). Defaults are English. */
+  labels?: { region?: string; dismiss?: string };
 };
 
 const ToastContext = createContext<ToastAPI | null>(null);
@@ -58,12 +56,7 @@ const ToastContext = createContext<ToastAPI | null>(null);
  * Wrap the app once so `useToast().show()` can show brief messages that disappear; for a message that must stay, use Alert.
  * @public
  */
-export function ToastProvider({
-  children,
-  label = 'Notifications',
-  duration = 5000,
-  dismissLabel = 'Dismiss notification',
-}: ToastProviderProps) {
+export function ToastProvider({ children, duration = 5000, labels }: ToastProviderProps) {
   const [toasts, setToasts] = useState<(ToastOptions & { id: string; version: number })[]>([]);
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
@@ -131,7 +124,7 @@ export function ToastProvider({
   const notifications = (
     <section
       ref={region}
-      aria-label={label}
+      aria-label={labels?.region ?? 'Notifications'}
       className={styles.region}
       onPointerEnter={() => setIsHovered(true)}
       onPointerLeave={() => setIsHovered(false)}
@@ -170,7 +163,7 @@ export function ToastProvider({
                   status={toast.status}
                   title={toast.title}
                   actions={toast.action}
-                  labels={{ dismiss: dismissLabel }}
+                  labels={{ dismiss: labels?.dismiss }}
                   onDismiss={() => dismiss(toast.id)}
                 >
                   {toast.description}
