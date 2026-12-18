@@ -88,10 +88,10 @@
     },
     "danger": {
       "$type": "color",
-      "$value": "#b2001b",
+      "$value": "#ae0044",
       "$extensions": {
         "com.becket": {
-          "oklch": "oklch(0.48 0.20 25)"
+          "oklch": "oklch(0.48 0.20 10)"
         }
       }
     },

@@ -126,12 +126,13 @@ export const semanticColors = {
   /**
    * Error text/borders. One red cannot pass 4.5:1 on both canvases — lighter on
    * dark, darker on light. Never alias a brand hue.
+   * Hue 10, 32° from warning, so the two are easier to tell apart with a color-vision deficiency.
    */
   danger: {
     value: {
-      base: 'oklch(0.76 0.16 25)',
-      _dark: 'oklch(0.76 0.16 25)',
-      _light: 'oklch(0.48 0.20 25)',
+      base: 'oklch(0.76 0.16 10)',
+      _dark: 'oklch(0.76 0.16 10)',
+      _light: 'oklch(0.48 0.20 10)',
     },
   },
   /**

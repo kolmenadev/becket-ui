@@ -340,15 +340,15 @@ test('--check fails and names the token when index.css is edited by hand', () =>
   writeFileSync(
     join(root, 'index.css'),
     readFileSync(fileURLToPath(new URL('../index.css', import.meta.url)), 'utf8').replace(
-      '--beckui--colors-danger: oklch(0.48 0.20 25);',
-      '--beckui--colors-danger: oklch(0.50 0.20 25);',
+      '--beckui--colors-danger: oklch(0.48 0.20 10);',
+      '--beckui--colors-danger: oklch(0.50 0.20 10);',
     ),
   );
   const result = check({ root });
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /index\.css: colors\.danger \(--beckui--colors-danger\) is oklch\(0\.50 0\.20 25\) in light; the preset gives oklch\(0\.48 0\.20 25\)/,
+    /index\.css: colors\.danger \(--beckui--colors-danger\) is oklch\(0\.50 0\.20 10\) in light; the preset gives oklch\(0\.48 0\.20 10\)/,
   );
   assert.doesNotMatch(result.stderr, /figma\//);
 });

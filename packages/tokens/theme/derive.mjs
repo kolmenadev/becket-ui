@@ -227,8 +227,8 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     note(token, `Adjusted so it stays at ${goal}:1 on ${on.join(' and ')}.`);
   }
 
-  // Within 20° of Becket's danger hue (25°).
-  const fromDanger = Math.abs(primarySeed.h - 25);
+  // Within 20° of Becket's danger hue (10°).
+  const fromDanger = Math.abs(primarySeed.h - 10);
   if (primarySeed.C >= 0.08 && Math.min(fromDanger, 360 - fromDanger) < 20) {
     note(
       'danger',
