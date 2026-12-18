@@ -55,9 +55,9 @@
 
 @layer recipes.slots > @layer base
 [data-status="complete"] > .beckui--steps__marker {
-  border-color: var(--beckui--colors-primary);
-  background-color: var(--beckui--colors-primary);
-  color: var(--beckui--colors-text-on-brand);
+  border-color: var(--beckui--colors-indicator);
+  background-color: var(--beckui--colors-indicator);
+  color: var(--beckui--colors-text-on-indicator);
 }
 
 @layer recipes.slots > @layer base

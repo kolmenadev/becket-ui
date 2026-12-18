@@ -49,11 +49,11 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         borderColor: 'indicator',
         _highContrast: { borderColor: 'Highlight' },
       },
-      // Brand fill takes `textOnBrand` ink: cream on yellow fails AA.
+      // The selected fill Tabs, Checkbox and Radio use, with its own ink.
       '[data-status="complete"] > &': {
-        backgroundColor: 'primary',
-        borderColor: 'primary',
-        color: 'textOnBrand',
+        backgroundColor: 'indicator',
+        borderColor: 'indicator',
+        color: 'textOnIndicator',
       },
     },
     content: { display: 'flex', flexDirection: 'column', gap: '1', minWidth: 0 },

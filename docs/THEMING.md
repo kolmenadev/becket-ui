@@ -101,11 +101,11 @@ the variable is `--beckui--colors-` plus the name in kebab case
 | `fillNeutral`      | Neutral Button, Tag and Badge fill, and the Avatar                                                                                                                                            | `neutral.800`         | `neutral.200`         | yes                     |
 | `fillNeutralHover` | A hovered neutral Button                                                                                                                                                                      | `neutral.700`         | `neutral.300`         | yes                     |
 | `textOnNeutral`    | Label on `fillNeutral` and `fillNeutralHover`, and Avatar initials                                                                                                                            | `neutral.50`          | `neutral.900`         | yes                     |
-| `textOnBrand`      | Label on a `primary` or `secondary` fill: filled Button, Pagination current page, Steps, Mark, Skip link                                                                                      | `neutral.900`         | `neutral.900`         | yes                     |
+| `textOnBrand`      | Label on a `primary` or `secondary` fill: filled Button, Mark, Skip link                                                                                                                      | `neutral.900`         | `neutral.900`         | yes                     |
 | `backdrop`         | The scrim behind Dialog and Drawer                                                                                                                                                            | `oklch(0 0 0 / 0.55)` | `oklch(0 0 0 / 0.55)` | yes                     |
 | `focusRing`        | The 2px focus ring outline, and the focused text input border                                                                                                                                 | `primary`             | `oklch(0.54 0.12 70)` | yes                     |
-| `indicator`        | Checkbox and Radio checked fills, Switch track and checked border, Tabs underline, Steps current ring, Spinner arc                                                                            | `primary`             | `oklch(0.54 0.12 70)` | yes                     |
-| `textOnIndicator`  | Check mark, radio dot and switch thumb on an `indicator` fill                                                                                                                                 | `neutral.900`         | `white`               | no                      |
+| `indicator`        | Checkbox and Radio checked fills, Switch track and checked border, Tabs underline, Steps current ring and completed fill, Pagination current page, Spinner arc                                | `primary`             | `oklch(0.54 0.12 70)` | yes                     |
+| `textOnIndicator`  | Check mark, radio dot, switch thumb, completed step check and current page number on an `indicator` fill                                                                                      | `neutral.900`         | `white`               | no                      |
 
 Every color token's dark and light value, and the contrast of every pair Becket checks, is listed on
 [Foundations/Color](https://kolmenadev.github.io/becket-ui/?path=/docs/foundations-color--docs),
@@ -114,7 +114,9 @@ generated from the tokens package.
 `focusRing` and `indicator` read at least 3:1 on `background` and `surface` in both themes;
 `textOnIndicator` reads 7.65:1 on dark and 5.05:1 on light, and at least 4.7:1 on the
 `borderControl` off track. `checkBecketThemeContrast` measures every text pair on these surfaces at
-4.5:1.
+4.5:1, `textOnIndicator` on `indicator` included, since Pagination's current page number sits on that
+fill. `deriveBecketTheme` shades `indicator` away from its ink where the focus ring color alone
+doesn't reach it.
 
 Two shadows follow the theme too. Black shadows wash out on dark surfaces, so dark takes `elevated`
 and light a lighter step. They aren't `defineBecketTheme` keys: set `--beckui--shadows-raised` or

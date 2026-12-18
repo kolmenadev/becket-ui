@@ -132,12 +132,13 @@ export const contrastPairs = [
     level: 'required',
     use: `gradient Heading end stop on ${background}, large text`,
   })),
+  // Text, not only marks: the current page number in Pagination sits on this fill.
   {
     foreground: 'textOnIndicator',
     background: 'indicator',
-    minimum: 3,
+    minimum: text,
     level: 'required',
-    use: 'check mark, radio dot and switch thumb on a checked fill',
+    use: 'current page number, completed step check, check mark, radio dot and switch thumb on an indicator fill',
   },
 ];
 
