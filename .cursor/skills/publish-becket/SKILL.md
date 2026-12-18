@@ -54,11 +54,13 @@ Do this only when `.github/workflows/publish.yml` is missing and the user asked 
 npm can only set up a trusted publisher on a package that already exists, so a new package (as `@becket-ui/mcp` was at 0.4.0) needs one manual publish. This is the only time to `npm publish` from a laptop.
 
 1. In the PR that makes it public: remove `"private": true`, add it to `PUBLISHABLE` in `scripts/check-publishable.mjs` and to the `fixed` group in `.changeset/config.json`, and set its `version` to the group's current version (the one exception to "do not edit `version` fields").
-2. Before merging, the npm owner publishes it once from that branch: `pnpm install --frozen-lockfile && pnpm build && pnpm pack:check`, then `cd packages/<name> && pnpm publish --access public --no-git-checks`.
+2. Before merging, the npm owner publishes it once from that branch, and only if every commit on it is a maintainer's: read `git log origin/main..HEAD` and know each commit as yours or another maintainer's, not just by its author line, which anyone can set. This step runs the branch's code with your npm login, SSH key and `gh` session present, and publishes the branch's build. Then: `pnpm install --frozen-lockfile && pnpm build && pnpm pack:check`, then `cd packages/<name> && pnpm publish --access public --no-git-checks`.
 3. Merge. The Publish workflow finds that version already on npm and publishes nothing.
 4. Just before you merge the next Version Packages PR, add its trusted publisher on npm exactly as in "One-time setup".
 
 Merging before the manual publish in step 2 makes the Publish workflow try to publish the new package without a trusted publisher, and it fails.
+
+A new package from an outside contribution never goes through step 2 on its branch. Merge it with `"private": true` kept, so the Publish workflow skips it. Then do steps 1 to 4 in your own PR from `main`: it makes the package public, and step 2 runs on that branch.
 
 ```yaml
 name: Publish
