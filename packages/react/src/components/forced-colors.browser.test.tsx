@@ -104,6 +104,17 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     ]);
   });
 
+  it('keeps the danger Button border', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(<Button variant="danger">Delete</Button>);
+
+    expect(getComputedStyle(page.getByRole('button', { name: 'Delete' }).element())).toMatchObject({
+      borderStyle: 'solid',
+      borderWidth: '2px',
+    });
+  });
+
   it('keeps the outline gradient edge of a Button, Tag and Badge', async () => {
     await commands.emulateForcedColors('active');
     onTestFinished(() => commands.emulateForcedColors(''));

@@ -121,6 +121,13 @@ export const Gradient: Story = {
   },
 };
 
+export const Danger: Story = {
+  args: {
+    children: 'Delete project',
+    variant: 'danger',
+  },
+};
+
 export const OutlineGradientOnSurfaces: Story = {
   render: () => (
     <Stack gap="md" align="start">

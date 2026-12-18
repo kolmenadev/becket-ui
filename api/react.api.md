@@ -207,7 +207,7 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 export type ButtonSize = 'sm' | 'md';
 
 // @public (undocumented)
-export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral' | 'danger';
 
 // @public
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {

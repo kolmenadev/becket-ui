@@ -1101,6 +1101,13 @@
     .beckui--button--variant_outline:is(:hover, [data-hover]) {
       background-color: var(--beckui--colors-surface-hover);
     }
+    .beckui--button--variant_danger {
+      border-width: 2px;
+      border-style: solid;
+      border-color: var(--beckui--colors-danger);
+      color: var(--beckui--colors-danger);
+      background-color: transparent;
+    }
     .beckui--button--size_sm {
       padding-inline: var(--beckui-button-px-sm);
       padding-block: var(--beckui-button-py-sm);

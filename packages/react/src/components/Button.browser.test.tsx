@@ -107,6 +107,26 @@ describe('neutral Button ring', () => {
   });
 });
 
+describe('danger Button', () => {
+  it.each(['dark', 'light'])('draws its label and a 2px border in danger (%s)', (theme) => {
+    render(
+      <div data-theme={theme}>
+        <span data-testid="probe" style={{ color: 'var(--beckui--colors-danger)' }} />
+        <Button variant="danger">Delete</Button>
+      </div>,
+    );
+
+    // style-check keep: compared twice, for the label and for the border.
+    const danger = getComputedStyle(page.getByTestId('probe').element()).color;
+    expect(getComputedStyle(page.getByRole('button', { name: 'Delete' }).element())).toMatchObject({
+      color: danger,
+      borderTopColor: danger,
+      borderTopWidth: '2px',
+      borderTopStyle: 'solid',
+    });
+  });
+});
+
 describe('outline gradient', () => {
   it.each(['dark', 'light'])(
     'shows the surface inside the edge of a Button, Tag and Badge on surface and surfaceRaised (%s)',

@@ -86,6 +86,15 @@
 }
 
 @layer recipes > @layer variants
+.beckui--button--variant_danger {
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--beckui--colors-danger);
+  color: var(--beckui--colors-danger);
+  background-color: transparent;
+}
+
+@layer recipes > @layer variants
 .beckui--button--size_sm {
   padding-inline: var(--beckui-button-px-sm);
   padding-block: var(--beckui-button-py-sm);
