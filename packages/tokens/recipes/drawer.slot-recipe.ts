@@ -16,6 +16,10 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       backgroundColor: 'surface',
       color: 'text',
       boxShadow: 'overlay',
+      // Focus lands on the panel when no field sits outside the footer. The ring goes inside it,
+      // where nothing clips it: a Drawer meets the viewport edge. Same 2px gap as the tabs.
+      ...focusRing,
+      _focusVisible: { ...focusRingVisible, outlineOffset: '-4px' },
       '&::backdrop': {
         backgroundColor: 'backdrop',
       },

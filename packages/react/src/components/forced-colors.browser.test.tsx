@@ -6,6 +6,8 @@ import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
+import { Dialog } from './Dialog';
+import { Drawer } from './Drawer';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
 import { Switch } from './Switch';
@@ -54,6 +56,26 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       await expect.poll(() => getComputedStyle(ring).outlineWidth).toBe('2px');
       expect(getComputedStyle(ring).outlineStyle).toBe('solid');
       expect(getComputedStyle(ring).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
+    }
+  });
+
+  it('rings a Dialog or Drawer panel that takes focus', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    for (const Overlay of [Dialog, Drawer]) {
+      // A key press first, so the script focus on open counts as keyboard focus.
+      await userEvent.keyboard('{Shift}');
+      const { unmount } = render(
+        <Overlay defaultOpen title="Filters">
+          No field here, so the panel takes focus.
+        </Overlay>,
+      );
+      const panel = page.getByRole('dialog', { name: 'Filters' });
+      await expect.element(panel).toHaveFocus();
+      expect(getComputedStyle(panel.element()).outlineWidth).toBe('2px');
+      expect(getComputedStyle(panel.element()).outlineStyle).toBe('solid');
+      expect(getComputedStyle(panel.element()).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
+      unmount();
     }
   });
 

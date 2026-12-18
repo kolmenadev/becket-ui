@@ -3,6 +3,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
+import '@becket-ui/tokens/index.css';
+
 import { Button } from './Button';
 import { Dialog, DialogDescription } from './Dialog';
 
@@ -121,6 +123,31 @@ describe('Dialog', () => {
     for (let press = 0; press < 12; press++) await userEvent.tab();
 
     expect(onBehindFocus).not.toHaveBeenCalled();
+  });
+
+  it('rings the panel in focusRing when focus starts on it, and drops the ring when focus moves on', async () => {
+    render(
+      <>
+        <ConfirmDialog />
+        <span data-testid="ring" style={{ color: 'var(--beckui--colors-focus-ring)' }} />
+      </>,
+    );
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    const dialog = page.getByRole('dialog', { name: 'Confirm' });
+    // No field sits outside the footer, so the panel itself takes focus.
+    await expect.element(dialog).toHaveFocus();
+    expect(dialog.element().matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(dialog.element())).toMatchObject({
+      outlineStyle: 'solid',
+      outlineWidth: '2px',
+      outlineOffset: '-4px',
+      outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
+    });
+
+    page.getByRole('button', { name: 'Cancel' }).element().focus();
+    expect(getComputedStyle(dialog.element()).outlineWidth).toBe('0px');
   });
 
   describe('light dismiss', () => {

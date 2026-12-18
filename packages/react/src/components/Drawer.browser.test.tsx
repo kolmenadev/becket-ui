@@ -125,6 +125,31 @@ describe('Drawer', () => {
     expect(onBehindFocus).not.toHaveBeenCalled();
   });
 
+  it('rings the panel in focusRing when focus starts on it, and drops the ring when focus moves on', async () => {
+    render(
+      <>
+        <FiltersDrawer />
+        <span data-testid="ring" style={{ color: 'var(--beckui--colors-focus-ring)' }} />
+      </>,
+    );
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    const drawer = page.getByRole('dialog', { name: 'Filters' });
+    // No field sits outside the footer, so the panel itself takes focus.
+    await expect.element(drawer).toHaveFocus();
+    expect(drawer.element().matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(drawer.element())).toMatchObject({
+      outlineStyle: 'solid',
+      outlineWidth: '2px',
+      outlineOffset: '-4px',
+      outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
+    });
+
+    page.getByRole('button', { name: 'Cancel' }).element().focus();
+    expect(getComputedStyle(drawer.element()).outlineWidth).toBe('0px');
+  });
+
   describe('light dismiss', () => {
     // A synthetic click: WebdriverIO can't click at coordinates the dialog's own box doesn't cover,
     // and the backdrop click the browser dispatches is this same event on the dialog.
