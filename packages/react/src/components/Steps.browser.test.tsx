@@ -60,6 +60,10 @@ describe('Steps', () => {
         const tops = [...list.children].map((step) => step.getBoundingClientRect().top);
         expect(tops).toEqual(tops.toSorted((a, b) => a - b));
         expect(new Set(tops).size).toBe(tops.length);
+        // The line to the next step stands upright instead of collapsing.
+        for (const step of [...list.children].slice(0, -1)) {
+          expect(parseFloat(getComputedStyle(step, '::after').height)).toBeGreaterThan(0);
+        }
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
         document.documentElement.clientWidth,

@@ -3231,6 +3231,7 @@
         border-inline-start-width: 2px;
         border-inline-start-style: solid;
         position: absolute;
+        align-self: stretch;
         top: var(--beckui-steps-marker);
         bottom: var(--beckui--spacing-0);
         margin-top: var(--beckui--spacing-0);

@@ -91,6 +91,8 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             '& > li': { flexBasis: '100%', paddingBottom: 'md' },
             '& > li:not(:last-child)::after': {
               position: 'absolute',
+              // The row's flex-start would shrink the line to its empty content.
+              alignSelf: 'stretch',
               top: 'var(--beckui-steps-marker)',
               bottom: 0,
               insetInlineStart: 'calc(var(--beckui-steps-marker) / 2 - 1px)',
