@@ -64,6 +64,7 @@ describe('checklist', () => {
   // Each ⚙ item in the checklist, by a phrase from its line, and the rule that checks it.
   const checkedBy = {
     'Avoid hasty abstraction': 'CODING-STYLE § Avoid hasty abstraction',
+    'static rows out ⚙': 'CODING-STYLE § Prefer to write static rows out',
     'style-check keep': 'becket-guides § Kept on purpose',
     'Prefer to reduce nesting': 'CODING-STYLE § Prefer to reduce nesting',
     'Must not mutate': 'CODING-STYLE § Must not mutate arrays or objects you don’t own',
