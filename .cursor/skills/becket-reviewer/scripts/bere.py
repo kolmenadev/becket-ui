@@ -1586,26 +1586,31 @@ def cmd_intake(args):
         # One NUL byte, or a `-diff` attribute, makes git call a source file binary and leave its text out of the diff.
         # Only an image, a font, a PDF or a .zip is skipped for it (MAV-534). A .wasm runs, a `file:` dependency
         # installs from a .tgz, and the repo holds no audio or video, so a person decides on those.
-        f["unread"] = f["binary"] and not lower.endswith(
-            (
-                ".png",
-                ".jpg",
-                ".jpeg",
-                ".gif",
-                ".webp",
-                ".avif",
-                ".bmp",
-                ".tif",
-                ".tiff",
-                ".ico",
-                ".svg",
-                ".pdf",
-                ".woff",
-                ".woff2",
-                ".ttf",
-                ".otf",
-                ".eot",
-                ".zip",
+        # A deleted file ships nothing, and could never leave the diff to clear the block.
+        f["unread"] = (
+            f["binary"]
+            and f["status"] != "removed"
+            and not lower.endswith(
+                (
+                    ".png",
+                    ".jpg",
+                    ".jpeg",
+                    ".gif",
+                    ".webp",
+                    ".avif",
+                    ".bmp",
+                    ".tif",
+                    ".tiff",
+                    ".ico",
+                    ".svg",
+                    ".pdf",
+                    ".woff",
+                    ".woff2",
+                    ".ttf",
+                    ".otf",
+                    ".eot",
+                    ".zip",
+                )
             )
         )
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
@@ -1628,9 +1633,11 @@ def cmd_intake(args):
         if changed is not None:
             inc = []
             for f in files:
-                if f["path"] not in changed:
+                # A name with a quote, a backslash or a control character is escaped here and raw in GitHub's compare,
+                # so not finding it says nothing: the whole file counts.
+                if f["path"] not in changed and "\\" not in f["path"]:
                     continue
-                ch, keep = changed[f["path"]], []
+                ch, keep = changed.get(f["path"]), []
                 for h in f["hunks"]:
                     if ch is None:  # every line of the file counts
                         keep.append(h)
@@ -1700,7 +1707,11 @@ def cmd_intake(args):
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
-        (pr.get("skip_reason") == NOTHING_TO_REVIEW and ((incremental and waiting) or standing))
+        # So does an unread file once there is a walkthrough: only a follow-up run updates what it says.
+        (
+            pr.get("skip_reason") == NOTHING_TO_REVIEW
+            and ((incremental and waiting) or standing or (pr["not_reviewed"] and pr["walkthrough_comment_id"]))
+        )
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
         or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
     ):

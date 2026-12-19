@@ -434,6 +434,8 @@ elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
         "pageInfo": {{"hasNextPage": (d / "more-pages").exists(), "endCursor": "c"}},
         "nodes": json.loads((d / "threads.json").read_text()) if (d / "threads.json").exists() else []}}}}}}}}}}))
+elif a[:3] == ["api", "-X", "GET"] and "/compare/" in a[3] and (d / "compare.json").exists():
+    print((d / "compare.json").read_text())
 elif a[:3] == ["api", "-X", "GET"] and a[3].endswith("/reactions"):
     print(json.dumps(json.loads((d / "reactions.json").read_text()).get(a[3].split("/")[-2], [])))
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/reviews"):
@@ -991,6 +993,7 @@ class Markers(unittest.TestCase):
         outdated=False,
         links=None,
         then=None,
+        compare=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1017,6 +1020,10 @@ class Markers(unittest.TestCase):
             diff = subprocess.run(git + ["diff", base + "...HEAD"], capture_output=True, text=True).stdout
         env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
+        if compare:
+            # The checkout doesn't hold the reviewed commit, so intake asks GitHub what changed since.
+            reviewed = "c" * 40
+            (tmp / "gh/compare.json").write_text(json.dumps({"files": compare}))
         (tmp / "gh/pr.diff").write_text(diff)
         (tmp / "gh/pr.json").write_text(
             json.dumps(
@@ -3133,8 +3140,38 @@ class UnreadFiles(unittest.TestCase):
         self.assertTrue(pr["incremental"], "it took the re-review path")
         self.assertEqual([f["path"] for f in json.loads((ws / "files.json").read_text())], ["docs/logo.png"])
         self.assertEqual([x["path"] for x in pr["not_reviewed"]], ["src/x.ts"])
-        run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+        self.assertEqual(
+            (pr["mode"], pr["skip_reason"]), ("followup", None), "a skipped run would leave the old walkthrough up"
+        )
+        for step in ("18.17", "18.11", "18.7:state", "18.21"):
+            run("run", step, "--ws", str(ws))
+        walkthrough = json.loads((ws / "out/walkthrough.json").read_text())
+        self.assertEqual(walkthrough["method"], "PATCH")
+        self.assertIn("**Not reviewed, so the merge stays blocked:** `src/x.ts`", walkthrough["payload"]["body"])
         self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_a_deleted_binary_marked_file_blocks_nothing(self):
+        ws, pr = self.intake(
+            "diff --git a/src/x.wasm b/src/x.wasm\ndeleted file mode 100644\nindex 1111111..0000000\n"
+            "Binary files a/src/x.wasm and /dev/null differ"
+        )
+        self.assertEqual(pr["not_reviewed"], [])
+        self.assertEqual(json.loads((ws / "files.json").read_text())[0]["skip"], "binary file")
+
+    def test_a_name_git_escapes_is_re_reviewed_when_github_says_what_changed(self):
+        names = ['src/a"b.ts', "src/a\\b.ts"]
+        _out, ws = Markers().review(
+            "mkolmena",
+            {"head_sha": "the first head"},
+            head_files=dict.fromkeys([*names, "src/c.ts"], "run();\n"),
+            compare=[{"filename": x, "patch": "@@ -0,0 +1 @@\n+run();"} for x in names],
+        )
+        self.assertTrue(json.loads((ws / "pr.json").read_text())["incremental"])
+        self.assertEqual(
+            sorted(f["path"] for f in json.loads((ws / "files.json").read_text())),
+            ['src/a\\"b.ts', "src/a\\\\b.ts"],
+            "src/c.ts didn't change since the last review",
+        )
 
 
 class RequestChanges(unittest.TestCase):
