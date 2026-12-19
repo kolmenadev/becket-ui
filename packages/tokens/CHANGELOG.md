@@ -1,5 +1,24 @@
 # @becket-ui/tokens
 
+## 0.14.0
+
+### Minor Changes
+
+- 01ae3a9: Breaking: the `fileUpload` recipe's `hint` slot is gone, with the
+  `.beckui--fileUpload__hint` class. If you styled your own hint with it, use the `field` recipe's
+  `helper` slot instead.
+
+  Components: FileUpload.
+
+- 0ad0fd5: Components: none. `@becket-ui/tokens/figma/*` is a new export: `manifest.json` maps every
+  token between its Panda path, CSS variable and Figma name, and the DTCG sets beside it
+  (`primitives.json`, `semantic.dark.json`, `semantic.light.json`, `breakpoints.json`,
+  `styles.json`, `$themes.json`, `$metadata.json`) load into Tokens Studio with Dark and Light
+  modes. In `manifest.json`, colors are now written the way `index.css` declares them, so the
+  backdrop keeps its alpha (`oklch(0 0 0 / 0.55)`) and `secondary` reads `oklch(0.70 0.13 125)`.
+  `becketPublicColorKeys` lists the same keys as before, in the preset's order, so
+  `defineBecketTheme` writes the same declarations in that order.
+
 ## 0.13.0
 
 ### Minor Changes

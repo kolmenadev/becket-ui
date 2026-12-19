@@ -1,5 +1,52 @@
 # @becket-ui/react
 
+## 0.14.0
+
+### Minor Changes
+
+- 01ae3a9: Breaking: FileUpload takes its strings in one `labels` prop, like Pagination. Move
+  `buttonLabel` to `labels.button`, `dropLabel` to `labels.drop`, `listLabel` to `labels.list`,
+  `removeLabel` to `labels.remove`, `formatError` to `labels.error` and `formatSize` to
+  `labels.size`, e.g. `labels={{ button: 'Elegir archivo', list: 'Archivos elegidos' }}`. The six
+  props are gone, with the same English defaults.
+
+  Components: FileUpload.
+
+- 01ae3a9: Breaking: FileUpload no longer prints its own hint with the raw `accept` value and the
+  formatted `maxSize` under the drop zone, and the input's `aria-describedby` no longer names it.
+  State the limits in words people know, once, in `helperText`, e.g.
+  `helperText="PDF only, up to 5 MB."`. The app guide says so too.
+
+  Components: FileUpload.
+
+- 01ae3a9: Components: FileUpload. A rejected file no longer turns the whole drop zone danger or
+  sets `aria-invalid` on the input: both follow the app's `invalid` prop only, since the other files
+  of the pick were added. Each rejection message now has FieldError's warning glyph and text style
+  and sits below the helper text, where FieldError does; the `role="alert"` region still announces
+  it.
+
+### Patch Changes
+
+- 17ff5b1: Components: none. The shipped guide, `guides/building-with-becket.md`, now opens with the
+  block to paste into an app's `CLAUDE.md`: follow the guide, call the becket-ui MCP's
+  `get_guidelines` before writing UI and `review_usage` before finishing. Its `TODO` examples take
+  any ticket or issue reference instead of Becket's own ticket IDs.
+- 01ae3a9: Components: FileUpload. The default size text is built from plain arithmetic and unit
+  symbols, so it reads "4 B", "1.5 kB", "5 MB" or "2.5 GB" whatever the browser's locale, and a
+  server render matches the client. Pass `labels.size` to localize it.
+- 43736b4: Components: none. Each rule in the shipped guide, `guides/building-with-becket.md`, ends
+  with a hidden tag, `<!-- rule becket:<id> -->` or `<!-- rule house-style:<id> -->`. House-style
+  rules link to their section of `docs/CODING-STYLE.md` and are about code style, not Becket, so an
+  app with its own style guide can follow that instead. Section 5, "Prefer inversion of control", is
+  house style at prefer strength. The "Before you finish" checklist has one rule per item.
+- 6222b71: Components: none. The shipped guide, `guides/building-with-becket.md`, has a new rule at
+  prefer strength, `house-style:static-rows`: write static rows out and extract a component at the
+  third copy, and don't loop over a hand-written array of objects. Rows from props, state, a hook or
+  an API stay a loop. The settings screen in section 10 now follows it.
+- Updated dependencies [01ae3a9]
+- Updated dependencies [0ad0fd5]
+  - @becket-ui/tokens@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
