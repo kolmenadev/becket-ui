@@ -85,7 +85,7 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             borderColor: 'border',
           },
           '& > li[data-status="complete"]:not(:last-child)::after': {
-            borderColor: 'primary',
+            borderColor: 'indicator',
           },
           '@container (width < token(breakpoints.sm))': {
             '& > li': { flexBasis: '100%', paddingBottom: 'md' },
@@ -119,7 +119,7 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             borderColor: 'border',
           },
           '& > li[data-status="complete"]:not(:last-child)::after': {
-            borderColor: 'primary',
+            borderColor: 'indicator',
           },
         },
       },

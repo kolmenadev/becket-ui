@@ -14,6 +14,26 @@ afterEach(async () => {
 });
 
 describe('Steps', () => {
+  // as const: `orientation` only takes these two names.
+  it.each(['horizontal', 'vertical'] as const)(
+    'draws the line after a completed step in its marker color in light (%s)',
+    (orientation) => {
+      render(
+        <div data-theme="light">
+          <Steps aria-label="Sign-up progress" orientation={orientation}>
+            <Step status="complete" title="Account" />
+            <Step status="current" title="Profile" />
+          </Steps>
+        </div>,
+      );
+
+      const step = page.getByRole('listitem').first().element();
+      expect(
+        getComputedStyle(step, '::after')[orientation === 'horizontal' ? 'borderTopColor' : 'borderLeftColor'],
+      ).toBe(getComputedStyle(step.children[0]).backgroundColor);
+    },
+  );
+
   it('draws the current marker with a thicker ring and bold text, without changing its size', async () => {
     render(
       <Steps aria-label="Sign-up progress">

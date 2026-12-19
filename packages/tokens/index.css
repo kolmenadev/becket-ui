@@ -3169,7 +3169,7 @@
       border-top-style: solid;
     }
     .beckui--steps__root--orientation_horizontal > li[data-status="complete"]:not(:last-child)::after {
-      border-color: var(--beckui--colors-primary);
+      border-color: var(--beckui--colors-indicator);
     }
     .beckui--steps__root--orientation_vertical {
       flex-direction: column;
@@ -3188,7 +3188,7 @@
       bottom: var(--beckui--spacing-0);
     }
     .beckui--steps__root--orientation_vertical > li[data-status="complete"]:not(:last-child)::after {
-      border-color: var(--beckui--colors-primary);
+      border-color: var(--beckui--colors-indicator);
     }
     .beckui--steps__root--size_sm {
       --beckui-steps-marker: var(--beckui--sizes-5);

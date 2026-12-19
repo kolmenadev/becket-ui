@@ -115,7 +115,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--orientation_horizontal > li[data-status="complete"]:not(:last-child)::after {
-  border-color: var(--beckui--colors-primary);
+  border-color: var(--beckui--colors-indicator);
 }
 
 @layer recipes.slots > @layer variants
@@ -142,7 +142,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--orientation_vertical > li[data-status="complete"]:not(:last-child)::after {
-  border-color: var(--beckui--colors-primary);
+  border-color: var(--beckui--colors-indicator);
 }
 
 @layer recipes.slots > @layer variants
