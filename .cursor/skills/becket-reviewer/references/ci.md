@@ -1009,8 +1009,8 @@ the first problem in the status and every one in the job's log. It passes when a
 
 - The PR, read from the API rather than the event, was opened by `dependabot[bot]` from a `dependabot/` branch of
   this repository. Any other PR on such a branch gets nothing from this path: no status, no write.
-- Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`,
-  `apps/next-example/package-lock.json` or a `.github/workflows/*.yml`.
+- Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`, the
+  `package-lock.json` of `apps/next-example` or `apps/site`, or a `.github/workflows/*.yml`.
 - In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
   and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
 - In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
@@ -1020,7 +1020,7 @@ the first problem in the status and every one in the job's log. It passes when a
   `allowBuilds` can't move either.
 - In `pnpm-lock.yaml`, read whole at the merge base and the head, only `importers`, `packages` and `snapshots`
   change, and every new or changed package resolves by integrity alone, which pnpm writes only for the default
-  registry, registry.npmjs.org (the repository has no `.npmrc`). In the example's `package-lock.json`, only
+  registry, registry.npmjs.org (the repository has no `.npmrc`). In those `package-lock.json` files, only
   `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
   `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
 - Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
