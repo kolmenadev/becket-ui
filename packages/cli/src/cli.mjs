@@ -34,13 +34,14 @@ if (args.includes('--hook')) {
   // Only a commit in the checkout this script sits in is checked. Another checkout's checker, and
   // the TypeScript the engine loads from the checked repo, are that checkout's code, an outside PR's
   // included (MAV-517); CI checks those commits. realpath follows an npm bin symlink to the script,
-  // and an entry outside any work tree (a global install) has no checkout of its own.
+  // and an entry outside any work tree (a global install) has no checkout of its own: `undefined`,
+  // so it can't equal the empty output of a target that is outside one too.
   if (
-    spawnSync(
+    (spawnSync(
       'git',
       ['-C', dirname(realpathSync(process.argv[1])), 'rev-parse', '--show-toplevel'],
       { encoding: 'utf8' },
-    ).stdout !==
+    ).stdout || undefined) !==
     spawnSync('git', ['-C', repo, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout
   ) {
     console.log('style check skipped: commit in another checkout');

@@ -343,15 +343,22 @@ describe('hook checkout', () => {
     // An installed bin outside a git work tree, such as a global npm install, has no checkout.
     const outside = mkdtempSync(join(tmpdir(), 'style-check-bin-'));
     cpSync(join(root, 'packages/cli/src'), outside, { recursive: true });
-    const result = check({
-      repo: pr,
-      args: ['--hook'],
-      input: JSON.stringify({ cwd: pr, tool_input: { command: 'git commit -m x' } }),
-      script: join(outside, 'cli.mjs'),
-    });
+    for (const command of [
+      'git commit -m x',
+      // Neither target is in a work tree either: a variable the hook can't expand, and a plain folder.
+      'git -C "$DIR" commit -m x',
+      `cd "${outside}" && git commit -m x`,
+    ]) {
+      const result = check({
+        repo: pr,
+        args: ['--hook'],
+        input: JSON.stringify({ cwd: pr, tool_input: { command } }),
+        script: join(outside, 'cli.mjs'),
+      });
+      assert.equal(result.output, 'style check skipped: commit in another checkout\n', command);
+      assert.equal(result.status, 0, command);
+    }
     rmSync(outside, { recursive: true, force: true });
-    assert.equal(result.status, 0);
-    assert.match(result.output, /style check skipped: commit in another checkout/);
     assert.equal(existsSync(join(pr, 'ran')), false);
   });
 });
