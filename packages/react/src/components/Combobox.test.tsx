@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -202,11 +202,40 @@ describe('Combobox', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('says politely when nothing matches', async () => {
-    render(<Combobox label="Fruit" options={fruits} labels={{ empty: 'Nothing found' }} />);
-    await userEvent.setup().type(input(), 'zz');
-    expect(status().textContent).toBe('Nothing found');
+  it('says politely when nothing matches, repeating the query', async () => {
+    render(<Combobox label="Fruit" options={fruits} />);
+    await userEvent.setup().type(input(), 'Mexco');
+    await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
     expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('announces the no-results message once typing pauses, not on every key', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(<Combobox label="Fruit" options={fruits} />);
+    for (const text of ['M', 'Me', 'Mex', 'Mexc', 'Mexco']) {
+      fireEvent.change(input(), { target: { value: text } });
+      // On screen at once; only the announcement waits.
+      expect(screen.getByText(`No results for “${text}”`)).toBeTruthy();
+      act(() => vi.advanceTimersByTime(299));
+      expect(status().textContent).toBe('');
+    }
+    act(() => vi.advanceTimersByTime(1));
+    expect(status().textContent).toBe('No results for “Mexco”');
+  });
+
+  it('announces a translated no-results message built from the query', async () => {
+    render(
+      <Combobox
+        label="Fruit"
+        options={fruits}
+        labels={{ empty: (query) => `Nada para «${query}»` }}
+      />,
+    );
+    await userEvent.setup().type(input(), 'Mexco');
+    await waitFor(() => expect(status().textContent).toBe('Nada para «Mexco»'));
   });
 
   it('debounces onSearch, shows loading, then the server results', async () => {
@@ -322,7 +351,7 @@ describe('Combobox', () => {
     await userEvent.setup().type(input(), 'ab');
     expect(onSearch).not.toHaveBeenCalled();
     expect(status().textContent).toBe('');
-    expect(screen.queryByText('No results')).toBeNull();
+    expect(screen.queryByText(/^No results/)).toBeNull();
   });
 
   it('still counts the suggestions it shows before a query reaches minQueryLength', async () => {

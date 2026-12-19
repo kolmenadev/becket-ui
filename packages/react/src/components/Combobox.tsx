@@ -48,7 +48,7 @@ export type ComboboxProps = Omit<
      * a newer search starts; an answer to an older query is ignored even if it isn't aborted.
      */
     onSearch?: (query: string, options: { signal: AbortSignal }) => Promise<ComboboxOption[]>;
-    /** Debounce for `onSearch`, in milliseconds. Default 300. */
+    /** Debounce for `onSearch` and for announcing that nothing matches, in milliseconds. Default 300. */
     searchDelay?: number;
     /** Shortest query `onSearch` is called with. Default 1. */
     minQueryLength?: number;
@@ -63,7 +63,8 @@ export type ComboboxProps = Omit<
       /** Name of the options group, shown only next to suggestions. */
       results?: string;
       loading?: string;
-      empty?: string;
+      /** Shown when nothing matches, with the text the user typed, so a typo shows. */
+      empty?: (query: string) => string;
       /** Shown when `onSearch` rejects. */
       error?: string;
       /** Announced to screen readers as results change; pick the plural with `Intl.PluralRules`. */
@@ -120,6 +121,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const [query, setQuery] = useState(current?.label ?? '');
     const [isOpen, setIsOpen] = useState(false);
     const [hasTyped, setHasTyped] = useState(false);
+    const [isTyping, setIsTyping] = useState(false);
     // Kept by value, not position, so new `options` can't move it onto an option the user never
     // reached.
     const [activeValue, setActiveValue] = useState<string | null>(null);
@@ -206,7 +208,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
         : hasError
           ? (labels?.error ?? "Couldn't load results")
           : shownOptions.length === 0 && hasTyped && query.trim() !== '' && !isBelowMinimum
-            ? (labels?.empty ?? 'No results')
+            ? (labels?.empty?.(query.trim()) ?? `No results for “${query.trim()}”`)
             : '';
     const isExpanded = isOpen && shownOptions.length > 0;
     const optionID = (index: number) => `${inputID}-option-${index}`;
@@ -290,8 +292,12 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setHasTyped(true);
               setActiveValue(null);
               onInputChange?.(text);
-              if (!onSearch) return;
               clearTimeout(search.current.timer);
+              if (!onSearch) {
+                setIsTyping(true);
+                search.current.timer = setTimeout(() => setIsTyping(false), searchDelay);
+                return;
+              }
               search.current.controller?.abort();
               setHasError(false);
               if (text.trim().length < minQueryLength) {
@@ -486,7 +492,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
         </div>
         <VisuallyHidden role="status">
           {/* Under minQueryLength only the suggestions can be on screen; they're still counted. */}
-          {isOpen
+          {/* The no-results message repeats the query, so it waits for a pause in the typing: a new
+              one on every key would talk over the user. With onSearch, "Searching…" covers the wait. */}
+          {isOpen && !(isTyping && !isLoading && shownOptions.length === 0)
             ? message ||
               (hasTyped && (!isBelowMinimum || shownOptions.length > 0)
                 ? (labels?.count?.(shownOptions.length) ??

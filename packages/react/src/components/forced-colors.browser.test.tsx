@@ -8,6 +8,7 @@ import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
+import { Select } from './Select';
 import { Switch } from './Switch';
 import { TextField } from './TextField';
 import { Tooltip } from './Tooltip';
@@ -150,6 +151,19 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       { track: systemColor('Canvas'), border: 'solid 1px', thumb: systemColor('CanvasText') },
       { track: systemColor('Highlight'), border: 'solid 1px', thumb: systemColor('HighlightText') },
     ]);
+  });
+
+  it('gives Select its native arrow back, which the dropped gradients drew', async () => {
+    render(
+      <Select label="Fruit">
+        <option>Apple</option>
+      </Select>,
+    );
+    expect(getComputedStyle(page.getByLabelText('Fruit').element()).appearance).toBe('none');
+
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    expect(getComputedStyle(page.getByLabelText('Fruit').element()).appearance).toBe('auto');
   });
 
   it('outlines the open tooltip with a system-color border on the system background', async () => {
