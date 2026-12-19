@@ -2299,10 +2299,6 @@
     input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
       background-color: transparent;
     }
-    .beckui--fileUpload__hint {
-      font-size: var(--beckui--font-sizes-xs);
-      color: var(--beckui--colors-muted);
-    }
     .beckui--fileUpload__files {
       margin: var(--beckui--spacing-0);
       padding: var(--beckui--spacing-0);
