@@ -408,7 +408,9 @@ def git_repo(tmp, base_files, head_files):
         (repo / p).write_text(t)
     git("add", "-A")
     git("commit", "-qm", "head", "--allow-empty")
-    return repo, base, git("diff", base + "...HEAD")
+    # As bytes: text mode would turn a lone carriage return into a line break.
+    diff = subprocess.run(["git", "-C", str(repo), "diff", base + "...HEAD"], capture_output=True, check=True).stdout
+    return repo, base, diff.decode()
 
 
 def fake_gh(tmp, login):
@@ -425,7 +427,7 @@ if a[:2] == ["api", "user"]:
 elif a[:2] == ["pr", "view"] and (d / "pr.json").exists():
     print((d / "pr.json").read_text())
 elif a[:2] == ["pr", "diff"] and (d / "pr.diff").exists():
-    sys.stdout.write((d / "pr.diff").read_text())
+    sys.stdout.buffer.write((d / "pr.diff").read_bytes())
 elif a[:2] == ["pr", "checks"]:
     print("[]")
 elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
@@ -4634,6 +4636,7 @@ class CommentRule(unittest.TestCase):
             "a statement between two block comments": ["+/* a */ run(); /* b */"],
             "a removed statement": ["-/* note */ run();", "+/* note */"],
             "a line separator that ends the // comment": ["+// note\u2028run();"],
+            "a carriage return that ends the // comment": ["+// note\rrun();"],
         }.items():
             with self.subTest(name):
                 self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
@@ -4649,6 +4652,16 @@ class CommentRule(unittest.TestCase):
         }.items():
             with self.subTest(name):
                 self.assertEqual(self.triage(hunks), ("NEEDS_REVIEW", "model"))
+
+    def test_code_after_a_lone_carriage_return_survives_the_diff_github_sends(self):
+        _out, ws = Markers().review("mkolmena", {}, head_files={"scripts/prepare.mjs": "// note\rrun();\n"})
+        fids = {f["path"]: f["fid"] for f in json.loads((ws / "files.json").read_text())}
+        self.assertEqual(
+            json.loads((ws / "hunks.json").read_text())[fids["scripts/prepare.mjs"]][0]["new"],
+            [[1, "+", "// note\rrun();"]],
+        )
+        run("run", "13.2", "--ws", str(ws), "--phase", "pre")
+        self.assertFalse((ws / "summaries" / (fids["scripts/prepare.mjs"] + ".md")).exists(), "no rule approved it")
 
     def test_whole_line_comments_are_approved_by_rule(self):
         for name, path, lines in (

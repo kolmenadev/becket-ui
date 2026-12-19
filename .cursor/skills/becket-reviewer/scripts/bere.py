@@ -799,13 +799,15 @@ def gh(args, *, payload=None, ok_fail=False):
             return None
         sys.exit("The GitHub CLI `gh` is not installed or not on PATH.")
     r = subprocess.run(
-        ["gh"] + args, input=(json.dumps(payload) if payload is not None else None), capture_output=True, text=True
+        ["gh"] + args, input=(json.dumps(payload).encode() if payload is not None else None), capture_output=True
     )
     if r.returncode != 0:
         if ok_fail:
             return None
-        sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.strip()[:400]))
-    return r.stdout
+        sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.decode(errors="replace").strip()[:400]))
+    # Decoded here, as text mode turns a lone carriage return in a diff into a line break. JavaScript ends a "//"
+    # comment there, and the code after it, with no "+" in front, would be read as no part of the diff.
+    return r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
 
 def gh_api(method, path, *, payload=None, ok_fail=False, paginate=False):
@@ -1414,7 +1416,8 @@ def cmd_intake(args):
     )
     pr, threads, issue_comments, checks, issues, review_threads = {}, [], [], [], [], []
     if args.diff:
-        diff = Path(args.diff).read_text(encoding="utf-8", errors="replace")
+        # As in gh(): read_text would turn a lone carriage return into a line break.
+        diff = Path(args.diff).read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
         pr = {
             "number": int(args.pr) if args.pr and str(args.pr).isdigit() else 0,
             "repo": args.repo or "",
