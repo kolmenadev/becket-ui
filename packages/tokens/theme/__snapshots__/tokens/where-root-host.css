@@ -127,7 +127,7 @@
   --beckui--colors-text-on-neutral: var(--beckui--colors-neutral-50);
   --beckui--colors-text-on-brand: var(--beckui--colors-neutral-900);
   --beckui--colors-backdrop: oklch(0 0 0 / 0.55);
-  --beckui--colors-danger: oklch(0.76 0.16 10);
+  --beckui--colors-danger: oklch(0.76 0.16 25);
   --beckui--colors-warning: oklch(0.74 0.16 42);
   --beckui--colors-success: oklch(0.71 0.14 165);
   --beckui--colors-info: oklch(0.72 0.12 250);

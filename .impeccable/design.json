@@ -142,16 +142,16 @@
       "danger": {
         "role": "status",
         "displayName": "Danger",
-        "canonical": "oklch(0.76 0.16 10)",
+        "canonical": "oklch(0.76 0.16 25)",
         "tonalRamp": [
-          "oklch(0.15 0.062 10)",
-          "oklch(0.27 0.085 10)",
-          "oklch(0.39 0.109 10)",
-          "oklch(0.51 0.132 10)",
-          "oklch(0.63 0.156 10)",
-          "oklch(0.75 0.140 10)",
-          "oklch(0.86 0.119 10)",
-          "oklch(0.95 0.101 10)"
+          "oklch(0.15 0.062 25)",
+          "oklch(0.27 0.085 25)",
+          "oklch(0.39 0.109 25)",
+          "oklch(0.51 0.132 25)",
+          "oklch(0.63 0.156 25)",
+          "oklch(0.75 0.140 25)",
+          "oklch(0.86 0.119 25)",
+          "oklch(0.95 0.101 25)"
         ]
       },
       "warning": {

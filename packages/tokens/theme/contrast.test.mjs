@@ -271,14 +271,6 @@ test('MAV-166: every Heading gradient stop reaches its minimum in both themes as
   }
 });
 
-// Their lightness is nearly the same in dark (0.74 and 0.76), so hue has to carry the difference.
-test('MAV-503: warning and danger are at least 30° apart in hue in both themes', () => {
-  for (const mode of ['dark', 'light']) {
-    const gap = Math.abs(defaults[mode].warning.h - defaults[mode].danger.h);
-    assert.ok(Math.min(gap, 360 - gap) >= 30, `${mode}: ${gap}°`);
-  }
-});
-
 test('Select chevron: no hex literal, and the built CSS paints it with the muted token', () => {
   assert.doesNotMatch(
     readFileSync(

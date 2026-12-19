@@ -1223,12 +1223,12 @@
     "figma": "colors/danger",
     "artifact": "danger",
     "type": "color",
-    "dark": "oklch(0.76 0.16 10)",
-    "light": "oklch(0.48 0.20 10)",
+    "dark": "oklch(0.76 0.16 25)",
+    "light": "oklch(0.48 0.20 25)",
     "source": {
-      "base": "oklch(0.76 0.16 10)",
-      "_dark": "oklch(0.76 0.16 10)",
-      "_light": "oklch(0.48 0.20 10)"
+      "base": "oklch(0.76 0.16 25)",
+      "_dark": "oklch(0.76 0.16 25)",
+      "_light": "oklch(0.48 0.20 25)"
     }
   },
   {

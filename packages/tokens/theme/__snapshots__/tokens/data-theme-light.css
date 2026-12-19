@@ -12,7 +12,7 @@
   --beckui--colors-fill-neutral: var(--beckui--colors-neutral-200);
   --beckui--colors-fill-neutral-hover: var(--beckui--colors-neutral-300);
   --beckui--colors-text-on-neutral: var(--beckui--colors-neutral-900);
-  --beckui--colors-danger: oklch(0.48 0.20 10);
+  --beckui--colors-danger: oklch(0.48 0.20 25);
   --beckui--colors-warning: oklch(0.52 0.14 42);
   --beckui--colors-success: oklch(0.50 0.12 165);
   --beckui--colors-info: oklch(0.50 0.13 250);
