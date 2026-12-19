@@ -3074,6 +3074,15 @@ class UnreadFiles(unittest.TestCase):
                 run("run", "18.22", "--ws", str(ws), "--phase", "gate")
                 self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "success")
 
+    def test_a_name_git_quotes_is_read_as_the_repository_holds_it(self):
+        _out, ws = Markers().review("mkolmena", {}, head_files={"docs/ñandú 日本.md": "a\n"})
+        self.assertIn("docs/ñandú 日本.md", [f["path"] for f in json.loads((ws / "files.json").read_text())])
+        ws, _pr = self.intake(
+            'diff --git a/src/b.ts "b/src/a\\""\nsimilarity index 90%\nrename from src/b.ts\nrename to "src/a\\""\n'
+            "@@ -1 +1 @@\n-a\n+b"
+        )
+        self.assertEqual(json.loads((ws / "files.json").read_text())[0]["path"], 'src/a\\"')
+
     def test_the_walkthrough_names_the_unread_file_above_the_fold(self):
         ws, _pr = self.intake(
             self.binary("packages/react/src/x.ts"),

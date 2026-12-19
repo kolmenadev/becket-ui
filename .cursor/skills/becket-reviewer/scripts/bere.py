@@ -1163,7 +1163,8 @@ def unquote_name(name):
             if m.group(0) == "\\\\"
             else bytes(int(x, 8) for x in m.group(0).split("\\")[1:]).decode("utf-8", errors="replace")
         ),
-        name.strip('"'),
+        # The outer pair only: a name that ends in a quote has an escaped one before it.
+        re.sub(r'^"(.*)"$', r"\1", name),
     )
 
 
@@ -1583,8 +1584,8 @@ def cmd_intake(args):
         else:
             f["kind"] = "code"
         # One NUL byte, or a `-diff` attribute, makes git call a source file binary and leave its text out of the diff.
-        # Only an image, a font, a PDF or a .zip is skipped for it (MAV-534). Not the other archives, as a .tgz is what
-        # a `file:` dependency installs from.
+        # Only an image, a font, a PDF or a .zip is skipped for it (MAV-534). A .wasm runs, a `file:` dependency
+        # installs from a .tgz, and the repo holds no audio or video, so a person decides on those.
         f["unread"] = f["binary"] and not lower.endswith(
             (
                 ".png",
