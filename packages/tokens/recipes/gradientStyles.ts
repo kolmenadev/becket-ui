@@ -12,11 +12,29 @@ export const filledGradient = (image: string) => ({
   backgroundSize: '100% 100%',
 });
 
+// The edge is a pseudo-element masked to the border area, so the inside shows whatever surface is
+// behind it. The host keeps a transparent border of the same width: it holds the size, and forced
+// colors, which drop the gradient, repaint it.
 export const outlineGradient = (image: string) => ({
-  borderWidth: '2px',
+  '--beckui-gradient-edge': '2px',
+  position: 'relative',
+  // Tag and Badge clip their overflow, and the clip would cut the edge off at the padding box.
+  // TODO (MAV-491): until their text clips in an inner element, a long label spills past the edge.
+  overflow: 'visible',
+  borderWidth: 'var(--beckui-gradient-edge)',
   borderStyle: 'solid',
   borderColor: 'transparent',
-  backgroundImage: `linear-gradient({colors.background}, {colors.background}), ${image}`,
-  backgroundOrigin: 'border-box',
-  backgroundClip: 'padding-box, border-box',
+  // A `gradient` compound earlier in the CSS paints the filled gradient.
+  backgroundImage: 'none',
+  _before: {
+    content: '""',
+    position: 'absolute',
+    inset: 'calc(-1 * var(--beckui-gradient-edge))',
+    padding: 'var(--beckui-gradient-edge)',
+    borderRadius: 'inherit',
+    backgroundImage: image,
+    // The operator sits in the shorthand: Panda's `maskComposite` utility adds `@property` rules
+    // inside `@layer base`, and jsdom (the design-system previews) can't parse the stylesheet then.
+    mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+  },
 });

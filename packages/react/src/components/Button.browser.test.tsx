@@ -1,12 +1,16 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
+import { assertNoAxeViolations } from '@becket-ui/a11y';
 import '@becket-ui/tokens/index.css';
 
+import { Badge } from './Badge';
+import { Box } from './Box';
 import { Button } from './Button';
-import { Card } from './Card';
+import { Card, CardBody } from './Card';
 import { Dialog } from './Dialog';
+import { Tag } from './Tag';
 
 afterEach(cleanup);
 
@@ -102,4 +106,153 @@ describe('neutral Button ring', () => {
       primary.outlineColor,
     ]);
   });
+});
+
+describe('gradient Button hover', () => {
+  it('changes the secondary gradient on hover', async () => {
+    render(
+      <Button variant="secondary" gradient>
+        Save
+      </Button>,
+    );
+    // style-check keep: read at rest and again on hover.
+    const button = page.getByRole('button', { name: 'Save' }).element();
+    // style-check keep: the resting value is read before the hover changes it.
+    const rest = getComputedStyle(button).backgroundImage;
+
+    await userEvent.hover(button);
+    // The background transition doesn't cover images, so the hover value applies at once.
+    expect(getComputedStyle(button).backgroundImage).not.toBe(rest);
+    expect(getComputedStyle(button).backgroundImage).toMatch(/^linear-gradient/);
+    // The pointer stays where it is, and would hover whatever the next test renders there.
+    await userEvent.unhover(button);
+  });
+});
+
+describe('danger Button', () => {
+  it.each(['dark', 'light'])('draws its label and a 2px border in danger (%s)', (theme) => {
+    render(
+      <div data-theme={theme}>
+        <span data-testid="probe" style={{ color: 'var(--beckui--colors-danger)' }} />
+        <Button variant="danger">Delete</Button>
+      </div>,
+    );
+
+    // style-check keep: compared twice, for the label and for the border.
+    const danger = getComputedStyle(page.getByTestId('probe').element()).color;
+    expect(getComputedStyle(page.getByRole('button', { name: 'Delete' }).element())).toMatchObject({
+      color: danger,
+      borderTopColor: danger,
+      borderTopWidth: '2px',
+      borderTopStyle: 'solid',
+    });
+  });
+
+  it.each(['dark', 'light'])('fills on hover with a text label and keeps its danger border (%s)', async (theme) => {
+    render(
+      <div data-theme={theme}>
+        <span
+          data-testid="probe"
+          style={{
+            color: 'var(--beckui--colors-text)',
+            backgroundColor: 'var(--beckui--colors-surface-hover)',
+            borderTopColor: 'var(--beckui--colors-danger)',
+          }}
+        />
+        <Button variant="danger">Delete</Button>
+      </div>,
+    );
+    // style-check keep: hovered, read and unhovered.
+    const button = page.getByRole('button', { name: 'Delete' });
+    await userEvent.hover(button);
+
+    const { color, backgroundColor, borderTopColor } = getComputedStyle(page.getByTestId('probe').element());
+    // Polled: the colors transition.
+    await expect
+      .poll(() => getComputedStyle(button.element()))
+      .toMatchObject({ color, backgroundColor, borderTopColor });
+    // The pointer stays where it is, and would hover whatever the next test renders there.
+    await userEvent.unhover(button);
+  });
+
+  it.each(['dark', 'light'])('has no axe violations on background and surface (%s)', async (theme) => {
+    await assertNoAxeViolations(
+      render(
+        <div data-theme={theme}>
+          <Box background="background" padding="md">
+            <Button variant="danger">Delete</Button>
+          </Box>
+          <Box background="surface" padding="md">
+            <Button variant="danger">Remove</Button>
+          </Box>
+        </div>,
+      ).container,
+      { environment: 'browser', failOn: ['critical', 'serious'] },
+    );
+  });
+});
+
+describe('outline gradient', () => {
+  it.each(['dark', 'light'])(
+    'shows the surface inside the edge of a Button, Tag and Badge on surface and surfaceRaised (%s)',
+    async (theme) => {
+      render(
+        <div data-theme={theme} data-testid="surfaces">
+          <Box background="surface" padding="md">
+            <Button variant="outline" gradient>
+              Save
+            </Button>
+            <Tag variant="outline" gradient>
+              New
+            </Tag>
+            <Badge variant="outline" gradient>
+              Beta
+            </Badge>
+          </Box>
+          <Card variant="elevated">
+            <CardBody>
+              <Button variant="outline" gradient>
+                Edit
+              </Button>
+              <Tag variant="outline" gradient>
+                Hot
+              </Tag>
+              <Badge variant="outline" gradient>
+                Pro
+              </Badge>
+            </CardBody>
+          </Card>
+        </div>,
+      );
+      await document.fonts.ready;
+
+      // style-check keep: the screenshot and every sample below are measured against this box.
+      const surfaces = page.getByTestId('surfaces').element();
+      const image = new Image();
+      image.src = `data:image/png;base64,${await page.screenshot({ element: surfaces, save: false })}`;
+      await image.decode();
+      // as: a new OffscreenCanvas always has a 2d context.
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
+      context.drawImage(image, 0, 0);
+      // The screenshot is in device pixels, the layout in CSS pixels.
+      // style-check keep: read inside the loop's callback, so inlined it would be measured for every sample.
+      const scale = image.width / surfaces.getBoundingClientRect().width;
+
+      for (const name of ['Save', 'New', 'Beta', 'Edit', 'Hot', 'Pro']) {
+        const { left, top, height } = page.getByText(name, { exact: true }).element().getBoundingClientRect();
+        // 4px in from the start: past the 2px edge, before the text. 4px out: the surface beside it.
+        const samples = [left + 4, left - 4].map((x) =>
+          context
+            .getImageData(
+              Math.round((x - surfaces.getBoundingClientRect().left) * scale),
+              Math.round((top + height / 2 - surfaces.getBoundingClientRect().top) * scale),
+              1,
+              1,
+            )
+            .data.join(),
+        );
+        expect(samples[0], name).toBe(samples[1]);
+      }
+    },
+  );
 });
