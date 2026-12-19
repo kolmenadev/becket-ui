@@ -1277,6 +1277,11 @@ export function Settings() {
       2,
     ],
     [
+      'a return inside an if, after a nested function',
+      '[{ id: 1 }].map(function ({ id }) {\n  const isOn = () => {\n    return id > 0;\n  };\n  if (isOn()) {\n    return <Row />;\n  }\n  return null;\n})',
+      1,
+    ],
+    [
       'a block body',
       '[{ id: 1 }].map((row) => {\n  if (!row.id) return null;\n  return <Row />;\n})',
       1,
@@ -1318,6 +1323,10 @@ export function Settings() {
       'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nrows.map((row) => <Row {...row} />);',
     ],
     [
+      'a block body whose nested functions return JSX',
+      '[{ id: 1 }].map((row) => {\n  const cell = () => {\n    return <Row {...row} />;\n  };\n  return { cell, head() { return <Row />; }, foot: function ({ id }) { return <Row id={id} />; } };\n});',
+    ],
+    [
       'a callback that returns data',
       '[{ id: 1 }].map((row) => ({ ...row, cell: () => <Row {...row} /> }));',
     ],
@@ -1345,6 +1354,8 @@ export function Settings() {
     for (const unit of [
       '[{}].map(()=>{',
       '[{}].map(()=>{return return return ',
+      '[{}].map(()=>{){){',
+      '[{}].map(function(',
       'const a=[{}];a.map(',
       '[{a:',
       '([{},',

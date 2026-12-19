@@ -211,6 +211,7 @@ export function reviewUsage({
       (text) => (/^\/[/*]/.test(text) ? ' ' : '_').repeat(text.length),
     );
     const closers = new Map<number, number>();
+    const openers = new Map<number, number>();
     const open: number[] = [];
     for (const { 0: bracket, index } of masked.matchAll(/[()[\]{}]/g)) {
       const opener = open.at(-1);
@@ -218,6 +219,7 @@ export function reviewUsage({
       // A closer that doesn't fit the last opener is JSX text, such as "a) First".
       else if (opener !== undefined && '([{'.indexOf(masked[opener]) === ')]}'.indexOf(bracket)) {
         closers.set(opener, index);
+        openers.set(index, opener);
         open.pop();
       }
     }
@@ -270,11 +272,30 @@ export function reviewUsage({
       if (lastRead > close) continue;
       // The callback's start is enough to see what it returns, and bounds nested loops.
       const callback = masked.slice(opener, Math.min(close, opener + 2000));
+      const params = /^\s*function\b[^(]{0,100}\(/.exec(callback);
+      let at = params
+        ? callback.indexOf('{', (closers.get(opener + params[0].length - 1) ?? opener) - opener)
+        : callback.indexOf('=>') + 2;
+      let own = /^\s*\{?/.exec(callback.slice(at))?.[0] ?? '';
+      at += own.length;
+      // A `return` inside a nested function isn't the callback's own, so function bodies are left out:
+      // a `{` after `=>`, or after a `)` that doesn't close an `if`, a loop, a `switch` or a `catch`.
+      for (const { index: brace } of callback.matchAll(/\{/g)) {
+        if (brace < at) continue;
+        const before = callback.slice(at, brace).trimEnd();
+        const paren = openers.get(opener + at + before.length - 1) ?? opener;
+        if (
+          before.endsWith('=>') ||
+          (before.endsWith(')') &&
+            !/\b(?:if|for|await|while|switch|catch)\s*$/.test(masked.slice(paren - 10, paren)))
+        ) {
+          own += before;
+          at = (closers.get(opener + brace) ?? close) + 1 - opener;
+        }
+      }
       if (
         /^(?:\s*\{[\s\S]*\breturn\b)?(?:(?:[^;{<]|<\s){0,200}(?:\?|&&|\|\||:))?[\s(]*<[A-Za-z>]/.test(
-          callback.slice(
-            /^\s*function\b/.test(callback) ? callback.indexOf('{') : callback.indexOf('=>') + 2,
-          ),
+          own + callback.slice(at),
         )
       )
         staticRowLoops.add(end + call[0].indexOf('.'));
