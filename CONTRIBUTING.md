@@ -30,16 +30,13 @@ To check a change against all of these guides, run `pnpm lint:style` (your branc
 add `--paths <folder>` or `--all` for more). The script covers the rules a parser can check. The
 [becket-guides skill](./.cursor/skills/becket-guides/SKILL.md) walks through the rest.
 
-The same check runs in two more places:
+CI runs the same check on pull requests. It checks the lines the PR adds against its base branch and
+puts each finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with
+a `style-check keep: <reason>` line above it.
 
-- **On every commit.** `pnpm install` points git at `.githooks/`, whose `pre-commit` checks the
-  lines you staged. It blocks the first time it sees a set of findings. Fix them, or keep one for a
-  reason the guide accepts by writing `// style-check keep: <reason>` on the line above it. A kept
-  finding doesn't block, and the same findings also pass the second time you commit. Turn it off
-  with `git config --unset core.hooksPath`.
-- **On pull requests.** CI checks the lines the PR adds against its base branch and puts each
-  finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with a
-  `style-check keep: <reason>` line above it.
+There is no git hook for it. A hook that ships in the repo runs from whatever branch is checked out,
+so checking out someone else's pull request would run their code on your machine. `pnpm install`
+removes the `core.hooksPath` that earlier versions set. Run `pnpm lint:style` before you push.
 
 To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.md): it lists every
 step from the recipe to the Claude Design re-sync, in order.
