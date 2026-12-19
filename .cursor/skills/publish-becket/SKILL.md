@@ -177,9 +177,24 @@ jobs:
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # The publish plan `pack` wrote, beside the tarballs: the tags below are the ones the publish step creates.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          path: ${{ runner.temp }}/pack
+          merge-multiple: true
+      # The tag ruleset blocks moving and deleting a tag, not creating one, and the action only warns when a tag
+      # exists before attaching the GitHub Release to it (MAV-549). So no planned tag may exist before the publish
+      # (a re-run may find its first attempt's, on this commit), and each must point at this commit after it.
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --absent
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --at "$GITHUB_SHA"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   canary-pack:
     if: github.event_name == 'workflow_dispatch'
