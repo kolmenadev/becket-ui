@@ -5,11 +5,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { toast as toastRecipe } from '@becket-ui/tokens/recipes';
 
 import { Alert, type AlertStatus } from './Alert';
@@ -43,12 +46,10 @@ export type ToastAPI = {
 /** @public */
 export type ToastProviderProps = {
   children?: ReactNode;
-  /** Name of the notifications region landmark. Default "Notifications". Defaults are English. */
-  label?: string;
   /** Default auto-dismiss time in milliseconds. Default 5000. */
   duration?: number;
-  /** Accessible name of each toast's dismiss button. Default "Dismiss notification". Defaults are English. */
-  dismissLabel?: string;
+  /** The notifications region's name ("Notifications") and each toast's dismiss button name ("Dismiss"). Defaults are English. */
+  labels?: { region?: string; dismiss?: string };
 };
 
 const ToastContext = createContext<ToastAPI | null>(null);
@@ -57,12 +58,7 @@ const ToastContext = createContext<ToastAPI | null>(null);
  * Wrap the app once so `useToast().show()` can show brief messages that disappear; for a message that must stay, use Alert.
  * @public
  */
-export function ToastProvider({
-  children,
-  label = 'Notifications',
-  duration = 5000,
-  dismissLabel = 'Dismiss notification',
-}: ToastProviderProps) {
+export function ToastProvider({ children, duration = 5000, labels }: ToastProviderProps) {
   const [toasts, setToasts] = useState<(ToastOptions & { id: string; version: number })[]>([]);
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
@@ -70,6 +66,68 @@ export function ToastProvider({
   // Where focus was before it entered the region, so a dismissed toast can give it back.
   const returnFocus = useRef<HTMLElement | null>(null);
   const region = useRef<HTMLElement>(null);
+  const home = useRef<HTMLDivElement>(null);
+  // While a modal dialog is open, everything outside it is inert, the top layer included: a toast
+  // there would be neither announced nor reachable. So the region renders into this node, which
+  // moves between its home, where the provider is, and the topmost open modal. Moving one node keeps
+  // React from remounting the live lists: a list mounted with its message doesn't announce it, and
+  // its timers restart.
+  // style-check keep: created once; inlined, every render would make a new node.
+  const [node] = useState(() => {
+    if (typeof document === 'undefined') return null;
+    const element = document.createElement('div');
+    // No box, so the region, which is fixed, is all a flex or grid parent sees: no extra gap.
+    element.style.display = 'contents';
+    return element;
+  });
+  // A portal can't hydrate, so the server and the hydrating render put the region in place, and
+  // the render after hydration moves it into the node. A client-only render uses the node at once.
+  const container = useSyncExternalStore(
+    () => () => {},
+    () => node,
+    () => null,
+  );
+  // style-check keep: dialogs open, close and leave the DOM outside React.
+  useLayoutEffect(() => {
+    // style-check keep: narrows the ref for the observer's callback.
+    const resting = home.current;
+    if (!container || !resting) return;
+    // style-check keep: the open modals, the last opened on top, kept between the observer's calls.
+    // The browser stacks them in that order, not in the document's, and has no way to read it.
+    let stack: Element[] = [];
+    // style-check keep: passed to the observer, and run once now for a modal already open.
+    const follow = () => {
+      // The node's own document, not the global: a test environment torn down before the
+      // observer's last callback has no global document left.
+      // style-check keep: one query, read for each modal below.
+      const open = [...container.ownerDocument.querySelectorAll('dialog:modal')];
+      stack = [
+        ...stack.filter((each) => open.includes(each)),
+        ...open.filter((each) => !stack.includes(each)),
+      ];
+      const modal = stack.at(-1);
+      // At home the region has the theme around the provider. A provider inside the top modal is
+      // already reachable there.
+      const target = !modal || modal.contains(resting) ? resting : modal;
+      // Appending a node where it already is would be a mutation too, and call this again.
+      if (container.parentNode !== target) target.append(container);
+    };
+    follow();
+    // `open` changes when a dialog opens or closes, and a removed dialog fires no event at all.
+    // The callback runs before the task ends, so a dialog closed right after a toast shows (Save,
+    // then close) hands the list back home in the same task. It only runs one query, so a
+    // busy page pays one per batch of mutations.
+    const observer = new MutationObserver(follow);
+    observer.observe(container.ownerDocument.documentElement, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['open'],
+    });
+    return () => {
+      observer.disconnect();
+      container.remove();
+    };
+  }, [container]);
   const dismiss = useCallback((id: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
@@ -99,64 +157,73 @@ export function ToastProvider({
     setHasFocus(false);
   });
   const styles = toastRecipe();
+  // Both lists are live regions from the first render: a region added together with its message
+  // isn't announced. Assertive and polite can't share one list, because a live region's politeness
+  // can't change per message.
+  // style-check keep: the same region renders in place, or inside the moving node.
+  const notifications = (
+    <section
+      ref={region}
+      aria-label={labels?.region ?? 'Notifications'}
+      className={styles.region}
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerLeave={() => setIsHovered(false)}
+      onFocus={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          returnFocus.current =
+            event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+        setHasFocus(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+      }}
+    >
+      {/* as const: aria-live only takes these two literals. */}
+      {(['assertive', 'polite'] as const).map((politeness) => (
+        <ol key={politeness} aria-live={politeness} className={styles.list}>
+          {toasts
+            .filter((toast) => (toast.status === 'danger') === (politeness === 'assertive'))
+            .map((toast) => (
+              <li key={toast.id} className={styles.item}>
+                <ToastTimer
+                  key={toast.version}
+                  id={toast.id}
+                  duration={
+                    toast.duration !== undefined
+                      ? toast.duration
+                      : toast.status === 'danger' || toast.action
+                        ? null
+                        : duration
+                  }
+                  isPaused={isHovered || hasFocus}
+                  onExpire={dismiss}
+                />
+                <Alert
+                  role="none"
+                  status={toast.status}
+                  title={toast.title}
+                  actions={toast.action}
+                  labels={{ dismiss: labels?.dismiss }}
+                  onDismiss={() => dismiss(toast.id)}
+                >
+                  {toast.description}
+                </Alert>
+              </li>
+            ))}
+        </ol>
+      ))}
+    </section>
+  );
 
   return (
     <ToastContext.Provider value={useMemo(() => ({ show, dismiss }), [show, dismiss])}>
       {children}
-      {/* Both lists are live regions from the first render: a region added together with its
-          message isn't announced. Assertive and polite can't share one list, because a live
-          region's politeness can't change per message. */}
-      <section
-        ref={region}
-        aria-label={label}
-        className={styles.region}
-        onPointerEnter={() => setIsHovered(true)}
-        onPointerLeave={() => setIsHovered(false)}
-        onFocus={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget))
-            returnFocus.current =
-              event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-          setHasFocus(true);
-        }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
-        }}
-      >
-        {/* as const: aria-live only takes these two literals. */}
-        {(['assertive', 'polite'] as const).map((politeness) => (
-          <ol key={politeness} aria-live={politeness} className={styles.list}>
-            {toasts
-              .filter((toast) => (toast.status === 'danger') === (politeness === 'assertive'))
-              .map((toast) => (
-                <li key={toast.id} className={styles.item}>
-                  <ToastTimer
-                    key={toast.version}
-                    id={toast.id}
-                    duration={
-                      toast.duration !== undefined
-                        ? toast.duration
-                        : toast.status === 'danger' || toast.action
-                          ? null
-                          : duration
-                    }
-                    isPaused={isHovered || hasFocus}
-                    onExpire={dismiss}
-                  />
-                  <Alert
-                    role="none"
-                    status={toast.status}
-                    title={toast.title}
-                    actions={toast.action}
-                    dismissLabel={dismissLabel}
-                    onDismiss={() => dismiss(toast.id)}
-                  >
-                    {toast.description}
-                  </Alert>
-                </li>
-              ))}
-          </ol>
-        ))}
-      </section>
+      {/* Where the node rests. React owns this element and never moves it, so it can unmount while
+      the node is in a modal. */}
+      <div ref={home} style={{ display: 'contents' }}>
+        {!container && notifications}
+      </div>
+      {container && createPortal(notifications, container)}
     </ToastContext.Provider>
   );
 }

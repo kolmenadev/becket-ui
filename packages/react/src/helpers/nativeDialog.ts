@@ -80,7 +80,8 @@ export function useNativeDialog(
       requestAnimationFrame(() => {
       if (!el.open && !el.hasAttribute('open')) return;
       // An alertdialog starts on its least destructive action. A dialog starts where the form does (APG Dialog, Modal): the
-      // autofocus element, else the first tabbable element outside the footer and the close button, else the dialog itself.
+      // autofocus element, else the first tabbable element outside the footer, the close button and a live region (the
+      // toasts, which render inside an open modal), else the dialog itself.
       // React's `autoFocus` prop sets no attribute and runs while the dialog is closed, so only `autofocus` and the marker are found.
       (
         el.querySelector<HTMLElement>('[data-becket-initial-focus]') ??
@@ -96,7 +97,7 @@ export function useNativeDialog(
               (candidate) =>
                 !candidate.matches('[tabindex^="-"]') &&
                 !candidate.closest(
-                  '[data-becket-dialog-footer], [data-becket-dialog-close], [hidden], [inert]',
+                  '[data-becket-dialog-footer], [data-becket-dialog-close], [aria-live], [hidden], [inert]',
                 ) && candidate.checkVisibility?.({ visibilityProperty: true }) !== false,
             ))) ??
         el
