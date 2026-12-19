@@ -52,8 +52,10 @@ export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
             maskSize: 'contain',
             maskRepeat: 'no-repeat',
           },
-          // The chevron points along the trail, so it turns around under dir="rtl".
-          '&:dir(rtl) > li:not(:last-child)::after': { transform: 'scaleX(-1)' },
+          // The chevron points along the trail, so it turns around under dir="rtl". The attribute is
+          // matched as well as :dir() because of CSS minifiers: see icon.recipe.ts.
+          '&:is(:dir(rtl), [dir="rtl"] *:not([dir="rtl"] [dir="ltr"] *)) > li:not(:last-child)::after':
+            { transform: 'scaleX(-1)' },
         },
       },
       slash: { list: { '& > li:not(:last-child)::after': { content: '"/" / ""' } } },

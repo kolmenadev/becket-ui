@@ -12,43 +12,53 @@ afterEach(cleanup);
 describe('Glyphs', () => {
   // becket.mdc "Text direction": these point along the reading direction; Check and Close never do.
   it.each([
-    { dir: 'rtl', transform: 'matrix(-1, 0, 0, 1, 0, 0)' },
-    { dir: 'ltr', transform: 'none' },
-  ])('under dir="$dir", flips only the glyphs that point along the line', ({ dir, transform }) => {
-    render(
-      <div dir={dir}>
-        <Pagination page={2} pageCount={3} href={(page) => `#page-${page}`} />
-        <Breadcrumb>
-          <BreadcrumbItem href="#home">Home</BreadcrumbItem>
-          <BreadcrumbItem current>Docs</BreadcrumbItem>
-        </Breadcrumb>
-        <ExternalLinkIcon aria-label="Opens in a new tab" />
-        <CheckIcon aria-label="Done" />
-        <CloseIcon aria-label="Close" />
-      </div>,
-    );
+    { outer: 'ltr', dir: 'rtl', transform: 'matrix(-1, 0, 0, 1, 0, 0)' },
+    { outer: 'ltr', dir: 'ltr', transform: 'none' },
+    { outer: 'rtl', dir: 'ltr', transform: 'none' },
+  ])(
+    'turns the directional glyphs for dir="$dir" inside dir="$outer"',
+    ({ outer, dir, transform }) => {
+      render(
+        <div dir={outer}>
+          <div dir={dir}>
+            <Pagination page={2} pageCount={3} href={(page) => `#page-${page}`} />
+            <Breadcrumb>
+              <BreadcrumbItem href="#home">Home</BreadcrumbItem>
+              <BreadcrumbItem current>Docs</BreadcrumbItem>
+            </Breadcrumb>
+            <ExternalLinkIcon aria-label="Opens in a new tab" />
+            <CheckIcon aria-label="Done" />
+            <CloseIcon aria-label="Close" />
+          </div>
+        </div>,
+      );
 
-    // `!`: every glyph renders exactly one svg inside its icon span.
-    expect(
-      [
-        page.getByRole('link', { name: 'Previous' }),
-        page.getByRole('link', { name: 'Next' }),
-        page.getByRole('img', { name: 'Opens in a new tab' }),
-      ].map((parent) => getComputedStyle(parent.element().querySelector('svg')!).transform),
-    ).toEqual([transform, transform, transform]);
-    expect(
-      getComputedStyle(
-        page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').nth(0).element(),
-        '::after',
-      ).transform,
-    ).toBe(transform);
-    // `!`: as above.
-    expect(
-      ['Done', 'Close'].map(
-        (name) =>
-          getComputedStyle(page.getByRole('img', { name }).element().querySelector('svg')!)
-            .transform,
-      ),
-    ).toEqual(['none', 'none']);
-  });
+      // `!`: every glyph renders exactly one svg inside its icon span.
+      expect(
+        [
+          page.getByRole('link', { name: 'Previous' }),
+          page.getByRole('link', { name: 'Next' }),
+          page.getByRole('img', { name: 'Opens in a new tab' }),
+        ].map((parent) => getComputedStyle(parent.element().querySelector('svg')!).transform),
+      ).toEqual([transform, transform, transform]);
+      expect(
+        getComputedStyle(
+          page
+            .getByRole('navigation', { name: 'Breadcrumb' })
+            .getByRole('listitem')
+            .nth(0)
+            .element(),
+          '::after',
+        ).transform,
+      ).toBe(transform);
+      // `!`: as above.
+      expect(
+        ['Done', 'Close'].map(
+          (name) =>
+            getComputedStyle(page.getByRole('img', { name }).element().querySelector('svg')!)
+              .transform,
+        ),
+      ).toEqual(['none', 'none']);
+    },
+  );
 });

@@ -16,8 +16,12 @@ export const icon: ReturnType<typeof defineRecipe> = defineRecipe({
       width: '100%',
       height: '100%',
     },
-    // :dir() reads the nearest `dir`, so an ltr region inside an rtl page keeps its arrows.
-    '&:dir(rtl) > svg[data-mirror]': { transform: 'scaleX(-1)' },
+    // :dir() reads the resolved direction, but Vite's CSS minifier (Lightning CSS) rewrites it to a
+    // list of :lang(), so the attribute has to match too. An ltr region inside an rtl page keeps
+    // its arrows.
+    '&:is(:dir(rtl), [dir="rtl"] *:not([dir="rtl"] [dir="ltr"] *)) > svg[data-mirror]': {
+      transform: 'scaleX(-1)',
+    },
   },
   variants: {
     size: {
