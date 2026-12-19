@@ -63,7 +63,7 @@ Names freeze at 1.0, and Figma component properties use the same ones. Use these
 
 | What | Name | Values / form | Not |
 | --- | --- | --- | --- |
-| Style axis (one per component) | `variant` | Button, Tag, Badge `primary \| secondary \| neutral \| outline` (Tag and Badge add `success \| warning \| danger \| info`); Card `outline \| subtle \| elevated`; Link `default \| muted` | `visual`, `appearance`, `kind`, `type` |
+| Style axis (one per component) | `variant` | Button, Tag, Badge `primary \| secondary \| neutral \| outline \| danger` (Tag and Badge add `success \| warning \| info`); Card `outline \| subtle \| elevated`; Link `default \| muted` | `visual`, `appearance`, `kind`, `type` |
 | Scale step | `size` | `sm \| md \| lg \| xl` (a component uses the steps it needs) | `scale`, device words |
 | Corner radius | `radius` | a `radii` token step: `none \| sm \| md \| lg \| xl \| full` | `borderRadius` (the Panda style prop, which takes any value; `Box` and `Image` keep it as that style prop) |
 | Breakpoints | `base`, `sm`, `md`, `lg`, `xl`, `2xl` | the Panda token keys, in props and responsive objects | `mobile`, `tablet`, `desktop`, `largeDesktop` |
