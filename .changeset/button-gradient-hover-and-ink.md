@@ -1,5 +1,5 @@
 ---
-"@becket-ui/tokens": minor
+"@becket-ui/tokens": patch
 ---
 
 Components: Button. The secondary gradient Button now responds to hover with the new
