@@ -148,6 +148,33 @@ describe('danger Button', () => {
     });
   });
 
+  it.each(['dark', 'light'])('fills on hover with a text label and keeps its danger border (%s)', async (theme) => {
+    render(
+      <div data-theme={theme}>
+        <span
+          data-testid="probe"
+          style={{
+            color: 'var(--beckui--colors-text)',
+            backgroundColor: 'var(--beckui--colors-surface-hover)',
+            borderTopColor: 'var(--beckui--colors-danger)',
+          }}
+        />
+        <Button variant="danger">Delete</Button>
+      </div>,
+    );
+    // style-check keep: hovered, read and unhovered.
+    const button = page.getByRole('button', { name: 'Delete' });
+    await userEvent.hover(button);
+
+    const { color, backgroundColor, borderTopColor } = getComputedStyle(page.getByTestId('probe').element());
+    // Polled: the colors transition.
+    await expect
+      .poll(() => getComputedStyle(button.element()))
+      .toMatchObject({ color, backgroundColor, borderTopColor });
+    // The pointer stays where it is, and would hover whatever the next test renders there.
+    await userEvent.unhover(button);
+  });
+
   it.each(['dark', 'light'])('has no axe violations on background and surface (%s)', async (theme) => {
     await assertNoAxeViolations(
       render(

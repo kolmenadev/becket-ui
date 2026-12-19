@@ -61,14 +61,16 @@ export const button: ReturnType<typeof defineRecipe> = defineRecipe({
         backgroundColor: 'transparent',
         _hover: { backgroundColor: 'surfaceHover' },
       },
-      // The outline look in `danger`: DESIGN.md keeps status colors off button fills. No hover fill:
-      // `danger` on `surfaceHover` is 3.1:1 in dark, under the 4.5:1 a label needs.
+      // The outline look in `danger`: DESIGN.md keeps status colors off button fills.
       danger: {
         borderWidth: '2px',
         borderStyle: 'solid',
         borderColor: 'danger',
         color: 'danger',
         backgroundColor: 'transparent',
+        // The label turns to `text`: `danger` on `surfaceHover` is 3.1:1 in dark, under the 4.5:1 a label
+        // needs. That is enough for the border, which stays and keeps the button marked.
+        _hover: { backgroundColor: 'surfaceHover', color: 'text' },
       },
     },
     size: buttonSizeStyles,

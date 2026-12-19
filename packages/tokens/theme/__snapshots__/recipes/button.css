@@ -95,6 +95,12 @@
 }
 
 @layer recipes > @layer variants
+.beckui--button--variant_danger:is(:hover, [data-hover]) {
+  background-color: var(--beckui--colors-surface-hover);
+  color: var(--beckui--colors-text);
+}
+
+@layer recipes > @layer variants
 .beckui--button--size_sm {
   padding-inline: var(--beckui-button-px-sm);
   padding-block: var(--beckui-button-py-sm);

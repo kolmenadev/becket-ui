@@ -131,6 +131,9 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: "0.5rem 1rem"
+  button-danger-hover:
+    backgroundColor: "{colors.surfaceHover}"
+    textColor: "{colors.text}"
   text-field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -344,9 +347,9 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
   for actions that shouldn't carry brand color. In dark the fill is the surface color, so the ring
   is what shows where the button is on a card or dialog.
 - **Danger:** the outline button in `danger`: a 2px `danger` border and label on a transparent fill.
-  It confirms a destructive action, such as Delete in an alertdialog. It has no hover fill, because
-  `danger` on `surfaceHover` is 3.1:1 in dark. There is no filled danger button and no danger
-  gradient.
+  It confirms a destructive action, such as Delete in an alertdialog. The hover fills with
+  `surfaceHover` and turns the label to `text`, because `danger` on that fill is 3.1:1 in dark; the
+  border stays `danger`. There is no filled danger button and no danger gradient.
 - **Focus:** a 2px ring in `focusRing` with a 2px canvas gap, shown on keyboard focus only
   (`:focus-visible`). Transitions run 0.2s on color, border and shadow only.
 - **Disabled:** 60% opacity and a not-allowed cursor.

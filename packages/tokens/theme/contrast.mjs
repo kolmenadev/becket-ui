@@ -121,6 +121,14 @@ export const contrastPairs = [
     level: 'required',
     use,
   })),
+  {
+    foreground: 'danger',
+    background: 'surfaceHover',
+    // Non-text: the border, since the label turns to `text` on hover (WCAG 1.4.11).
+    minimum: 3,
+    level: 'required',
+    use: 'border of a hovered danger Button',
+  },
   // The off track is filled with `borderControl`, which the control border pairs hold at 3:1 on the canvases.
   {
     foreground: 'textOnIndicator',
