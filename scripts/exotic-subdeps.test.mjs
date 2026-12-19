@@ -15,13 +15,18 @@ import { parse, stringify } from 'yaml';
 test('a frozen install refuses a lockfile that moves a subdependency off the registry', async (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'becket-exotic-subdeps-'));
   // A spawnSync install would block the event loop the two servers answer on.
-  const pnpm = (cwd, args) =>
-    new Promise((resolve) => {
-      const child = spawn('pnpm', args, {
+  const pnpm = (cwd, command) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(`pnpm ${command}`, {
         cwd,
+        // On Windows pnpm can be a `pnpm.cmd` shim, which only a shell can start.
+        shell: true,
         env: {
-          ...process.env,
-          // Nothing from the contributor's own pnpm or npm config: no registry, token or proxy.
+          // Nothing from the contributor's own pnpm or npm config: no registry, token or proxy. pnpm
+          // reads PNPM_CONFIG_* in either case, ahead of the fixture's .npmrc and pnpm-workspace.yaml.
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => !/^pnpm_config_/i.test(name)),
+          ),
           npm_config_userconfig: join(folder, 'no-npmrc'),
           XDG_CONFIG_HOME: join(folder, 'xdg', 'config'),
           XDG_CACHE_HOME: join(folder, 'xdg', 'cache'),
@@ -32,6 +37,7 @@ test('a frozen install refuses a lockfile that moves a subdependency off the reg
       let output = '';
       child.stdout.on('data', (chunk) => (output += chunk));
       child.stderr.on('data', (chunk) => (output += chunk));
+      child.on('error', reject);
       child.on('close', (status) => resolve({ status, output }));
     });
   const tarballs = Object.fromEntries(
@@ -111,17 +117,17 @@ test('a frozen install refuses a lockfile that moves a subdependency off the reg
       recursive: true,
     });
     assert.equal(
-      `pnpm@${(await pnpm(project, ['--version'])).output.trim()}`,
+      `pnpm@${(await pnpm(project, '--version')).output.trim()}`,
       JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8'))
         .packageManager,
       'the pnpm on PATH must be the version package.json pins',
     );
     // This install writes the lockfile, so it must not be frozen, whatever CI defaults to.
-    const install = await pnpm(project, ['install', '--no-frozen-lockfile']);
+    const install = await pnpm(project, 'install --no-frozen-lockfile');
     assert.equal(install.status, 0, install.output);
     // The fixture itself installs frozen, so a refusal below comes from the edit alone.
     rmSync(join(project, 'node_modules'), { recursive: true });
-    const unchanged = await pnpm(project, ['install', '--frozen-lockfile']);
+    const unchanged = await pnpm(project, 'install --frozen-lockfile');
     assert.equal(unchanged.status, 0, unchanged.output);
     rmSync(join(project, 'node_modules'), { recursive: true });
     const lockfile = parse(readFileSync(join(project, 'pnpm-lock.yaml'), 'utf8'));
@@ -178,7 +184,7 @@ test('a frozen install refuses a lockfile that moves a subdependency off the reg
         );
         // style-check keep: read before the install, which is what could add requests.
         const requestsBefore = outsideRequests.length;
-        const frozen = await pnpm(copy, ['install', '--frozen-lockfile']);
+        const frozen = await pnpm(copy, 'install --frozen-lockfile');
         assert.notEqual(frozen.status, 0, frozen.output);
         assert.match(frozen.output, /EXOTIC_SUBDEP|LOCAL_SUBDEP_NOT_ALLOWED/);
         assert.deepEqual(outsideRequests.slice(requestsBefore), []);
