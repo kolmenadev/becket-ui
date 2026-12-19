@@ -26,8 +26,10 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     backgroundSize: 'var(--beckui-select-arrow) var(--beckui-select-arrow)',
     // background-position has no logical value, so RTL swaps the offset by hand (MAV-218).
     // :dir() reads the element's resolved direction (own dir, dir=auto, nearest ancestor), not an ancestor attribute.
+    // Vite's CSS minifier (Lightning CSS) rewrites :dir() to a list of :lang(), so the attribute has to
+    // match too: on the select itself or on an ancestor, but not across an ltr or auto region.
     // A bare length is measured from the left edge.
-    '&:dir(rtl)': {
+    '&:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *))': {
       backgroundPosition: '{spacing.3} center, calc({spacing.3} + var(--beckui-select-arrow)) center',
     },
   },

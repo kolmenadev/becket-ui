@@ -768,7 +768,7 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
-    .beckui--select:dir(rtl) {
+    .beckui--select:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) {
       background-position: var(--beckui--spacing-3) center, calc(var(--beckui--spacing-3) + var(--beckui-select-arrow)) center;
     }
     .beckui--separator {

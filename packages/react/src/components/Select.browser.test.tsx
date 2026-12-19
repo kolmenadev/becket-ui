@@ -44,6 +44,11 @@ describe('Select', () => {
         <Select label="Own dir" dir="ltr">
           <option>Apple</option>
         </Select>
+        <div dir="auto">
+          <Select label="Auto region">
+            <option>Apple</option>
+          </Select>
+        </div>
       </div>,
     );
     expect(
@@ -52,6 +57,9 @@ describe('Select', () => {
     expect(getComputedStyle(page.getByLabelText('Own dir').element()).backgroundPositionX).toMatch(
       /100%|right/,
     );
+    expect(
+      getComputedStyle(page.getByLabelText('Auto region').element()).backgroundPositionX,
+    ).toMatch(/100%|right/);
   });
 
   it('moves the chevron left when the select itself carries dir="rtl"', () => {
