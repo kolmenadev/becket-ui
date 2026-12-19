@@ -164,13 +164,13 @@ describe('Tooltip', () => {
       trigger: <Avatar name="Ada Lovelace" />,
       find: () => screen.getByRole('img', { name: 'Ada Lovelace' }),
     },
-    { name: 'Tag', trigger: <Tag>New</Tag>, find: () => screen.getByText('New') },
+    { name: 'Tag', trigger: <Tag>New</Tag>, find: () => screen.getByText('New').parentElement },
     {
       name: 'Tag as button',
       trigger: <Tag as="button">New</Tag>,
       find: () => screen.getByRole('button', { name: 'New' }),
     },
-    { name: 'Badge', trigger: <Badge>3</Badge>, find: () => screen.getByText('3') },
+    { name: 'Badge', trigger: <Badge>3</Badge>, find: () => screen.getByText('3').parentElement },
     { name: 'Kbd', trigger: <Kbd>Ctrl</Kbd>, find: () => screen.getByText('Ctrl') },
     { name: 'Code', trigger: <Code>pnpm build</Code>, find: () => screen.getByText('pnpm build') },
     { name: 'Mark', trigger: <Mark>Beta</Mark>, find: () => screen.getByText('Beta') },
@@ -194,7 +194,7 @@ describe('Tooltip', () => {
 
     await user.tab();
     expect(document.activeElement).toBe(find());
-    expect(find().getAttribute('aria-describedby')).toBe((await screen.findByRole('tooltip')).id);
+    expect(find()?.getAttribute('aria-describedby')).toBe((await screen.findByRole('tooltip')).id);
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
   });
@@ -214,7 +214,7 @@ describe('Tooltip', () => {
     );
 
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByText('Focusable'));
+    expect(document.activeElement).toBe(screen.getByText('Focusable').parentElement);
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'After' }));
   });
@@ -440,7 +440,7 @@ describe('Tooltip', () => {
         <Tag>New</Tag>
       </Tooltip>,
     );
-    expect(ref.current).toBe(screen.getByText('New'));
+    expect(ref.current).toBe(screen.getByText('New').parentElement);
   });
 
   // The warning fires once per session, so no other test in this file renders a hidden trigger.
