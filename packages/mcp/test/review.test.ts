@@ -1196,3 +1196,231 @@ describe('style values', () => {
     });
   });
 });
+
+// Reviews the input from an 8,192th of its full size, doubling up to it, and fails at the first run
+// over 2 s: a regression then fails within seconds, where the full input would stall the suite for
+// minutes. Each size keeps the fastest of three runs, so a GC pause doesn't decide the ratio checks.
+// It counts CPU time, not the wall clock, which on a busy machine also counts other processes' turns.
+function timeDoubling({ full, build }: { full: number; build: (size: number) => string }) {
+  const times: number[] = [];
+  for (let size = full / 8192; size <= full; size *= 2) {
+    // style-check keep: reviewed three times below; inlined, the input would be rebuilt per run.
+    const code = build(Math.round(size));
+    let fastest = Infinity;
+    for (let run = 0; run < 3; run += 1) {
+      // style-check keep: the timer must start before the review it measures; inlined, it would start after.
+      const started = process.cpuUsage();
+      reviewUsage({ code, data });
+      const { user, system } = process.cpuUsage(started);
+      fastest = Math.min(fastest, (user + system) / 1000);
+      expect(fastest).toBeLessThan(2000);
+    }
+    times.push(fastest);
+  }
+  return times;
+}
+
+// The timing cases run every size three times, which passes vitest's 5 s default on a slow runner.
+// The ratio checks allow 50 ms more: a fast half takes about 10 ms, where timer noise alone can pass 3x.
+describe('crafted input', { timeout: 60_000 }, () => {
+  it('carries no declaration name out of a skipped line, so a 20,000-character name stays fast', () => {
+    const [half, full] = timeDoubling({
+      full: 10_000,
+      build: (size) => `${'a'.repeat(20_000)}:\n${'x\n'.repeat(size)}`,
+    }).slice(-2);
+    expect(full).toBeLessThan(3 * half + 50);
+  });
+
+  it('drops a carried name over 64 characters, so a 1,999-character name stays fast', () => {
+    const [half, full] = timeDoubling({
+      full: 200_000,
+      build: (size) => `${'a'.repeat(1_999)}:\n${'x\n'.repeat(size)}`,
+    }).slice(-2);
+    expect(full).toBeLessThan(3 * half + 50);
+  });
+
+  it('scans a file of unclosed imports in linear time', () => {
+    const [half, full] = timeDoubling({
+      full: 40_000,
+      build: (size) => 'import {\n'.repeat(size),
+    }).slice(-2);
+    expect(full).toBeLessThan(3 * half + 50);
+  });
+
+  it('carries a 64-character name to the next line and drops a 65-character one', () => {
+    expect(
+      [61, 62].map((length) =>
+        reviewUsage({
+          code: `.a {\n  --${'a'.repeat(length)}:\n    #ff0000;\n}`,
+          data,
+          file: 'a.css',
+        }).map(({ line, rule }) => [line, rule]),
+      ),
+    ).toEqual([[[3, 'no-color-literals']], []]);
+  });
+
+  it('reads no declaration on from a skipped line', () => {
+    expect(
+      reviewUsage({
+        code: `.a { ${'b'.repeat(2_000)}; color:\n#ff0000; }`,
+        data,
+        file: 'a.css',
+      }).map(({ line, rule }) => [line, rule]),
+    ).toEqual([[1, 'line-skipped']]);
+  });
+
+  it('still reads an import after an unclosed one', () => {
+    expect(
+      reviewUsage({ code: "import {\nimport { Nope } from '@becket-ui/react';", data }).map(
+        ({ line, message }) => [line, message],
+      ),
+    ).toEqual([[2, '"Nope" is not exported by @becket-ui/react.']]);
+  });
+});
+
+describe('no-static-row-loop', () => {
+  it.each([
+    [
+      'an inline array',
+      "<ul>\n  {[\n    { id: 'a' }, // the first\n    { id: 'b' },\n  ].map(({ id }) => (\n    <Row key={id} />\n  ))}\n</ul>",
+      5,
+    ],
+    [
+      'a const its state type names, as the guide’s settings example had',
+      `// as const: the state's keys below are the union of these ids.
+const preferences = [
+  { id: 'public', title: 'Public workspace' },
+  { id: 'sso', title: "Members' SSO (required)" },
+] as const;
+export function Settings() {
+  const [enabled, setEnabled] = useState<Record<(typeof preferences)[number]['id'], boolean>>({});
+  return preferences.map((preference, index) => (
+    <VStack key={preference.id}>{index > 0 && <Separator />}</VStack>
+  ));
+}`,
+      8,
+    ],
+    [
+      'an array in parens',
+      '{([{ id: 1 } as const] satisfies Row[]).map((row) => <Row {...row} />)}',
+      1,
+    ],
+    ['a typed const', 'const rows: Row[] = [{ id: 1 }];\nrows.map((row) => row.id && <Row />);', 2],
+    [
+      'a loop that reads its own length',
+      'const rows = [{ id: 1 }]\nconst list = rows.map(function ({ id }, i) {\n  return i < rows.length - 1 ? <Row /> : null;\n})',
+      2,
+    ],
+    [
+      'a return inside an if, after a nested function',
+      '[{ id: 1 }].map(function ({ id }) {\n  const isOn = () => {\n    return id > 0;\n  };\n  if (isOn()) {\n    return <Row />;\n  }\n  return null;\n})',
+      1,
+    ],
+    [
+      'a return inside a switch case, after a ternary that calls a function',
+      '[{ id: 1 }].map((row) => {\n  const size = row.id ? pick(row) : { id: 2 };\n  switch (row.id) {\n    case first(): {\n      return <Row {...size} />;\n    }\n  }\n})',
+      1,
+    ],
+    [
+      'a block body',
+      '[{ id: 1 }].map((row) => {\n  if (!row.id) return null;\n  return <Row />;\n})',
+      1,
+    ],
+  ])('reports %s as one advisory', (_, code, line) => {
+    expect(
+      reviewUsage({ code, data }).map((finding) => [finding.rule, finding.severity, finding.line]),
+    ).toEqual([['no-static-row-loop', 'advisory', line]]);
+  });
+
+  it.each([
+    [
+      'props',
+      'function List({ rows }: { rows: Row[] }) { return rows.map((row) => <Row {...row} />); }',
+    ],
+    ['state', 'const [rows] = useState([{ id: 1 }]);\nrows.map((row) => <Row {...row} />);'],
+    ['a hook', 'const rows = useRows([{ id: 1 }]);\nrows.map((row) => <Row {...row} />);'],
+    ['a hook called in place', 'useRows([{ id: 1 }]).map((row) => <Row {...row} />);'],
+    ['fetched data', 'const rows = await load();\nrows.map((row) => <Row {...row} />);'],
+    ['a list with fetched rows in it', '[{ id: 1 }, ...rows].map((row) => <Row {...row} />);'],
+    [
+      'a filtered list',
+      'const rows = [{ id: 1 }].filter(isOn);\nrows.map((row) => <Row {...row} />);',
+    ],
+    ['plain values', "['sm', 'md'].map((size) => <Row size={size} />);"],
+    ['objects and plain values', "[{ id: 1 }, 'b'].map((row) => <Row row={row} />);"],
+    ['tuples', "[['1:1', 'Square'], ['3:2', 'Photo']].map(([ratio]) => <Row ratio={ratio} />);"],
+    ['an exported list', 'export const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);'],
+    [
+      'a list exported later',
+      'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nexport { rows };',
+    ],
+    [
+      'a list read elsewhere',
+      'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nsave([...rows]);',
+    ],
+    [
+      'a list looped over twice',
+      'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nrows.map((row) => <Row {...row} />);',
+    ],
+    [
+      'a block body whose nested functions return JSX',
+      '[{ id: 1 }].map((row) => {\n  const cell = () => {\n    return <Row {...row} />;\n  };\n  return { cell, head() { return <Row />; }, foot: function ({ id }) { return <Row id={id} />; } };\n});',
+    ],
+    [
+      'a block body that returns an object with a nested render function',
+      "[{ id: 'a' }].map((col) => { const render = () => { return <Cell />; }; return { ...col, render }; });",
+    ],
+    [
+      'a nested function with a return type',
+      '[{ id: 1 }].map((row) => { function cell(): ReactNode { return <Row {...row} />; } return { cell }; });',
+    ],
+    [
+      'a method with a generic return type in a returned object',
+      '[{ id: 1 }].map((row) => { return { head(): Array<ReactNode> { return <Row {...row} />; } }; });',
+    ],
+    [
+      'a callback that returns data',
+      '[{ id: 1 }].map((row) => ({ ...row, cell: () => <Row {...row} /> }));',
+    ],
+    [
+      'a loop in a comment or a string',
+      "// [{ id: 1 }].map((row) => <Row />)\nconst code = '[{ id: 1 }].map((row) => <Row />)';",
+    ],
+    [
+      'a loop with a TODO that names a ticket',
+      '[{ id: 1 }].map((row) => <Row {...row} />); // TODO (GH-12): fetch them',
+    ],
+  ])('passes %s', (_, code) => {
+    expect(reviewUsage({ code, data })).toEqual([]);
+  });
+
+  it('passes the settings example in the app guide', () => {
+    const example = /## 10\. Example[\s\S]*?### Prefer\n\n```tsx\n([\s\S]*?)```/.exec(
+      data.guidelines.replaceAll('\r\n', '\n'),
+    )?.[1];
+    expect(example).toContain('export function WorkspaceSettings');
+    expect(reviewUsage({ code: example ?? '', data })).toEqual([]);
+  });
+
+  it('reads a crafted 500,000-character file in linear time', () => {
+    for (const unit of [
+      '[{}].map(()=>{',
+      '[{}].map(()=>{return return return ',
+      '[{}].map(()=>{){){',
+      '[{}].map(function(',
+      'const a=[{}];a.map(',
+      '[{a:',
+      '([{},',
+      '`\\`',
+      "'\\'",
+      '/*',
+      '[ ',
+      'const a:',
+    ]) {
+      // style-check keep: evaluation order; read before the review it times.
+      const startedAt = performance.now();
+      reviewUsage({ code: `.map\n${unit.repeat(500_000 / unit.length)}`, data });
+      expect(performance.now() - startedAt, unit).toBeLessThan(5000);
+    }
+  });
+});
