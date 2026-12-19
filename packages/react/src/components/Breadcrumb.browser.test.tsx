@@ -1,11 +1,12 @@
 import { composeStories } from '@storybook/react';
 import { cleanup, render } from '@testing-library/react';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import * as stories from './Breadcrumb.stories';
+
+const { LongTrail } = composeStories(stories);
 
 afterEach(async () => {
   cleanup();
@@ -18,7 +19,7 @@ describe('Breadcrumb at 320px', () => {
     'wraps a long %s trail between items, so no line starts with a separator',
     async (separator) => {
       await page.viewport(320, 568);
-      render(createElement(composeStories(stories).LongTrail, { separator }));
+      render(<LongTrail separator={separator} />);
 
       const items = page.getByRole('listitem').elements();
       // The story only proves something if the trail really wraps.

@@ -94,7 +94,8 @@ export const RTL: Story = {
   ],
 };
 
-export const Hover: Story = {
+// Plain `StoryObj`, so composeStory can type it in Tabs.browser.test.tsx: see WithoutJSLinks.
+export const Hover: StoryObj = {
   render: () => (
     <Tabs defaultValue="one">
       <TabList>
