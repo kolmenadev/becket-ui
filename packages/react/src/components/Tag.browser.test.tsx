@@ -37,6 +37,26 @@ describe('Tag long text', () => {
       );
     }
   });
+
+  // The outline gradient doesn't clip at the root, so only the inner span keeps the text in.
+  it('keeps a long outline gradient label inside its edge', () => {
+    render(
+      <div style={{ maxWidth: '6rem' }}>
+        <Tag as="button" variant="outline" gradient>
+          Very-long-label-that-truncates
+        </Tag>
+      </div>,
+    );
+
+    const tag = page.getByRole('button', { name: 'Very-long-label-that-truncates' }).element();
+    const text = page.getByText('Very-long-label-that-truncates').element();
+    expect(getComputedStyle(tag).overflow).toBe('visible');
+    expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      tag.getBoundingClientRect().right - parseFloat(getComputedStyle(tag).borderRightWidth),
+    );
+  });
 });
 
 describe('Tag corners', () => {

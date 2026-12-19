@@ -123,10 +123,10 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
         <Button variant="outline" gradient>
           Save
         </Button>
-        <Tag variant="outline" gradient>
+        <Tag as="button" variant="outline" gradient>
           New
         </Tag>
-        <Badge variant="outline" gradient>
+        <Badge as="button" variant="outline" gradient>
           Beta
         </Badge>
       </>,
@@ -136,7 +136,7 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     expect(
       ['Save', 'New', 'Beta'].map((name) => {
         // style-check keep: read three times for the style, width and color.
-        const style = getComputedStyle(page.getByText(name, { exact: true }).element());
+        const style = getComputedStyle(page.getByRole('button', { name, exact: true }).element());
         return `${name} ${style.borderStyle} ${style.borderWidth} ${style.borderTopColor === 'rgba(0, 0, 0, 0)' ? 'transparent' : 'painted'}`;
       }),
     ).toEqual(['Save solid 2px painted', 'New solid 2px painted', 'Beta solid 2px painted']);

@@ -18,8 +18,8 @@ export const filledGradient = (image: string) => ({
 export const outlineGradient = (image: string) => ({
   '--beckui-gradient-edge': '2px',
   position: 'relative',
-  // Tag and Badge clip their overflow, and the clip would cut the edge off at the padding box.
-  // TODO (MAV-491): until their text clips in an inner element, a long label spills past the edge.
+  // Tag and Badge clip their overflow, and the clip would cut the edge off at the padding box. Their
+  // text still truncates, because it clips in its own span.
   overflow: 'visible',
   borderWidth: 'var(--beckui-gradient-edge)',
   borderStyle: 'solid',

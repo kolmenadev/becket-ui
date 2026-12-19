@@ -202,10 +202,10 @@ describe('outline gradient', () => {
             <Button variant="outline" gradient>
               Save
             </Button>
-            <Tag variant="outline" gradient>
+            <Tag as="button" variant="outline" gradient>
               New
             </Tag>
-            <Badge variant="outline" gradient>
+            <Badge as="button" variant="outline" gradient>
               Beta
             </Badge>
           </Box>
@@ -214,10 +214,10 @@ describe('outline gradient', () => {
               <Button variant="outline" gradient>
                 Edit
               </Button>
-              <Tag variant="outline" gradient>
+              <Tag as="button" variant="outline" gradient>
                 Hot
               </Tag>
-              <Badge variant="outline" gradient>
+              <Badge as="button" variant="outline" gradient>
                 Pro
               </Badge>
             </CardBody>
@@ -239,7 +239,7 @@ describe('outline gradient', () => {
       const scale = image.width / surfaces.getBoundingClientRect().width;
 
       for (const name of ['Save', 'New', 'Beta', 'Edit', 'Hot', 'Pro']) {
-        const { left, top, height } = page.getByText(name, { exact: true }).element().getBoundingClientRect();
+        const { left, top, height } = page.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
         // 4px in from the start: past the 2px edge, before the text. 4px out: the surface beside it.
         const samples = [left + 4, left - 4].map((x) =>
           context
