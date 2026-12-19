@@ -59,6 +59,18 @@ describe('Tag long text', () => {
   });
 });
 
+it('lets the pointer reach a link inside the outline gradient edge', () => {
+  render(
+    <Tag variant="outline" gradient>
+      <a href="#item">Item</a>
+    </Tag>,
+  );
+
+  const link = page.getByRole('link', { name: 'Item' }).element();
+  const { left, top, width, height } = link.getBoundingClientRect();
+  expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(link);
+});
+
 describe('Tag corners', () => {
   it('rounds to the md radius by default and is a pill with radius="full"', () => {
     render(

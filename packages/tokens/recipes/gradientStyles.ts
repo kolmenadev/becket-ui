@@ -32,6 +32,8 @@ export const outlineGradient = (image: string) => ({
     inset: 'calc(-1 * var(--beckui-gradient-edge))',
     padding: 'var(--beckui-gradient-edge)',
     borderRadius: 'inherit',
+    // It covers the content: the mask hides the middle, but the pointer would still hit it.
+    pointerEvents: 'none',
     backgroundImage: image,
     // The operator sits in the shorthand: Panda's `maskComposite` utility adds `@property` rules
     // inside `@layer base`, and jsdom (the design-system previews) can't parse the stylesheet then.

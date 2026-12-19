@@ -1465,6 +1465,7 @@
       mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
       content: "";
       position: absolute;
+      pointer-events: none;
       background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
       -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
@@ -1530,6 +1531,7 @@
       mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
       content: "";
       position: absolute;
+      pointer-events: none;
       background-image: var(--beckui--gradients-primary);
       -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
@@ -1614,6 +1616,7 @@
       mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
       content: "";
       position: absolute;
+      pointer-events: none;
       background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
       -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
