@@ -363,7 +363,8 @@ describe('doctor', () => {
             ...(isSwapped
               ? [
                   '--import',
-                  `data:text/javascript,${encodeURIComponent(`
+                  'data:text/javascript,' +
+                    encodeURIComponent(`
                     import fs from 'node:fs';
                     import { syncBuiltinESMExports } from 'node:module';
                     const { statSync } = fs;
@@ -374,7 +375,7 @@ describe('doctor', () => {
                       return stats;
                     };
                     syncBuiltinESMExports();
-                  `)}`,
+                  `),
                 ]
               : []),
             join(__dirname, '..', 'dist', 'server.js'),
@@ -383,8 +384,8 @@ describe('doctor', () => {
         }),
       );
       try {
+        // structuredContent is typed `unknown`; the doctor tool's output schema sets this shape.
         expect(
-          // structuredContent is typed `unknown`; the doctor tool's output schema sets this shape.
           (
             (await client.callTool({ name: 'doctor', arguments: {} }, { timeout: 1000 }))
               .structuredContent as { checks: { id: string; passes: boolean }[] }
