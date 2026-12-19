@@ -12,7 +12,6 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
     maxWidth: '100%',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
-    textOverflow: 'ellipsis',
     fontWeight: 'medium',
     lineHeight: 'tight',
     borderWidth: '1px',
@@ -22,6 +21,9 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
     color: 'var(--beckui-label-color, inherit)',
     verticalAlign: 'middle',
     userSelect: 'none',
+    // text-overflow reaches only a block's own text, not the box's anonymous flex item, so the
+    // component wraps its children in a span that truncates at the inline end.
+    '& > span': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
   },
   variants: {
     size: tagSizeStyles,
@@ -67,7 +69,7 @@ export const tag: ReturnType<typeof defineRecipe> = defineRecipe({
   defaultVariants: {
     size: 'md',
     variant: 'neutral',
-    radius: 'full',
+    radius: 'md',
     gradient: false,
   },
 });
