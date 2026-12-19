@@ -88,7 +88,12 @@ export const States: Story = {
         helperText="PDF only, up to 5 MB."
         errorText="Attach the signed document."
       />
-      <FileUpload {...args} label="Required" required helperText="We can't continue without it." />
+      <FileUpload
+        {...args}
+        label="Required"
+        required
+        helperText="PDF only, up to 5 MB. We can't continue without it."
+      />
     </VStack>
   ),
 };
@@ -98,7 +103,13 @@ export const WithRejections: Story = {
     const [rejections, setRejections] = useState<FileRejection[]>([]);
     return (
       <VStack gap="sm">
-        <FileUpload {...args} multiple maxFiles={2} onFilesReject={setRejections} />
+        <FileUpload
+          {...args}
+          multiple
+          maxFiles={2}
+          helperText="Up to 2 PDFs, 5 MB each."
+          onFilesReject={setRejections}
+        />
         <Text fontSize="sm" color="muted">
           Last rejected: {rejections.map((rejection) => rejection.file.name).join(', ') || 'none'}
         </Text>
