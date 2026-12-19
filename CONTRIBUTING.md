@@ -30,16 +30,13 @@ To check a change against all of these guides, run `pnpm lint:style` (your branc
 add `--paths <folder>` or `--all` for more). The script covers the rules a parser can check. The
 [becket-guides skill](./.cursor/skills/becket-guides/SKILL.md) walks through the rest.
 
-The same check runs in two more places:
+CI runs the same check on pull requests. It checks the lines the PR adds against its base branch and
+puts each finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with
+a `style-check keep: <reason>` line above it.
 
-- **On every commit.** `pnpm install` points git at `.githooks/`, whose `pre-commit` checks the
-  lines you staged. It blocks the first time it sees a set of findings. Fix them, or keep one for a
-  reason the guide accepts by writing `// style-check keep: <reason>` on the line above it. A kept
-  finding doesn't block, and the same findings also pass the second time you commit. Turn it off
-  with `git config --unset core.hooksPath`.
-- **On pull requests.** CI checks the lines the PR adds against its base branch and puts each
-  finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with a
-  `style-check keep: <reason>` line above it.
+There is no git hook for it. A hook that ships in the repo runs from whatever branch is checked out,
+so checking out someone else's pull request would run their code on your machine. `pnpm install`
+removes the `core.hooksPath` that earlier versions set. Run `pnpm lint:style` before you push.
 
 To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.md): it lists every
 step from the recipe to the Claude Design re-sync, in order.
@@ -52,6 +49,13 @@ step from the recipe to the Claude Design re-sync, in order.
   automatic review: a maintainer reads its diff and starts one by hand (Actions → Bere → Run
   workflow, with the PR number and the head commit they read), which also gives it the `bere` status
   `main` requires ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), section 3).
+- **Outside pull requests.** Start with the diff on GitHub and a manual Bere run; use a local clone
+  only if that isn't enough. For a pull request whose author is not an OWNER, MEMBER or COLLABORATOR
+  of the repo: read it with `gh pr diff`, or in a separate clone (never the main checkout or one of
+  its worktrees) with `git -c core.hooksPath=/dev/null` on every command; fetch it, compare its head
+  SHA with the pull request's, then check it out. Run no `pnpm` command and no repo script there,
+  and no commit, push or agent session with project hooks. If its dependencies are really needed,
+  use a disposable machine with no credentials.
 - **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when
   the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or
   Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit
@@ -72,6 +76,9 @@ step from the recipe to the Claude Design re-sync, in order.
 - Before you merge, read every thread and comment on the PR again, replies posted after yours
   included. Merge only when none is open or unanswered. Green checks don't cover this: Bere and
   CodeRabbit can report a pass or skip while a thread is still waiting on you.
+- Before you merge a pull request from a fork, open the details of each required check: `bere` must
+  come from a run of the Bere workflow, and `check` from `ci.yml` as it is on `main`. A fork's pull
+  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name.
 
 ## Develop
 
@@ -184,6 +191,9 @@ a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stay
 `test:browser` also runs browser axe over every story, dark and light: critical and serious
 violations fail, and each story's `violations` and `incomplete` results go to
 `packages/react/axe-results/<browser>/axe-results-<theme>.json`.
+
+Run the pixel tier's steps below on your own branches only: they check out and install each commit,
+so an outside pull request follows [Reviews](#reviews) instead.
 
 `pnpm --filter @becket-ui/react test:visual:update` and `pnpm --filter @becket-ui/react test:visual`
 are the pixel tier: every story, dark and light, screenshotted by the chrome-headless-shell build
