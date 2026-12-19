@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
+import { assertNoAxeViolations } from '@becket-ui/a11y';
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
@@ -339,6 +340,47 @@ describe('Drawer', () => {
     ).toBeLessThanOrEqual(window.innerHeight);
     // The body scrolled the option into view; the panel around it didn't move.
     expect(page.getByRole('dialog', { name: 'Ships from' }).element().scrollTop).toBe(0);
+  });
+
+  it('makes a long text-only body a named tab stop that scrolls from the keyboard', async () => {
+    render(
+      <Drawer defaultOpen title="Terms" footer={<Button>Accept</Button>}>
+        {Array.from({ length: 60 }, (_, index) => `Clause ${index + 1}`).map((clause) => (
+          <p key={clause}>{clause}</p>
+        ))}
+      </Drawer>,
+    );
+    const body = page.getByRole('region', { name: 'Terms' });
+    await expect.element(body).toHaveAttribute('tabindex', '0');
+    await assertNoAxeViolations(page.getByRole('dialog', { name: 'Terms' }).element(), {
+      environment: 'browser',
+    });
+
+    body.element().focus();
+    await userEvent.keyboard('{PageDown}');
+
+    await expect.poll(() => body.element().scrollTop).toBeGreaterThan(0);
+    expect(getComputedStyle(body.element()).outlineWidth).toBe('2px');
+  });
+
+  it('adds no tab stop to a body that fits or that holds a field', async () => {
+    render(
+      <>
+        <Drawer defaultOpen title="Short">
+          Drawer body.
+        </Drawer>
+        <Drawer defaultOpen title="Long form">
+          <div style={{ height: '200vh' }}>
+            <Checkbox label="Agree" />
+          </div>
+        </Drawer>
+      </>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Agree' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    expect(document.querySelectorAll('[role="region"], [tabindex="0"]')).toHaveLength(0);
   });
 
   it('sits the footer at the end of the panel under short content', async () => {

@@ -2161,7 +2161,15 @@
       font-family: var(--beckui--fonts-sans);
       font-size: var(--beckui--font-sizes-md);
       line-height: var(--beckui--line-heights-normal);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       overflow-y: auto;
+    }
+    .beckui--drawer__body:is(:focus-visible, [data-focus-visible]) {
+      outline-width: 2px;
+      outline-offset: 2px;
     }
     .beckui--drawer__footer {
       gap: var(--beckui--spacing-sm);

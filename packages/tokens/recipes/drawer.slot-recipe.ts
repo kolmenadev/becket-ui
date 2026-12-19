@@ -55,6 +55,9 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       // inside: padding for the 2px ring and its 2px gap, and a margin that keeps the text in place.
       p: 'xs',
       m: '-xs',
+      // Long plain text makes the body itself a tab stop (DrawerBody).
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
     footer: {
       display: 'flex',
