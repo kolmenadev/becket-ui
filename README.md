@@ -89,8 +89,10 @@ Numeric `gap` on layout primitives uses the Fibonacci spacing scale: `0, 1, 2, 3
 
 - React 19 or later (the peer range is `>=19`).
 - Node 22.12 or later for tooling (`engines`).
-- TypeScript 5.0 or later, with `moduleResolution` set to `"bundler"` or `"node16"`. The published
-  types are checked with `strict` and `skipLibCheck: false` on 5.0, the last 5.x, 6 and 7.
+- TypeScript 5.0 or later, with `moduleResolution` set to `"bundler"` or `"node16"`. Becket ships ES
+  modules only, so with `"node16"` import it from an ES module (`"type": "module"` in your
+  `package.json`, or an `.mts` file). The published types are checked with `strict` and
+  `skipLibCheck: false` on 5.0, the last 5.x, 6 and 7.
 - A current stable Chrome, Edge, Firefox or Safari: see [Browser support](#browser-support).
 - Next.js App Router, in four lines:
   1. `import "@becket-ui/tokens/index.css"` in `app/layout.tsx`.

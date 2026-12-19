@@ -72,7 +72,9 @@ try {
         ).then(
           () => "tsc passed without reporting the probe's error, so it didn't check Becket's types.",
           (error) =>
-            /types-compat-probe\.d\.ts\(1,\d+\): error TS2304/.test(error.stdout)
+            // tsc exits 1 or 2 when it reports errors. A run that was killed, or cut off at maxBuffer, has
+            // another code, and its output may stop before a Becket error.
+            [1, 2].includes(error.code) && /types-compat-probe\.d\.ts\(1,\d+\): error TS2304/.test(error.stdout)
               ? error.stdout
                   .split('\n')
                   // Panda's and React's declarations aren't Becket's to fix, and Panda's fail on
@@ -82,10 +84,10 @@ try {
                     (line) =>
                       /error TS\d+/.test(line) &&
                       !line.includes('types-compat-probe.d.ts') &&
-                      (!/^\S+\(\d+,\d+\): error/.test(line) || line.startsWith(basename(fixture)) || line.startsWith('node_modules/@becket-ui/')),
+                      (!/^.+\(\d+,\d+\): error/.test(line) || line.startsWith(basename(fixture)) || line.startsWith('node_modules/@becket-ui/')),
                   )
                   .join('\n')
-              : `tsc stopped before it checked Becket's types:\n${error.stdout || error.stderr || error.message}`,
+              : `tsc stopped before it finished checking Becket's types:\n${error.stdout || error.stderr || error.message}`,
         ),
       })),
     ),

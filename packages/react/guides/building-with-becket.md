@@ -166,6 +166,11 @@ Then: <!-- rule house-style:inline-first -->
 - Name it for what it shows (`MemberName`), not how (`TitleCell`)
   ([CODING-STYLE § Prefer descriptive names](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-descriptive-names)). <!-- rule house-style:helpers-named-for-content -->
 
+**Prefer** to write static rows out, as in § 10, and not to loop over a hand-written array of
+objects. Loop when the rows come from props, state, a hook or an API, or when several places use the
+list
+([CODING-STYLE § Prefer to write static rows out](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-to-write-static-rows-out)). <!-- rule house-style:static-rows -->
+
 ## 5. Prefer inversion of control: compose, don't configure
 
 Pass content in instead of adding flags: `children`, element props (`actions={<Button>…</Button>}`),
@@ -324,11 +329,12 @@ What's wrong:
 - Pixel gaps.
 - A background the CSS already paints.
 - A cryptic data key (`k`), and an UPPER_SNAKE constant (`PREFS`).
+- A loop over a hand-written array, so each row's state is looked up by key.
 
 ### Prefer
 
 ```tsx
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import {
   Card,
   CardBody,
@@ -341,31 +347,33 @@ import {
   VStack,
 } from "@becket-ui/react";
 
-// as const: the state's keys below are the union of these ids.
-const preferences = [
-  {
-    id: "public",
-    title: "Public workspace",
-    description: "Anyone with the link can request to join.",
-  },
-  {
-    id: "guests",
-    title: "Allow guests",
-    description: "Invite people outside your domain with limited access.",
-  },
-  {
-    id: "sso",
-    title: "Require SSO",
-    description: "Members sign in through your identity provider.",
-  },
-] as const;
+function Preference({
+  title,
+  description,
+  ...props
+}: Omit<ComponentProps<typeof Switch>, "aria-label" | "label" | "title"> & {
+  title: string;
+  description: string;
+}) {
+  return (
+    <HStack justify="between" align="center" gap="lg">
+      <VStack gap="xs">
+        <Text as="strong" fontSize="sm">
+          {title}
+        </Text>
+        <Text fontSize="sm" color="muted">
+          {description}
+        </Text>
+      </VStack>
+      <Switch aria-label={title} {...props} />
+    </HStack>
+  );
+}
 
 export function WorkspaceSettings() {
-  const [enabled, setEnabled] = useState<Record<(typeof preferences)[number]["id"], boolean>>({
-    public: false,
-    guests: true,
-    sso: true,
-  });
+  const [isPublic, setIsPublic] = useState(false);
+  const [canInviteGuests, setCanInviteGuests] = useState(true);
+  const [isSSORequired, setIsSSORequired] = useState(true);
 
   return (
     <Container as="main" size="md">
@@ -382,28 +390,26 @@ export function WorkspaceSettings() {
         <Card variant="outline" fullWidth>
           <CardBody>
             <VStack gap="md">
-              {preferences.map((preference, index) => (
-                <VStack key={preference.id} gap="md">
-                  {index > 0 && <Separator />}
-                  <HStack justify="between" align="center" gap="lg">
-                    <VStack gap="xs">
-                      <Text as="strong" fontSize="sm">
-                        {preference.title}
-                      </Text>
-                      <Text fontSize="sm" color="muted">
-                        {preference.description}
-                      </Text>
-                    </VStack>
-                    <Switch
-                      aria-label={preference.title}
-                      checked={enabled[preference.id]}
-                      onCheckedChange={(isOn) =>
-                        setEnabled((current) => ({ ...current, [preference.id]: isOn }))
-                      }
-                    />
-                  </HStack>
-                </VStack>
-              ))}
+              <Preference
+                title="Public workspace"
+                description="Anyone with the link can request to join."
+                checked={isPublic}
+                onCheckedChange={setIsPublic}
+              />
+              <Separator />
+              <Preference
+                title="Allow guests"
+                description="Invite people outside your domain with limited access."
+                checked={canInviteGuests}
+                onCheckedChange={setCanInviteGuests}
+              />
+              <Separator />
+              <Preference
+                title="Require SSO"
+                description="Members sign in through your identity provider."
+                checked={isSSORequired}
+                onCheckedChange={setIsSSORequired}
+              />
             </VStack>
           </CardBody>
         </Card>
@@ -414,7 +420,8 @@ export function WorkspaceSettings() {
 ```
 
 No raw layout or text elements are left: `Container` renders the `main` landmark, and every visual
-decision is a prop with a token value.
+decision is a prop with a token value. The three settings are written out, each with its own state,
+and `Preference` holds the markup they share because it has three uses.
 
 ## 11. Before you finish
 
