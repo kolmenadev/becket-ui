@@ -139,15 +139,23 @@ describe('Dialog', () => {
     // No field sits outside the footer, so the panel itself takes focus.
     await expect.element(dialog).toHaveFocus();
     expect(dialog.element().matches(':focus-visible')).toBe(true);
-    expect(getComputedStyle(dialog.element())).toMatchObject({
-      outlineStyle: 'solid',
-      outlineWidth: '2px',
-      outlineOffset: '-4px',
-      outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
-    });
+    // Polled, here and below: Safari restyles for :focus-visible a beat after focus moves.
+    await expect
+      .poll(() => {
+        const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(
+          dialog.element(),
+        );
+        return { outlineStyle, outlineWidth, outlineOffset, outlineColor };
+      })
+      .toEqual({
+        outlineStyle: 'solid',
+        outlineWidth: '2px',
+        outlineOffset: '-4px',
+        outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
+      });
 
     page.getByRole('button', { name: 'Cancel' }).element().focus();
-    expect(getComputedStyle(dialog.element()).outlineWidth).toBe('0px');
+    await expect.poll(() => getComputedStyle(dialog.element()).outlineWidth).toBe('0px');
   });
 
   // Firefox has no `pretty` yet: it drops the value and wraps as usual.

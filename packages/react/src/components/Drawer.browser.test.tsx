@@ -142,15 +142,23 @@ describe('Drawer', () => {
     // No field sits outside the footer, so the panel itself takes focus.
     await expect.element(drawer).toHaveFocus();
     expect(drawer.element().matches(':focus-visible')).toBe(true);
-    expect(getComputedStyle(drawer.element())).toMatchObject({
-      outlineStyle: 'solid',
-      outlineWidth: '2px',
-      outlineOffset: '-4px',
-      outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
-    });
+    // Polled, here and below: Safari restyles for :focus-visible a beat after focus moves.
+    await expect
+      .poll(() => {
+        const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(
+          drawer.element(),
+        );
+        return { outlineStyle, outlineWidth, outlineOffset, outlineColor };
+      })
+      .toEqual({
+        outlineStyle: 'solid',
+        outlineWidth: '2px',
+        outlineOffset: '-4px',
+        outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
+      });
 
     page.getByRole('button', { name: 'Cancel' }).element().focus();
-    expect(getComputedStyle(drawer.element()).outlineWidth).toBe('0px');
+    await expect.poll(() => getComputedStyle(drawer.element()).outlineWidth).toBe('0px');
   });
 
   // Firefox has no `pretty` yet: it drops the value and wraps as usual.
@@ -332,9 +340,14 @@ describe('Drawer', () => {
     // Each option is a tab stop, so a keyboard user reaches the end of the list by moving focus.
     page.getByRole('checkbox', { name: 'Country 40' }).element().focus();
 
-    expect(
-      page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect().bottom,
-    ).toBeLessThanOrEqual(window.innerHeight);
+    // Polled: WebKit scrolls to a focused element on a timer, after focus() returns.
+    await expect
+      .poll(
+        () =>
+          page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect()
+            .bottom,
+      )
+      .toBeLessThanOrEqual(window.innerHeight);
     expect(
       page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
     ).toBeLessThanOrEqual(window.innerHeight);
