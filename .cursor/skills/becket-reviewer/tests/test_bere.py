@@ -990,6 +990,7 @@ class Markers(unittest.TestCase):
         comment="",
         outdated=False,
         links=None,
+        then=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1004,6 +1005,16 @@ class Markers(unittest.TestCase):
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
         ).stdout.strip()
+        # A push after the review Bere's state records: the PR's head moves, the recorded one stays.
+        reviewed = head
+        if then:
+            git = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+            for p, t in then.items():
+                (repo / p).write_text(t)
+            subprocess.run(git + ["add", "-A"], check=True)
+            subprocess.run(git + ["commit", "-qm", "then"], check=True)
+            head = subprocess.run(git + ["rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+            diff = subprocess.run(git + ["diff", base + "...HEAD"], capture_output=True, text=True).stdout
         env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
         (tmp / "gh/pr.diff").write_text(diff)
@@ -1036,7 +1047,9 @@ class Markers(unittest.TestCase):
                         "body": (
                             "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
                                 base64.b64encode(
-                                    json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()
+                                    json.dumps(
+                                        dict(state, head_sha=reviewed) if "head_sha" in state else state
+                                    ).encode()
                                 ).decode()
                             )
                         ),
@@ -3009,6 +3022,105 @@ class SkippedRunStatus(unittest.TestCase):
     def test_no_status_when_commit_status_is_off(self):
         ws = self.skipped("no reviewable files after the filters", commit_status=False)
         self.assertFalse((ws / "out/status-final.json").exists())
+
+
+class UnreadFiles(unittest.TestCase):
+    def intake(self, *files):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-unread-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text("\n".join(files) + "\n")
+        run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t", "--head", "b" * 40)
+        return tmp / "ws", json.loads((tmp / "ws/pr.json").read_text())
+
+    def binary(self, path, mark="Binary files a/{0} and b/{0} differ"):
+        return f"diff --git a/{path} b/{path}\nindex 1111111..2222222 100644\n{mark.format(path)}"
+
+    def test_a_source_file_marked_as_binary_fails_the_status_and_is_named(self):
+        for diff, name in (
+            (self.binary("packages/react/src/x.ts"), "packages/react/src/x.ts"),
+            (self.binary("packages/react/src/x.ts", "GIT binary patch\nliteral 4"), "packages/react/src/x.ts"),
+            # Filtered out or not, it can't be told from source by its name alone.
+            (self.binary("pnpm-lock.yaml"), "pnpm-lock.yaml"),
+            (self.binary("packages/react/src/x.png.ts"), "packages/react/src/x.png.ts"),
+            (
+                'diff --git "a/src/\\303\\261.ts" "b/src/\\303\\261.ts"\n'
+                'Binary files "a/src/\\303\\261.ts" and "b/src/\\303\\261.ts" differ',
+                "src/\\303\\261.ts",
+            ),
+        ):
+            with self.subTest(name):
+                ws, _pr = self.intake(diff)
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+                self.assertEqual((status["state"], status["description"]), ("failure", f"Not reviewed: {name}"))
+                self.assertIn(f"`{name}`: git marks it as binary", (ws / "out/skip.md").read_text())
+
+    def test_a_binary_asset_is_still_skipped(self):
+        for diff in (
+            self.binary("docs/logo.png"),
+            self.binary("docs/Logo.PNG"),
+            self.binary("packages/react/fonts/inter.woff2"),
+            'diff --git "a/docs/\\303\\261.png" "b/docs/\\303\\261.png"\n'
+            'Binary files "a/docs/\\303\\261.png" and "b/docs/\\303\\261.png" differ',
+        ):
+            with self.subTest(diff):
+                ws, pr = self.intake(diff)
+                self.assertEqual(pr["not_reviewed"], [])
+                self.assertEqual(json.loads((ws / "files.json").read_text())[0]["skip"], "binary file")
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "success")
+
+    def test_the_walkthrough_names_the_unread_file_above_the_fold(self):
+        ws, _pr = self.intake(
+            self.binary("packages/react/src/x.ts"),
+            file_diff(".changeset/a.md", ["---", '"@becket-ui/react": patch', "---", "", "Fix."], new=True),
+        )
+        (ws / "config.json").write_text(
+            json.dumps(dict(json.loads((ws / "config.json").read_text()), request_changes_workflow=True))
+        )
+        for step in ("18.22:gate", "18.16", "18.17", "18.7", "18.21"):
+            run("run", step, "--ws", str(ws))
+        body = (ws / "out/walkthrough.md").read_text()
+        self.assertIn(
+            "**Not reviewed, so the merge stays blocked:** `packages/react/src/x.ts`: git marks it as binary",
+            re.sub(r"<details>.*?</details>", "", body, flags=re.S),
+        )
+        self.assertIn("Merge risk:** 🟡 Moderate", body)
+        self.assertNotIn("x.ts", (ws / "out/review-details.md").read_text(), "it isn't a file with nothing to review")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+        self.assertEqual(
+            json.loads((ws / "out/status-final.json").read_text())["payload"],
+            {"state": "failure", "context": "bere", "description": "Not reviewed: packages/react/src/x.ts"},
+        )
+
+    def test_a_file_name_can_t_close_the_block_that_names_it(self):
+        _ws, pr = self.intake(self.binary("src/`<!-- bere:risk-end -->.ts"))
+        self.assertEqual(pr["not_reviewed"][0]["path"], "src/??!-- bere:risk-end --?.ts")
+
+    def test_an_unread_file_lifts_no_standing_block(self):
+        ws = event_ws(standing=[{"id": 55, "login": "github-actions[bot]"}])
+        self.assertTrue((ws / "out/dismissal-55.json").exists())
+        (ws / "out/dismissal-55.json").unlink()
+        (ws / "pr.json").write_text(
+            json.dumps(
+                dict(json.loads((ws / "pr.json").read_text()), not_reviewed=[{"path": "x.ts", "why": "it is binary"}])
+            )
+        )
+        run("run", "18.17", "--ws", str(ws))
+        self.assertFalse((ws / "out/dismissal-55.json").exists())
+
+    def test_an_unread_file_still_blocks_after_a_push_that_leaves_it_alone(self):
+        _out, ws = Markers().review(
+            "mkolmena",
+            {"head_sha": "the first head"},
+            head_files={"src/x.ts": "// \0\nrun();\n"},
+            then={"docs/logo.png": "\0"},
+        )
+        pr = json.loads((ws / "pr.json").read_text())
+        self.assertTrue(pr["incremental"], "it took the re-review path")
+        self.assertEqual([f["path"] for f in json.loads((ws / "files.json").read_text())], ["docs/logo.png"])
+        self.assertEqual([x["path"] for x in pr["not_reviewed"]], ["src/x.ts"])
+        run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
 
 
 class RequestChanges(unittest.TestCase):
