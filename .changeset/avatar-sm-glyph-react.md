@@ -1,5 +1,5 @@
 ---
-"@becket-ui/react": patch
+"@becket-ui/react": minor
 ---
 
 Components: Avatar. At `sm`, with no photo or one that fails to load, a person glyph in
