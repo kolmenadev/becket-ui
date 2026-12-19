@@ -12,7 +12,6 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
     'dropzone',
     'input',
     'trigger',
-    'hint',
     'files',
     'file',
     'fileName',
@@ -76,10 +75,6 @@ export const fileUpload: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
         cursor: 'not-allowed',
         _hover: { backgroundColor: 'transparent' },
       },
-    },
-    hint: {
-      fontSize: 'xs',
-      color: 'muted',
     },
     files: {
       display: 'flex',
