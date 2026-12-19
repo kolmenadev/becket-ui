@@ -57,6 +57,12 @@ describe('Badge', () => {
     ).toBe('var(--beckui--colors-text)');
   });
 
+  it('renders dangerouslySetInnerHTML as its text', () => {
+    render(<Badge data-testid="chip" dangerouslySetInnerHTML={{ __html: 'Beta <em>2</em>' }} />);
+    expect(screen.getByTestId('chip').textContent).toBe('Beta 2');
+    expect(screen.getByText('2').tagName).toBe('EM');
+  });
+
   it('lets customColors override a status visual', () => {
     render(
       <Badge variant="success" customColors={{ color: 'var(--beckui--colors-text)' }}>

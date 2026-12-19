@@ -35,6 +35,7 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
       className,
       style,
       children,
+      dangerouslySetInnerHTML,
       ...props
     },
     ref,
@@ -61,7 +62,8 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
           className,
         )}
       >
-        <span>{children}</span>
+        {/* Raw HTML goes here too: on the outer element React throws, because this span is its child. */}
+        <span dangerouslySetInnerHTML={dangerouslySetInnerHTML}>{children}</span>
       </Component>
     );
   },
