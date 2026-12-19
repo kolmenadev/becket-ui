@@ -23,11 +23,13 @@ import noMutation from './no-mutation.mjs';
 import objectParameters from './object-parameters.mjs';
 import sortedImports from './sorted-imports.mjs';
 import stableKeys from './stable-keys.mjs';
+import staticRows from './static-rows.mjs';
 import storybook from './storybook.mjs';
 import todoTicket from './todo-ticket.mjs';
 
 export const rules = [
   hastyAbstraction,
+  staticRows,
   castReason,
   asConstReason,
   noMutation,
