@@ -9,11 +9,11 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from 'react';
-import { fileUpload as fileUploadRecipe } from '@becket-ui/tokens/recipes';
+import { field, fileUpload as fileUploadRecipe } from '@becket-ui/tokens/recipes';
 
 import { assignRef } from '../helpers/nativeDialog';
 import { Field, FieldLabel, FieldMessages } from './Field';
-import { CloseIcon, UploadIcon } from './Glyphs';
+import { CloseIcon, UploadIcon, WarningIcon } from './Glyphs';
 import type { TextFieldProps } from './TextField';
 
 /** @public */
@@ -33,9 +33,9 @@ export type FileUploadProps = Omit<
   Pick<TextFieldProps, 'label' | 'helperText' | 'errorText' | 'invalid'> & {
     /** Default `true`: a drop zone needs the room. `false` uses token `sizes.field`. */
     fullWidth?: boolean;
-    /** Accepted types, as in the native attribute: extensions and MIME types, e.g. ".pdf,image/*". */
+    /** Accepted types as in the native attribute (".pdf,image/*"). Describe them in `helperText`. */
     accept?: string;
-    /** Largest accepted file, in bytes. */
+    /** Largest accepted file, in bytes. Describe the limit in `helperText`. */
     maxSize?: number;
     /** Most files kept at once, when `multiple`. */
     maxFiles?: number;
@@ -47,18 +47,21 @@ export type FileUploadProps = Omit<
     onFilesChange?: (files: File[]) => void;
     /** Files that weren't added, with every reason. Their messages also show under the zone. */
     onFilesReject?: (rejections: FileRejection[]) => void;
-    /** Text of the picker button. Default "Choose file" or "Choose files". Defaults are English. */
-    buttonLabel?: ReactNode;
-    /** Text next to the button. Default "or drop it here" or "or drop them here". Defaults are English. */
-    dropLabel?: ReactNode;
-    /** Name of the list of chosen files. Default "Selected files". Defaults are English. */
-    listLabel?: string;
-    /** Accessible name of each remove button. Default `Remove ${file.name}`. Defaults are English. */
-    removeLabel?: (file: File) => string;
-    /** One message per file and reason. */
-    formatError?: (code: FileUploadErrorCode, file: File) => string;
-    /** Sizes in the file list and in the default messages. Default: B, kB, MB or GB. */
-    formatSize?: (bytes: number) => string;
+    /** Visible and announced text. Defaults are English. */
+    labels?: {
+      /** Text of the picker button. Default "Choose file" or "Choose files". */
+      button?: ReactNode;
+      /** Text next to the button. Default "or drop it here" or "or drop them here". */
+      drop?: ReactNode;
+      /** Name of the list of chosen files. Default "Selected files". */
+      list?: string;
+      /** Accessible name of each remove button. Default `Remove ${file.name}`. */
+      remove?: (file: File) => string;
+      /** One message per file and reason. */
+      error?: (code: FileUploadErrorCode, file: File) => string;
+      /** Sizes in the file list and the default messages: B, kB, MB or GB. */
+      size?: (bytes: number) => string;
+    };
   };
 
 function fileKey(file: File) {
@@ -87,24 +90,32 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
       defaultFiles = [],
       onFilesChange,
       onFilesReject,
-      buttonLabel = multiple ? 'Choose files' : 'Choose file',
-      dropLabel = multiple ? 'or drop them here' : 'or drop it here',
-      listLabel = 'Selected files',
-      removeLabel = (file) => `Remove ${file.name}`,
-      formatSize = (bytes) => {
+      labels,
+      id,
+      disabled,
+      className,
+      ...props
+    },
+    ref,
+  ) => {
+    // Typed, because the error default reads the size default, and TypeScript can't infer a
+    // pattern that refers to itself.
+    const {
+      button: buttonLabel = multiple ? 'Choose files' : 'Choose file',
+      drop: dropLabel = multiple ? 'or drop them here' : 'or drop it here',
+      list: listLabel = 'Selected files',
+      remove: removeLabel = (file) => `Remove ${file.name}`,
+      // Plain arithmetic: a locale-aware format follows the browser, so it can differ from the
+      // server render and from these English strings. Unit symbols have no plural.
+      size: formatSize = (bytes) => {
         const { unit, divisor } = [
-          { unit: 'gigabyte', divisor: 1e9 },
-          { unit: 'megabyte', divisor: 1e6 },
-          { unit: 'kilobyte', divisor: 1e3 },
-        ].find((each) => bytes >= each.divisor) ?? { unit: 'byte', divisor: 1 };
-        return new Intl.NumberFormat(undefined, {
-          style: 'unit',
-          unit,
-          unitDisplay: 'short',
-          maximumFractionDigits: 1,
-        }).format(bytes / divisor);
+          { unit: 'GB', divisor: 1e9 },
+          { unit: 'MB', divisor: 1e6 },
+          { unit: 'kB', divisor: 1e3 },
+        ].find((each) => bytes >= each.divisor) ?? { unit: 'B', divisor: 1 };
+        return `${Math.round((bytes / divisor) * 10) / 10} ${unit}`;
       },
-      formatError = (code, file) =>
+      error: formatError = (code, file) =>
         ({
           'file-too-large': `${file.name} is larger than ${formatSize(maxSize ?? 0)}.`,
           'file-invalid-type': `${file.name} isn't an accepted file type.`,
@@ -114,13 +125,7 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
               : 'only one file can be added'
           }.`,
         })[code],
-      id,
-      disabled,
-      className,
-      ...props
-    },
-    ref,
-  ) => {
+    }: NonNullable<FileUploadProps['labels']> = labels ?? {};
     // style-check keep: a hook can't run conditionally, so `id ?? useId()` isn't allowed.
     const autoID = useId();
     const inputID = id ?? autoID;
@@ -133,7 +138,6 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
     const [rejectionCount, setRejectionCount] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const styles = fileUploadRecipe();
-    const isInvalid = invalid || rejections.length > 0;
 
     // style-check keep: keeps the native input's files equal to the list, so a form submits them.
     useEffect(() => {
@@ -200,7 +204,9 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
           aria-disabled={disabled || undefined}
           className={styles.dropzone}
           data-dragging={isDragging || undefined}
-          data-invalid={isInvalid || undefined}
+          // Only the app's `invalid`: a rejected file is the file's error, said in its message,
+          // not the field's, and the files that were accepted are fine.
+          data-invalid={invalid || undefined}
           data-disabled={disabled || undefined}
           onDragEnter={(event) => {
             if (disabled) return;
@@ -241,11 +247,10 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
               accept={accept}
               multiple={multiple}
               disabled={disabled}
-              aria-invalid={isInvalid || undefined}
+              aria-invalid={invalid || undefined}
               aria-describedby={
                 [
                   props['aria-describedby'],
-                  accept || maxSize !== undefined ? `${inputID}-hint` : null,
                   // The same rules as FieldMessages below, error first as in Field.
                   invalid && (errorText ?? helperText) != null ? `${inputID}-error` : null,
                   helperText != null && (!invalid || errorText != null)
@@ -273,16 +278,6 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
             </label>{' '}
             {dropLabel}
           </span>
-          {(accept || maxSize !== undefined) && (
-            <span id={`${inputID}-hint`} className={styles.hint}>
-              {[
-                accept?.split(',').join(', '),
-                maxSize !== undefined ? `≤ ${formatSize(maxSize)}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          )}
         </div>
         {current.length > 0 && (
           <ul aria-label={listLabel} className={styles.files}>
@@ -309,21 +304,23 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
             ))}
           </ul>
         )}
-        {/* Present from the first render, so a rejection is announced as it appears. */}
+        <FieldMessages helperText={helperText} errorText={errorText} />
+        {/* Present from the first render, so a rejection is announced as it appears. After the
+            helper text and with FieldError's glyph and text, like every other field error. */}
         <div id={`${inputID}-rejections`} role="alert">
           {rejections.length > 0 && (
             <ul key={rejectionCount} className={styles.errors}>
               {rejections.flatMap((rejection) =>
                 rejection.errors.map((code) => (
-                  <li key={`${fileKey(rejection.file)}-${code}`}>
-                    {formatError(code, rejection.file)}
+                  <li key={`${fileKey(rejection.file)}-${code}`} className={field().error}>
+                    <WarningIcon size="sm" />
+                    <span>{formatError(code, rejection.file)}</span>
                   </li>
                 )),
               )}
             </ul>
           )}
         </div>
-        <FieldMessages helperText={helperText} errorText={errorText} />
       </Field>
     );
   },

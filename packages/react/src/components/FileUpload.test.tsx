@@ -35,8 +35,32 @@ describe('FileUpload', () => {
     expect(picker().getAttribute('accept')).toBe('.pdf');
     // Both labels name it: the field label and the visible button.
     expect(screen.getByLabelText('Choose file')).toBe(picker());
+    expect(screen.getByText(/or drop it here/)).toBeTruthy();
     expect(picker().getAttribute('aria-describedby')).toContain(screen.getByText('PDF only.').id);
     await assertNoAxeViolations(container);
+  });
+
+  it('leaves the limits to helperText: no hint of its own, and the helper text described once', () => {
+    const { unmount } = render(<FileUpload label="Document" accept=".pdf" maxSize={5_000_000} />);
+    expect(picker().hasAttribute('aria-describedby')).toBe(false);
+    expect(screen.queryByText(/\.pdf|MB/)).toBeNull();
+    unmount();
+
+    render(
+      <FileUpload
+        label="Document"
+        accept=".pdf,application/pdf"
+        maxSize={5_000_000}
+        helperText="PDF only, up to 5 MB."
+      />,
+    );
+    expect(
+      picker()
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(' '),
+    ).toBe('PDF only, up to 5 MB.');
   });
 
   it('lists accepted files with a remove button each', async () => {
@@ -51,6 +75,19 @@ describe('FileUpload', () => {
     expect(list.textContent).toContain('photo.png');
     expect(screen.getByRole('button', { name: 'Remove photo.png' })).toBeTruthy();
     await assertNoAxeViolations(container);
+  });
+
+  it.each([
+    [4, '4 B'],
+    [1500, '1.5 kB'],
+    [5_000_000, '5 MB'],
+    [2_500_000_000, '2.5 GB'],
+  ])('lists a file of %i bytes as %s by default', (bytes, text) => {
+    // Only `size` is read, so a stand-in avoids allocating gigabytes.
+    const file = new File([], 'data.bin', { lastModified: 1 });
+    Object.defineProperty(file, 'size', { value: bytes });
+    render(<FileUpload label="Document" defaultFiles={[file]} />);
+    expect(screen.getByRole('listitem').textContent).toContain(text);
   });
 
   it('adds new picks to the list when multiple, and replaces the file when not', async () => {
@@ -69,11 +106,12 @@ describe('FileUpload', () => {
     ]);
   });
 
-  it('rejects a file that is too large or of the wrong type, and says why next to the control', async () => {
+  it('rejects a file that is too large or of the wrong type, and says why below the helper text', async () => {
     const onFilesReject = vi.fn();
     const { container } = render(
       <FileUpload
         label="Document"
+        helperText="PDF only."
         multiple
         accept=".pdf,application/pdf"
         maxSize={1024}
@@ -89,10 +127,20 @@ describe('FileUpload', () => {
     expect(alert.textContent).toContain('scan.pdf is larger than');
     expect(alert.textContent).toContain("photo.png isn't an accepted file type.");
     expect(picker().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
-    expect(picker().getAttribute('aria-invalid')).toBe('true');
+    // A rejected file doesn't make the field invalid: report.pdf was added.
+    expect(picker().hasAttribute('aria-invalid')).toBe(false);
+    expect(screen.getByRole('group').hasAttribute('data-invalid')).toBe(false);
     expect(
       screen.getAllByRole('listitem').filter((item) => item.closest('[role="alert"]') === null),
     ).toHaveLength(1);
+    // FieldError's glyph marks each message without color (WCAG 1.4.1).
+    for (const message of alert.querySelectorAll('li')) {
+      expect(message.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    }
+    expect(
+      screen.getByText('PDF only.').compareDocumentPosition(alert) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await assertNoAxeViolations(container);
   });
 
@@ -264,24 +312,35 @@ describe('FileUpload', () => {
       screen.getByText('Attach the signed copy.').id,
     );
     expect(picker().getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('group').hasAttribute('data-invalid')).toBe(true);
     await assertNoAxeViolations(container);
   });
 
-  it('uses the strings it is given in place of the English defaults', async () => {
+  it('uses the labels it is given in place of the English defaults', async () => {
     render(
       <FileUpload
         label="Document"
-        buttonLabel="Elegir archivo"
-        dropLabel="o suéltalo aquí"
-        listLabel="Archivos elegidos"
-        removeLabel={(file) => `Quitar ${file.name}`}
+        multiple
+        accept=".pdf"
+        labels={{
+          button: 'Elegir archivos',
+          drop: 'o suéltalos aquí',
+          list: 'Archivos elegidos',
+          remove: (file) => `Quitar ${file.name}`,
+          error: (code, file) =>
+            `${file.name}: ${code === 'file-invalid-type' ? 'tipo no aceptado' : code}`,
+          size: (bytes) => `${bytes} octetos`,
+        }}
       />,
     );
-    await setup().upload(picker(), pdf);
-    expect(screen.getByLabelText('Elegir archivo')).toBe(picker());
-    expect(screen.getByText('o suéltalo aquí')).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Archivos elegidos' })).toBeTruthy();
+    await setup().upload(picker(), [pdf, image]);
+    expect(screen.getByLabelText('Elegir archivos')).toBe(picker());
+    expect(screen.getByText('o suéltalos aquí')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Archivos elegidos' }).textContent).toContain(
+      '8 octetos',
+    );
     expect(screen.getByRole('button', { name: 'Quitar report.pdf' })).toBeTruthy();
-    expect(screen.queryByText(/Choose file|drop it here/)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('photo.png: tipo no aceptado');
+    expect(screen.queryByText(/Choose files|drop them here/)).toBeNull();
   });
 });
