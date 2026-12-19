@@ -53,8 +53,12 @@ The model routing group (`file_key`) is separate from the guide group: `risk`, `
 
 Step 20.1 runs `node .cursor/skills/becket-guides/scripts/style-check.mjs --base <base>` in the checkout, where
 `<base>` is the PR's base commit, else `origin/<base branch>`, else `origin/main`. It needs `pnpm install` (the
-checker loads `@typescript/typescript6`) and the base fetched. Never install a fork's checkout: that runs the PR's code.
-There the check stays "not run", and Bere says so.
+checker loads `@typescript/typescript6`) and the base fetched. For a pull request whose author is not an OWNER,
+MEMBER or COLLABORATOR of the repo: read it with `gh pr diff`, or in a separate clone (never the main checkout or
+one of its worktrees) with `git -c core.hooksPath=/dev/null` on every command; fetch it, compare its head SHA with
+the pull request's, then check it out. Run no `pnpm` command and no repo script there, and no commit, push or
+agent session with project hooks. If its dependencies are really needed, use a disposable machine with no
+credentials. On such a PR the check reports "not run", and it stays "not run".
 
 - Its findings are kept only on lines this review covers (the PR's own changes; on a re-review, the lines
   changed since).
