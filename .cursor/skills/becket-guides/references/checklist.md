@@ -22,6 +22,9 @@ in the guide, because the guide wins over this summary. Rules marked ⚙ are als
   fix the code instead.
 - Prefer inline logic and styling. In JSX: no named styled wrappers, no one-off classes, no style
   objects defined away from the element. Values come from tokens.
+- Prefer to write static rows out ⚙: no loop over a hand-written array of objects in JSX. The checker
+  reads inline callbacks only, so look for `rows.map(renderRow)` yourself. Rows from props, state, a
+  hook or an API, and a list used in several places, stay a loop.
 - Prefer inversion of control. A function that branches on its caller's identity (`if (clientName ===
   …)`) or a component with growing `showX` / `isY` flags should take a callback, `children`, an
   element prop or compound parts instead.
