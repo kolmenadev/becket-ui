@@ -881,6 +881,8 @@ disabled?: boolean;
 invalid?: boolean;
 size?: RadioSize;
 legend?: ReactNode;
+helperText?: ReactNode;
+errorText?: ReactNode;
 onValueChange?: (value: string) => void;
 children?: ReactNode;
 } & RefAttributes<HTMLFieldSetElement>>;
@@ -894,6 +896,8 @@ export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChan
     invalid?: boolean;
     size?: RadioSize;
     legend?: ReactNode;
+    helperText?: ReactNode;
+    errorText?: ReactNode;
     onValueChange?: (value: string) => void;
     children?: ReactNode;
 };

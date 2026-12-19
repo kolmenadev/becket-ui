@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { radio as radioRecipe } from '@becket-ui/tokens/recipes';
 import { Button } from './Button';
-import { Field, FieldError } from './Field';
 import { Stack } from './Stack';
 import { Text } from './Text';
 import { TextField } from './TextField';
@@ -24,6 +23,8 @@ const meta: Meta<typeof RadioGroup> = {
     disabled: { control: { type: 'boolean' } },
     legend: { control: { type: 'text' } },
     name: { control: { type: 'text' } },
+    helperText: { control: { type: 'text' } },
+    errorText: { control: { type: 'text' } },
   },
   parameters: {
     docs: {
@@ -32,7 +33,7 @@ const meta: Meta<typeof RadioGroup> = {
           'Accessibility: WCAG 2.5.8 target size. The label row is the target, and it is at least 24px high; `sm` with a one-line label measures 24px in Chrome and Firefox. Without JavaScript: `name`, `defaultValue`, `value` and `disabled` already work in server-rendered HTML, so the form submits the chosen radio; `onValueChange` and changing a controlled `value` need JavaScript.',
       },
     },
-    controls: { include: ['size', 'disabled', 'legend', 'name'] },
+    controls: { include: ['size', 'disabled', 'legend', 'name', 'helperText', 'errorText'] },
   },
 };
 export default meta;
@@ -131,14 +132,16 @@ export const Controlled: Story = {
 
 export const Invalid: Story = {
   render: () => (
-    <Field invalid>
-      <RadioGroup name="notify" legend="Notifications">
-        <Radio value="all" label="All" />
-        <Radio value="mentions" label="Mentions only" />
-        <Radio value="none" label="None" />
-      </RadioGroup>
-      <FieldError>Pick a notification level</FieldError>
-    </Field>
+    <RadioGroup
+      name="notify"
+      legend="Notifications"
+      helperText="We only email you about this workspace."
+      errorText="Pick a notification level"
+    >
+      <Radio value="all" label="All" />
+      <Radio value="mentions" label="Mentions only" />
+      <Radio value="none" label="None" />
+    </RadioGroup>
   ),
 };
 
