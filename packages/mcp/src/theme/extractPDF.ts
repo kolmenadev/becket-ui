@@ -54,7 +54,10 @@ export async function extractPDF(source: Source): Promise<Findings> {
       const font = page.commonObjs.get(id) as { name?: string } | undefined;
       if (!font?.name) continue;
       // "ABCDEF+OpenSans-SemiBoldItalic" → "Open Sans": drop the subset tag and the weight/style.
+      // Cut to PostScript's 127-character limit first: the weight pattern is quadratic on a crafted
+      // name, and a 60 KB one took 1.4 s.
       const name = font.name
+        .slice(0, 127)
         .replace(/^[A-Z]{6}\+/, '')
         .replace(
           /[-,]?(Thin|ExtraLight|UltraLight|Light|Regular|Book|Roman|Medium|SemiBold|DemiBold|Bold|ExtraBold|UltraBold|Black|Heavy|Italic|Oblique|It|MT|PS)+$/,
@@ -72,6 +75,8 @@ export async function extractPDF(source: Source): Promise<Findings> {
 
   // What the manual says outright, line by line.
   const stated: Stated = { colors: [], fonts: [], radii: [], baseSize: [] };
+  // A Set, because a scan of the list per color made a PDF of 80,000 distinct codes take 11 s.
+  const statedHexes = new Set<string>();
   pages.forEach((text, index) => {
     const page = index + 1;
     for (const line of text.split('\n')) {
@@ -104,11 +109,15 @@ export async function extractPDF(source: Source): Promise<Findings> {
         },
       ]) {
         for (const match of line.matchAll(pattern)) {
+          // No manual states anywhere near 50 colors, and each one named slices its line, so a
+          // crafted line of thousands would be quadratic.
+          if (stated.colors.length >= 50) break;
           const value = read(match);
           const color = value && parseColor(value);
           if (!color) continue;
           const hex = formatHex(color);
-          if (stated.colors.some((entry) => entry.hex === hex)) continue;
+          if (statedHexes.has(hex)) continue;
+          statedHexes.add(hex);
           // The words right before the color, e.g. "Ocean Blue" in "Ocean Blue #0A3D91".
           const name = line
             .slice(0, match.index ?? 0)
