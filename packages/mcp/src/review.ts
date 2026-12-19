@@ -279,14 +279,17 @@ export function reviewUsage({
       let own = /^\s*\{?/.exec(callback.slice(at))?.[0] ?? '';
       at += own.length;
       // A `return` inside a nested function isn't the callback's own, so function bodies are left out:
-      // a `{` after `=>`, or after a `)` that doesn't close an `if`, a loop, a `switch` or a `catch`.
+      // a `{` after `=>`, or after a `)`, with or without a return type, that doesn't close an `if`, a
+      // loop, a `switch` or a `catch`.
       for (const { index: brace } of callback.matchAll(/\{/g)) {
         if (brace < at) continue;
         const before = callback.slice(at, brace).trimEnd();
-        const paren = openers.get(opener + at + before.length - 1) ?? opener;
+        const signature = /\)(?:\s*:\s*[\w$][^;(){}=]{0,200})?$/.exec(before.slice(-220));
+        const paren =
+          openers.get(opener + at + before.length - (signature?.[0].length ?? 0)) ?? opener;
         if (
           before.endsWith('=>') ||
-          (before.endsWith(')') &&
+          (signature &&
             !/\b(?:if|for|await|while|switch|catch)\s*$/.test(masked.slice(paren - 10, paren)))
         ) {
           own += before;

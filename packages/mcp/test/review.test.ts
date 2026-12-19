@@ -1282,6 +1282,11 @@ export function Settings() {
       1,
     ],
     [
+      'a return inside a switch case, after a ternary that calls a function',
+      '[{ id: 1 }].map((row) => {\n  const size = row.id ? pick(row) : { id: 2 };\n  switch (row.id) {\n    case first(): {\n      return <Row {...size} />;\n    }\n  }\n})',
+      1,
+    ],
+    [
       'a block body',
       '[{ id: 1 }].map((row) => {\n  if (!row.id) return null;\n  return <Row />;\n})',
       1,
@@ -1325,6 +1330,18 @@ export function Settings() {
     [
       'a block body whose nested functions return JSX',
       '[{ id: 1 }].map((row) => {\n  const cell = () => {\n    return <Row {...row} />;\n  };\n  return { cell, head() { return <Row />; }, foot: function ({ id }) { return <Row id={id} />; } };\n});',
+    ],
+    [
+      'a block body that returns an object with a nested render function',
+      "[{ id: 'a' }].map((col) => { const render = () => { return <Cell />; }; return { ...col, render }; });",
+    ],
+    [
+      'a nested function with a return type',
+      '[{ id: 1 }].map((row) => { function cell(): ReactNode { return <Row {...row} />; } return { cell }; });',
+    ],
+    [
+      'a method with a generic return type in a returned object',
+      '[{ id: 1 }].map((row) => { return { head(): Array<ReactNode> { return <Row {...row} />; } }; });',
     ],
     [
       'a callback that returns data',
