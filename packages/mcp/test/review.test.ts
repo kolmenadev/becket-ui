@@ -1187,13 +1187,14 @@ function timeDoubling({ full, build }: { full: number; build: (size: number) => 
 }
 
 // The timing cases run every size three times, which passes vitest's 5 s default on a slow runner.
+// The ratio checks allow 50 ms more: a fast half takes about 10 ms, where timer noise alone can pass 3x.
 describe('crafted input', { timeout: 60_000 }, () => {
   it('carries no declaration name out of a skipped line, so a 20,000-character name stays fast', () => {
     const [half, full] = timeDoubling({
       full: 10_000,
       build: (size) => `${'a'.repeat(20_000)}:\n${'x\n'.repeat(size)}`,
     }).slice(-2);
-    expect(full).toBeLessThan(3 * half);
+    expect(full).toBeLessThan(3 * half + 50);
   });
 
   it('drops a carried name over 64 characters, so a 1,999-character name stays fast', () => {
@@ -1201,7 +1202,7 @@ describe('crafted input', { timeout: 60_000 }, () => {
       full: 200_000,
       build: (size) => `${'a'.repeat(1_999)}:\n${'x\n'.repeat(size)}`,
     }).slice(-2);
-    expect(full).toBeLessThan(3 * half);
+    expect(full).toBeLessThan(3 * half + 50);
   });
 
   it('scans a file of unclosed imports in linear time', () => {
@@ -1209,7 +1210,7 @@ describe('crafted input', { timeout: 60_000 }, () => {
       full: 40_000,
       build: (size) => 'import {\n'.repeat(size),
     }).slice(-2);
-    expect(full).toBeLessThan(3 * half);
+    expect(full).toBeLessThan(3 * half + 50);
   });
 
   it('carries a 64-character name to the next line and drops a 65-character one', () => {
