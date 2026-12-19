@@ -66,14 +66,20 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   // Where focus was before it entered the region, so a dismissed toast can give it back.
   const returnFocus = useRef<HTMLElement | null>(null);
   const region = useRef<HTMLElement>(null);
+  const home = useRef<HTMLDivElement>(null);
   // While a modal dialog is open, everything outside it is inert, the top layer included: a toast
   // there would be neither announced nor reachable. So the region renders into this node, which
-  // moves between the page and the topmost open modal. Moving one node keeps React from remounting
-  // the live lists: a list mounted with its message doesn't announce it, and its timers restart.
+  // moves between its home, where the provider is, and the topmost open modal. Moving one node keeps
+  // React from remounting the live lists: a list mounted with its message doesn't announce it, and
+  // its timers restart.
   // style-check keep: created once; inlined, every render would make a new node.
-  const [node] = useState(() =>
-    typeof document === 'undefined' ? null : document.createElement('div'),
-  );
+  const [node] = useState(() => {
+    if (typeof document === 'undefined') return null;
+    const element = document.createElement('div');
+    // No box, so the region, which is fixed, is all a flex or grid parent sees: no extra gap.
+    element.style.display = 'contents';
+    return element;
+  });
   // A portal can't hydrate, so the server and the hydrating render put the region in place, and
   // the render after hydration moves it into the node. A client-only render uses the node at once.
   const container = useSyncExternalStore(
@@ -83,22 +89,25 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   );
   // style-check keep: dialogs open, close and leave the DOM outside React.
   useLayoutEffect(() => {
-    if (!container) return;
+    // style-check keep: narrows the ref for the observer's callback.
+    const resting = home.current;
+    if (!container || !resting) return;
     // style-check keep: passed to the observer, and run once now for a modal already open.
     const follow = () => {
       // A nested modal opens from inside the one under it, so the last one in the document is on top.
       // The node's own document, not the global: a test environment torn down before the
       // observer's last callback has no global document left.
-      const target =
-        [...container.ownerDocument.querySelectorAll('dialog:modal')].at(-1) ??
-        container.ownerDocument.body;
+      const modal = [...container.ownerDocument.querySelectorAll('dialog:modal')].at(-1);
+      // At home the region has the theme around the provider. A provider inside the top modal is
+      // already reachable there.
+      const target = !modal || modal.contains(resting) ? resting : modal;
       // Appending a node where it already is would be a mutation too, and call this again.
       if (container.parentNode !== target) target.append(container);
     };
     follow();
     // `open` changes when a dialog opens or closes, and a removed dialog fires no event at all.
     // The callback runs before the task ends, so a dialog closed right after a toast shows (Save,
-    // then close) hands the list back to the page in the same task. It only runs one query, so a
+    // then close) hands the list back home in the same task. It only runs one query, so a
     // busy page pays one per batch of mutations.
     const observer = new MutationObserver(follow);
     observer.observe(container.ownerDocument.documentElement, {
@@ -201,7 +210,12 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   return (
     <ToastContext.Provider value={useMemo(() => ({ show, dismiss }), [show, dismiss])}>
       {children}
-      {container ? createPortal(notifications, container) : notifications}
+      {/* Where the node rests. React owns this element and never moves it, so it can unmount while
+      the node is in a modal. */}
+      <div ref={home} style={{ display: 'contents' }}>
+        {!container && notifications}
+      </div>
+      {container && createPortal(notifications, container)}
     </ToastContext.Provider>
   );
 }

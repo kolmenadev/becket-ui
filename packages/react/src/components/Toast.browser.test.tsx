@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
+import { Alert } from './Alert';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { Drawer } from './Drawer';
@@ -21,7 +22,11 @@ function ArchiveButton() {
   // style-check keep: a hook, so it can't be called inside the click handler.
   const toast = useToast();
   return (
-    <Button onClick={() => toast.show({ title: 'Item archived', action: <Button>Undo</Button> })}>
+    <Button
+      onClick={() =>
+        toast.show({ id: 'archived', title: 'Item archived', action: <Button>Undo</Button> })
+      }
+    >
       Archive
     </Button>
   );
@@ -165,5 +170,118 @@ describe.each([
     // modal closed would hold it from its first render, and wouldn't announce it.
     expect(page.getByText('Saved').element().closest('ol')).toBe(list);
     await expect.element(page.getByText('Saved')).toBeVisible();
+  });
+
+  it('takes the theme around the provider before, while and after a modal is open', async () => {
+    document.documentElement.setAttribute('data-theme', 'light');
+    onTestFinished(() => document.documentElement.removeAttribute('data-theme'));
+    const { rerender } = render(<></>);
+    for (const open of [false, true, false]) {
+      rerender(
+        <>
+          <Alert role="none" data-testid="light" title="Light" />
+          <div data-theme="dark">
+            <Alert role="none" data-testid="dark" title="Dark" />
+            <ToastProvider>
+              <ArchiveButton />
+              <Modal open={open} title="Edit">
+                Body
+              </Modal>
+            </ToastProvider>
+          </div>
+        </>,
+      );
+      await expect.poll(() => document.querySelector('dialog')?.open).toBe(open);
+      if (!open) await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+      await expect.element(page.getByText('Item archived')).toBeVisible();
+
+      const [light, dark, toast] = [
+        page.getByTestId('light').element(),
+        page.getByTestId('dark').element(),
+        page.getByText('Item archived').element().closest('li')?.lastElementChild,
+      ].map((alert) => {
+        if (!alert) throw new Error('The toast has no Alert to read colors from.');
+        return [getComputedStyle(alert).backgroundColor, getComputedStyle(alert).color];
+      });
+      expect(dark).not.toEqual(light);
+      expect(toast).toEqual(dark);
+    }
+  });
+
+  it('stays in place when the provider is inside the open modal', async () => {
+    render(
+      <Modal defaultOpen title="Archive">
+        <div data-testid="scope" data-theme="dark">
+          <ToastProvider>
+            <ArchiveButton />
+          </ToastProvider>
+        </div>
+      </Modal>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+
+    const undo = page.getByRole('button', { name: 'Undo' }).element();
+    expect(page.getByTestId('scope').element().contains(undo)).toBe(true);
+    undo.focus();
+    expect(document.activeElement).toBe(undo);
+  });
+
+  it('leaves a modal that outlives the provider, and comes back with it', async () => {
+    // style-check keep: the modal outside the provider mounts and unmounts it.
+    function Page() {
+      const [hasProvider, setHasProvider] = useState(true);
+      return (
+        <>
+          {hasProvider && <ToastProvider />}
+          <Modal defaultOpen title="Settings">
+            <Button onClick={() => setHasProvider(!hasProvider)}>Toggle</Button>
+          </Modal>
+        </>
+      );
+    }
+    render(<Page />);
+    await expect
+      .poll(() => document.querySelectorAll('dialog section[aria-label="Notifications"]').length)
+      .toBe(1);
+
+    await userEvent.click(page.getByRole('button', { name: 'Toggle' }));
+    expect(document.querySelectorAll('section[aria-label="Notifications"]').length).toBe(0);
+
+    await userEvent.click(page.getByRole('button', { name: 'Toggle' }));
+    expect(document.querySelectorAll('dialog section[aria-label="Notifications"]').length).toBe(1);
+  });
+
+  it('adds no box to the page or to the modal, so a flex parent gets no extra gap', async () => {
+    const { rerender } = render(<></>);
+    for (const open of [false, true]) {
+      rerender(
+        <div data-testid="page" style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
+          <ToastProvider>
+            <ArchiveButton />
+            <Modal open={open} title="Edit">
+              Body
+            </Modal>
+          </ToastProvider>
+        </div>,
+      );
+      await expect.poll(() => document.querySelector('dialog')?.open).toBe(open);
+      if (!open) await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+      await expect.element(page.getByText('Item archived')).toBeVisible();
+
+      expect(page.getByTestId('page').element().getBoundingClientRect().height).toBe(
+        // Not by role: the button is inert while the modal is open.
+        [...document.querySelectorAll('button')]
+          .find((button) => button.textContent === 'Archive')
+          ?.getBoundingClientRect().height,
+      );
+      expect(
+        page
+          .getByText('Item archived')
+          .element()
+          .closest('section')
+          ?.parentElement?.getClientRects(),
+      ).toHaveLength(0);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { StrictMode, useEffect, useRef, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -369,7 +369,7 @@ describe('ToastProvider', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('hydrates the region the server rendered, then moves it out of the app root', async () => {
+  it('hydrates the region the server rendered, and keeps it in the app root', async () => {
     const root = document.createElement('div');
     root.innerHTML = renderToString(
       <ToastProvider>
@@ -391,10 +391,29 @@ describe('ToastProvider', () => {
       );
     });
     expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(root.querySelector('section')).toBeNull();
-    expect(screen.getByRole('region', { name: 'Notifications' })).toBeTruthy();
+    expect(root.contains(screen.getByRole('region', { name: 'Notifications' }))).toBe(true);
     act(() => app?.unmount());
     expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
     root.remove();
+  });
+
+  it('keeps one working region in StrictMode, and none after it unmounts', async () => {
+    const { container, unmount } = render(
+      <StrictMode>
+        <ToastProvider>
+          <Trigger toast={{ title: 'Saved' }} />
+        </ToastProvider>
+      </StrictMode>,
+    );
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: 'Show' }));
+    expect(
+      container.contains(
+        within(screen.getByRole('region', { name: 'Notifications' })).getByText('Saved'),
+      ),
+    ).toBe(true);
+    unmount();
+    expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
   });
 });
