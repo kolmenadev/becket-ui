@@ -11,10 +11,11 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
-import { radio as radioRecipe } from '@becket-ui/tokens/recipes';
+import { field as fieldRecipe, radio as radioRecipe } from '@becket-ui/tokens/recipes';
 
 import { mergeIDs } from '../helpers/mergeIDs';
 import { useOptionalField } from './Field';
+import { WarningIcon } from './Glyphs';
 import { mergeClassName } from '../helpers/mergeClassName';
 
 /** @public */
@@ -39,6 +40,10 @@ export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChan
   invalid?: boolean;
   size?: RadioSize;
   legend?: ReactNode;
+  /** Hint after the options, read as the group's description. */
+  helperText?: ReactNode;
+  /** Error message after the options, with the warning glyph; implies `invalid`. */
+  errorText?: ReactNode;
   onValueChange?: (value: string) => void;
   children?: ReactNode;
 };
@@ -54,6 +59,8 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
       invalid: invalidProp,
       size: sizeProp,
       legend,
+      helperText,
+      errorText,
       onValueChange,
       className,
       children,
@@ -62,11 +69,20 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
     },
     ref,
   ) => {
-    // style-check keep: a hook can't run conditionally, so the generated name is made on every render and nameProp wins after.
-    const autoName = useId();
+    // style-check keep: a hook can't run conditionally, so the generated id is made on every render; it names the group when nameProp is unset and the messages always.
+    const autoID = useId();
     const field = useOptionalField();
-    const name = nameProp ?? autoName;
-    const invalid = invalidProp ?? field?.invalid ?? false;
+    const name = nameProp ?? autoID;
+    // false, true and '' render nothing (a `condition && 'message'` value), so they count as no
+    // message, as in FieldMessages. Inside a Field the Field's ids: its missing-message warning
+    // looks for them, and mergeIDs below then describes a FieldError's error once.
+    const [helperID, errorID] = [
+      { text: helperText, id: field?.helperId ?? `${autoID}-helper` },
+      { text: errorText, id: field?.errorId ?? `${autoID}-error` },
+    ].map(({ text, id }) =>
+      text == null || typeof text === 'boolean' || text === '' ? undefined : id,
+    );
+    const invalid = (invalidProp ?? field?.invalid ?? false) || errorID != null;
     // A Field's lg has no radio step, so it maps to md.
     const size = sizeProp ?? (field?.size === 'lg' ? 'md' : field?.size) ?? 'md';
     const styles = radioRecipe({ size });
@@ -83,11 +99,27 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
           {...props}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={mergeIDs(describedByProp, field?.describedBy)}
+          aria-describedby={mergeIDs(describedByProp, field?.describedBy, helperID, errorID)}
           className={mergeClassName(styles.group, className)}
         >
-          {legend != null ? <legend className={styles.legend}>{legend}</legend> : null}
+          {legend != null ? (
+            <legend className={mergeClassName(fieldRecipe({ size }).label, styles.legend)}>
+              {legend}
+            </legend>
+          ) : null}
           {children}
+          {helperID != null ? (
+            <span id={helperID} className={fieldRecipe({ size }).helper}>
+              {helperText}
+            </span>
+          ) : null}
+          {/* FieldError's markup, written out: FieldError needs a Field around the group. */}
+          {errorID != null ? (
+            <span id={errorID} role="alert" className={fieldRecipe({ size }).error}>
+              <WarningIcon size="sm" />
+              <span>{errorText}</span>
+            </span>
+          ) : null}
         </fieldset>
       </RadioGroupContext.Provider>
     );

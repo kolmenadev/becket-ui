@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
+import { Field, FieldError } from './Field';
 import { Radio, RadioGroup } from './Radio';
 
 describe('Radio', () => {
@@ -49,6 +50,78 @@ describe('Radio', () => {
     expect(screen.getByRole('radio', { name: 'Free' }).getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('radio', { name: 'Pro' }).getAttribute('aria-invalid')).toBe('true');
     await assertNoAxeViolations(screen.getByRole('group', { name: 'Plan' }));
+  });
+
+  it('describes the group with helperText then errorText, and errorText makes it invalid', async () => {
+    render(
+      <RadioGroup legend="Plan" helperText="You can change it later." errorText="Pick a plan.">
+        <Radio value="free" label="Free" />
+        <Radio value="pro" label="Pro" />
+      </RadioGroup>,
+    );
+    const group = screen.getByRole('group', { name: 'Plan' });
+    expect(
+      group
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent),
+    ).toEqual(['You can change it later.', 'Pick a plan.']);
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Free' }).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('Pick a plan.');
+    await assertNoAxeViolations(group);
+  });
+
+  it.each([false, ''])('counts errorText={%j} as no error', (errorText) => {
+    render(
+      <RadioGroup legend="Plan" errorText={errorText}>
+        <Radio value="free" label="Free" />
+      </RadioGroup>,
+    );
+    expect(screen.getByRole('group', { name: 'Plan' }).hasAttribute('aria-invalid')).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps working inside a Field with a FieldError', async () => {
+    render(
+      <Field invalid>
+        <RadioGroup legend="Plan">
+          <Radio value="free" label="Free" />
+        </RadioGroup>
+        <FieldError>Pick a plan.</FieldError>
+      </Field>,
+    );
+    const group = screen.getByRole('group', { name: 'Plan' });
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      group
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent),
+    ).toEqual(['Pick a plan.']);
+    await assertNoAxeViolations(group);
+  });
+
+  it('describes the error once inside an invalid Field, without the missing-message warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Field invalid>
+        <RadioGroup legend="Plan" errorText="Pick a plan.">
+          <Radio value="free" label="Free" />
+        </RadioGroup>
+      </Field>,
+    );
+    expect(
+      screen
+        .getByRole('group', { name: 'Plan' })
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .map((id) => document.getElementById(id)?.textContent),
+    ).toEqual(['Pick a plan.']);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('is skipped by tab and a click does not change the selection when disabled', async () => {
@@ -122,10 +195,15 @@ describe('Radio', () => {
     ).toBe('Pay each month.');
   });
 
-  it('keeps a consumer aria-describedby next to a radio\'s own description id', () => {
+  it("keeps a consumer aria-describedby next to a radio's own description id", () => {
     render(
       <RadioGroup legend="Billing">
-        <Radio value="monthly" label="Monthly" description="Pay each month." aria-describedby="mine" />
+        <Radio
+          value="monthly"
+          label="Monthly"
+          description="Pay each month."
+          aria-describedby="mine"
+        />
       </RadioGroup>,
     );
     const ids = screen.getByRole('radio').getAttribute('aria-describedby')?.split(' ');
@@ -144,7 +222,9 @@ function submitWithoutJS(group: ReactElement) {
   const result = {
     data: new FormData(form),
     names: [...form.querySelectorAll('input')].map((input) => input.name),
-    checked: [...form.querySelectorAll('input:checked')].map((input) => input.getAttribute('value')),
+    checked: [...form.querySelectorAll('input:checked')].map((input) =>
+      input.getAttribute('value'),
+    ),
     disabled: [...form.querySelectorAll('input')].map((input) => input.hasAttribute('disabled')),
   };
   container.remove();
