@@ -2,6 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import { assertNoAxeViolations } from '@becket-ui/a11y';
 import '@becket-ui/tokens/index.css';
 
 import { Badge } from './Badge';
@@ -145,6 +146,22 @@ describe('danger Button', () => {
       borderTopWidth: '2px',
       borderTopStyle: 'solid',
     });
+  });
+
+  it.each(['dark', 'light'])('has no axe violations on background and surface (%s)', async (theme) => {
+    await assertNoAxeViolations(
+      render(
+        <div data-theme={theme}>
+          <Box background="background" padding="md">
+            <Button variant="danger">Delete</Button>
+          </Box>
+          <Box background="surface" padding="md">
+            <Button variant="danger">Remove</Button>
+          </Box>
+        </div>,
+      ).container,
+      { environment: 'browser', failOn: ['critical', 'serious'] },
+    );
   });
 });
 
