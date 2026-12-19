@@ -86,6 +86,51 @@ describe('extracting brand colors from logos', () => {
     );
   });
 
+  it('SVG: strips !important from a color value, with or without a space before it', () => {
+    expect(
+      extractImageColors(
+        source(
+          Buffer.from(
+            '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#ff0000 !important"/><rect style="stroke: #00ff00!important;"/></svg>',
+          ),
+        ),
+      ).colors.map((color) => color.hex),
+    ).toEqual(expect.arrayContaining(['#ff0000', '#00ff00']));
+  });
+
+  it('SVG: reads a value of 100 characters and skips one of 101 unread', () => {
+    expect(
+      [93, 94].map((spaces) =>
+        extractImageColors(
+          source(
+            Buffer.from(
+              `<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#ff0000${' '.repeat(spaces)}"/></svg>`,
+            ),
+          ),
+        ),
+      ),
+    ).toMatchObject([{ colors: [{ hex: '#ff0000' }], skipped: [] }, { colors: [], skipped: [] }]);
+  });
+
+  it('SVG: an 80 KB value of spaces between two letters takes under 2 s', async () => {
+    // Doubles the spaces up to 80 KB and fails at the first read over 2 s of CPU time, so a
+    // regression fails in seconds instead of stalling the suite. CPU time, because on a busy
+    // machine the wall clock also counts other processes' turns.
+    for (let spaces = 1250; spaces <= 80_000; spaces *= 2) {
+      // style-check keep: the timer must start before the call it measures; inlined, it would start after.
+      const started = process.cpuUsage();
+      expect(
+        await suggestTheme({
+          base64: Buffer.from(
+            `<svg xmlns="http://www.w3.org/2000/svg"><rect fill="a${' '.repeat(spaces)}b"/><rect fill="#0a3d91"/></svg>`,
+          ).toString('base64'),
+        }),
+      ).toContain('#0a3d91');
+      const { user, system } = process.cpuUsage(started);
+      expect((user + system) / 1000).toBeLessThan(2000);
+    }
+  });
+
   it('a 2000×2000 PNG takes under a second', () => {
     // Drawn before the clock starts: only the extraction is timed.
     // style-check keep: the image must be drawn before the clock starts; inlined into the timed call it would be timed.
