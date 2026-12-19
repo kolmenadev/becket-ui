@@ -107,3 +107,6 @@ look, never a failure: inline flex/grid, raw text styles, a raw divider, pixel s
 `position: fixed`, a loop over a hand-written array of objects). The text lists primary findings, then advisories; the structured result holds
 the counts and every finding with its file, line, rule, severity and `ruleID`: the `kind:id` of
 the rule in the guide that the check enforces, which the text prints at the end of the finding.
+
+`review_usage` and `doctor` echo a file path, version or package name from your app only when it's
+well formed. Anything else, such as a path with a space in it, shows as `<unrecognised value>`.
