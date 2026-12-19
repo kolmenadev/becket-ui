@@ -1731,8 +1731,8 @@
     }
     .beckui--avatar__glyph {
       display: none;
-      width: 70%;
-      height: 70%;
+      width: calc(var(--beckui-avatar-size) * 2 / 3);
+      height: calc(var(--beckui-avatar-size) * 2 / 3);
     }
     .beckui--blockquote__root {
       margin: var(--beckui--spacing-0);

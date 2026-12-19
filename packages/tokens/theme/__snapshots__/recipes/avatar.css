@@ -32,8 +32,8 @@
 @layer recipes.slots > @layer base
 .beckui--avatar__glyph {
   display: none;
-  width: 70%;
-  height: 70%;
+  width: calc(var(--beckui-avatar-size) * 2 / 3);
+  height: calc(var(--beckui-avatar-size) * 2 / 3);
 }
 
 @layer recipes.slots > @layer variants

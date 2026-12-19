@@ -24,7 +24,11 @@ export const avatar: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
     image: { width: '100%', height: '100%', objectFit: 'cover' },
     initials: { lineHeight: 1 },
-    glyph: { display: 'none', width: '70%', height: '70%' },
+    glyph: {
+      display: 'none',
+      width: 'calc(var(--beckui-avatar-size) * 2 / 3)',
+      height: 'calc(var(--beckui-avatar-size) * 2 / 3)',
+    },
   },
   variants: {
     size: {
