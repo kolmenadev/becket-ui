@@ -565,12 +565,14 @@ files?: File[];
 defaultFiles?: File[];
 onFilesChange?: (files: File[]) => void;
 onFilesReject?: (rejections: FileRejection[]) => void;
-buttonLabel?: ReactNode;
-dropLabel?: ReactNode;
-listLabel?: string;
-removeLabel?: (file: File) => string;
-formatError?: (code: FileUploadErrorCode, file: File) => string;
-formatSize?: (bytes: number) => string;
+labels?: {
+button?: ReactNode;
+drop?: ReactNode;
+list?: string;
+remove?: (file: File) => string;
+error?: (code: FileUploadErrorCode, file: File) => string;
+size?: (bytes: number) => string;
+};
 } & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
@@ -587,12 +589,14 @@ export type FileUploadProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | '
     defaultFiles?: File[];
     onFilesChange?: (files: File[]) => void;
     onFilesReject?: (rejections: FileRejection[]) => void;
-    buttonLabel?: ReactNode;
-    dropLabel?: ReactNode;
-    listLabel?: string;
-    removeLabel?: (file: File) => string;
-    formatError?: (code: FileUploadErrorCode, file: File) => string;
-    formatSize?: (bytes: number) => string;
+    labels?: {
+        button?: ReactNode;
+        drop?: ReactNode;
+        list?: string;
+        remove?: (file: File) => string;
+        error?: (code: FileUploadErrorCode, file: File) => string;
+        size?: (bytes: number) => string;
+    };
 };
 
 // @public
