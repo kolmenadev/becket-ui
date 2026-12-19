@@ -216,12 +216,16 @@ describe('review_usage rule IDs', () => {
     ).toEqual(Object.keys(exceptions));
   });
 
-  it('enforces no house-style rule', () => {
-    // A check for compose-dont-configure (§ 5) must be advisory, since that rule is "prefer" strength
-    // (MAV-102). Whoever adds a house-style check makes that choice and updates this test.
-    expect(
-      Object.values(guideRules).filter((ruleID) => ruleID?.startsWith('house-style:')),
-    ).toEqual([]);
+  it('reports a house-style rule as advisory only', () => {
+    // House style is code style, not Becket, so an app can follow its own guide instead (MAV-102).
+    // Whoever adds a house-style check adds its sample here.
+    const findings = reviewUsage({ code: '[{ id: 1 }].map((row) => <Row {...row} />)', data });
+    expect(findings.map(({ ruleID, severity }) => [ruleID, severity])).toEqual(
+      Object.values(guideRules)
+        .filter((ruleID) => ruleID?.startsWith('house-style:'))
+        .map((ruleID) => [ruleID, 'advisory']),
+    );
+    expect(formatReview(findings)).toMatch(/^No issues found\.[\s\S]*\[house-style:static-rows\]$/);
   });
 
   it('ends each printed finding with its [kind:id]', () => {

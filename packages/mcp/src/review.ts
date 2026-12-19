@@ -23,6 +23,7 @@ export const guideRules = {
   'no-custom-listbox': 'becket:use-becket-component',
   'unknown-export': 'becket:use-becket-component',
   'style-value-missing': 'becket:style-values-shipped',
+  'no-static-row-loop': 'house-style:static-rows',
   'line-skipped': null,
   'style-values-skipped': null,
 } satisfies Record<string, string | null>;
@@ -199,6 +200,111 @@ export function reviewUsage({
   file?: string;
 }): Finding[] {
   const findings: Finding[] = [];
+  // Where each `.map` that renders a hand-written array of objects starts. Only an inline callback
+  // counts, and a list the file exports or reads anywhere else is data, so it doesn't.
+  const staticRowLoops = new Set<number>();
+  if (!file?.endsWith('.css') && /\.\s*map\b/.test(code)) {
+    // Comments blanked and strings turned to `_`, at the same length so positions line up with `code`.
+    // An escaped character goes too: `/\(/` opens no paren.
+    const masked = code.replace(
+      /(?<!:)\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\$])*`|\\./g,
+      (text) => (/^\/[/*]/.test(text) ? ' ' : '_').repeat(text.length),
+    );
+    const closers = new Map<number, number>();
+    const openers = new Map<number, number>();
+    const open: number[] = [];
+    for (const { 0: bracket, index } of masked.matchAll(/[()[\]{}]/g)) {
+      const opener = open.at(-1);
+      if ('([{'.includes(bracket)) open.push(index);
+      // A closer that doesn't fit the last opener is JSX text, such as "a) First".
+      else if (opener !== undefined && '([{'.indexOf(masked[opener]) === ')]}'.indexOf(bracket)) {
+        closers.set(opener, index);
+        openers.set(index, opener);
+        open.pop();
+      }
+    }
+    // `end` is where the array, or its name, ends; `lastRead` is where its name is last read.
+    const loops: { end: number; lastRead: number }[] = [];
+    const reads = new Map<string, number[]>();
+    for (const { index: start } of masked.matchAll(/\[(?=\s*\{)/g)) {
+      const last = closers.get(start);
+      if (last === undefined) continue;
+      let at = start + 1;
+      for (;;) {
+        const element = Object.assign(/(?:\s*as\s+const\b)?[\s,]*\{/y, { lastIndex: at }).exec(
+          masked,
+        );
+        if (!element) break;
+        at = (closers.get(at + element[0].length - 1) ?? last) + 1;
+      }
+      if (!/^(?:\s*as\s+const\b)?[\s,]*$/.test(masked.slice(at, last))) continue;
+      // `([…] as const)` and `([…] satisfies Row[])`: the array ends at its own paren, but never at a
+      // call's, whose result is another value.
+      const head = masked.slice(Math.max(0, start - 100), start).trimEnd();
+      const paren = /(?:^|[^\w$)\]>\s]|=>|\breturn)\s*\($/.test(head)
+        ? Math.max(0, start - 100) + head.length - 1
+        : -1;
+      const close = closers.get(paren);
+      const isGrouped =
+        close !== undefined &&
+        /^\s*(?:(?:as|satisfies)\b[\s\S]*)?$/.test(masked.slice(last + 1, close));
+      const end = (isGrouped ? close : last) + 1;
+      const declaration = /(\bexport\s+)?\bconst\s+([\w$]+)\s*(?::[^=;]*)?=\s*$/.exec(
+        masked.slice(Math.max(0, start - 300), isGrouped ? paren : start),
+      );
+      if (!declaration || /^\s*[.?[(&|]/.test(masked.slice(end, end + 100)))
+        loops.push({ end, lastRead: 0 });
+      else if (!declaration[1]) reads.set(declaration[2], []);
+    }
+    if (reads.size > 0)
+      for (const { 0: name, index } of masked.matchAll(/(?<![\w$]|(?<!\.\.)\.)[A-Za-z_$][\w$]*/g))
+        // `typeof rows` in a type isn't a read.
+        if (!/\b(?:const|typeof)\s+$/.test(masked.slice(Math.max(0, index - 20), index)))
+          reads.get(name)?.push(index + name.length);
+    for (const [end, ...rest] of reads.values())
+      if (end !== undefined) loops.push({ end, lastRead: rest.at(-1) ?? 0 });
+    for (const { end, lastRead } of loops) {
+      const call = /^\s*\??\.\s*map\s*\(/.exec(masked.slice(end, end + 100));
+      if (!call) continue;
+      const opener = end + call[0].length;
+      const close = closers.get(opener - 1) ?? 0;
+      // A read inside the loop (`index < rows.length - 1`) goes away with the loop.
+      if (lastRead > close) continue;
+      // The callback's start is enough to see what it returns, and bounds nested loops.
+      const callback = masked.slice(opener, Math.min(close, opener + 2000));
+      const params = /^\s*function\b[^(]{0,100}\(/.exec(callback);
+      let at = params
+        ? callback.indexOf('{', (closers.get(opener + params[0].length - 1) ?? opener) - opener)
+        : callback.indexOf('=>') + 2;
+      let own = /^\s*\{?/.exec(callback.slice(at))?.[0] ?? '';
+      at += own.length;
+      // A `return` inside a nested function isn't the callback's own, so function bodies are left out:
+      // a `{` after `=>`, or after a `)`, with or without a return type, that doesn't close an `if`, a
+      // loop, a `switch` or a `catch`.
+      for (const { index: brace } of callback.matchAll(/\{/g)) {
+        if (brace < at) continue;
+        const before = callback.slice(at, brace).trimEnd();
+        const signature = /\)(?:\s*:\s*[\w$][^;(){}=]{0,200})?$/.exec(before.slice(-220));
+        const paren =
+          openers.get(opener + at + before.length - (signature?.[0].length ?? 0)) ?? opener;
+        if (
+          before.endsWith('=>') ||
+          (signature &&
+            !/\b(?:if|for|await|while|switch|catch)\s*$/.test(masked.slice(paren - 10, paren)))
+        ) {
+          own += before;
+          at = (closers.get(opener + brace) ?? close) + 1 - opener;
+        }
+      }
+      if (
+        /^(?:\s*\{[\s\S]*\breturn\b)?(?:(?:[^;{<]|<\s){0,200}(?:\?|&&|\|\||:))?[\s(]*<[A-Za-z>]/.test(
+          own + callback.slice(at),
+        )
+      )
+        staticRowLoops.add(end + call[0].indexOf('.'));
+    }
+  }
+  let offset = 0;
   // Parens still open in a defineBecketTheme( call. A theme's colors are literals by design (set_theme
   // returns them as defineBecketTheme code), so no-color-literals reads only what's outside the call.
   let themeDepth = 0;
@@ -210,6 +316,9 @@ export function reviewUsage({
   // style-check keep: sticky, tested at each position of each line; inlined, it would be rebuilt per character.
   const themeCall = /\bdefineBecketTheme\s*\(/y;
   code.split('\n').forEach((text, index) => {
+    // style-check keep: evaluation order; read before the next statement moves `offset` to the line after.
+    const lineStart = offset;
+    offset += text.length + 1;
     let outsideTheme = text;
     // The same text with comments and strings blanked too, for finding where a declaration ends: a `;` in
     // /* brand; */ is no delimiter. A line the walk below skips has neither comments nor a theme call.
@@ -332,6 +441,16 @@ export function reviewUsage({
       )
         findings.push({ ...rule, file, line: index + 1 });
     }
+    for (const { index: at } of text.matchAll(/\.\s*map\b/g))
+      if (staticRowLoops.has(lineStart + at))
+        findings.push({
+          file,
+          line: index + 1,
+          rule: 'no-static-row-loop',
+          severity: 'advisory',
+          message: 'Loops over a hand-written array of objects.',
+          fix: 'Write each row out and extract a component at the third copy. Keep the loop for rows from props, state, a hook or an API. See get_guidelines("abstraction").',
+        });
   });
   // style-check keep: the loop below checks every imported name against this set; inlined, it would be rebuilt per name.
   const known = new Set([
@@ -520,6 +639,13 @@ export function listFiles({
   if (found.size > 500) throw new Error('Over the limit of 500 files. Pass a narrower folder.');
 }
 
+// A file name from the user's repo goes into the agent's context, so it's echoed only when it holds
+// plain path characters: a name can't pass planted text off as the server's own. The separator is
+// tested as `/`, so a Windows path shows unchanged.
+export function formatPath(path: string): string {
+  return /^[\w./@()[\]+~-]{1,200}$/.test(path.split(sep).join('/')) ? path : '<unrecognised value>';
+}
+
 // Files and folders under the working directory only; anything else throws a message the agent can act on.
 export function reviewPaths({
   paths,
@@ -552,9 +678,12 @@ export function reviewPaths({
   return files.flatMap((file) => {
     if (statSync(file).size > 1024 * 1024)
       throw new Error(
-        `${relative(base, file)} is over 1 MB; review_usage reads files up to that size.`,
+        `${formatPath(relative(base, file))} is over 1 MB; review_usage reads files up to that size.`,
       );
-    return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) });
+    // The review reads the real name (a .css file is checked as CSS); only what it reports is screened.
+    return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) }).map(
+      (finding) => ({ ...finding, file: formatPath(relative(base, file)) }),
+    );
   });
 }
 
@@ -574,7 +703,7 @@ export function formatReview(findings: Finding[]): string {
       ? ''
       : `\n\n${advisory.length} advisory (worth a look, never a failure):\n${advisoryLines}`;
   if (primary.length === 0) {
-    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, overlays, menus, tabs, tooltips, listboxes, colors, spacing, style values, theme, imports).${advisories}`;
+    return `No issues found. The code follows the Becket app-code guide for everything this check covers (layout, text, controls, overlays, menus, tabs, tooltips, listboxes, colors, spacing, style values, static rows, theme, imports).${advisories}`;
   }
   return `${primary.length} issue(s):\n${primaryLines}${advisories}\n\nFix them and run review_usage again. A line with a TODO that names a ticket or issue, such as "TODO (GH-12)", is treated as an acknowledged gap.`;
 }

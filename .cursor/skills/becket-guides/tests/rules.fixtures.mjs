@@ -90,6 +90,109 @@ export const isProduction = process.env.NODE_ENV === 'production';
     },
   },
   {
+    rule: 'CODING-STYLE § Prefer to write static rows out',
+    invalid: {
+      'src/inline.tsx': `export const Links = () => (
+  <nav>
+    {[
+      { href: '/', label: 'Home' },
+      { href: '/docs', label: 'Docs' },
+    ].map(({ href, label }) => (
+      <a key={href} href={href}>{label}</a>
+    ))}
+  </nav>
+);
+`,
+      'src/asserted.tsx': `export const Links = () => (
+  <nav>
+    {/* as const: href keeps its literal type. */}
+    {([{ href: '/' }] as const).map((link) => <a key={link.href} href={link.href} />)}
+    {([{ href: '/' }] satisfies { href: string }[]).map((link) => link.href && <a key={link.href} />)}
+  </nav>
+);
+`,
+      'src/state.tsx': `import { useState } from 'react';
+// as const: the state's keys below are the union of these ids.
+const rows = [{ id: 'guests' }, { id: 'sso' }] as const;
+export function Settings() {
+  const [enabled] = useState<Record<(typeof rows)[number]['id'], boolean>>({ guests: true, sso: false });
+  return rows.map((row) => {
+    if (!enabled[row.id]) return null;
+    return <b key={row.id}>{row.id}</b>;
+  });
+}
+`,
+      'src/separated.tsx': `export function List() {
+  const rows = [{ id: 'a' }, { id: 'b' }];
+  return <ul>{rows.map(function (row, index) {
+    return index < rows.length - 1 ? <li key={row.id}>{row.id},</li> : <li key={row.id}>{row.id}</li>;
+  })}</ul>;
+}
+`,
+    },
+    expect: [
+      'src/asserted.tsx:4  [prefer] .map() over a hand-written array of objects; write each row out, and extract a component at the third copy',
+      'src/asserted.tsx:5  [prefer] .map() over a hand-written array of objects; write each row out, and extract a component at the third copy',
+      'src/inline.tsx:6  [prefer] .map() over a hand-written array of objects; write each row out, and extract a component at the third copy',
+      'src/separated.tsx:3  [prefer] .map() over a hand-written array of objects; write each row out, and extract a component at the third copy',
+      'src/state.tsx:6  [prefer] .map() over a hand-written array of objects; write each row out, and extract a component at the third copy',
+    ],
+    valid: {
+      'src/data.tsx': `import { useState } from 'react';
+import { plans } from './plans';
+export function Plans({ rows }: { rows: { id: string }[] }) {
+  const [added] = useState([{ id: 'a' }]);
+  return (
+    <ul>
+      {rows.map((row) => <li key={row.id} />)}
+      {added.map((row) => <li key={row.id} />)}
+      {plans.map((row) => <li key={row.id} />)}
+      {usePlans().map((row) => <li key={row.id} />)}
+      {[...rows, { id: 'last' }].map((row) => <li key={row.id} />)}
+      {Object.values([{ id: 'a' }]).map((row) => <li key={row.id} />)}
+    </ul>
+  );
+}
+export function usePlans() {
+  return [{ id: 'b' }];
+}
+`,
+      'src/values.tsx': `export const Values = () => (
+  <ul>
+    {['sm', 'md'].map((size) => <li key={size} />)}
+    {[['1:1', 'Square'], ['3:2', 'Photo']].map(([ratio, label]) => <li key={ratio}>{label}</li>)}
+    {[{ id: 'a' }, 'b'].map((value) => <li key={String(value)} />)}
+  </ul>
+);
+`,
+      'src/shared.tsx': `export const exported = [{ id: 'a' }];
+const named = [{ id: 'b' }];
+const counted = [{ id: 'c' }];
+const passed = [{ id: 'd' }];
+const twice = [{ id: 'e' }];
+const defaulted = [{ id: 'f' }];
+export const total = counted.length;
+export const options = { passed };
+export const Lists = () => (
+  <ul>
+    {exported.map((row) => <li key={row.id} />)}
+    {named.map((row, index) => index < named.length && <li key={row.id} />)}
+    {counted.map((row) => <li key={row.id} />)}
+    {passed.map((row) => <li key={row.id} />)}
+    {twice.map((row) => <li key={row.id} />)}
+    {twice.map((row) => <li key={row.id} />)}
+    {defaulted.map((row) => <li key={row.id} />)}
+  </ul>
+);
+export { named };
+export default defaulted;
+`,
+      'src/not-jsx.tsx': `export const ids = [{ id: 'a' }, { id: 'b' }].map((row) => row.id);
+export const columns = [{ id: 'a' }].map((row) => ({ ...row, cell: () => <b>{row.id}</b> }));
+`,
+    },
+  },
+  {
     rule: 'CODING-STYLE § Prefer inference inside, explicit types at boundaries',
     invalid: {
       'src/cast.ts': `export const size = (window as unknown as { size: number }).size;
