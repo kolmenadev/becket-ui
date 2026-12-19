@@ -92,12 +92,20 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
     // style-check keep: narrows the ref for the observer's callback.
     const resting = home.current;
     if (!container || !resting) return;
+    // style-check keep: the open modals, the last opened on top, kept between the observer's calls.
+    // The browser stacks them in that order, not in the document's, and has no way to read it.
+    let stack: Element[] = [];
     // style-check keep: passed to the observer, and run once now for a modal already open.
     const follow = () => {
-      // A nested modal opens from inside the one under it, so the last one in the document is on top.
       // The node's own document, not the global: a test environment torn down before the
       // observer's last callback has no global document left.
-      const modal = [...container.ownerDocument.querySelectorAll('dialog:modal')].at(-1);
+      // style-check keep: one query, read for each modal below.
+      const open = [...container.ownerDocument.querySelectorAll('dialog:modal')];
+      stack = [
+        ...stack.filter((each) => open.includes(each)),
+        ...open.filter((each) => !stack.includes(each)),
+      ];
+      const modal = stack.at(-1);
       // At home the region has the theme around the provider. A provider inside the top modal is
       // already reachable there.
       const target = !modal || modal.contains(resting) ? resting : modal;

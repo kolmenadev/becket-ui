@@ -227,6 +227,34 @@ describe.each([
     expect(document.activeElement).toBe(undo);
   });
 
+  it('follows the modal that opened last, then the one below it, whatever their order in the tree', async () => {
+    const { rerender } = render(<></>);
+    for (const top of ['', 'Edit', 'Confirm', 'Edit']) {
+      rerender(
+        <ToastProvider>
+          <ArchiveButton />
+          <Modal open={top === 'Confirm'} title="Confirm">
+            Sure?
+          </Modal>
+          <Modal open={top !== ''} title="Edit">
+            Body
+          </Modal>
+        </ToastProvider>,
+      );
+      if (!top) await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+      await expect.element(page.getByText('Item archived')).toBeVisible();
+
+      const undo = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Undo',
+      );
+      await expect
+        .poll(() => undo?.closest('dialog')?.querySelector('h2')?.textContent ?? '')
+        .toBe(top);
+      undo?.focus();
+      expect(document.activeElement).toBe(undo);
+    }
+  });
+
   it('leaves a modal that outlives the provider, and comes back with it', async () => {
     // style-check keep: the modal outside the provider mounts and unmounts it.
     function Page() {
