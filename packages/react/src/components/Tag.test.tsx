@@ -63,6 +63,11 @@ describe('Tag', () => {
     expect(screen.getByText('2').tagName).toBe('EM');
   });
 
+  it('renders as an element that takes no children', () => {
+    render(<Tag as="input" aria-label="Plan" />);
+    expect(screen.getByRole('textbox', { name: 'Plan' }).className).toContain('tag');
+  });
+
   it('lets customColors override a status visual', () => {
     render(
       <Tag variant="success" customColors={{ color: 'var(--beckui--colors-text)' }}>

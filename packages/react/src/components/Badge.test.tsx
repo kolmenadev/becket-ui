@@ -63,6 +63,11 @@ describe('Badge', () => {
     expect(screen.getByText('2').tagName).toBe('EM');
   });
 
+  it('renders as an element that takes no children', () => {
+    render(<Badge as="input" aria-label="Plan" />);
+    expect(screen.getByRole('textbox', { name: 'Plan' }).className).toContain('badge');
+  });
+
   it('lets customColors override a status visual', () => {
     render(
       <Badge variant="success" customColors={{ color: 'var(--beckui--colors-text)' }}>

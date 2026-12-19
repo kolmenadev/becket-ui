@@ -62,8 +62,11 @@ export const Tag = forwardRef<HTMLSpanElement, TagProps>(
           className,
         )}
       >
-        {/* Raw HTML goes here too: on the outer element React throws, because this span is its child. */}
-        <span dangerouslySetInnerHTML={dangerouslySetInnerHTML}>{children}</span>
+        {/* Raw HTML goes here too: on the outer element React throws, because this span is its child.
+            No span without content: React also throws when `as` is an element like `input`. */}
+        {children == null && !dangerouslySetInnerHTML ? null : (
+          <span dangerouslySetInnerHTML={dangerouslySetInnerHTML}>{children}</span>
+        )}
       </Component>
     );
   },
