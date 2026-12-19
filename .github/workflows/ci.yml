@@ -65,8 +65,13 @@ jobs:
       - run: pnpm --filter @becket-ui/mcp test
       - run: pnpm test:style-check
       - run: python3 -I .cursor/skills/becket-reviewer/tests/test_bere.py
-      - run: pipx run ruff==0.17.6 format --check
-      - run: pipx run ruff==0.17.6 check
+      # A venv, since the runner's Python refuses a plain pip install. A package that matches no hash fails here, and
+      # with wheels only, pip never falls back to building the sdist instead.
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --require-hashes --only-binary :all: -r .github/ruff-requirements.txt
+      - run: '"$RUNNER_TEMP/ruff/bin/ruff" format --check'
+      - run: '"$RUNNER_TEMP/ruff/bin/ruff" check'
       - run: pnpm test:api-report
       - run: pnpm test:api-freeze-list
       - run: pnpm test:wcag-claims

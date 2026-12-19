@@ -835,9 +835,10 @@ def fetch_threads(repo, number):
 ## Must pass ruff format and ruff check
 
 `ruff.toml` at the repo root sets the format and the lint rules, and CI runs both on
-`.cursor/skills/**/*.py`. Run them before you commit, with the version `.github/workflows/ci.yml`
-pins: `pipx run ruff==<version> format` and `pipx run ruff==<version> check`. ruff can't tell that a
-docstring shouldn't exist, so reviewers check that rule.
+`.cursor/skills/**/*.py`. Run them before you commit, with the version
+`.github/ruff-requirements.txt` pins: `pipx run ruff==<version> format` and
+`pipx run ruff==<version> check`. ruff can't tell that a docstring shouldn't exist, so reviewers
+check that rule.
 
 **Why?** A formatter ends layout debates, and the linter catches unused names, ambiguous names
 (`l`, `O`) and bugs a reviewer would miss.
