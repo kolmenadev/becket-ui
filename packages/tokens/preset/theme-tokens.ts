@@ -327,7 +327,7 @@ export const fontSizes = {
   'text-2xl': { value: '2em' },
 };
 
-// Badge's uppercase label.
+// Badge's label.
 export const letterSpacings = {
   wide: { value: '0.025em' },
 };

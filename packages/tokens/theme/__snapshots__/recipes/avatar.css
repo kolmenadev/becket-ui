@@ -27,7 +27,13 @@
 @layer recipes.slots > @layer base
 .beckui--avatar__initials {
   line-height: 1;
-  text-transform: uppercase;
+}
+
+@layer recipes.slots > @layer base
+.beckui--avatar__glyph {
+  display: none;
+  width: calc(var(--beckui-avatar-size) * 2 / 3);
+  height: calc(var(--beckui-avatar-size) * 2 / 3);
 }
 
 @layer recipes.slots > @layer variants
@@ -38,6 +44,11 @@
 @layer recipes.slots > @layer variants
 .beckui--avatar__initials--size_sm {
   display: none;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--avatar__glyph--size_sm {
+  display: block;
 }
 
 @layer recipes.slots > @layer variants
