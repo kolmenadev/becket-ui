@@ -94,12 +94,6 @@ input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
 }
 
 @layer recipes.slots > @layer base
-.beckui--fileUpload__hint {
-  font-size: var(--beckui--font-sizes-xs);
-  color: var(--beckui--colors-muted);
-}
-
-@layer recipes.slots > @layer base
 .beckui--fileUpload__files {
   margin: var(--beckui--spacing-0);
   padding: var(--beckui--spacing-0);
