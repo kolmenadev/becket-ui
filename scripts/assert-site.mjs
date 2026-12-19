@@ -13,6 +13,9 @@ const site = join(root, 'apps/site');
 const dist = join(site, 'dist');
 if (!existsSync(dist)) throw new Error('apps/site/dist is missing: run pnpm site:build first');
 
+// The site's own parser, so a heading reads the same here as on its page.
+const { marked } = createRequire(join(site, 'package.json'))('marked');
+
 const problems = [];
 function expect(condition, problem) {
   if (!condition) problems.push(problem);
@@ -29,7 +32,6 @@ function listFiles(folder) {
 }
 
 // What a reader without JavaScript gets, with the entities React and marked write turned back into text.
-// style-check keep: used twice, and two copies of the entity list would drift.
 function readText(html) {
   return html
     .replace(/<[^>]+>/g, ' ')
@@ -77,7 +79,7 @@ for (const page of pages) {
     expect(headings.length > 0, `${twinPath(path)}: no heading`);
     for (const [, heading] of headings) {
       expect(
-        readText(html).includes(heading.replace(/[`*]/g, '')),
+        readText(html).includes(readText(marked.parseInline(heading)).trim()),
         `${path}: no "${heading}" in its HTML`,
       );
     }
@@ -131,7 +133,11 @@ for (const home of ['/', '/es/']) {
 }
 for (const language of ['en', 'es']) {
   expect(
-    readText(notFound).includes(read(site, `content/${language}/404.md`).match(/^#+ (.+)$/m)[1]),
+    readText(notFound).includes(
+      readText(
+        marked.parseInline(read(site, `content/${language}/404.md`).match(/^#+ (.+)$/m)[1]),
+      ).trim(),
+    ),
     `404.html: no ${language} text`,
   );
 }
@@ -200,14 +206,15 @@ const statement = read(root, 'README.md')
   .match(/Becket UI is designed toward WCAG.*?verified\./)?.[0];
 expect(statement, "README.md: the accessibility statement this check compares with isn't there");
 for (const file of listFiles(join(site, 'content'))) {
-  const text = read(site, file);
+  // A line break in the copy is a space on the page.
+  const text = read(site, file).replace(/\s+/g, ' ');
   const count = text.match(
     /(?<!React )\b\d+ (?:(?:of|de) )?(?:[\p{L}-]+ )?(?:components?|componentes?|tools?|herramientas?)\b|\b\d+ (?:of|de) \d+\b/iu,
   );
   expect(!count, `${file}: "${count?.[0]}" is typed in; use a {{name}} from facts.json`);
   expect(!text.includes(facts.version), `${file}: use {{version}}, not ${facts.version}`);
   expect(
-    !/\b(?:WCAG|ARIA|AA)\b/.test(text.replace(/\s+/g, ' ').replaceAll(statement, '')),
+    !/\b(?:WCAG|ARIA|AA)\b/.test(text.replaceAll(statement, '')),
     `${file}: says more about accessibility than the README's statement`,
   );
 }

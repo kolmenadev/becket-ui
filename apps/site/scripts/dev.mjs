@@ -29,8 +29,11 @@ function build() {
     },
   );
 }
-for (const path of ['content', 'src', 'site.config.json']) {
-  watch(join(site, path), { recursive: true }, () => {
+for (const [folder, only] of [['content'], ['src'], ['.', 'site.config.json']]) {
+  // An editor can save by replacing the file, which ends a watch on the file itself, so the config is
+  // watched through its folder.
+  watch(join(site, folder), { recursive: !only }, (_event, file) => {
+    if (only && file !== only) return;
     // One save fires several events; only the last one builds.
     clearTimeout(timer);
     timer = setTimeout(build, 100);
