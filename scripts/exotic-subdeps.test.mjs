@@ -116,7 +116,8 @@ test('a frozen install refuses a lockfile that moves a subdependency off the reg
         .packageManager,
       'the pnpm on PATH must be the version package.json pins',
     );
-    const install = await pnpm(project, ['install']);
+    // This install writes the lockfile, so it must not be frozen, whatever CI defaults to.
+    const install = await pnpm(project, ['install', '--no-frozen-lockfile']);
     assert.equal(install.status, 0, install.output);
     // The fixture itself installs frozen, so a refusal below comes from the edit alone.
     rmSync(join(project, 'node_modules'), { recursive: true });
