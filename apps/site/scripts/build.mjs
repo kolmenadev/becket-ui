@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { marked } from 'marked';
 
@@ -64,7 +64,8 @@ await build({
   platform: 'node',
   format: 'esm',
 });
-const { renderPage, renderNotFound } = await import(bundle);
+// As a URL, because Windows reads the C: of a path as a URL scheme.
+const { renderPage, renderNotFound } = await import(pathToFileURL(bundle).href);
 
 function readStrings(language, clientJSBytes) {
   return JSON.parse(
