@@ -1242,3 +1242,150 @@ describe('crafted input', { timeout: 60_000 }, () => {
     ).toEqual([[2, '"Nope" is not exported by @becket-ui/react.']]);
   });
 });
+
+describe('no-static-row-loop', () => {
+  it.each([
+    [
+      'an inline array',
+      "<ul>\n  {[\n    { id: 'a' }, // the first\n    { id: 'b' },\n  ].map(({ id }) => (\n    <Row key={id} />\n  ))}\n</ul>",
+      5,
+    ],
+    [
+      'a const its state type names, as the guide’s settings example had',
+      `// as const: the state's keys below are the union of these ids.
+const preferences = [
+  { id: 'public', title: 'Public workspace' },
+  { id: 'sso', title: "Members' SSO (required)" },
+] as const;
+export function Settings() {
+  const [enabled, setEnabled] = useState<Record<(typeof preferences)[number]['id'], boolean>>({});
+  return preferences.map((preference, index) => (
+    <VStack key={preference.id}>{index > 0 && <Separator />}</VStack>
+  ));
+}`,
+      8,
+    ],
+    [
+      'an array in parens',
+      '{([{ id: 1 } as const] satisfies Row[]).map((row) => <Row {...row} />)}',
+      1,
+    ],
+    ['a typed const', 'const rows: Row[] = [{ id: 1 }];\nrows.map((row) => row.id && <Row />);', 2],
+    [
+      'a loop that reads its own length',
+      'const rows = [{ id: 1 }]\nconst list = rows.map(function ({ id }, i) {\n  return i < rows.length - 1 ? <Row /> : null;\n})',
+      2,
+    ],
+    [
+      'a return inside an if, after a nested function',
+      '[{ id: 1 }].map(function ({ id }) {\n  const isOn = () => {\n    return id > 0;\n  };\n  if (isOn()) {\n    return <Row />;\n  }\n  return null;\n})',
+      1,
+    ],
+    [
+      'a return inside a switch case, after a ternary that calls a function',
+      '[{ id: 1 }].map((row) => {\n  const size = row.id ? pick(row) : { id: 2 };\n  switch (row.id) {\n    case first(): {\n      return <Row {...size} />;\n    }\n  }\n})',
+      1,
+    ],
+    [
+      'a block body',
+      '[{ id: 1 }].map((row) => {\n  if (!row.id) return null;\n  return <Row />;\n})',
+      1,
+    ],
+  ])('reports %s as one advisory', (_, code, line) => {
+    expect(
+      reviewUsage({ code, data }).map((finding) => [finding.rule, finding.severity, finding.line]),
+    ).toEqual([['no-static-row-loop', 'advisory', line]]);
+  });
+
+  it.each([
+    [
+      'props',
+      'function List({ rows }: { rows: Row[] }) { return rows.map((row) => <Row {...row} />); }',
+    ],
+    ['state', 'const [rows] = useState([{ id: 1 }]);\nrows.map((row) => <Row {...row} />);'],
+    ['a hook', 'const rows = useRows([{ id: 1 }]);\nrows.map((row) => <Row {...row} />);'],
+    ['a hook called in place', 'useRows([{ id: 1 }]).map((row) => <Row {...row} />);'],
+    ['fetched data', 'const rows = await load();\nrows.map((row) => <Row {...row} />);'],
+    ['a list with fetched rows in it', '[{ id: 1 }, ...rows].map((row) => <Row {...row} />);'],
+    [
+      'a filtered list',
+      'const rows = [{ id: 1 }].filter(isOn);\nrows.map((row) => <Row {...row} />);',
+    ],
+    ['plain values', "['sm', 'md'].map((size) => <Row size={size} />);"],
+    ['objects and plain values', "[{ id: 1 }, 'b'].map((row) => <Row row={row} />);"],
+    ['tuples', "[['1:1', 'Square'], ['3:2', 'Photo']].map(([ratio]) => <Row ratio={ratio} />);"],
+    ['an exported list', 'export const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);'],
+    [
+      'a list exported later',
+      'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nexport { rows };',
+    ],
+    [
+      'a list read elsewhere',
+      'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nsave([...rows]);',
+    ],
+    [
+      'a list looped over twice',
+      'const rows = [{ id: 1 }];\nrows.map((row) => <Row {...row} />);\nrows.map((row) => <Row {...row} />);',
+    ],
+    [
+      'a block body whose nested functions return JSX',
+      '[{ id: 1 }].map((row) => {\n  const cell = () => {\n    return <Row {...row} />;\n  };\n  return { cell, head() { return <Row />; }, foot: function ({ id }) { return <Row id={id} />; } };\n});',
+    ],
+    [
+      'a block body that returns an object with a nested render function',
+      "[{ id: 'a' }].map((col) => { const render = () => { return <Cell />; }; return { ...col, render }; });",
+    ],
+    [
+      'a nested function with a return type',
+      '[{ id: 1 }].map((row) => { function cell(): ReactNode { return <Row {...row} />; } return { cell }; });',
+    ],
+    [
+      'a method with a generic return type in a returned object',
+      '[{ id: 1 }].map((row) => { return { head(): Array<ReactNode> { return <Row {...row} />; } }; });',
+    ],
+    [
+      'a callback that returns data',
+      '[{ id: 1 }].map((row) => ({ ...row, cell: () => <Row {...row} /> }));',
+    ],
+    [
+      'a loop in a comment or a string',
+      "// [{ id: 1 }].map((row) => <Row />)\nconst code = '[{ id: 1 }].map((row) => <Row />)';",
+    ],
+    [
+      'a loop with a TODO that names a ticket',
+      '[{ id: 1 }].map((row) => <Row {...row} />); // TODO (GH-12): fetch them',
+    ],
+  ])('passes %s', (_, code) => {
+    expect(reviewUsage({ code, data })).toEqual([]);
+  });
+
+  it('passes the settings example in the app guide', () => {
+    const example = /## 10\. Example[\s\S]*?### Prefer\n\n```tsx\n([\s\S]*?)```/.exec(
+      data.guidelines.replaceAll('\r\n', '\n'),
+    )?.[1];
+    expect(example).toContain('export function WorkspaceSettings');
+    expect(reviewUsage({ code: example ?? '', data })).toEqual([]);
+  });
+
+  it('reads a crafted 500,000-character file in linear time', () => {
+    for (const unit of [
+      '[{}].map(()=>{',
+      '[{}].map(()=>{return return return ',
+      '[{}].map(()=>{){){',
+      '[{}].map(function(',
+      'const a=[{}];a.map(',
+      '[{a:',
+      '([{},',
+      '`\\`',
+      "'\\'",
+      '/*',
+      '[ ',
+      'const a:',
+    ]) {
+      // style-check keep: evaluation order; read before the review it times.
+      const startedAt = performance.now();
+      reviewUsage({ code: `.map\n${unit.repeat(500_000 / unit.length)}`, data });
+      expect(performance.now() - startedAt, unit).toBeLessThan(5000);
+    }
+  });
+});
