@@ -58,14 +58,15 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       py: 2,
     },
     td: {
-      textAlign: 'start',
       px: 3,
       py: 2,
     },
   },
   variants: {
     align: {
-      start: {},
+      // No default variant: a cell without `align` inherits it, so a row or a wrapper can align its
+      // cells. The th slot already starts in the base.
+      start: { td: { textAlign: 'start' } },
       end: {
         th: { textAlign: 'end' },
         td: { textAlign: 'end' },
@@ -83,7 +84,6 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
   },
   defaultVariants: {
-    align: 'start',
     size: 'md',
   },
 });

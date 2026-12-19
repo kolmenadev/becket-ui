@@ -107,6 +107,27 @@ describe('Table', () => {
       expect(dir === 'rtl' ? header.left : header.right).toBe(12);
     },
   );
+
+  it('starts an unaligned cell, lets a row align its cells, and lets a cell override the row', () => {
+    render(
+      <Table>
+        <Tbody>
+          <Tr>
+            <Td>Plain</Td>
+          </Tr>
+          <Tr style={{ textAlign: 'end' }}>
+            <Td>Inherited</Td>
+            <Td align="start">Overridden</Td>
+          </Tr>
+        </Tbody>
+      </Table>,
+    );
+    expect(
+      ['Plain', 'Inherited', 'Overridden'].map(
+        (name) => getComputedStyle(page.getByRole('cell', { name }).element()).textAlign,
+      ),
+    ).toEqual(['start', 'end', 'start']);
+  });
 });
 
 describe('TableContainer', () => {

@@ -101,7 +101,7 @@ TableRow.displayName = 'TableRow';
 export const TableColumnHeader = forwardRef<
   HTMLTableCellElement,
   Omit<ComponentPropsWithoutRef<'th'>, 'align'> & {
-    /** The edge the text lines up with: `end` for numbers, and it mirrors in RTL. Defaults to `start`. */
+    /** The edge the text lines up with, mirrored in RTL: `end` for numbers. Unset, a header starts and a cell inherits. */
     align?: 'start' | 'end';
   }
 >(
@@ -116,7 +116,7 @@ TableColumnHeader.displayName = 'TableColumnHeader';
 export const TableCell = forwardRef<
   HTMLTableCellElement,
   Omit<ComponentPropsWithoutRef<'td'>, 'align'> & {
-    /** The edge the text lines up with: `end` for numbers, and it mirrors in RTL. Defaults to `start`. */
+    /** The edge the text lines up with, mirrored in RTL: `end` for numbers. Unset, a header starts and a cell inherits. */
     align?: 'start' | 'end';
   }
 >(
