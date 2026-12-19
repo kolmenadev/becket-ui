@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.36.2"
+VERSION = "0.37.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -1171,13 +1171,17 @@ def parse_diff(text):
                 "old_path": m.group(1) if m else "",
                 "status": "modified",
                 "binary": False,
+                "executable": False,
             }
             files.append(cur)
             buf = []
         elif cur is None:
             continue
+        elif not buf and re.fullmatch(r"(new mode|index \S+) 100755", line):
+            cur["executable"] = True
         elif not buf and line.startswith("new file mode"):
             cur["status"] = "added"
+            cur["executable"] = line.endswith(" 100755")
         elif not buf and line.startswith("deleted file mode"):
             cur["status"] = "removed"
         elif not buf and line.startswith("rename from "):
@@ -1203,15 +1207,40 @@ def parse_diff(text):
 
 
 # style-check keep: one caller (cmd_intake), but inlined it would push intake past 420 lines
-def select_file(path, cfg):
+def select_file(path, cfg, *, executable):
+    # What can run or ship is reviewed wherever it sits: vitest runs a test in `__markup__/`, and the builds bundle
+    # `vendor/` and `*.generated.ts` (MAV-533). Judged on the path, as risk_of leaves tests and stories out.
+    exposed = executable or any(gmatch(p, path) for p in cfg.get("risk_paths") or [])
+    code = exposed or path.lower().endswith(
+        (
+            ".ts",
+            ".tsx",
+            ".mts",
+            ".cts",
+            ".js",
+            ".jsx",
+            ".mjs",
+            ".cjs",
+            ".py",
+            ".sh",
+            ".yml",
+            ".yaml",
+            ".json",
+        )
+    )
     pats = cfg.get("path_filters") or []
     inc = [p for p in pats if not p.startswith("!")]
     exc = [p[1:] for p in pats if p.startswith("!")]
+    # The config comes from the base commit, so its filters are the maintainers' choice and still hold, code or not.
+    # skip_reason reads the ending: a run that such a filter leaves with nothing to review is no pass.
     if any(gmatch(p, path) for p in exc):
-        return "ignored by path filter"
+        return "ignored by path filter" + (", a code file" if code else "")
+    if inc and not any(gmatch(p, path) for p in inc):
+        return "not in the included paths" + (", a code file" if code else "")
     if inc:
-        return None if any(gmatch(p, path) for p in inc) else "not in the included paths"
-    if any(
+        return None
+    # A lock file is .yaml or .json too, but no model reads one.
+    if not exposed and any(
         gmatch(p, path)
         for p in (
             "**/package-lock.json",
@@ -1222,6 +1251,12 @@ def select_file(path, cfg):
             "**/go.sum",
             "**/Gemfile.lock",
             "**/composer.lock",
+        )
+    ):
+        return "ignored by built-in filter (lock file)"
+    if not code and any(
+        gmatch(p, path)
+        for p in (
             "**/*.min.js",
             "**/*.min.css",
             "**/*.map",
@@ -1258,7 +1293,7 @@ def select_file(path, cfg):
             "**/*.tsbuildinfo",
         )
     ):
-        return "ignored by built-in filter (lock file, generated or binary)"
+        return "ignored by built-in filter (generated or binary)"
     return None
 
 
@@ -1320,7 +1355,7 @@ def classify(sel):
 
 
 # style-check keep: one caller (cmd_intake), but inlined it would push intake past 400 lines
-def skip_reason(pr, cfg, *, selected, total):
+def skip_reason(pr, cfg, *, files, total):
     ar = cfg.get("auto_review", {})
     title = (pr.get("title") or "").lower()
     if pr.get("state", "OPEN").upper() in ("CLOSED", "MERGED"):
@@ -1354,8 +1389,10 @@ def skip_reason(pr, cfg, *, selected, total):
         return "`@bere ignore` is in the description"
     if total > cfg.get("max_files", 150):
         return f"{total:d} files changed, over the limit of {cfg['max_files']:d}"
-    if selected == 0:
-        return NOTHING_TO_REVIEW
+    if all(f["skip"] for f in files):
+        # Not NOTHING_TO_REVIEW, which posts success: with no status on the head, the required check stays open.
+        left_out = [f["path"] for f in files if f["skip"].endswith(", a code file")]
+        return "`path_filters` leaves code unreviewed: " + ", ".join(left_out) if left_out else NOTHING_TO_REVIEW
     return None
 
 
@@ -1625,10 +1662,10 @@ def cmd_intake(args):
             "hunks": f["hunks"],
             "skip": None,
         }
-        rec["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg)
+        rec["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg, executable=f["executable"])
         if not rec["skip"] and not f["hunks"]:
             rec["skip"] = "no reviewable changes"
-        rec["risk"] = [] if rec["skip"] else risk_of(rec, cfg)
+        rec["risk"] = risk_of(rec, cfg)
         rec["guide_group"] = file_group(f["path"])
         hunks[fid] = rec.pop("hunks")
         for h in hunks[fid]:
@@ -1638,7 +1675,7 @@ def cmd_intake(args):
     sel = [f for f in out_files if not f["skip"]]
     pr["facts"] = classify(sel)
     if not pr.get("skip_reason"):
-        pr["skip_reason"] = skip_reason(pr, cfg, selected=len(sel), total=ntotal)
+        pr["skip_reason"] = skip_reason(pr, cfg, files=out_files, total=ntotal)
     pr["changed_since"] = {k: (sorted(v) if v is not None else None) for k, v in (changed or {}).items()}
     # An author's reply ("Invalid: …") changes no code, so it needs a follow-up even with no new commit.
     replied = [t for t in review_threads if not t["resolved"] and not t.get("answered") and t.get("reply")]
