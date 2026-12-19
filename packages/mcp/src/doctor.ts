@@ -11,9 +11,16 @@ import {
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { Data } from './data';
-import { listFiles } from './review';
+import { formatPath, listFiles } from './review';
 
 export type Check = { id: string; passes: boolean; message: string };
+
+// A version comes from the app's node_modules and goes into the agent's context, so only a semver
+// is echoed: a planted manifest can't pass text off as the server's own.
+function formatVersion(version: string | undefined): string {
+  if (version === undefined) return 'missing';
+  return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) ? version : '<unrecognised value>';
+}
 
 // Reads the app under the working directory and changes nothing; anything outside it throws a message the agent can act on.
 export function doctor({
@@ -113,7 +120,7 @@ export function doctor({
         : {
             id: 'version-match',
             passes: false,
-            message: `The app has @becket-ui/react ${becketReact} and @becket-ui/tokens ${becketTokens}; this server describes ${data.catalog.version}. Pin @becket-ui/mcp to the app's version, or upgrade the app to ${data.catalog.version}.`,
+            message: `The app has @becket-ui/react ${formatVersion(becketReact)} and @becket-ui/tokens ${formatVersion(becketTokens)}; this server describes ${data.catalog.version}. Pin @becket-ui/mcp to the app's version, or upgrade the app to ${data.catalog.version}.`,
           },
     );
     const [react, reactDOM] = [installed('react'), installed('react-dom')];
@@ -123,7 +130,7 @@ export function doctor({
         : {
             id: 'react-peer',
             passes: false,
-            message: `Becket UI needs react and react-dom 19; the app has react ${react ?? 'missing'} and react-dom ${reactDOM ?? 'missing'}.`,
+            message: `Becket UI needs react and react-dom 19; the app has react ${formatVersion(react)} and react-dom ${formatVersion(reactDOM)}.`,
           },
     );
   }
@@ -156,7 +163,9 @@ export function doctor({
     .map((file) => ({ file: relative(app, file), code: readFileSync(file, 'utf8') }));
 
   const imports = sources.flatMap(({ file, code }) =>
-    Array.from({ length: code.split('@becket-ui/tokens/index.css').length - 1 }, () => file),
+    Array.from({ length: code.split('@becket-ui/tokens/index.css').length - 1 }, () =>
+      formatPath(file),
+    ),
   );
   if (imports.length === 1)
     checks.push({
@@ -206,7 +215,8 @@ export function doctor({
       : {
           id: 'no-chakra',
           passes: false,
-          message: `${chakra.join(', ')} ${chakra.length === 1 ? 'is' : 'are'} installed. Becket has no provider; remove Chakra UI.`,
+          // A dependency key from the app's package.json is echoed only when it's a valid npm name.
+          message: `${chakra.map((name) => (/^@chakra-ui\/[a-z0-9~-][a-z0-9._~-]{0,202}$/.test(name) ? name : '<unrecognised value>')).join(', ')} ${chakra.length === 1 ? 'is' : 'are'} installed. Becket has no provider; remove Chakra UI.`,
         },
   );
   return checks;
