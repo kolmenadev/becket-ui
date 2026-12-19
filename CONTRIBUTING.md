@@ -52,7 +52,8 @@ step from the recipe to the Claude Design re-sync, in order.
   automatic review: a maintainer reads its diff and starts one by hand (Actions → Bere → Run
   workflow, with the PR number and the head commit they read), which also gives it the `bere` status
   `main` requires ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), section 3).
-- **Outside pull requests.** For a pull request whose author is not an OWNER, MEMBER or COLLABORATOR
+- **Outside pull requests.** Start with the diff on GitHub and a manual Bere run; use a local clone
+  only if that isn't enough. For a pull request whose author is not an OWNER, MEMBER or COLLABORATOR
   of the repo: read it with `gh pr diff`, or in a separate clone (never the main checkout or one of
   its worktrees) with `git -c core.hooksPath=/dev/null` on every command; fetch it, compare its head
   SHA with the pull request's, then check it out. Run no `pnpm` command and no repo script there,
