@@ -119,8 +119,8 @@ jobs:
           path: ${{ runner.temp }}/pack
           merge-multiple: true
       # The tag ruleset blocks moving and deleting a tag, not creating one, and the action only warns when a tag
-      # exists before attaching the GitHub Release to it (MAV-549). So no planned tag may exist before the publish,
-      # and each must point at this commit after it.
+      # exists before attaching the GitHub Release to it (MAV-549). So no planned tag may exist before the publish
+      # (a re-run may find its first attempt's, on this commit), and each must point at this commit after it.
       - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --absent
         env:
           GITHUB_TOKEN: ${{ github.token }}

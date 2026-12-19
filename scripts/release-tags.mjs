@@ -26,8 +26,8 @@ if (plan?.version !== 1 || !Array.isArray(plan.plan)) {
 }
 
 // changesets/action creates each tag through the API and only warns when the tag already exists, then
-// attaches the GitHub Release to it (MAV-549). So the tags are checked before the publish (none may exist)
-// and after it (each must point at the commit the run published). One request per tag.
+// attaches the GitHub Release to it (MAV-549). So the tags are checked before the publish (none may exist,
+// except a re-run's own) and after it (each must point at the commit the run published). One request per tag.
 const problems = (
   await Promise.all(
     plan.plan.flat().map(async (release) => {
@@ -45,9 +45,15 @@ const problems = (
         return `can't read the tag ${tag}: HTTP ${response.status}`;
       }
       if (values.absent) {
-        return response.status === 200
-          ? `the tag ${tag} already exists, on ${(await response.json()).object.sha}; publishing would attach its GitHub Release there`
-          : undefined;
+        if (response.status === 404) return undefined;
+        const { object } = await response.json();
+        // A re-run of a job that failed part-way finds the tags its first attempt made on this commit, and the
+        // ruleset blocks deleting them. Only then may a tag exist, and only one the action would have made.
+        return Number(process.env.GITHUB_RUN_ATTEMPT) > 1 &&
+          object.type === 'commit' &&
+          object.sha === process.env.GITHUB_SHA
+          ? undefined
+          : `the tag ${tag} already exists, on ${object.type} ${object.sha}; publishing would attach its GitHub Release there`;
       }
       if (response.status === 404) return `the tag ${tag} was not created`;
       const { object } = await response.json();

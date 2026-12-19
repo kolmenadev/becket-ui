@@ -21,7 +21,7 @@ const plan = {
 
 // `fetch` is replaced before the script loads: each request is logged, and one with no stubbed answer
 // throws, so the tests never reach the network. A tag with no answer is a 404.
-function releaseTags({ args, tags = {}, publishPlan = plan }) {
+function releaseTags({ args, tags = {}, publishPlan = plan, attempt = '1' }) {
   const folder = mkdtempSync(join(tmpdir(), 'becket-release-tags-'));
   try {
     writeFileSync(join(folder, 'publish-plan.json'), JSON.stringify(publishPlan));
@@ -59,6 +59,8 @@ globalThis.fetch = async (url, init) => {
             GITHUB_API_URL: 'https://api.github.com',
             GITHUB_REPOSITORY: 'kolmenadev/becket-ui',
             GITHUB_TOKEN: 'test-token',
+            GITHUB_SHA: sha,
+            GITHUB_RUN_ATTEMPT: attempt,
           },
         },
       ),
@@ -90,17 +92,39 @@ test('before the publish, fails and names every planned tag that already exists'
     args: ['--absent'],
     tags: {
       '@becket-ui/react@1.0.0-rc.1': { type: 'commit', sha: 'a'.repeat(40) },
-      // On the right commit or not, an existing tag means something other than this run made it.
+      // On a first attempt, an existing tag means something other than this run made it, even on this commit.
       '@becket-ui/mcp@1.0.0-rc.1': { type: 'commit', sha },
     },
   });
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /::error::the tag @becket-ui\/react@1\.0\.0-rc\.1 already exists, on a{40}/,
+    /::error::the tag @becket-ui\/react@1\.0\.0-rc\.1 already exists, on commit a{40}/,
   );
   assert.match(result.stderr, /::error::the tag @becket-ui\/mcp@1\.0\.0-rc\.1 already exists/);
   assert.doesNotMatch(result.stderr, /tokens/);
+});
+
+test('on a re-run, before the publish, passes a lightweight tag on this commit and fails any other', () => {
+  const result = releaseTags({
+    args: ['--absent'],
+    attempt: '2',
+    tags: {
+      '@becket-ui/tokens@1.0.0-rc.1': { type: 'commit', sha },
+      '@becket-ui/react@1.0.0-rc.1': { type: 'commit', sha: 'a'.repeat(40) },
+      '@becket-ui/mcp@1.0.0-rc.1': { type: 'tag', sha },
+    },
+  });
+  assert.equal(result.status, 1);
+  assert.doesNotMatch(result.stderr, /tokens/);
+  assert.match(
+    result.stderr,
+    /::error::the tag @becket-ui\/react@1\.0\.0-rc\.1 already exists, on commit a{40}/,
+  );
+  assert.match(
+    result.stderr,
+    /::error::the tag @becket-ui\/mcp@1\.0\.0-rc\.1 already exists, on tag c{40}/,
+  );
 });
 
 test('after the publish, passes when every planned tag points at the published commit', () => {
