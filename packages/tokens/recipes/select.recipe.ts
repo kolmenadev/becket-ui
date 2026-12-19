@@ -10,12 +10,16 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     ...controlChrome,
     appearance: 'none',
     cursor: 'pointer',
-    // Two half-triangles meet in a down arrow: a data URI can't reference a theme token, gradients can.
+    // Forced colors drop the gradients, so the browser draws its own arrow in the user's system colors.
+    _highContrast: { appearance: 'auto' },
+    // Two diagonal strokes meet in Combobox's chevron: a data URI can't reference a theme token, gradients can.
+    // The stroke is as thick as the icon's, 2/24 of the type-scale size. Each edge fades from 1/48 to
+    // 1/16 off the middle, because a hard gradient stop isn't antialiased and looks jagged at 1x.
     // The arrow is 5/8 of the type-scale size wide (a Fibonacci ratio) and is split into two
     // halves; one property keeps the size, position and RTL position in step.
     '--beckui-select-arrow': 'calc({fontSizes.md} * 5 / 8 / 2)',
     backgroundImage:
-      'linear-gradient(45deg, transparent 50%, {colors.muted} 50%), linear-gradient(135deg, {colors.muted} 50%, transparent 50%)',
+      'linear-gradient(45deg, transparent calc(50% - {fontSizes.md} / 16), {colors.muted} calc(50% - {fontSizes.md} / 48) calc(50% + {fontSizes.md} / 48), transparent calc(50% + {fontSizes.md} / 16)), linear-gradient(135deg, transparent calc(50% - {fontSizes.md} / 16), {colors.muted} calc(50% - {fontSizes.md} / 48) calc(50% + {fontSizes.md} / 48), transparent calc(50% + {fontSizes.md} / 16))',
     backgroundRepeat: 'no-repeat',
     backgroundPosition:
       'calc(100% - {spacing.3} - var(--beckui-select-arrow)) center, calc(100% - {spacing.3}) center',

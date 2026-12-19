@@ -17,7 +17,7 @@
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--beckui--colors-muted) 50%), linear-gradient(135deg, var(--beckui--colors-muted) 50%, transparent 50%);
+  background-image: linear-gradient(45deg, transparent calc(50% - var(--beckui--font-sizes-md) / 16), var(--beckui--colors-muted) calc(50% - var(--beckui--font-sizes-md) / 48) calc(50% + var(--beckui--font-sizes-md) / 48), transparent calc(50% + var(--beckui--font-sizes-md) / 16)), linear-gradient(135deg, transparent calc(50% - var(--beckui--font-sizes-md) / 16), var(--beckui--colors-muted) calc(50% - var(--beckui--font-sizes-md) / 48) calc(50% + var(--beckui--font-sizes-md) / 48), transparent calc(50% + var(--beckui--font-sizes-md) / 16));
   background-repeat: no-repeat;
   background-size: var(--beckui-select-arrow) var(--beckui-select-arrow);
   width: 100%;
@@ -51,6 +51,12 @@
 @layer recipes > @layer base
 .beckui--select:dir(rtl) {
   background-position: var(--beckui--spacing-3) center, calc(var(--beckui--spacing-3) + var(--beckui-select-arrow)) center;
+}
+
+@layer recipes > @layer base > @media (forced-colors: active)
+.beckui--select {
+  -webkit-appearance: auto;
+  appearance: auto;
 }
 
 @layer recipes > @layer base > @media (prefers-reduced-motion: reduce)
