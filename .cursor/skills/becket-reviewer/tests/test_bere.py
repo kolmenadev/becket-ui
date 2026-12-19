@@ -4600,6 +4600,70 @@ LOOK_FOR = (
 )
 
 
+class CommentRule(unittest.TestCase):
+    def triage(self, hunks, path="scripts/prepare.mjs"):
+        c = Case(
+            [
+                "\n".join(
+                    [f"diff --git a/{path} b/{path}", f"--- a/{path}", f"+++ b/{path}"]
+                    + [
+                        x
+                        for h in hunks
+                        for x in [f"@@ -1,{sum(y[0] != '+' for y in h)} +1,{sum(y[0] != '-' for y in h)} @@", *h]
+                    ]
+                )
+            ]
+        )
+        f = c.files()[path]
+        self.assertFalse(f["skip"] or f["risk"], "the rule only sees a file that is neither")
+        for step in (["13.2", "--phase", "pre"], ["13.2", "--phase", "parse"], ["14.1"]):
+            run("run", step[0], "--ws", str(c.ws), *step[1:])
+        v = json.loads((c.ws / "triage.json").read_text())[f["fid"]]
+        self.assertEqual(
+            json.loads((c.ws / "worklist.json").read_text()), [f["fid"]] if v["verdict"] == "NEEDS_REVIEW" else []
+        )
+        return v["verdict"], v["by"]
+
+    def test_code_that_shares_a_line_with_a_comment_is_reviewed(self):
+        for name, lines in {
+            "a block comment, then a statement": ["+/* note */ run();"],
+            "a JSDoc close, then a statement": ["+/**", "+ * Note.", "+ */ run();"],
+            "a starred line outside a comment": ["+* run();"],
+            "a plain block, then a statement on its closing line": ["+/* one", "+two", "+*/ run();"],
+            "a second comment opened after the close": ["+/*", "+*/ run(); /*", "+*/"],
+            "a statement between two block comments": ["+/* a */ run(); /* b */"],
+            "a removed statement": ["-/* note */ run();", "+/* note */"],
+            "a line separator that ends the // comment": ["+// note\u2028run();"],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
+
+    def test_a_comment_mark_that_turns_unchanged_code_on_or_off_is_reviewed(self):
+        for name, hunks in {
+            "marks removed around it": [["-/*", " run();", "-*/"]],
+            "marks added around it": [["+/*", " run();", "+*/"]],
+            "an open left for the code below the hunk": [[" a();", "+/*"]],
+            "an open in one hunk, the close in the next": [["+/*", " a();"], [" b();", "+*/"]],
+            "a block the hunk starts in, closed by a // line": [["+// */ run();", " still a note", " */"]],
+            "a block the hunk starts in, closed early": [[" * note", "+/* x */", " * run();"]],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage(hunks), ("NEEDS_REVIEW", "model"))
+
+    def test_whole_line_comments_are_approved_by_rule(self):
+        for name, path, lines in (
+            ("// lines", "scripts/prepare.mjs", [" a();", "-// old", "+// new", "+", "+  // more", " b();"]),
+            ("a whole JSDoc block", "scripts/prepare.mjs", ["+/**", "+ * Note.", "+ *", "+ */", " a();"]),
+            ("a block with no stars", "scripts/prepare.mjs", ["+/* one", "+two */", " a();"]),
+            ("a one-line block", "scripts/prepare.mjs", ["-/* old */", "+/* new */", " a();"]),
+            ("a line inside a block the hunk shows", "scripts/prepare.mjs", [" /**", "- * old", "+ * new", "  */"]),
+            ("Windows line ends", "scripts/prepare.mjs", ["+// note\r", " a();\r"]),
+            ("# lines", "scripts/prepare.py", [" a()", "+# a * b */ c"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("APPROVED", "rule"))
+
+
 class LearnFromCodeRabbit(unittest.TestCase):
     def prompts(self, learnings, paths=("scripts/entry.mjs",)):
         c = Case(

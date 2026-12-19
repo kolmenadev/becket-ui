@@ -14,7 +14,7 @@ Keep trivial files out of the expensive review pass. Code reads the verdict, nev
 
 ## 2. What the script does
 
-1. Phase `pre`, before step 13.1: approve by rule, with no model call, a file whose change is a rename only, whitespace or formatting only, or comments only (in languages whose comment marks it knows). It writes a one-line summary and `[TRIAGE]: APPROVED` for each.
+1. Phase `pre`, before step 13.1: approve by rule, with no model call, a file whose change is a rename only, whitespace or formatting only, or comments only (in languages whose comment marks it knows). A changed line counts as a comment only when the whole line is one: a `//` or `#` line, a line inside a block comment with nothing after its `*/`, or a `/* … */` alone on its line. Code after a closing `*/`, a `*` line with no block open in the hunk, and a comment mark added or removed around unchanged code all go to the model. It writes a one-line summary and `[TRIAGE]: APPROVED` for each.
 2. A risk file is never approved by rule.
 3. Phase `parse`, after step 13.1: match `[TRIAGE]: NEEDS_REVIEW|APPROVED` in every summary with a regular expression.
 4. A summary with no triage line counts as `NEEDS_REVIEW`. So does every risk file, whatever the line says, and every file a "Look for" learning's glob matches, unless a rule approved it (a rename, formatting or comments only).
