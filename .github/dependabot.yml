@@ -37,6 +37,8 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
+    # MAV-506. The `typescript-5.0` and `typescript-5.9` aliases need no entry: Dependabot skips `npm:`
+    # aliases, so those pins move by hand.
     ignore:
       # Node 22 is the floor (.nvmrc, engines); newer types would allow APIs it doesn't have.
       - dependency-name: '@types/node'
