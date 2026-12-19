@@ -7,12 +7,58 @@ import { page, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Stack } from './Stack';
-import { Table, TableContainer, Th, Thead, Tr } from './Table';
+import { Table, TableContainer, Tbody, Td, Th, Thead, Tr } from './Table';
 import meta, { Overflow } from './Table.stories';
 
 afterEach(async () => {
   cleanup();
   await page.viewport(1024, 768);
+});
+
+describe('Table', () => {
+  it.each(['dark', 'light'])(
+    'mutes the column headers and draws the rule under them in borderControl (%s)',
+    (theme) => {
+      render(
+        <div data-theme={theme}>
+          <Table>
+            <Thead>
+              <Tr>
+                <Th scope="colgroup">Group</Th>
+              </Tr>
+              <Tr>
+                <Th>Name</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              <Tr>
+                <Th scope="row">Alpha</Th>
+              </Tr>
+              <Tr>
+                <Td>Beta</Td>
+              </Tr>
+            </Tbody>
+          </Table>
+          <span style={{ color: 'var(--beckui--colors-muted)' }}>muted</span>
+          <span style={{ color: 'var(--beckui--colors-text)' }}>text</span>
+          <span style={{ color: 'var(--beckui--colors-border)' }}>border</span>
+          <span style={{ color: 'var(--beckui--colors-border-control)' }}>borderControl</span>
+        </div>,
+      );
+      const colorOf = (text: string) =>
+        getComputedStyle(page.getByText(text, { exact: true }).element()).color;
+
+      expect(colorOf('Name')).toBe(colorOf('muted'));
+      expect(colorOf('Alpha')).toBe(colorOf('text'));
+      // In the collapsed table each row's bottom border is the rule that paints.
+      expect(
+        page
+          .getByRole('row')
+          .elements()
+          .map((row) => getComputedStyle(row).borderBottomColor),
+      ).toEqual(['border', 'borderControl', 'border', 'border'].map(colorOf));
+    },
+  );
 });
 
 describe('TableContainer', () => {

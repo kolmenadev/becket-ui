@@ -34,9 +34,19 @@
 
 @layer recipes.slots > @layer base
 .beckui--table__thead {
-  border-color: var(--beckui--colors-border);
+  border-color: var(--beckui--colors-border-control);
   border-bottom-width: 1px;
   border-bottom-style: solid;
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__thead > tr:last-child {
+  border-color: var(--beckui--colors-border-control);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__thead th {
+  color: var(--beckui--colors-muted);
 }
 
 @layer recipes.slots > @layer base
