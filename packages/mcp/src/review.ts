@@ -302,8 +302,13 @@ export function reviewUsage({
           .replace(/url\([^)]*(?:\)|$)/g, ' ')
           .matchAll(/(?:^|[;{])\s*([\w-]+\s*:)|[;{}]/g),
       ].at(-1) ?? ['', openDeclaration])[1] ?? '';
+    // Every later line runs the color pattern over the carried name, so a crafted name of thousands of
+    // characters would stall the server; no CSS property name comes near 64.
+    if (openDeclaration.length > 64) openDeclaration = '';
     // A minified bundle on one line would make every pattern scan it whole; say so instead of going quiet.
     if (text.length > 2000) {
+      // A line that isn't checked carries no name into the lines after it either.
+      openDeclaration = '';
       findings.push({
         file,
         line: index + 1,
@@ -340,8 +345,10 @@ export function reviewUsage({
   // Line numbers grow from the previous import's position, so the code is never re-split from the start.
   let line = 1;
   let counted = 0;
+  // `[^{}]` stops at the next `{`: with `[^}]`, each unclosed `import {` scanned to the end of the
+  // file, so a file of them took quadratic time.
   for (const match of code.matchAll(
-    /import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g,
+    /import\s+(?:type\s+)?\{([^{}]*)\}\s+from\s+['"]@becket-ui\/react['"]/g,
   )) {
     line += code.slice(counted, match.index).split('\n').length - 1;
     counted = match.index;
