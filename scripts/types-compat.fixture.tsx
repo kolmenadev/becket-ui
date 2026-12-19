@@ -22,3 +22,10 @@ export const card = (
     <CardBody>Body</CardBody>
   </Card>
 );
+
+// An invalid variant: if the packed prop type became `any`, this would compile and the directive would fail.
+// @ts-expect-error
+export const invalidCard = <Card variant="loud" />;
+// The same for a recipe from the tokens package.
+// @ts-expect-error
+export const invalidButton = recipes.button({ variant: 'loud' });

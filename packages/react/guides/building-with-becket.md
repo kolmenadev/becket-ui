@@ -48,7 +48,7 @@ Raw elements with inline styles are the most common mistake. Use this table: <!-
 | `button`                                             | `Button variant="primary\|secondary\|neutral\|outline"`                                                                    |
 | `input` + `label`                                    | `Field` + `FieldLabel` + `FieldInput`, or `TextField label`                                                                |
 | `select` / `textarea`                                | `Select` / `Textarea` (or `FieldSelect` / `FieldTextarea` inside `Field`)                                                  |
-| `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize` (`multiple`, `maxFiles`)                                                                 |
+| `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize helperText` (`multiple`, `maxFiles`); state the limits in `helperText`                    |
 | searchable `input` + dropdown list (autocomplete)    | `Combobox label options` (`onSearch` for server results, `suggestions` for a group above them)                             |
 | checkbox / radio / toggle `input`                    | `Checkbox`, `RadioGroup` + `Radio`, `Switch`                                                                               |
 | `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`; wrap a wide table in `TableContainer` (named with `aria-label`) so it scrolls instead of the page                                                                                |

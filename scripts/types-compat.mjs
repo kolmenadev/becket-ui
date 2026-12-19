@@ -33,11 +33,15 @@ try {
   // The peers come from the workspace lockfile, the versions Becket is built and tested with. Panda
   // is the preset's optional peer.
   for (const peer of ['react', 'react-dom', '@types/react', '@types/react-dom']) {
-    symlinkSync(realpathSync(join(root, 'packages', 'react', 'node_modules', peer)), join(consumer, 'node_modules', peer));
+    // A junction needs no admin rights or Developer Mode on Windows; other systems ignore the type.
+    symlinkSync(realpathSync(join(root, 'packages', 'react', 'node_modules', peer)), join(consumer, 'node_modules', peer), 'junction');
   }
-  symlinkSync(realpathSync(join(root, 'packages', 'tokens', 'node_modules', '@pandacss')), join(consumer, 'node_modules', '@pandacss'));
+  symlinkSync(realpathSync(join(root, 'packages', 'tokens', 'node_modules', '@pandacss')), join(consumer, 'node_modules', '@pandacss'), 'junction');
   writeFileSync(join(consumer, 'package.json'), '{"type":"module","private":true}\n');
   copyFileSync(fixture, join(consumer, basename(fixture)));
+  // A type error on purpose: after a syntax error in any file, a dependency's included, tsc skips the
+  // type check, so only a run that reports this one has checked Becket's declarations.
+  writeFileSync(join(consumer, 'node_modules/@becket-ui/react/dist/types-compat-probe.d.ts'), 'export declare const probe: MissingOnPurpose;\n');
 
   // Consumers on TypeScript 5.0 and up (MAV-506): the floor, the last 5.x, 6 and 7, each an exact
   // root devDependency. Each tsc runs in its own process, all at once: the JavaScript compilers
@@ -53,22 +57,23 @@ try {
         ['bundler', 'esnext'],
         ['node16', 'node16'],
       ].map(async ([resolution, module]) => ({
-        label: `TypeScript ${JSON.parse(readFileSync(join(root, 'node_modules', compiler, 'package.json'), 'utf8')).version} ${resolution}`,
+        // What the compiler reports, not its package's version: @typescript/typescript6 6.0.2 runs 6.0.3.
+        label: `${(await promisify(execFile)(process.execPath, [join(root, 'node_modules', compiler, bin), '--version'])).stdout.trim().replace('Version', 'TypeScript')} ${resolution}`,
         // tsc's own entry through Node: the `.bin/tsc` shim is a shell script, which Windows can't spawn.
         output: await promisify(execFile)(
           process.execPath,
           [
             join(root, 'node_modules', compiler, bin),
             ...['--module', module, '--moduleResolution', resolution, '--target', 'es2022', '--jsx', 'react-jsx'],
-            ...['--strict', '--skipLibCheck', 'false', '--noEmit', '--pretty', 'false', basename(fixture)],
+            ...['--strict', '--skipLibCheck', 'false', '--noEmit', '--pretty', 'false'],
+            ...[basename(fixture), 'node_modules/@becket-ui/react/dist/types-compat-probe.d.ts'],
           ],
           { cwd: consumer, maxBuffer: 64 * 1024 * 1024 },
         ).then(
-          () => '',
+          () => "tsc passed without reporting the probe's error, so it didn't check Becket's types.",
           (error) =>
-            // No TS diagnostic at all means tsc didn't run or crashed: all of it counts.
-            /error TS\d+/.test(`${error.stdout}${error.stderr}`)
-              ? `${error.stdout}${error.stderr}`
+            /types-compat-probe\.d\.ts\(1,\d+\): error TS2304/.test(error.stdout)
+              ? error.stdout
                   .split('\n')
                   // Panda's and React's declarations aren't Becket's to fix, and Panda's fail on
                   // every compiler with skipLibCheck off: an error counts when it names the fixture
@@ -76,10 +81,11 @@ try {
                   .filter(
                     (line) =>
                       /error TS\d+/.test(line) &&
+                      !line.includes('types-compat-probe.d.ts') &&
                       (!/^\S+\(\d+,\d+\): error/.test(line) || line.startsWith(basename(fixture)) || line.startsWith('node_modules/@becket-ui/')),
                   )
                   .join('\n')
-              : `${error.stdout ?? ''}${error.stderr ?? ''}` || error.message,
+              : `tsc stopped before it checked Becket's types:\n${error.stdout || error.stderr || error.message}`,
         ),
       })),
     ),

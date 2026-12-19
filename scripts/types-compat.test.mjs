@@ -27,3 +27,20 @@ test('a type newer than the TypeScript 5.0 floor fails the check, naming the com
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test("a dependency's syntax error, which stops tsc before the type check, fails the check instead of hiding a Becket error", () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'becket-types-compat-test-'));
+  try {
+    writeFileSync(join(scratch, 'third-party.d.ts'), 'export type ThirdParty = ;\n');
+    writeFileSync(
+      join(scratch, 'hidden-error.tsx'),
+      `/// <reference path=${JSON.stringify(join(scratch, 'third-party.d.ts').replaceAll('\\', '/'))} />\nexport { NotExported } from '@becket-ui/tokens/theme';\n`,
+    );
+    const run = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'types-compat.mjs'), join(scratch, 'hidden-error.tsx')], { encoding: 'utf8' });
+    assert.equal(run.status, 1, `${run.stdout}${run.stderr}`);
+    assert.equal(run.stdout.match(/ fail$/gm)?.length, 8, run.stdout);
+    assert.match(run.stderr, /^TypeScript 5\.0\.4 bundler:\ntsc stopped before it checked Becket's types:\n\S*third-party\.d\.ts\(1,\d+\): error TS1110/m);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
