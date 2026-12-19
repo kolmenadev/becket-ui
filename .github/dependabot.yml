@@ -70,6 +70,27 @@ updates:
       - dependency-name: '@types/node'
         versions: ['>=23']
 
+  # Not in the pnpm workspace either: the website installs the published packages.
+  - package-ecosystem: npm
+    directory: /apps/site
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    versioning-strategy: increase
+    groups:
+      # The build stops unless the three are on one version.
+      becket:
+        patterns:
+          - '@becket-ui/*'
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+
   # Dependabot keeps the SHA pins and moves their version comments with them.
   - package-ecosystem: github-actions
     directory: /
