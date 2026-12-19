@@ -1153,6 +1153,20 @@ def parse_patch(lines):
 
 
 # style-check keep: two callers (intake, changed_since), but inlined it would push intake past 410 lines
+# Git quotes a name with a character outside ASCII and writes the character's bytes in octal. Only those are turned
+# back: an escaped quote or control character stays escaped, so no name can break the Markdown that shows it.
+def unquote_name(name):
+    return re.sub(
+        r"\\\\|(?:\\[23][0-7]{2})+",
+        lambda m: (
+            m.group(0)
+            if m.group(0) == "\\\\"
+            else bytes(int(x, 8) for x in m.group(0).split("\\")[1:]).decode("utf-8", errors="replace")
+        ),
+        name.strip('"'),
+    )
+
+
 def parse_diff(text):
     files, cur, buf = [], None, []
 
@@ -1165,11 +1179,10 @@ def parse_diff(text):
     for line in text.split("\n"):
         if line.startswith("diff --git "):
             flush()
-            # Git quotes both names when one has a character outside ASCII.
             m = re.match(r'diff --git "?a/(.*?)"? "?b/(.*?)"?$', line)
             cur = {
-                "path": m.group(2) if m else "",
-                "old_path": m.group(1) if m else "",
+                "path": unquote_name(m.group(2)) if m else "",
+                "old_path": unquote_name(m.group(1)) if m else "",
                 "status": "modified",
                 "binary": False,
             }
@@ -1183,9 +1196,9 @@ def parse_diff(text):
             cur["status"] = "removed"
         elif not buf and line.startswith("rename from "):
             cur["status"] = "renamed"
-            cur["old_path"] = line[12:]
+            cur["old_path"] = unquote_name(line[12:])
         elif not buf and line.startswith("rename to "):
-            cur["path"] = line[10:]
+            cur["path"] = unquote_name(line[10:])
         elif not buf and (line.startswith("Binary files") or line.startswith("GIT binary patch")):
             cur["binary"] = True
         elif not buf and (
@@ -1570,7 +1583,8 @@ def cmd_intake(args):
         else:
             f["kind"] = "code"
         # One NUL byte, or a `-diff` attribute, makes git call a source file binary and leave its text out of the diff.
-        # Only a file that is binary by its type is skipped for it (MAV-534).
+        # Only an image, a font, a PDF or a .zip is skipped for it (MAV-534). Not the other archives, as a .tgz is what
+        # a `file:` dependency installs from.
         f["unread"] = f["binary"] and not lower.endswith(
             (
                 ".png",
@@ -1578,12 +1592,18 @@ def cmd_intake(args):
                 ".jpeg",
                 ".gif",
                 ".webp",
+                ".avif",
+                ".bmp",
+                ".tif",
+                ".tiff",
                 ".ico",
                 ".svg",
                 ".pdf",
                 ".woff",
                 ".woff2",
                 ".ttf",
+                ".otf",
+                ".eot",
                 ".zip",
             )
         )

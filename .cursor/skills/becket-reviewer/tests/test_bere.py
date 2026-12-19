@@ -3041,10 +3041,11 @@ class UnreadFiles(unittest.TestCase):
             # Filtered out or not, it can't be told from source by its name alone.
             (self.binary("pnpm-lock.yaml"), "pnpm-lock.yaml"),
             (self.binary("packages/react/src/x.png.ts"), "packages/react/src/x.png.ts"),
+            (self.binary("vendor/dep.tgz"), "vendor/dep.tgz"),
             (
                 'diff --git "a/src/\\303\\261.ts" "b/src/\\303\\261.ts"\n'
                 'Binary files "a/src/\\303\\261.ts" and "b/src/\\303\\261.ts" differ',
-                "src/\\303\\261.ts",
+                "src/ñ.ts",
             ),
         ):
             with self.subTest(name):
@@ -3059,6 +3060,10 @@ class UnreadFiles(unittest.TestCase):
             self.binary("docs/logo.png"),
             self.binary("docs/Logo.PNG"),
             self.binary("packages/react/fonts/inter.woff2"),
+            self.binary("packages/react/fonts/inter.otf"),
+            self.binary("docs/photo.avif"),
+            'diff --git a/docs/n.png "b/docs/\\303\\261.png"\nrename from docs/n.png\n'
+            'rename to "docs/\\303\\261.png"\nBinary files a/docs/n.png and "b/docs/\\303\\261.png" differ',
             'diff --git "a/docs/\\303\\261.png" "b/docs/\\303\\261.png"\n'
             'Binary files "a/docs/\\303\\261.png" and "b/docs/\\303\\261.png" differ',
         ):
