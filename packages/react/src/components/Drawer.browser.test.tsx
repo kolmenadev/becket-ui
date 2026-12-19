@@ -3,10 +3,13 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
+import { assertNoAxeViolations } from '@becket-ui/a11y';
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
+import { Checkbox } from './Checkbox';
 import { Drawer, DrawerDescription } from './Drawer';
+import { VStack } from './Stack';
 
 afterEach(async () => {
   cleanup();
@@ -123,6 +126,49 @@ describe('Drawer', () => {
     for (let press = 0; press < 12; press++) await userEvent.tab();
 
     expect(onBehindFocus).not.toHaveBeenCalled();
+  });
+
+  it('rings the panel in focusRing when focus starts on it, and drops the ring when focus moves on', async () => {
+    render(
+      <>
+        <FiltersDrawer />
+        <span data-testid="ring" style={{ color: 'var(--beckui--colors-focus-ring)' }} />
+      </>,
+    );
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    const drawer = page.getByRole('dialog', { name: 'Filters' });
+    // No field sits outside the footer, so the panel itself takes focus.
+    await expect.element(drawer).toHaveFocus();
+    expect(drawer.element().matches(':focus-visible')).toBe(true);
+    // Polled, here and below: Safari restyles for :focus-visible a beat after focus moves.
+    await expect
+      .poll(() => {
+        const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(
+          drawer.element(),
+        );
+        return { outlineStyle, outlineWidth, outlineOffset, outlineColor };
+      })
+      .toEqual({
+        outlineStyle: 'solid',
+        outlineWidth: '2px',
+        outlineOffset: '-4px',
+        outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
+      });
+
+    page.getByRole('button', { name: 'Cancel' }).element().focus();
+    await expect.poll(() => getComputedStyle(drawer.element()).outlineWidth).toBe('0px');
+  });
+
+  // Firefox has no `pretty` yet: it drops the value and wraps as usual.
+  it.runIf(server.browser === 'chrome')('wraps the body text with text-wrap: pretty', async () => {
+    render(<FiltersDrawer />);
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(page.getByText('Drawer body.')).toBeVisible();
+    expect(getComputedStyle(page.getByText('Drawer body.').element()).textWrap).toMatch(/pretty/);
   });
 
   describe('light dismiss', () => {
@@ -272,6 +318,98 @@ describe('Drawer', () => {
       ]);
     },
   );
+
+  it('keeps the footer in view and scrolls the body, not the panel, under content taller than the viewport', async () => {
+    render(
+      <Drawer defaultOpen title="Ships from" footer={<Button>Apply</Button>}>
+        <VStack gap="sm">
+          {Array.from({ length: 40 }, (_, index) => `Country ${index + 1}`).map((country) => (
+            <Checkbox key={country} label={country} />
+          ))}
+        </VStack>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Country 1' })).toHaveFocus();
+    expect(
+      page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect().top,
+    ).toBeGreaterThan(window.innerHeight);
+
+    // Each option is a tab stop, so a keyboard user reaches the end of the list by moving focus.
+    page.getByRole('checkbox', { name: 'Country 40' }).element().focus();
+
+    // Polled: WebKit scrolls to a focused element on a timer, after focus() returns.
+    await expect
+      .poll(
+        () =>
+          page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect()
+            .bottom,
+      )
+      .toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    // The body scrolled the option into view; the panel around it didn't move.
+    expect(page.getByRole('dialog', { name: 'Ships from' }).element().scrollTop).toBe(0);
+  });
+
+  it('makes a long text-only body a named tab stop that scrolls from the keyboard', async () => {
+    render(
+      <Drawer defaultOpen title="Terms" footer={<Button>Accept</Button>}>
+        {Array.from({ length: 60 }, (_, index) => `Clause ${index + 1}`).map((clause) => (
+          <p key={clause}>{clause}</p>
+        ))}
+      </Drawer>,
+    );
+    const body = page.getByRole('region', { name: 'Terms' });
+    await expect.element(body).toHaveAttribute('tabindex', '0');
+    await assertNoAxeViolations(page.getByRole('dialog', { name: 'Terms' }).element(), {
+      environment: 'browser',
+    });
+
+    body.element().focus();
+    await userEvent.keyboard('{PageDown}');
+
+    await expect.poll(() => body.element().scrollTop).toBeGreaterThan(0);
+    expect(getComputedStyle(body.element()).outlineWidth).toBe('2px');
+  });
+
+  it('adds no tab stop to a body that fits or that holds a field', async () => {
+    render(
+      <>
+        <Drawer defaultOpen title="Short">
+          Drawer body.
+        </Drawer>
+        <Drawer defaultOpen title="Long form">
+          <div style={{ height: '200vh' }}>
+            <Checkbox label="Agree" />
+          </div>
+        </Drawer>
+      </>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Agree' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    expect(document.querySelectorAll('[role="region"], [tabindex="0"]')).toHaveLength(0);
+  });
+
+  it('sits the footer at the end of the panel under short content', async () => {
+    render(
+      <Drawer defaultOpen title="Filters" footer={<Button>Done</Button>}>
+        Drawer body.
+      </Drawer>,
+    );
+
+    // The panel fills the viewport's height, so the footer sits within its md padding of the
+    // viewport's bottom, not right under the text.
+    expect(
+      window.innerHeight -
+        page.getByRole('button', { name: 'Done' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThan(24);
+  });
 
   it('sits a start drawer on the right edge under dir="rtl"', async () => {
     render(

@@ -4,8 +4,10 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ComponentPropsWithoutRef,
   type DialogHTMLAttributes,
   type ElementType,
@@ -20,6 +22,8 @@ import { mergeClassName } from '../helpers/mergeClassName';
 
 const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
+  label: string | undefined;
+  labelledBy: string | undefined;
   titleID: string;
   descriptionPartID: string;
   registerTitle: (id: string | undefined) => void;
@@ -111,6 +115,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       <DrawerContext.Provider
         value={{
           setOpen,
+          label: props['aria-label'],
+          labelledBy: mergeIDs(props['aria-labelledby'], labelledBy),
           titleID,
           descriptionPartID,
           registerTitle,
@@ -210,7 +216,44 @@ DrawerTitle.displayName = 'DrawerTitle';
 /** @public */
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
-    return <div ref={ref} {...props} className={mergeClassName(drawerRecipe().body, className)} />;
+    const { label, labelledBy } = useDrawer();
+    const innerRef = useRef<HTMLDivElement | null>(null);
+    const [isTabStop, setIsTabStop] = useState(false);
+    // The body scrolls, so a keyboard user needs a tab stop in it (WCAG 2.1.1). A field or link inside is one; only
+    // long plain text needs the body itself to be one. Overflow is layout, so it's measured, not derived.
+    // style-check keep: syncs with the browser's layout through a ResizeObserver.
+    useEffect(() => {
+      const body = innerRef.current;
+      // jsdom has no ResizeObserver, and no layout to measure.
+      if (!body || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() =>
+        setIsTabStop(
+          body.scrollHeight > body.clientHeight &&
+            !body.querySelector(
+              'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex^="-"])',
+            ),
+        ),
+      );
+      // The body keeps its height while its content grows, so the content is observed too.
+      for (const element of [body, ...body.children]) observer.observe(element);
+      return () => observer.disconnect();
+    }, [props.children]);
+    return (
+      <div
+        ref={(node) => {
+          innerRef.current = node;
+          assignRef(ref, node);
+        }}
+        {...(isTabStop && {
+          role: 'region',
+          tabIndex: 0,
+          'aria-label': label,
+          'aria-labelledby': labelledBy,
+        })}
+        {...props}
+        className={mergeClassName(drawerRecipe().body, className)}
+      />
+    );
   },
 );
 DrawerBody.displayName = 'DrawerBody';
