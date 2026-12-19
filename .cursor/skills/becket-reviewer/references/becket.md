@@ -53,7 +53,8 @@ The model routing group (`file_key`) is separate from the guide group: `risk`, `
 
 Step 20.1 runs `node .cursor/skills/becket-guides/scripts/style-check.mjs --base <base>` in the checkout, where
 `<base>` is the PR's base commit, else `origin/<base branch>`, else `origin/main`. It needs `pnpm install` (the
-checker loads `@typescript/typescript6`) and the base fetched.
+checker loads `@typescript/typescript6`) and the base fetched. Never install a fork's checkout: that runs the PR's code.
+There the check stays "not run", and Bere says so.
 
 - Its findings are kept only on lines this review covers (the PR's own changes; on a re-review, the lines
   changed since).
