@@ -1,7 +1,9 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import '@becket-ui/tokens/index.css';
 
+import { Button } from './Button';
 import { FileUpload } from './FileUpload';
 
 afterEach(cleanup);
@@ -29,4 +31,81 @@ describe('FileUpload', () => {
       previous = alert.element().querySelector('ul');
     }
   });
+
+  it('marks only the rejected file, below the helper text, and leaves the zone and input valid', async () => {
+    render(<FileUpload label="Document" helperText="PDF only." accept=".pdf" multiple />);
+    const input = document.querySelector('input[type="file"]');
+    if (!(input instanceof HTMLInputElement)) throw new Error('no file input');
+    const zone = page.getByRole('group').element();
+    // style-check keep: inlining would change behavior: it has to be read before the pick.
+    const validBorder = getComputedStyle(zone).borderColor;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['%PDF-1.7'], 'report.pdf', { type: 'application/pdf' }));
+    transfer.items.add(new File(['png'], 'photo.png', { type: 'image/png' }));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const alert = page.getByRole('alert');
+    await expect.element(alert).toHaveTextContent("photo.png isn't an accepted file type.");
+    // Accepted in the same pick, so already listed once the rejection shows.
+    expect(page.getByRole('list', { name: 'Selected files' }).element().textContent).toContain(
+      'report.pdf',
+    );
+    expect(getComputedStyle(zone).borderColor).toBe(validBorder);
+    await expect
+      .element(page.getByLabelText('Document', { exact: true }))
+      .not.toHaveAttribute('aria-invalid');
+    expect(alert.element().querySelector('li svg')?.getBoundingClientRect().width).toBeGreaterThan(
+      0,
+    );
+    expect(
+      page.getByText('PDF only.').element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(alert.element().getBoundingClientRect().top);
+  });
+
+  it('draws the danger edge when the app sets invalid', () => {
+    const { unmount } = render(<FileUpload label="Document" helperText="PDF only." />);
+    // style-check keep: inlining would change behavior: it has to be read before the unmount.
+    const validBorder = getComputedStyle(page.getByRole('group').element()).borderColor;
+    unmount();
+    render(<FileUpload label="Document" helperText="PDF only." invalid />);
+    expect(getComputedStyle(page.getByRole('group').element()).borderColor).not.toBe(validBorder);
+  });
+
+  it.each(['dark', 'light'])(
+    'fills the picker button on hover as an outline Button does (%s)',
+    async (theme) => {
+      render(
+        <div data-theme={theme}>
+          <FileUpload label="Document" />
+          <Button variant="outline">Save</Button>
+        </div>,
+      );
+      // The visible button is the input's second label.
+      const trigger = page.getByText('Choose file', { exact: true });
+      const button = page.getByRole('button', { name: 'Save' });
+      await userEvent.hover(trigger);
+      // style-check keep: inlining would change behavior: read before the pointer moves to the Button.
+      const triggerFill = [
+        getComputedStyle(trigger.element()).backgroundColor,
+        getComputedStyle(trigger.element()).color,
+      ].join(' ');
+      await userEvent.hover(button);
+      // Button animates its fill for 0.2s; the trigger doesn't.
+      await expect
+        .poll(() =>
+          [
+            getComputedStyle(button.element()).backgroundColor,
+            getComputedStyle(button.element()).color,
+          ].join(' '),
+        )
+        .toBe(triggerFill);
+      expect(triggerFill).not.toBe(
+        [
+          getComputedStyle(trigger.element()).backgroundColor,
+          getComputedStyle(trigger.element()).color,
+        ].join(' '),
+      );
+    },
+  );
 });
