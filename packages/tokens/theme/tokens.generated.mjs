@@ -57,7 +57,7 @@ export const defaultColors = {
     "border": "{neutral.200}",
     "borderControl": "{neutral.600}",
     "surfaceRaised": "{white}",
-    "surfaceSubtle": "{neutral.50}",
+    "surfaceSubtle": "{white}",
     "surfaceHover": "{neutral.100}",
     "fillNeutral": "{neutral.200}",
     "fillNeutralHover": "{neutral.300}",
