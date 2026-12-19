@@ -6165,6 +6165,7 @@ print({"c" * 40!r})
                 {**pre_json, "patch": '-    "@becket-ui/react": "0.13.0"\n+    "@becket-ui/react": "0.1.0"'},
             ),
             ("a pre.json key", {**pre_json, "patch": '@@ -1,3 +1,4 @@\n {\n+  "tag": "next",'}),
+            ("a second pre.json list", {**pre_json, "patch": '+    "changesets": [\n+      "x"\n+    ],'}),
             ("a pre.json with no patch", pre_json),
             ("an added pre.json", {**pre_json, "status": "added", "patch": "@@ -0,0 +1 @@\n+{}"}),
         ]:
