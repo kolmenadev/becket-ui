@@ -329,10 +329,28 @@ describe('doctor', () => {
       failing: ['data-theme'],
       plant: (app: string) => execFileSync('mkfifo', [join(app, 'index.html')]),
     },
+    {
+      setup: '@becket-ui/react/package.json becomes a FIFO after it is checked',
+      failing: ['becket-installed', 'data-theme'],
+      plant: (app: string) => execFileSync('mkfifo', [join(app, 'swap')]),
+      isSwapped: true,
+    },
+    {
+      setup: '@becket-ui/react/package.json becomes a link to a file outside after it is checked',
+      failing: ['becket-installed', 'data-theme'],
+      plant: (app: string) => {
+        writeFileSync(
+          join(outside, 'swapped.json'),
+          JSON.stringify({ name: '@becket-ui/react', version: data.catalog.version }),
+        );
+        symlinkSync(join(outside, 'swapped.json'), join(app, 'swap'));
+      },
+      isSwapped: true,
+    },
   ])(
     'returns within 1 s and reads nothing when $setup',
     { timeout: 20_000 },
-    async ({ failing, plant }) => {
+    async ({ failing, plant, isSwapped }) => {
       // Nothing else sets data-theme, so its check is the one that reports index.html missing.
       const app = makeApp({ files: { 'src/App.tsx': 'export const App = () => null;\n' } });
       plant(app);
@@ -340,14 +358,34 @@ describe('doctor', () => {
       await client.connect(
         new StdioClientTransport({
           command: process.execPath,
-          args: [join(__dirname, '..', 'dist', 'server.js')],
+          args: [
+            // Puts `swap` in the manifest's place right after the server stats it, before it opens it.
+            ...(isSwapped
+              ? [
+                  '--import',
+                  `data:text/javascript,${encodeURIComponent(`
+                    import fs from 'node:fs';
+                    import { syncBuiltinESMExports } from 'node:module';
+                    const { statSync } = fs;
+                    fs.statSync = (path, ...rest) => {
+                      const stats = statSync(path, ...rest);
+                      if (String(path).endsWith('/@becket-ui/react/package.json') && fs.existsSync('swap'))
+                        fs.renameSync('swap', path);
+                      return stats;
+                    };
+                    syncBuiltinESMExports();
+                  `)}`,
+                ]
+              : []),
+            join(__dirname, '..', 'dist', 'server.js'),
+          ],
           cwd: app,
         }),
       );
       try {
         expect(
+          // structuredContent is typed `unknown`; the doctor tool's output schema sets this shape.
           (
-            // structuredContent is typed `unknown`; the doctor tool's output schema sets this shape.
             (await client.callTool({ name: 'doctor', arguments: {} }, { timeout: 1000 }))
               .structuredContent as { checks: { id: string; passes: boolean }[] }
           ).checks
