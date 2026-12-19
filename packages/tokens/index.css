@@ -2754,9 +2754,15 @@
       padding-top: var(--beckui--spacing-sm);
     }
     .beckui--table__thead {
-      border-color: var(--beckui--colors-border);
+      border-color: var(--beckui--colors-border-control);
       border-bottom-width: 1px;
       border-bottom-style: solid;
+    }
+    .beckui--table__thead > tr:last-child {
+      border-color: var(--beckui--colors-border-control);
+    }
+    .beckui--table__thead th {
+      color: var(--beckui--colors-muted);
     }
     .beckui--table__tfoot {
       border-color: var(--beckui--colors-border);
@@ -3200,6 +3206,12 @@
     }
     .beckui--switch__root--size_lg {
       --beckui-switch-height: var(--beckui--font-sizes-2xl);
+    }
+    .beckui--table__td--align_start {
+      text-align: start;
+    }
+    .beckui--table__th--align_end, .beckui--table__td--align_end {
+      text-align: end;
     }
     .beckui--table__root--size_sm {
       font-size: var(--beckui--font-sizes-xs);

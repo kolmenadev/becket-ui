@@ -7,12 +7,127 @@ import { page, userEvent } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
 import { Stack } from './Stack';
-import { Table, TableContainer, Th, Thead, Tr } from './Table';
+import { Table, TableContainer, Tbody, Td, Th, Thead, Tr } from './Table';
 import meta, { Overflow } from './Table.stories';
 
 afterEach(async () => {
   cleanup();
   await page.viewport(1024, 768);
+});
+
+describe('Table', () => {
+  it.each(['dark', 'light'])(
+    'mutes the column headers and draws the rule under them in borderControl (%s)',
+    (theme) => {
+      render(
+        <div data-theme={theme}>
+          <Table>
+            <Thead>
+              <Tr>
+                <Th scope="colgroup">Group</Th>
+              </Tr>
+              <Tr>
+                <Th>Name</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              <Tr>
+                <Th scope="row">Alpha</Th>
+              </Tr>
+              <Tr>
+                <Td>Beta</Td>
+              </Tr>
+            </Tbody>
+          </Table>
+          <span style={{ color: 'var(--beckui--colors-muted)' }}>muted</span>
+          <span style={{ color: 'var(--beckui--colors-text)' }}>text</span>
+          <span style={{ color: 'var(--beckui--colors-border)' }}>border</span>
+          <span style={{ color: 'var(--beckui--colors-border-control)' }}>borderControl</span>
+        </div>,
+      );
+      const colorOf = (text: string) =>
+        getComputedStyle(page.getByText(text, { exact: true }).element()).color;
+
+      expect(colorOf('Name')).toBe(colorOf('muted'));
+      expect(colorOf('Alpha')).toBe(colorOf('text'));
+      // In the collapsed table each row's bottom border is the rule that paints.
+      expect(
+        page
+          .getByRole('row')
+          .elements()
+          .map((row) => getComputedStyle(row).borderBottomColor),
+      ).toEqual(['border', 'borderControl', 'border', 'border'].map(colorOf));
+    },
+  );
+
+  it.each(['ltr', 'rtl'])(
+    'lines up a numeric column and its header on the trailing edge (%s)',
+    (dir) => {
+      render(
+        <div dir={dir}>
+          <Table>
+            <Thead>
+              <Tr>
+                <Th>Invoice</Th>
+                <Th align="end">Amount</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              <Tr>
+                <Td>1042</Td>
+                <Td align="end">4,200.00</Td>
+              </Tr>
+            </Tbody>
+          </Table>
+        </div>,
+      );
+      const [amount, header, invoice] = [
+        page.getByRole('cell', { name: '4,200.00' }),
+        page.getByRole('columnheader', { name: 'Amount' }),
+        page.getByRole('cell', { name: '1042' }),
+      ].map((locator) => {
+        const cell = locator.element();
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return {
+          textAlign: getComputedStyle(cell).textAlign,
+          // Gap between the painted text and each side of its cell, rounded past subpixel layout.
+          left: Math.round(text.getBoundingClientRect().left - cell.getBoundingClientRect().left),
+          right: Math.round(
+            cell.getBoundingClientRect().right - text.getBoundingClientRect().right,
+          ),
+        };
+      });
+
+      expect(amount.textAlign).toBe('end');
+      expect(invoice.textAlign).toBe('start');
+      // Only the cell's 12px padding is left on the trailing side: the right in LTR, the left in RTL.
+      expect(dir === 'rtl' ? amount.left : amount.right).toBe(12);
+      expect(dir === 'rtl' ? amount.right : amount.left).toBeGreaterThan(12);
+      expect(dir === 'rtl' ? header.left : header.right).toBe(12);
+    },
+  );
+
+  it('starts an unaligned cell, lets a row align its cells, and lets a cell override the row', () => {
+    render(
+      <Table>
+        <Tbody>
+          <Tr>
+            <Td>Plain</Td>
+          </Tr>
+          <Tr style={{ textAlign: 'end' }}>
+            <Td>Inherited</Td>
+            <Td align="start">Overridden</Td>
+          </Tr>
+        </Tbody>
+      </Table>,
+    );
+    expect(
+      ['Plain', 'Inherited', 'Overridden'].map(
+        (name) => getComputedStyle(page.getByRole('cell', { name }).element()).textAlign,
+      ),
+    ).toEqual(['start', 'end', 'start']);
+  });
 });
 
 describe('TableContainer', () => {
