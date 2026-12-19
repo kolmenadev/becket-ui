@@ -153,7 +153,9 @@ file. The prose, the `components` block and each `tonalRamp` stay hand-written.
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
 summary) and fails when a measure is over its budget. Each budget is the measurement on the day
 times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the
-commit message; there is no override flag.
+commit message; there is no override flag. One exception: the maintainer set the react tarball to
+200,000 B on 2026-12-18, because pnpm 12.26 orders tarball files by extension, so identical contents
+pack about 9.5% larger.
 
 `pnpm --filter @becket-ui/react test` also server-renders every story under Node
 (`stories.ssr.test.tsx`, no `window` or `document`), so a component that reads the browser while
