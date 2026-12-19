@@ -113,14 +113,20 @@ export const gradientSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
   <text class="word" y="90">Wave</text>
 </svg>`;
 
-export function brandManualPDF(fontName = 'OpenSans-SemiBoldItalic'): Buffer {
+// `lines` go in unescaped, so a parenthesis in one would end its PDF string early. They're set at
+// 0.1 pt so hundreds of lines and thousands of characters each fit on the page, since text past the
+// page's edge doesn't reach the extracted text; 1.5 pt apart, as rows under 1 pt apart read as one.
+export function brandManualPDF(fontName = 'OpenSans-SemiBoldItalic', lines: string[] = []): Buffer {
   const stream = [
     '0.039 0.239 0.569 rg 50 600 200 100 re f',
     '0.96 0.65 0.14 rg 300 600 100 100 re f',
     'BT /F1 14 Tf 0 0 0 rg 50 500 Td (Ocean Blue #0A3D91) Tj',
     '0 -20 Td (Sunrise CMYK 0 32 86 4) Tj',
     '0 -20 Td (Corner radius: 4 px) Tj',
-    '0 -20 Td (Body text size 16 px) Tj ET',
+    '0 -20 Td (Body text size 16 px) Tj',
+    '/F1 0.1 Tf',
+    ...lines.map((line) => `0 -1.5 Td (${line}) Tj`),
+    'ET',
   ].join('\n');
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
