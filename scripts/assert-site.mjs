@@ -1,0 +1,381 @@
+#!/usr/bin/env node
+// Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { htmlFile, twinPath } from '../apps/site/scripts/routes.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const site = join(root, 'apps/site');
+const dist = join(site, 'dist');
+if (!existsSync(dist)) throw new Error('apps/site/dist is missing: run pnpm site:build first');
+
+const problems = [];
+function expect(condition, problem) {
+  if (!condition) problems.push(problem);
+}
+
+function read(...path) {
+  return readFileSync(join(...path), 'utf8');
+}
+
+function listFiles(folder) {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(site.length + 1));
+}
+
+// What a reader without JavaScript gets, with the entities React and marked write turned back into text.
+// style-check keep: used twice, and two copies of the entity list would drift.
+function readText(html) {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(
+      /&(?:amp|lt|gt|quot|#x27|#39);/g,
+      (entity) =>
+        ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'" })[
+          entity
+        ],
+    )
+    .replace(/\s+/g, ' ');
+}
+
+function readAttributes(html, tag) {
+  return [...html.matchAll(new RegExp(`<${tag}\\b([^>]*)>`, 'g'))].map(([, attributes]) =>
+    Object.fromEntries(
+      [...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [
+        name.toLowerCase(),
+        value,
+      ]),
+    ),
+  );
+}
+
+const siteURL = new URL(process.env.SITE_URL || 'https://becket-ui.com').origin;
+const pages = JSON.parse(read(site, 'content/pages.json'));
+const manifest = JSON.parse(read(site, 'package.json'));
+const missing = [
+  ...pages.flatMap(({ en, es }) => [en, es].flatMap((path) => [htmlFile(path), twinPath(path)])),
+  ...['404.html', 'facts.json', 'llms.txt', 'llms-full.txt'],
+  ...['status.json', 'sitemap.xml', 'robots.txt'],
+].filter((file) => !existsSync(join(dist, file)));
+// Everything below reads these files.
+if (missing.length) throw new Error(`Missing from apps/site/dist: ${missing.join(', ')}`);
+const facts = JSON.parse(read(dist, 'facts.json'));
+
+for (const page of pages) {
+  for (const [language, twinLanguage] of [
+    ['en', 'es'],
+    ['es', 'en'],
+  ]) {
+    const path = page[language];
+    const html = read(dist, htmlFile(path));
+    const headings = [...read(dist, twinPath(path)).matchAll(/^#{1,6} (.+)$/gm)];
+    expect(headings.length > 0, `${twinPath(path)}: no heading`);
+    for (const [, heading] of headings) {
+      expect(
+        readText(html).includes(heading.replace(/[`*]/g, '')),
+        `${path}: no "${heading}" in its HTML`,
+      );
+    }
+    expect(html.match(/<h1\b/g)?.length === 1, `${path}: needs exactly one <h1>`);
+    expect(
+      html.includes(`<html lang="${language}" data-theme="dark">`),
+      `${path}: <html> must say lang="${language}" and data-theme="dark"`,
+    );
+
+    // style-check keep: searched twice below, and parsing the page again for each is repeated work.
+    const links = readAttributes(html, 'a');
+    expect(
+      links.some(({ href }) => href === twinPath(path)),
+      `${path}: no "View as Markdown" link to ${twinPath(path)}`,
+    );
+    expect(
+      links.some(({ href, hreflang }) => href === page[twinLanguage] && hreflang === twinLanguage),
+      `${path}: no link to its ${twinLanguage} twin ${page[twinLanguage]}`,
+    );
+    expect(
+      readAttributes(html, 'link')
+        .filter(({ rel }) => rel === 'alternate')
+        .map(({ hreflang, href }) => `${hreflang} ${href}`)
+        .join() ===
+        [
+          `en ${siteURL}${page.en}`,
+          `es ${siteURL}${page.es}`,
+          `x-default ${siteURL}${page.en}`,
+        ].join(),
+      `${path}: hreflang must list en, es and x-default`,
+    );
+    for (const name of ['version', 'componentCount', 'componentsWithoutClientJSCount']) {
+      expect(
+        html.match(/(?:Built with|Hecho con) [^<]*/)?.[0].includes(facts[name]),
+        `${path}: the footer doesn't show ${name} from facts.json (${facts[name]})`,
+      );
+    }
+    expect(
+      html.includes('data-props=') === html.includes('<script'),
+      `${path}: only a page with an interactive part may load a script`,
+    );
+  }
+}
+
+const notFound = read(dist, '404.html');
+for (const home of ['/', '/es/']) {
+  expect(
+    readAttributes(notFound, 'a').some(({ href }) => href === home),
+    `404.html: no link to ${home}`,
+  );
+}
+for (const language of ['en', 'es']) {
+  expect(
+    readText(notFound).includes(read(site, `content/${language}/404.md`).match(/^#+ (.+)$/m)[1]),
+    `404.html: no ${language} text`,
+  );
+}
+
+const sitemap = read(dist, 'sitemap.xml');
+expect(!sitemap.includes('404'), 'sitemap.xml must not list the 404 page');
+expect(
+  [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url).join() ===
+    pages.flatMap(({ en, es }) => [siteURL + en, siteURL + es]).join(),
+  'sitemap.xml must list every page once, in both languages',
+);
+expect(
+  read(dist, 'robots.txt').includes(`Sitemap: ${siteURL}/sitemap.xml`),
+  'robots.txt must name the sitemap',
+);
+expect(Array.isArray(JSON.parse(read(dist, 'status.json')).rows), 'status.json needs its rows');
+for (const name of ['version', 'componentCount']) {
+  expect(read(dist, 'llms.txt').includes(facts[name]), `llms.txt: no ${name} from facts.json`);
+}
+// English runs near 4 bytes a token; 3 leaves room for the type declarations.
+expect(
+  statSync(join(dist, 'llms-full.txt')).size / 3 < 100000,
+  'llms-full.txt must stay well under 100,000 tokens',
+);
+
+for (const file of listFiles(dist).filter((name) => /\.(html|md|txt)$/.test(name))) {
+  const text = read(site, file);
+  expect(
+    !/\{\{\w+\}\}|TODO\(miguel\)/.test(text),
+    `${file}: a placeholder or TODO(miguel) got out`,
+  );
+  // llms-full.txt quotes the published guide, whose rule tags are HTML comments.
+  expect(file.endsWith('llms-full.txt') || !text.includes('<!--'), `${file}: holds a comment`);
+  for (const [, target] of [
+    ...text.matchAll(/(?:href|src)="(\/[^"#?]*)/g),
+    ...text.matchAll(/\]\((\/[^)#?]*)/g),
+    ...text.matchAll(new RegExp(`${siteURL}(/[^)"\\s#?]*)`, 'g')),
+  ]) {
+    expect(
+      existsSync(join(dist, target.endsWith('/') ? htmlFile(target) : target)) ||
+        existsSync(join(dist, htmlFile(target))),
+      `${file}: links to ${target}, which isn't in the build`,
+    );
+  }
+  if (!file.endsWith('.html')) continue;
+  // Everything the HTML can run: files, inline scripts and on… attributes.
+  const bytes = readAttributes(text, 'script').reduce(
+    (total, { src }) => total + (src ? statSync(join(dist, src)).size : 0),
+    [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].reduce(
+      (total, [, code]) => total + Buffer.byteLength(code),
+      0,
+    ),
+  );
+  expect(!/<[^>]+\son\w+="/.test(text), `${file}: an on… attribute the footer doesn't count`);
+  const figures = [...text.matchAll(/JavaScript[^<]*?: ([\d,]+) B/g)].map(([, figure]) =>
+    Number(figure.replaceAll(',', '')),
+  );
+  expect(
+    figures.length > 0 && figures.every((figure) => figure === bytes),
+    `${file}: the footer says ${figures.join(' and ') || 'nothing'}, the build has ${bytes} B`,
+  );
+}
+
+const statement = read(root, 'README.md')
+  .replace(/\s+/g, ' ')
+  .match(/Becket UI is designed toward WCAG.*?verified\./)?.[0];
+expect(statement, "README.md: the accessibility statement this check compares with isn't there");
+for (const file of listFiles(join(site, 'content'))) {
+  const text = read(site, file);
+  const count = text.match(
+    /(?<!React )\b\d+ (?:(?:of|de) )?(?:[\p{L}-]+ )?(?:components?|componentes?|tools?|herramientas?)\b|\b\d+ (?:of|de) \d+\b/iu,
+  );
+  expect(!count, `${file}: "${count?.[0]}" is typed in; use a {{name}} from facts.json`);
+  expect(!text.includes(facts.version), `${file}: use {{version}}, not ${facts.version}`);
+  expect(
+    !/\b(?:WCAG|ARIA|AA)\b/.test(text.replace(/\s+/g, ' ').replaceAll(statement, '')),
+    `${file}: says more about accessibility than the README's statement`,
+  );
+}
+const claims = spawnSync(
+  process.execPath,
+  [join(root, 'scripts/assert-no-wcag-claims.mjs'), 'apps/site/content'],
+  { encoding: 'utf8' },
+);
+expect(claims.status === 0, `WCAG claims in the copy:\n${claims.stdout}${claims.stderr}`);
+
+for (const file of [...listFiles(join(site, 'src')), ...listFiles(join(site, 'scripts'))]) {
+  const text = read(site, file);
+  expect(
+    !/(?:\/\/|\*).*TODO\(miguel\)/.test(text),
+    `${file}: TODO(miguel) belongs in content files`,
+  );
+  expect(
+    !/\.css$/.test(file) && !/\b(?:className|style)=/.test(text),
+    `${file}: style with Becket props, not CSS`,
+  );
+}
+for (const [name, version] of Object.entries({
+  ...manifest.dependencies,
+  ...manifest.devDependencies,
+})) {
+  // A name to add here is a package to justify: the site takes no UI or CSS from anyone but Becket.
+  expect(
+    /^(?:@becket-ui\/(?:react|tokens|mcp)|@types\/react(?:-dom)?|react|react-dom|esbuild|marked)$/.test(
+      name,
+    ),
+    `package.json: ${name} isn't on the site's list of allowed packages`,
+  );
+  expect(
+    /^\d+\.\d+\.\d+$/.test(version),
+    `package.json: ${name} ${version} isn't an exact version`,
+  );
+  if (name.startsWith('@becket-ui/')) {
+    expect(version === facts.version, `package.json: ${name} ${version}, built ${facts.version}`);
+  }
+}
+
+if (problems.length) {
+  console.error(
+    `${problems.length} problem(s):\n${problems.map((line) => `- ${line}`).join('\n')}`,
+  );
+  process.exit(1);
+}
+console.log('site files ok; starting Chrome for axe and hydration');
+
+// The browser, driver and axe standard @becket-ui/react tests its own stories with.
+const requireFromReact = createRequire(join(root, 'packages/react/package.json'));
+const { build, context } = requireFromReact('esbuild');
+const { Browser, computeExecutablePath, install } = requireFromReact('@puppeteer/browsers');
+const { remote } = requireFromReact('webdriverio');
+// The build vitest.browser.config.ts pins, in the same cache; CI uses the runner's Chrome, as there.
+const chrome = {
+  buildId: '156.0.8078.47',
+  cacheDir: join(root, 'packages/react/.visual-browsers'),
+};
+if (!process.env.CI) {
+  await Promise.all(
+    [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => install({ browser, ...chrome })),
+  );
+}
+const {
+  outputFiles: [{ text: axeBundle }],
+} = await build({
+  stdin: {
+    contents:
+      "import { assertNoAxeViolations } from '@becket-ui/a11y'; Object.assign(window, { assertNoAxeViolations });",
+    resolveDir: join(root, 'packages/react'),
+  },
+  bundle: true,
+  write: false,
+  format: 'iife',
+});
+
+const preview = await context({});
+// style-check keep: started before the pages load from it and stopped after the last one.
+const { port } = await preview.serve({ servedir: dist, host: '127.0.0.1' });
+let browser;
+try {
+  browser = await remote({
+    logLevel: 'error',
+    capabilities: {
+      browserName: 'chrome',
+      'goog:loggingPrefs': { browser: 'ALL' },
+      'goog:chromeOptions': {
+        args: ['--headless=new'],
+        binary: process.env.CI
+          ? '/usr/bin/google-chrome'
+          : computeExecutablePath({ browser: Browser.CHROME, ...chrome }),
+      },
+      'wdio:chromedriverOptions': {
+        binary: process.env.CI
+          ? `${process.env.CHROMEWEBDRIVER}/chromedriver`
+          : computeExecutablePath({ browser: Browser.CHROMEDRIVER, ...chrome }),
+      },
+    },
+  });
+  for (const path of [...pages.flatMap(({ en, es }) => [en, es]), '/404.html']) {
+    await browser.url(`http://127.0.0.1:${port}${path}`);
+    const { loaded, shown } = await browser.execute(() => ({
+      loaded: performance
+        .getEntriesByType('resource')
+        .filter(({ name }) => name.endsWith('.js'))
+        .reduce((total, { decodedBodySize }) => total + decodedBodySize, 0),
+      shown: Number(
+        document
+          .querySelector('footer')
+          .textContent.match(/: ([\d,]+) B/)[1]
+          .replaceAll(',', ''),
+      ),
+    }));
+    expect(
+      loaded === shown,
+      `${path}: Chrome loaded ${loaded} B of JavaScript, the footer says ${shown}`,
+    );
+
+    if (await browser.$('[data-props] button').isExisting()) {
+      await browser.$('[data-props] button').click();
+      // Copied or refused, the message only appears when React has hydrated the button.
+      await browser.waitUntil(
+        async () => (await browser.$('[data-props] [role="status"]').getText()) !== '',
+        { timeoutMsg: `${path}: the copy button did nothing, so it isn't hydrated` },
+      );
+    }
+    for (const { message } of (await browser.getLogs('browser')).filter(
+      ({ level }) => level === 'SEVERE',
+    )) {
+      problems.push(`${path}: console error: ${message}`);
+    }
+
+    await browser.execute((code) => {
+      // Indirect eval runs the bundle as a script of the page.
+      (0, eval)(code);
+      // Colors caught mid-transition would be measured as they fade in.
+      document.head.insertAdjacentHTML(
+        'beforeend',
+        '<style>*, *::before, *::after { animation: none !important; transition: none !important; }</style>',
+      );
+    }, axeBundle);
+    for (const theme of ['dark', 'light']) {
+      const violations = await browser.execute(async (name) => {
+        document.documentElement.dataset.theme = name;
+        await document.fonts.ready;
+        try {
+          await window.assertNoAxeViolations(document.documentElement, {
+            environment: 'browser',
+            // The bar stories.a11y.browser.test.tsx sets for every component.
+            failOn: ['critical', 'serious'],
+          });
+        } catch (error) {
+          return error.message;
+        }
+      }, theme);
+      if (violations) problems.push(`${path} (${theme}): ${violations}`);
+    }
+  }
+} finally {
+  await browser?.deleteSession();
+  await preview.dispose();
+}
+
+if (problems.length) {
+  console.error(
+    `${problems.length} problem(s):\n${problems.map((line) => `- ${line}`).join('\n')}`,
+  );
+  process.exit(1);
+}
+console.log(`site ok: ${pages.length * 2} pages and 404.html, axe in dark and light`);
