@@ -5,9 +5,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -65,44 +67,66 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   const returnFocus = useRef<HTMLElement | null>(null);
   const region = useRef<HTMLElement>(null);
   // While a modal dialog is open, everything outside it is inert, the top layer included: a toast
-  // there would be neither announced nor reachable. So the region renders inside the open modal.
-  const [modal, setModal] = useState<Element | null>(null);
-  // style-check keep: called on show and by the toggle and close listeners below.
-  const followModal = useCallback(() => {
-    // A nested modal opens from inside the one under it, so the last one in the document is on top.
-    setModal([...document.querySelectorAll('dialog:modal')].at(-1) ?? null);
-  }, []);
-  // Neither event bubbles, so listen in the capture phase. `close` is for browsers that fire no
-  // toggle event on a dialog.
-  // style-check keep: dialogs open and close outside React.
-  useEffect(() => {
-    document.addEventListener('toggle', followModal, true);
-    document.addEventListener('close', followModal, true);
-    return () => {
-      document.removeEventListener('toggle', followModal, true);
-      document.removeEventListener('close', followModal, true);
+  // there would be neither announced nor reachable. So the region renders into this node, which
+  // moves between the page and the topmost open modal. Moving one node keeps React from remounting
+  // the live lists: a list mounted with its message doesn't announce it, and its timers restart.
+  // style-check keep: created once; inlined, every render would make a new node.
+  const [node] = useState(() =>
+    typeof document === 'undefined' ? null : document.createElement('div'),
+  );
+  // A portal can't hydrate, so the server and the hydrating render put the region in place, and
+  // the render after hydration moves it into the node. A client-only render uses the node at once.
+  const container = useSyncExternalStore(
+    () => () => {},
+    () => node,
+    () => null,
+  );
+  // style-check keep: dialogs open, close and leave the DOM outside React.
+  useLayoutEffect(() => {
+    if (!container) return;
+    // style-check keep: passed to the observer, and run once now for a modal already open.
+    const follow = () => {
+      // A nested modal opens from inside the one under it, so the last one in the document is on top.
+      // The node's own document, not the global: a test environment torn down before the
+      // observer's last callback has no global document left.
+      const target =
+        [...container.ownerDocument.querySelectorAll('dialog:modal')].at(-1) ??
+        container.ownerDocument.body;
+      // Appending a node where it already is would be a mutation too, and call this again.
+      if (container.parentNode !== target) target.append(container);
     };
-  }, [followModal]);
+    follow();
+    // `open` changes when a dialog opens or closes, and a removed dialog fires no event at all.
+    // The callback runs before the task ends, so a dialog closed right after a toast shows (Save,
+    // then close) hands the list back to the page in the same task. It only runs one query, so a
+    // busy page pays one per batch of mutations.
+    const observer = new MutationObserver(follow);
+    observer.observe(container.ownerDocument.documentElement, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['open'],
+    });
+    return () => {
+      observer.disconnect();
+      container.remove();
+    };
+  }, [container]);
   const dismiss = useCallback((id: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
-  const show = useCallback(
-    (toast: ToastOptions) => {
-      followModal();
-      count.current += 1;
-      const id = toast.id ?? `toast-${count.current}`;
-      // The version is new on every show, so a replacement restarts its timer with its own duration.
-      // It keeps its place in the list: moving its <li> would drop the focus that is inside it.
-      setToasts((current) => {
-        const next = { ...toast, id, version: count.current };
-        return current.some((each) => each.id === id)
-          ? current.map((each) => (each.id === id ? next : each))
-          : [...current, next];
-      });
-      return id;
-    },
-    [followModal],
-  );
+  const show = useCallback((toast: ToastOptions) => {
+    count.current += 1;
+    const id = toast.id ?? `toast-${count.current}`;
+    // The version is new on every show, so a replacement restarts its timer with its own duration.
+    // It keeps its place in the list: moving its <li> would drop the focus that is inside it.
+    setToasts((current) => {
+      const next = { ...toast, id, version: count.current };
+      return current.some((each) => each.id === id)
+        ? current.map((each) => (each.id === id ? next : each))
+        : [...current, next];
+    });
+    return id;
+  }, []);
   // Removing the focused node drops focus to the page, and browsers don't all fire blur then, which
   // would leave hasFocus set and every toast paused. After each commit, if the focus the region had
   // was dropped to the page, give it back. A replacement that keeps the node mounted keeps focus,
@@ -117,10 +141,9 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   });
   const styles = toastRecipe();
   // Both lists are live regions from the first render: a region added together with its message
-  // isn't announced. That is also why the region moves into a modal when it opens, not when a toast
-  // shows. Assertive and polite can't share one list, because a live region's politeness can't
-  // change per message.
-  // style-check keep: the same region renders in place, or inside the open modal.
+  // isn't announced. Assertive and polite can't share one list, because a live region's politeness
+  // can't change per message.
+  // style-check keep: the same region renders in place, or inside the moving node.
   const notifications = (
     <section
       ref={region}
@@ -178,7 +201,7 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   return (
     <ToastContext.Provider value={useMemo(() => ({ show, dismiss }), [show, dismiss])}>
       {children}
-      {modal ? createPortal(notifications, modal) : notifications}
+      {container ? createPortal(notifications, container) : notifications}
     </ToastContext.Provider>
   );
 }

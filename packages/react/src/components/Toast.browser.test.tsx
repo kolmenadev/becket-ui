@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -60,5 +61,109 @@ describe.each([
       button.focus();
       expect(document.activeElement).toBe(button);
     }
+  });
+
+  it('sits in the corner of the viewport, unclipped by the modal', async () => {
+    render(
+      <ToastProvider>
+        <Modal defaultOpen title="Archive">
+          <ArchiveButton />
+        </Modal>
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+
+    const box = page.getByText('Item archived').element().closest('li')?.getBoundingClientRect();
+    expect(box?.right).toBeGreaterThan(window.innerWidth - 64);
+    expect(box?.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box?.bottom).toBeGreaterThan(window.innerHeight - 64);
+    expect(box?.bottom).toBeLessThanOrEqual(window.innerHeight);
+    // Clipped or covered, the point would hit the dialog or the backdrop instead.
+    expect(
+      page
+        .getByText('Item archived')
+        .element()
+        .closest('li')
+        ?.contains(document.elementFromPoint((box?.left ?? 0) + 8, (box?.bottom ?? 0) - 8)),
+    ).toBe(true);
+  });
+
+  it('stays on the page when the open modal is removed', async () => {
+    // style-check keep: the modal removes itself, so the state lives in a component of its own.
+    function RemovableModal() {
+      const [isShown, setIsShown] = useState(true);
+      return (
+        isShown && (
+          <Modal defaultOpen title="Archive">
+            <ArchiveButton />
+            <Button onClick={() => setIsShown(false)}>Done</Button>
+          </Modal>
+        )
+      );
+    }
+    render(
+      <ToastProvider>
+        <RemovableModal />
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    expect(document.querySelector('dialog')).toBe(null);
+
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+    const undo = page.getByRole('button', { name: 'Undo' }).element();
+    undo.focus();
+    expect(document.activeElement).toBe(undo);
+  });
+
+  it('keeps the same live list, and its timers, while a modal opens and closes', async () => {
+    // style-check keep: the open state is shared by a button outside the modal and one inside it.
+    function SavePage() {
+      const [open, setOpen] = useState(false);
+      // style-check keep: a hook, so it can't be called inside the click handlers.
+      const toast = useToast();
+      return (
+        <>
+          <Button onClick={() => toast.show({ title: 'Link copied', duration: 1500 })}>Copy</Button>
+          <Button onClick={() => setOpen(true)}>Open</Button>
+          <Modal open={open} onOpenChange={setOpen} title="Edit">
+            <Button
+              onClick={() => {
+                toast.show({ title: 'Saved' });
+                setOpen(false);
+              }}
+            >
+              Save
+            </Button>
+          </Modal>
+        </>
+      );
+    }
+    render(
+      <ToastProvider>
+        <SavePage />
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Copy' }));
+    // style-check keep: the node before the modal opens, compared with the one after.
+    const list = page.getByText('Link copied').element().closest('ol');
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    await userEvent.click(page.getByRole('button', { name: 'Open' }));
+    await expect.element(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
+    expect(page.getByText('Link copied').element().closest('ol')).toBe(list);
+    // A remounted list would restart the 1500 ms countdown when the modal opened.
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(document.body.textContent).not.toContain('Link copied');
+
+    await userEvent.click(page.getByRole('button', { name: 'Save' }));
+    await expect.poll(() => document.querySelector('dialog')?.open).toBe(false);
+    // The toast went into this list while the modal was still open; a list mounted after the
+    // modal closed would hold it from its first render, and wouldn't announce it.
+    expect(page.getByText('Saved').element().closest('ol')).toBe(list);
+    await expect.element(page.getByText('Saved')).toBeVisible();
   });
 });

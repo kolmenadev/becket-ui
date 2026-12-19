@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -365,5 +367,34 @@ describe('ToastProvider', () => {
     expect(screen.getByRole('region', { name: 'Notifications' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Dismiss' })).toHaveLength(2);
     await assertNoAxeViolations(container);
+  });
+
+  it('hydrates the region the server rendered, then moves it out of the app root', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = renderToString(
+      <ToastProvider>
+        <p>App</p>
+      </ToastProvider>,
+    );
+    expect(root.querySelector('section')).toBeTruthy();
+    document.body.append(root);
+    const onRecoverableError = vi.fn();
+    // style-check keep: the root is created inside act and unmounted at the end.
+    let app: ReturnType<typeof hydrateRoot> | undefined;
+    await act(async () => {
+      app = hydrateRoot(
+        root,
+        <ToastProvider>
+          <p>App</p>
+        </ToastProvider>,
+        { onRecoverableError },
+      );
+    });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(root.querySelector('section')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Notifications' })).toBeTruthy();
+    act(() => app?.unmount());
+    expect(screen.queryByRole('region', { name: 'Notifications' })).toBeNull();
+    root.remove();
   });
 });
