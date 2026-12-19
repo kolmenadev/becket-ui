@@ -513,6 +513,13 @@ export function listFiles({
   if (found.size > 500) throw new Error('Over the limit of 500 files. Pass a narrower folder.');
 }
 
+// A file name from the user's repo goes into the agent's context, so it's echoed only when it holds
+// plain path characters: a name can't pass planted text off as the server's own. The separator is
+// tested as `/`, so a Windows path shows unchanged.
+export function formatPath(path: string): string {
+  return /^[\w./@()[\]+~-]{1,200}$/.test(path.split(sep).join('/')) ? path : '<unrecognised value>';
+}
+
 // Files and folders under the working directory only; anything else throws a message the agent can act on.
 export function reviewPaths({
   paths,
@@ -545,9 +552,12 @@ export function reviewPaths({
   return files.flatMap((file) => {
     if (statSync(file).size > 1024 * 1024)
       throw new Error(
-        `${relative(base, file)} is over 1 MB; review_usage reads files up to that size.`,
+        `${formatPath(relative(base, file))} is over 1 MB; review_usage reads files up to that size.`,
       );
-    return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) });
+    // The review reads the real name (a .css file is checked as CSS); only what it reports is screened.
+    return reviewUsage({ code: readFileSync(file, 'utf8'), data, file: relative(base, file) }).map(
+      (finding) => ({ ...finding, file: formatPath(relative(base, file)) }),
+    );
   });
 }
 
