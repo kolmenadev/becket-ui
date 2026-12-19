@@ -16,7 +16,7 @@ colors:
   surface: "oklch(0.35 0.015 60)"
   surface-light: "oklch(0.99 0 0)"
   surfaceSubtle: "oklch(0.35 0.015 60)"
-  surfaceSubtle-light: "oklch(0.96 0.012 78)"
+  surfaceSubtle-light: "oklch(0.99 0 0)"
   surfaceRaised: "oklch(0.35 0.015 60)"
   surfaceRaised-light: "oklch(0.99 0 0)"
   surfaceHover: "oklch(0.45 0.014 60)"
@@ -210,7 +210,7 @@ token names you write (`bg="surface"`); a `-light` key is the same token's value
 - **Cream** (`text`): body text in dark, and the light canvas.
 - **Bench** (`surface`, `surfaceSubtle`, `surfaceRaised`, `fillNeutral`): every surface in dark:
   fields, cards, tooltips and the neutral fill. In light they split into **Paper** (white, for
-  `surface` and `surfaceRaised`), Cream (`surfaceSubtle`) and **Paper Edge** (`fillNeutral`).
+  `surface`, `surfaceRaised` and `surfaceSubtle`) and **Paper Edge** (`fillNeutral`).
 - **Bench Edge** (`border`, `surfaceHover`, `fillNeutralHover`): dividers and card borders in dark,
   and the hover fill on outline buttons, menu items and neutral fills.
 - **Ash** (`muted`): muted text such as descriptions, hints and placeholders.

@@ -88,7 +88,7 @@ export const semanticColors = {
     value: {
       base: '{colors.neutral.800}',
       _dark: '{colors.neutral.800}',
-      _light: '{colors.neutral.50}',
+      _light: '{colors.white}',
     },
   },
   // Dark is a step above `surface`, so a hovered item on a menu or popover still shows.

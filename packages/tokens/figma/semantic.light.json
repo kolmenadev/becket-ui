@@ -55,7 +55,7 @@
     },
     "surfaceSubtle": {
       "$type": "color",
-      "$value": "{colors.neutral.50}"
+      "$value": "{colors.white}"
     },
     "surfaceHover": {
       "$type": "color",
