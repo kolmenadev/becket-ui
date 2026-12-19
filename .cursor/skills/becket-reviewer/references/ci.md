@@ -707,7 +707,9 @@ jobs:
                               # commands, so no other tool that runs or fetches anything gets past the hook.
                               tools=["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
                               # Deny beats allow. Only scripts write these workspace files: the checkout's path, the
-                              # config, the state, what intake read and the verification outputs. No kernel views.
+                              # config, the state, what intake read, the verification outputs, and what `send` posts
+                              # from, which it checks only for shape (MAV-530). No kernel views. checks/ holds model
+                              # verdicts too once a pre-merge check is on; .bere.json turns none on.
                               disallowed_tools=[
                                   "WebFetch",
                                   "WebSearch",
@@ -730,6 +732,14 @@ jobs:
                                           "briefs/**",
                                           "verify/*/output-*",
                                           "verify/*/ran-*",
+                                          "triage.json",
+                                          "worklist.json",
+                                          "findings.json",
+                                          "filtered.json",
+                                          "checks.json",
+                                          "checks/**",
+                                          "enforcement.json",
+                                          "out/**",
                                       )
                                   ),
                                   "Read(//proc/**)",
@@ -921,7 +931,11 @@ Check before relying on it:
     arbitrary code.
   - `disallowed_tools` holds deny rules, which beat allow rules: WebFetch and WebSearch, `Read` of `/proc`,
     `/sys` and `/dev`, and `Edit` of the workspace files only scripts write (`pr.json`, `config.json`,
-    `state.json`, what intake read, the briefs and the verification outputs).
+    `state.json`, what intake read, the briefs and the verification outputs). That includes everything `send`
+    posts from (MAV-530): `send` checks each write's shape only, so an edited `out/review-event.json` or status
+    would post as staged. `triage.json`, `worklist.json`, `findings.json`, `filtered.json`, `checks.json`,
+    `checks/`, `enforcement.json` and `out/` are denied. `checks/` also holds model verdicts once a pre-merge
+    check is on (17.2, 17.4); turning one on means narrowing that rule to `checks/becket-*.json`.
 - The workspace can't move Bere's checkout. Prepare Bere sets `BERE_REPO_DIR` to the PR's checkout, and Bere
   refuses a workspace whose `pr.json` names another one, and an intake pointed elsewhere. Bere's read-only runner
   refuses a checkout root of `/` or under `/proc`, `/sys`, `/dev` or `$RUNNER_TEMP`, and any path argument that
