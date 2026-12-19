@@ -21,10 +21,10 @@ const env = {
 };
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' });
-const prepare = (cwd) =>
+const prepare = (cwd, overrides = {}) =>
   spawnSync(process.execPath, [fileURLToPath(new URL('./prepare.mjs', import.meta.url))], {
     cwd,
-    env,
+    env: { ...env, ...overrides },
     encoding: 'utf8',
   });
 // `--get` exits 1 when the key is unset, which execFileSync would throw on.
@@ -42,8 +42,12 @@ function makeRepo(name) {
   return repo;
 }
 
-test('prepare prints nothing outside a Git checkout', () => {
-  assert.equal(prepare(folder).stderr, '');
+test('prepare succeeds and prints nothing outside a Git checkout or without Git', () => {
+  // A PATH that holds only the temp folder has no git on it.
+  for (const { status, stderr } of [prepare(folder), prepare(folder, { PATH: folder })]) {
+    assert.equal(stderr, '');
+    assert.equal(status, 0);
+  }
 });
 
 test('prepare leaves a fresh clone without a hooks path', () => {
@@ -56,6 +60,22 @@ test('prepare removes the .githooks path an earlier install set', () => {
   const repo = makeRepo('migrated');
   git(repo, 'config', 'core.hooksPath', '.githooks');
   prepare(repo);
+  assert.equal(hooksPath(repo), '');
+});
+
+test('prepare fails while it cannot remove the .githooks path, and a retry removes it', () => {
+  const repo = makeRepo('locked');
+  git(repo, 'config', 'core.hooksPath', '.githooks');
+  // Git holds this file while it writes the config, and a crashed git leaves it behind.
+  writeFileSync(join(repo, '.git/config.lock'), '');
+  const { status, stderr } = prepare(repo);
+  assert.equal(status, 1);
+  assert.match(stderr, /config\.lock|could not lock config/i);
+  assert.match(stderr, /core\.hooksPath=\.githooks is still set.*run pnpm install again/s);
+  assert.equal(hooksPath(repo).trim(), '.githooks');
+
+  rmSync(join(repo, '.git/config.lock'));
+  assert.equal(prepare(repo).status, 0);
   assert.equal(hooksPath(repo), '');
 });
 

@@ -6,9 +6,14 @@ import { spawnSync } from 'node:child_process';
 if (
   spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
     encoding: 'utf8',
-  }).stdout?.trim() === '.githooks'
-) {
+  }).stdout?.trim() === '.githooks' &&
   spawnSync('git', ['config', '--local', '--unset', 'core.hooksPath'], {
     stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  }).status !== 0
+) {
+  // A locked config, say. Passing here would leave the checked-out branch's hooks on, unnoticed.
+  console.error(
+    'core.hooksPath=.githooks is still set, so git runs the hooks of any branch you check out. Fix the git error above and run pnpm install again.',
+  );
+  process.exitCode = 1;
 }
