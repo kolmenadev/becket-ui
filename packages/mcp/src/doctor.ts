@@ -1,5 +1,6 @@
 import {
   closeSync,
+  constants,
   fstatSync,
   openSync,
   readFileSync,
@@ -43,7 +44,8 @@ export function doctor({
   // directory, and readFileSync follows it: /dev/zero never ends and opening a FIFO blocks. So the
   // file is stat'ed before it's opened, and read only when it's a regular file of 1 MB or less whose
   // real path is under the working directory, where a workspace's hoisted node_modules and pnpm's
-  // store are too. The open descriptor is checked again, in case the file changed in between.
+  // store are too. The open descriptor is checked again, in case the file changed in between, and
+  // O_NONBLOCK (absent on Windows, where | reads it as 0) keeps a FIFO swapped in by then from blocking.
   const readSmallFile = (file: string): string | undefined => {
     try {
       const real = realpathSync(file);
@@ -53,7 +55,7 @@ export function doctor({
       // style-check keep: read twice; inlined, the file would be stat'ed twice.
       const before = statSync(real);
       if (!before.isFile() || before.size > 1024 * 1024) return undefined;
-      const descriptor = openSync(real, 'r');
+      const descriptor = openSync(real, constants.O_RDONLY | constants.O_NONBLOCK);
       try {
         // style-check keep: read three times; inlined, the descriptor would be stat'ed three times.
         const opened = fstatSync(descriptor);
