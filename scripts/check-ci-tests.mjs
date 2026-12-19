@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 // `exempt` maps a script to the reason no workflow runs it; an entry with no reason doesn't count.
 export function findMissingTests(root, exempt) {
+  // style-check keep: read once; inlined, every script would read every workflow again.
   const workflows = readdirSync(join(root, '.github/workflows'))
     .filter((name) => name.endsWith('.yml'))
     .flatMap((name) => readFileSync(join(root, '.github/workflows', name), 'utf8').split('\n'))
