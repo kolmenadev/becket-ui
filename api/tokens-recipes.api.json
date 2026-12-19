@@ -456,7 +456,12 @@
     ]
   },
   "table": {
+    "align": [
+      "end",
+      "start"
+    ],
     "defaultVariants": {
+      "align": "start",
       "size": "md"
     },
     "size": [

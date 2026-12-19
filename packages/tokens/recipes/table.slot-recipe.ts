@@ -58,11 +58,19 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       py: 2,
     },
     td: {
+      textAlign: 'start',
       px: 3,
       py: 2,
     },
   },
   variants: {
+    align: {
+      start: {},
+      end: {
+        th: { textAlign: 'end' },
+        td: { textAlign: 'end' },
+      },
+    },
     size: {
       sm: {
         root: { fontSize: 'xs' },
@@ -75,6 +83,7 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
   },
   defaultVariants: {
+    align: 'start',
     size: 'md',
   },
 });

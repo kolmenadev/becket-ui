@@ -59,6 +59,54 @@ describe('Table', () => {
       ).toEqual(['border', 'borderControl', 'border', 'border'].map(colorOf));
     },
   );
+
+  it.each(['ltr', 'rtl'])(
+    'lines up a numeric column and its header on the trailing edge (%s)',
+    (dir) => {
+      render(
+        <div dir={dir}>
+          <Table>
+            <Thead>
+              <Tr>
+                <Th>Invoice</Th>
+                <Th align="end">Amount</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              <Tr>
+                <Td>1042</Td>
+                <Td align="end">4,200.00</Td>
+              </Tr>
+            </Tbody>
+          </Table>
+        </div>,
+      );
+      const [amount, header, invoice] = [
+        page.getByRole('cell', { name: '4,200.00' }),
+        page.getByRole('columnheader', { name: 'Amount' }),
+        page.getByRole('cell', { name: '1042' }),
+      ].map((locator) => {
+        const cell = locator.element();
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return {
+          textAlign: getComputedStyle(cell).textAlign,
+          // Gap between the painted text and each side of its cell, rounded past subpixel layout.
+          left: Math.round(text.getBoundingClientRect().left - cell.getBoundingClientRect().left),
+          right: Math.round(
+            cell.getBoundingClientRect().right - text.getBoundingClientRect().right,
+          ),
+        };
+      });
+
+      expect(amount.textAlign).toBe('end');
+      expect(invoice.textAlign).toBe('start');
+      // Only the cell's 12px padding is left on the trailing side: the right in LTR, the left in RTL.
+      expect(dir === 'rtl' ? amount.left : amount.right).toBe(12);
+      expect(dir === 'rtl' ? amount.right : amount.left).toBeGreaterThan(12);
+      expect(dir === 'rtl' ? header.left : header.right).toBe(12);
+    },
+  );
 });
 
 describe('TableContainer', () => {

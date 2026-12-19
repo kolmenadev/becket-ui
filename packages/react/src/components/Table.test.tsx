@@ -55,6 +55,46 @@ describe('Table', () => {
     expect(screen.getByRole('columnheader', { name: 'Group' }).getAttribute('scope')).toBe('colgroup');
   });
 
+  it('end-aligns a header and its cells without the deprecated align attribute', async () => {
+    const { container } = render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableColumnHeader align="end">Amount</TableColumnHeader>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell align="end">4,200.00</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    for (const cell of [
+      screen.getByRole('columnheader', { name: 'Amount' }),
+      screen.getByRole('cell', { name: '4,200.00' }),
+    ]) {
+      expect(cell.hasAttribute('align')).toBe(false);
+      expect(cell.className).toContain('--align_end');
+    }
+    await assertNoAxeViolations(container);
+  });
+
+  it('rejects the native align values, which do not mirror in RTL', () => {
+    render(
+      <Table>
+        <TableBody>
+          <TableRow>
+            {/* The native value is physical, so the type drops it; this line must not compile. */}
+            {/* @ts-expect-error */}
+            <TableCell align="right">860.00</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByRole('cell', { name: '860.00' }).hasAttribute('align')).toBe(false);
+  });
+
   it('makes TableContainer a focusable region with the name the caller gives it', async () => {
     const { container } = render(
       <TableContainer aria-label="Invoices">

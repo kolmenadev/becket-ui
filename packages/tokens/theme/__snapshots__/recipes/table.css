@@ -75,6 +75,12 @@
 .beckui--table__td {
   padding-inline: var(--beckui--spacing-3);
   padding-block: var(--beckui--spacing-2);
+  text-align: start;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--table__th--align_end, .beckui--table__td--align_end {
+  text-align: end;
 }
 
 @layer recipes.slots > @layer variants

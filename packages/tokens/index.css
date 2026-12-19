@@ -2783,6 +2783,7 @@
     .beckui--table__td {
       padding-inline: var(--beckui--spacing-3);
       padding-block: var(--beckui--spacing-2);
+      text-align: start;
     }
     .beckui--tabs__root {
       display: flow-root;
@@ -3206,6 +3207,9 @@
     }
     .beckui--switch__root--size_lg {
       --beckui-switch-height: var(--beckui--font-sizes-2xl);
+    }
+    .beckui--table__th--align_end, .beckui--table__td--align_end {
+      text-align: end;
     }
     .beckui--table__root--size_sm {
       font-size: var(--beckui--font-sizes-xs);
