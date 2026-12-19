@@ -16,6 +16,11 @@ export const icon: ReturnType<typeof defineRecipe> = defineRecipe({
       width: '100%',
       height: '100%',
     },
+    // :dir() reads the resolved direction, but Vite's CSS minifier (Lightning CSS) rewrites it to a
+    // list of :lang(), so the attribute has to match too: on the icon itself or on an ancestor, but
+    // not across an ltr or auto region.
+    '&:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > svg[data-mirror]':
+      { transform: 'scaleX(-1)' },
   },
   variants: {
     size: {

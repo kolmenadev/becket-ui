@@ -481,6 +481,9 @@
       width: 100%;
       height: 100%;
     }
+    .beckui--icon:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > svg[data-mirror] {
+      transform: scaleX(-1);
+    }
     .beckui--image {
       display: block;
       max-width: 100%;
@@ -2483,11 +2486,11 @@
       background-color: var(--beckui--colors-surface-hover);
     }
     .beckui--pagination__link[aria-current="page"] {
-      background-color: var(--beckui--colors-primary);
-      color: var(--beckui--colors-text-on-brand);
+      background-color: var(--beckui--colors-indicator);
+      color: var(--beckui--colors-text-on-indicator);
     }
     .beckui--pagination__link[aria-current="page"]:is(:hover, [data-hover]) {
-      background-color: var(--beckui--colors-primary-hover);
+      background-color: color-mix(in oklch, var(--beckui--colors-indicator) 88%, var(--beckui--colors-text));
     }
     .beckui--pagination__link:not([href]) {
       color: var(--beckui--colors-muted);
@@ -2633,9 +2636,9 @@
       font-weight: var(--beckui--font-weights-bold);
     }
     [data-status="complete"] > .beckui--steps__marker {
-      border-color: var(--beckui--colors-primary);
-      background-color: var(--beckui--colors-primary);
-      color: var(--beckui--colors-text-on-brand);
+      border-color: var(--beckui--colors-indicator);
+      background-color: var(--beckui--colors-indicator);
+      color: var(--beckui--colors-text-on-indicator);
     }
     .beckui--steps__content {
       gap: var(--beckui--spacing-1);
@@ -2807,8 +2810,9 @@
       border-bottom-style: solid;
       border-bottom-color: transparent;
     }
-    .beckui--tabs__tab:is(:hover, [data-hover]) {
+    .beckui--tabs__tab:not([aria-selected="true"]):is(:hover, [data-hover]) {
       color: var(--beckui--colors-text);
+      border-bottom-color: var(--beckui--colors-border-control);
     }
     .beckui--tabs__tab[aria-selected="true"] {
       color: var(--beckui--colors-text);
@@ -2979,7 +2983,7 @@
     .beckui--breadcrumb__list--size_md {
       font-size: var(--beckui--font-sizes-md);
     }
-    .beckui--breadcrumb__list--separator_chevron > li + li::before {
+    .beckui--breadcrumb__list--separator_chevron > li:not(:last-child)::after {
       content: "" / "";
       background-color: currentColor;
       -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
@@ -2991,7 +2995,10 @@
       width: var(--beckui--font-sizes-text-md);
       height: var(--beckui--font-sizes-text-md);
     }
-    .beckui--breadcrumb__list--separator_slash > li + li::before {
+    .beckui--breadcrumb__list--separator_chevron:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > li:not(:last-child)::after {
+      transform: scaleX(-1);
+    }
+    .beckui--breadcrumb__list--separator_slash > li:not(:last-child)::after {
       content: "/" / "";
     }
     .beckui--card__root--size_sm {
@@ -3145,6 +3152,9 @@
     }
     .beckui--steps__root--orientation_horizontal {
       flex-direction: row;
+      container-type: inline-size;
+      flex-wrap: wrap;
+      width: 100%;
     }
     .beckui--steps__root--orientation_horizontal > li {
       flex: 1 1 0%;
@@ -3159,7 +3169,7 @@
       border-top-style: solid;
     }
     .beckui--steps__root--orientation_horizontal > li[data-status="complete"]:not(:last-child)::after {
-      border-color: var(--beckui--colors-primary);
+      border-color: var(--beckui--colors-indicator);
     }
     .beckui--steps__root--orientation_vertical {
       flex-direction: column;
@@ -3178,7 +3188,7 @@
       bottom: var(--beckui--spacing-0);
     }
     .beckui--steps__root--orientation_vertical > li[data-status="complete"]:not(:last-child)::after {
-      border-color: var(--beckui--colors-primary);
+      border-color: var(--beckui--colors-indicator);
     }
     .beckui--steps__root--size_sm {
       --beckui-steps-marker: var(--beckui--sizes-5);
@@ -3206,6 +3216,23 @@
     }
     .beckui--table__root--size_md {
       font-size: var(--beckui--font-sizes-sm);
+    }
+    @container (width < 30rem) {
+      .beckui--steps__root--orientation_horizontal > li {
+        flex-basis: 100%;
+        padding-bottom: var(--beckui--spacing-md);
+      }
+      .beckui--steps__root--orientation_horizontal > li:not(:last-child)::after {
+        inset-inline-start: calc(var(--beckui-steps-marker) / 2 - 1px);
+        border-inline-start-width: 2px;
+        border-inline-start-style: solid;
+        position: absolute;
+        align-self: stretch;
+        top: var(--beckui-steps-marker);
+        bottom: var(--beckui--spacing-0);
+        margin-top: var(--beckui--spacing-0);
+        border-top-width: 0;
+      }
     }
   }
 }

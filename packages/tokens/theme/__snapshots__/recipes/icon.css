@@ -16,6 +16,11 @@
   height: 100%;
 }
 
+@layer recipes > @layer base
+.beckui--icon:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > svg[data-mirror] {
+  transform: scaleX(-1);
+}
+
 @layer recipes > @layer variants
 .beckui--icon--size_sm {
   width: var(--beckui--font-sizes-md);

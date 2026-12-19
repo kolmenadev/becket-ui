@@ -59,7 +59,7 @@
 }
 
 @layer recipes.slots > @layer variants
-.beckui--breadcrumb__list--separator_chevron > li + li::before {
+.beckui--breadcrumb__list--separator_chevron > li:not(:last-child)::after {
   content: "" / "";
   background-color: currentColor;
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
@@ -73,7 +73,12 @@
 }
 
 @layer recipes.slots > @layer variants
-.beckui--breadcrumb__list--separator_slash > li + li::before {
+.beckui--breadcrumb__list--separator_chevron:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > li:not(:last-child)::after {
+  transform: scaleX(-1);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--breadcrumb__list--separator_slash > li:not(:last-child)::after {
   content: "/" / "";
 }
 

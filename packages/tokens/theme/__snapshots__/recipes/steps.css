@@ -55,9 +55,9 @@
 
 @layer recipes.slots > @layer base
 [data-status="complete"] > .beckui--steps__marker {
-  border-color: var(--beckui--colors-primary);
-  background-color: var(--beckui--colors-primary);
-  color: var(--beckui--colors-text-on-brand);
+  border-color: var(--beckui--colors-indicator);
+  background-color: var(--beckui--colors-indicator);
+  color: var(--beckui--colors-text-on-indicator);
 }
 
 @layer recipes.slots > @layer base
@@ -92,6 +92,9 @@
 @layer recipes.slots > @layer variants
 .beckui--steps__root--orientation_horizontal {
   flex-direction: row;
+  container-type: inline-size;
+  flex-wrap: wrap;
+  width: 100%;
 }
 
 @layer recipes.slots > @layer variants
@@ -112,7 +115,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--orientation_horizontal > li[data-status="complete"]:not(:last-child)::after {
-  border-color: var(--beckui--colors-primary);
+  border-color: var(--beckui--colors-indicator);
 }
 
 @layer recipes.slots > @layer variants
@@ -139,7 +142,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--orientation_vertical > li[data-status="complete"]:not(:last-child)::after {
-  border-color: var(--beckui--colors-primary);
+  border-color: var(--beckui--colors-indicator);
 }
 
 @layer recipes.slots > @layer variants
@@ -152,5 +155,24 @@
 .beckui--steps__root--size_md {
   --beckui-steps-marker: var(--beckui--sizes-8);
   font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes.slots > @layer variants > @container (width < 30rem)
+.beckui--steps__root--orientation_horizontal > li {
+  flex-basis: 100%;
+  padding-bottom: var(--beckui--spacing-md);
+}
+
+@layer recipes.slots > @layer variants > @container (width < 30rem)
+.beckui--steps__root--orientation_horizontal > li:not(:last-child)::after {
+  inset-inline-start: calc(var(--beckui-steps-marker) / 2 - 1px);
+  border-inline-start-width: 2px;
+  border-inline-start-style: solid;
+  position: absolute;
+  align-self: stretch;
+  top: var(--beckui-steps-marker);
+  bottom: var(--beckui--spacing-0);
+  margin-top: var(--beckui--spacing-0);
+  border-top-width: 0;
 }
 
