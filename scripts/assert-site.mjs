@@ -350,6 +350,11 @@ try {
         '<style>*, *::before, *::after { animation: none !important; transition: none !important; }</style>',
       );
     }, axeBundle);
+    // WCAG 1.4.10: at 320 pixels only a box that scrolls on its own may be wider than the screen.
+    await browser.setViewport({ width: 320, height: 640 });
+    const width = await browser.execute(() => document.documentElement.scrollWidth);
+    expect(width <= 320, `${path}: scrolls sideways on a 320-pixel screen (${width} pixels wide)`);
+    await browser.setViewport({ width: 1024, height: 768 });
     for (const theme of ['dark', 'light']) {
       const violations = await browser.execute(async (name) => {
         document.documentElement.dataset.theme = name;
