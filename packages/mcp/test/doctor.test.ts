@@ -1,6 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { loadData, type Data } from '../src/data';
@@ -304,4 +307,152 @@ describe('doctor', () => {
     symlinkSync(outside, join(app, 'src', 'escape'));
     expect(failures(app)).toEqual([]);
   });
+
+  it('reads a package.json of 1 MB and treats a bigger one as not found', () => {
+    expect(
+      [1024 * 1024, 1024 * 1024 + 1].map((size) => {
+        const app = makeApp();
+        writeFileSync(
+          join(app, 'package.json'),
+          JSON.stringify({ name: 'app', dependencies: { '@chakra-ui/react': '2' } }).padEnd(size),
+        );
+        return failures(app).map(({ id }) => id);
+      }),
+    ).toEqual([['no-chakra'], []]);
+  });
+
+  it('reports a package missing when its manifest links to a file outside the working directory', () => {
+    const app = makeApp({ versions: { '@becket-ui/react': null } });
+    writeFileSync(
+      join(outside, 'planted.json'),
+      JSON.stringify({ name: '@becket-ui/react', version: '9.9.9-planted' }),
+    );
+    mkdirSync(join(app, 'node_modules', '@becket-ui', 'react'), { recursive: true });
+    symlinkSync(
+      join(outside, 'planted.json'),
+      join(app, 'node_modules', '@becket-ui', 'react', 'package.json'),
+    );
+    // style-check keep: read twice, for the failing check and for what it echoes.
+    const checks = doctor({ data, cwd: app });
+    expect(checks.filter((check) => !check.passes).map(({ id }) => id)).toEqual([
+      'becket-installed',
+    ]);
+    expect(JSON.stringify(checks)).not.toContain('planted');
+  });
+
+  it("reads a package that pnpm links from the app's own store", () => {
+    const app = makeApp({ versions: { react: null } });
+    mkdirSync(join(app, 'node_modules', '.pnpm', 'react@19.2.0', 'node_modules', 'react'), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(app, 'node_modules', '.pnpm', 'react@19.2.0', 'node_modules', 'react', 'package.json'),
+      JSON.stringify({ name: 'react', version: '19.2.0' }),
+    );
+    // A junction on Windows, which needs no admin rights; other systems ignore the type.
+    symlinkSync(
+      join(app, 'node_modules', '.pnpm', 'react@19.2.0', 'node_modules', 'react'),
+      join(app, 'node_modules', 'react'),
+      'junction',
+    );
+    expect(failures(app)).toEqual([]);
+  });
+
+  // Run over stdio against the built server: before the fix each of these reads blocked or never
+  // ended, which a test in this process couldn't stop. The call times out after 1 s and closing the
+  // client ends the server. No device files or FIFOs on Windows.
+  it.skipIf(process.platform === 'win32').each([
+    {
+      setup: 'index.html, package.json and react/package.json link to /dev/zero',
+      failing: ['react-peer', 'data-theme'],
+      plant: (app: string) => {
+        for (const file of ['index.html', 'package.json', 'node_modules/react/package.json']) {
+          rmSync(join(app, file), { force: true });
+          symlinkSync('/dev/zero', join(app, file));
+        }
+      },
+    },
+    {
+      setup: 'index.html links to /dev/stdin',
+      failing: ['data-theme'],
+      plant: (app: string) => symlinkSync('/dev/stdin', join(app, 'index.html')),
+    },
+    {
+      setup: 'index.html is a FIFO with no writer',
+      failing: ['data-theme'],
+      plant: (app: string) => execFileSync('mkfifo', [join(app, 'index.html')]),
+    },
+    {
+      setup: '@becket-ui/react/package.json becomes a FIFO after it is checked',
+      failing: ['becket-installed', 'data-theme'],
+      plant: (app: string) => execFileSync('mkfifo', [join(app, 'swap')]),
+      isSwapped: true,
+    },
+    {
+      setup: '@becket-ui/react/package.json becomes a link to a file outside after it is checked',
+      failing: ['becket-installed', 'data-theme'],
+      plant: (app: string) => {
+        writeFileSync(
+          join(outside, 'swapped.json'),
+          JSON.stringify({ name: '@becket-ui/react', version: data.catalog.version }),
+        );
+        symlinkSync(join(outside, 'swapped.json'), join(app, 'swap'));
+      },
+      isSwapped: true,
+    },
+  ])(
+    'returns within 1 s and reads nothing when $setup',
+    { timeout: 20_000 },
+    async ({ failing, plant, isSwapped }) => {
+      // Nothing else sets data-theme, so its check is the one that reports index.html missing.
+      const app = makeApp({ files: { 'src/App.tsx': 'export const App = () => null;\n' } });
+      plant(app);
+      const client = new Client({ name: 'becket-mcp-test', version: '0.0.0' });
+      await client.connect(
+        new StdioClientTransport({
+          command: process.execPath,
+          args: [
+            // Puts `swap` in the manifest's place right after the server stats it, before it opens it.
+            ...(isSwapped
+              ? [
+                  '--import',
+                  'data:text/javascript,' +
+                    encodeURIComponent(`
+                    import fs from 'node:fs';
+                    import { syncBuiltinESMExports } from 'node:module';
+                    const { statSync } = fs;
+                    fs.statSync = (path, ...rest) => {
+                      const stats = statSync(path, ...rest);
+                      if (String(path).endsWith('/@becket-ui/react/package.json') && fs.existsSync('swap'))
+                        fs.renameSync('swap', path);
+                      return stats;
+                    };
+                    syncBuiltinESMExports();
+                  `),
+                ]
+              : []),
+            join(__dirname, '..', 'dist', 'server.js'),
+          ],
+          cwd: app,
+        }),
+      );
+      try {
+        // structuredContent is typed `unknown`; the doctor tool's output schema sets this shape.
+        expect(
+          (
+            (await client.callTool({ name: 'doctor', arguments: {} }, { timeout: 1000 }))
+              .structuredContent as { checks: { id: string; passes: boolean }[] }
+          ).checks
+            .filter((check) => !check.passes)
+            .map(({ id }) => id),
+        ).toEqual(failing);
+        expect(
+          (await client.callTool({ name: 'list_components', arguments: {} }, { timeout: 5000 }))
+            .isError,
+        ).toBeFalsy();
+      } finally {
+        await client.close();
+      }
+    },
+  );
 });
