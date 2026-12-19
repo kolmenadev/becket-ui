@@ -10,7 +10,7 @@
 
 ## 1. Mission
 
-Tell the author, on the thread itself and in a glance, that a comment was dealt with. The author already said what changed, so Bere reacts and adds one line rather than retelling the fix. Where `follow_up.resolve` is on, Bere resolves the thread once it has confirmed and the author has replied; otherwise the author resolves it.
+Tell the author, on the thread itself and in a glance, that a comment was dealt with. The author already said what changed, so Bere reacts and adds one line rather than retelling the fix. Where `follow_up.resolve` is on, Bere resolves the thread once it has confirmed and the author has replied. A thread the PR's author resolves still blocks: the author's resolution never lifts a block, even when the author signs in as a Bere login. Only Bere's own verdict (`addressed` or `justified`), or a resolve by an owner, member or collaborator who isn't the author, settles it (MAV-522).
 
 ## 2. What the script does
 
@@ -26,8 +26,8 @@ Tell the author, on the thread itself and in a glance, that a comment was dealt 
 
    An author who replied always gets an answer: a confirmation, a counter-argument, or what Bere could not check. Silence on a reasoned "Invalid" left the PR blocked with nobody told why (MAV-361). The author already said what they changed, so agreeing is a reaction. A reply only says what the author hasn't: what a fix still misses, or why an argument doesn't hold. The reaction goes on the author's last reply, or on Bere's own comment when the author only pushed a fix.
 
-   A Bere reaction on the author's last word answers the thread, and a newer reply from the author reopens it. A reply carries a hidden marker naming the reply it answered, so that reply isn't weighed twice. A reaction that fails counts the action as failed; a later `send` retries it.
-2. Threads stay open unless `follow_up.resolve` is true. With it on, Bere resolves a thread only for `addressed` or `justified` with no reply of its own to post, and only when the author replied on it. A fix pushed with no reply gets the reaction and stays open for the author.
+   Bere's verdict on the author's last word answers the thread, and a newer reply from the author reopens it. Step 18.11 records each `addressed` or `justified` verdict, with the reply it weighed, in the walkthrough's hidden state; a later run reads that record. A reaction answers the thread only when the CI bot left it: on a laptop Bere reacts as the login the maintainer signs in with, so a reaction there can't be told from a person's (MAV-524). A thread whose replies can't be read to the start is never answered (MAV-523). A reply carries a hidden marker naming the reply it answered, so that reply isn't weighed twice. A reaction that fails counts the action as failed; a later `send` retries it.
+2. Threads stay open unless `follow_up.resolve` is true. With it on, Bere resolves a thread only for `addressed` or `justified` with no reply of its own to post, and only when the author replied on it. A fix pushed with no reply gets the reaction and stays open on GitHub; Bere's record keeps it from blocking.
 3. Comments judged `not_addressed` or `unclear`, or with no verdict, are left exactly as they are when the author never replied.
 4. Write the counts to `followup/summary.json`. The review details and the report show them.
 5. In a dry run, the default, the actions are written to `out/followup.json` and listed in `out/POSTING-PLAN.md`. They are sent when posting is on, or later by `send`. Sending twice does nothing the second time.

@@ -431,6 +431,7 @@ elif a[:2] == ["pr", "checks"]:
 elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
     print((d / "replies.json").read_text())
 elif a[:2] == ["api", "graphql"]:
+    (d / "threads-query.txt").write_text(" ".join(a))
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
         "pageInfo": {{"hasNextPage": (d / "more-pages").exists(), "endCursor": "c"}},
         "nodes": json.loads((d / "threads.json").read_text()) if (d / "threads.json").exists() else []}}}}}}}}}}))
@@ -990,6 +991,9 @@ class Markers(unittest.TestCase):
         comment="",
         outdated=False,
         links=None,
+        resolved_by=None,
+        pr_author="someone",
+        earlier_more=False,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1018,7 +1022,7 @@ class Markers(unittest.TestCase):
                     "headRefOid": head,
                     "baseRefOid": base,
                     "isDraft": False,
-                    "author": {"login": "someone"},
+                    "author": {"login": pr_author},
                     "labels": [],
                     "state": "OPEN",
                     "url": "https://github.com/o/r/pull/5",
@@ -1065,7 +1069,11 @@ class Markers(unittest.TestCase):
                     "data": {
                         "node": {
                             "comments": {
-                                "pageInfo": {"hasPreviousPage": False, "startCursor": None},
+                                # Older pages without end: more than Bere reads.
+                                "pageInfo": {
+                                    "hasPreviousPage": earlier_more,
+                                    "startCursor": "c0" if earlier_more else None,
+                                },
                                 "nodes": earlier or [],
                             }
                         }
@@ -1084,7 +1092,8 @@ class Markers(unittest.TestCase):
                 [
                     {
                         "id": f"T{i:d}",
-                        "isResolved": False,
+                        "isResolved": resolved_by is not None,
+                        "resolvedBy": {"login": resolved_by} if resolved_by else None,
                         "isOutdated": outdated,
                         "path": "docs/a.md",
                         "line": 1,
@@ -1395,7 +1404,8 @@ class Markers(unittest.TestCase):
 
         self.assertEqual(paged([thanks] * 25, [bere]), [True, True], "Bere answered after the author's replies")
         self.assertEqual(paged([bere], [thanks] * 25), [False, False], "the author answered after it")
-        self.assertEqual(paged("fails", [thanks] * 25), [True, True], "an unread page is not proof of no answer")
+        # MAV-523: an unread page may hold the author's last word, so the thread isn't answered.
+        self.assertEqual(paged("fails", [bere]), [False, False], "an unread page is not proof of an answer")
 
     def test_an_author_reply_with_no_new_commit_runs_the_follow_up_alone(self):
         reply = {"databaseId": 31, "body": "Invalid: x", "author": {"login": "someone", "__typename": "User"}}
@@ -1474,7 +1484,7 @@ class Markers(unittest.TestCase):
                 (t["answered"], t.get("reply")) for t in json.loads((ws / "context/review-threads.json").read_text())
             ]
 
-        bot = [{"user": {"login": "github-actions[bot]"}, "content": "rocket"}]
+        bot = [{"user": {"login": "github-actions[bot]", "type": "Bot"}, "content": "rocket"}]
         r31 = {"databaseId": 31, "body": "Fixed it.", "author": {"login": "someone", "__typename": "User"}}
         r32 = {"databaseId": 32, "body": "And this?", "author": {"login": "someone", "__typename": "User"}}
         self.assertEqual(answered([r31], {"31": bot}), [(True, {"comment_id": 31, "body": "Fixed it."})] * 2)
@@ -1492,6 +1502,184 @@ class Markers(unittest.TestCase):
         }
         self.assertEqual(answered([legacy], {})[0][0], True)
         self.assertEqual(answered([legacy, r31], {})[0], (False, {"comment_id": 31, "body": "Fixed it."}))
+
+    def test_a_person_s_reaction_never_answers_a_thread(self):
+        # MAV-524: `mkolmena` is a Bere login and the maintainer, so a thumbs-up agreeing with a finding lifted it.
+        def answered(latest, reactions):
+            ws = self.review("mkolmena", {}, latest=latest, reactions=reactions)[1]
+            return [t["answered"] for t in json.loads((ws / "context/review-threads.json").read_text())]
+
+        person = [{"user": {"login": "mkolmena", "type": "User"}, "content": "+1"}]
+        self.assertEqual(answered([], {"0": person, "2": person}), [False, False], "on Bere's own comment")
+        r31 = {"databaseId": 31, "body": "Fixed it.", "author": {"login": "someone", "__typename": "User"}}
+        self.assertEqual(answered([r31], {"31": person}), [False, False], "on the author's reply")
+        self.assertEqual(
+            answered([], dict.fromkeys(("0", "2"), [{"user": {"login": "github-actions[bot]", "type": "Bot"}}])),
+            [True, True],
+            "the CI bot's reaction",
+        )
+        self.assertEqual(
+            answered([], dict.fromkeys(("0", "2"), [{"user": {"login": "other-app[bot]", "type": "Bot"}}])),
+            [False, False],
+            "a bot that isn't one of Bere's logins",
+        )
+        self.assertEqual(
+            answered(
+                [
+                    r31,
+                    {
+                        "databaseId": 40,
+                        "body": "🐝 Looks good now.\n\n<!-- bere:followup -->",
+                        "author": {"login": "mkolmena", "__typename": "User"},
+                    },
+                ],
+                {},
+            ),
+            [True, True],
+            "Bere's marked reply, as before",
+        )
+
+    def test_a_thread_the_pr_author_resolved_still_blocks(self):
+        # MAV-522: the author resolved Bere's blocking thread, re-ran, and got a dismissal and a green `bere`.
+        def resolved(**kw):
+            ws = self.review("mkolmena", {}, **kw)[1]
+            self.assertIn("resolvedBy{login}", (ws.parent / "gh/threads-query.txt").read_text())
+            return [
+                (t["resolved"], t["resolved_by"]) for t in json.loads((ws / "context/review-threads.json").read_text())
+            ]
+
+        self.assertEqual(resolved(), [(False, None)] * 2)
+        self.assertEqual(resolved(resolved_by="someone"), [(False, "someone")] * 2, "the PR's author")
+        self.assertEqual(
+            resolved(resolved_by="mkolmena", pr_author="mkolmena"),
+            [(False, "mkolmena")] * 2,
+            "the author is also a Bere login: the author check comes first",
+        )
+        self.assertEqual(resolved(resolved_by="teammate"), [(True, "teammate")] * 2, "a collaborator")
+        self.assertEqual(resolved(resolved_by="mkolmena"), [(True, "mkolmena")] * 2, "the maintainer, on another's PR")
+        self.assertEqual(resolved(resolved_by=""), [(False, "")] * 2, "GitHub names nobody")
+        self.assertEqual(resolved(resolved_by="teammate", pr_author=""), [(False, "teammate")] * 2, "author unknown")
+
+    def test_bere_s_own_record_settles_a_thread_until_the_author_writes_again(self):
+        # MAV-522: on a laptop Bere resolves as `mkolmena`, the login the author resolves with by hand, so only
+        # Bere's record, written by step 18.11 from this run's verdicts, tells its resolve apart.
+        ws = followup_ws()
+        (ws / "state.json").write_text(
+            json.dumps({"steps": {}, "tasks": {}, "stage": 0, "log": [], "prior": {"settled": {"T9": 4, "T2": 31}}})
+        )
+        (ws / "followup/summary.json").write_text(
+            json.dumps(
+                {
+                    "threads": [
+                        {"thread_id": "T0", "verdict": "addressed", "reply_id": 31},
+                        {"thread_id": "T2", "verdict": "not_addressed", "reply_id": 31},
+                    ]
+                }
+            )
+        )
+        run("run", "18.11", "--ws", str(ws))
+        state = json.loads(
+            base64.b64decode(re.search(r"bere:state:(\S+) -->", (ws / "out/walkthrough-state.md").read_text()).group(1))
+        )
+        self.assertEqual(state["settled"], {"T9": 4, "T0": 31}, "kept, added, and dropped by a later verdict")
+
+        def threads(latest, **kw):
+            ws = self.review("mkolmena", state, latest=latest, pr_author="mkolmena", **kw)[1]
+            return [
+                (t["resolved"], t["answered"]) for t in json.loads((ws / "context/review-threads.json").read_text())
+            ]
+
+        fixed = {"databaseId": 31, "body": "Fixed it.", "author": {"login": "mkolmena", "__typename": "User"}}
+        self.assertEqual(threads([fixed], resolved_by="mkolmena"), [(True, True), (False, False)])
+        self.assertEqual(threads([fixed]), [(False, True), (False, False)], "answered though open on GitHub")
+        self.assertEqual(
+            threads(
+                [fixed, {"databaseId": 32, "body": "And now?", "author": {"login": "mkolmena", "__typename": "User"}}],
+                resolved_by="mkolmena",
+            ),
+            [(False, False)] * 2,
+            "the author wrote again",
+        )
+        ws = self.review(
+            "mkolmena",
+            dict(state, settled={"T0": True, "T2": "31"}),
+            latest=[fixed],
+            pr_author="mkolmena",
+            resolved_by="mkolmena",
+        )[1]
+        self.assertEqual(
+            [t["resolved"] for t in json.loads((ws / "context/review-threads.json").read_text())],
+            [False, False],
+            "a record that isn't a comment id settles nothing",
+        )
+
+    def test_a_thread_whose_replies_can_t_be_read_to_the_start_is_not_answered(self):
+        # MAV-523: a history read only in part counted as answered, so Bere dismissed its block and passed.
+        bere = {
+            "databaseId": 40,
+            "body": "🐝 Looks good now.\n\n<!-- bere:followup -->",
+            "author": {"login": "github-actions", "__typename": "Bot"},
+        }
+        thanks = {"databaseId": 31, "body": "Thanks", "author": {"login": "someone", "__typename": "User"}}
+
+        def read(**kw):
+            ws = self.review("mkolmena", {}, **kw)[1]
+            return (
+                [
+                    (t["answered"], t["history_read"])
+                    for t in json.loads((ws / "context/review-threads.json").read_text())
+                ],
+                json.loads((ws / "pr.json").read_text())["threads_complete"],
+            )
+
+        self.assertEqual(read(latest=[thanks] * 99 + [bere], earlier="fails"), ([(False, False)] * 2, False))
+        self.assertEqual(
+            read(latest=[bere], earlier=[thanks], earlier_more=True), ([(False, False)] * 2, False), "past the limit"
+        )
+        self.assertEqual(read(latest=[bere], earlier=[thanks]), ([(True, True)] * 2, True), "read to the start")
+
+    def gate(self, **kw):
+        out, ws = self.review(
+            "mkolmena",
+            {"head_sha": "this PR's head"},
+            reviews=[{"id": 1, "user": {"login": "mkolmena"}, "state": "CHANGES_REQUESTED"}],
+            cfg={"request_changes_workflow": True, "commit_status": True},
+            comment="_Potential issue_ | _Major_\n\n**Loose check**\n\n",
+            **kw,
+        )
+        self.assertIn("FOLLOW-UP ONLY", out, "a re-run with no new commit re-checks the block")
+        for step in ("18.17", "18.21"):
+            run("run", step, "--ws", str(ws))
+        return (
+            json.loads((ws / "out/review-event.json").read_text())["event"],
+            [p.name for p in (ws / "out").glob("dismissal-*")],
+            json.loads((ws / "out/status-final.json").read_text())["payload"]["state"],
+            (ws / "out/merge-risk.md").read_text(),
+        )
+
+    def test_an_author_s_resolve_keeps_the_block_through_a_re_run(self):
+        event, dismissals, status, risk = self.gate(resolved_by="someone")
+        self.assertEqual((event, dismissals, status), ("REQUEST_CHANGES", [], "failure"))
+        self.assertIn("resolved by `someone`, the pull request's author, which doesn't settle it", risk)
+        event, dismissals, status, risk = self.gate(resolved_by="mkolmena", pr_author="mkolmena")
+        # GitHub lets no one request changes on their own PR, so the status carries the block there.
+        self.assertEqual((event, dismissals, status), ("COMMENT", [], "failure"))
+        self.assertIn("resolved by `mkolmena`, the pull request's author", risk)
+        self.assertEqual(self.gate(resolved_by="teammate")[:3], ("COMMENT", ["dismissal-1.json"], "success"))
+
+    def test_an_unread_reply_history_keeps_the_block_through_a_re_run(self):
+        event, dismissals, status, risk = self.gate(
+            latest=[
+                {
+                    "databaseId": 40,
+                    "body": "🐝 Looks good now.\n\n<!-- bere:followup -->",
+                    "author": {"login": "github-actions", "__typename": "Bot"},
+                }
+            ],
+            earlier="fails",
+        )
+        self.assertEqual((event, dismissals, status), ("REQUEST_CHANGES", [], "failure"))
+        self.assertIn("its replies couldn't be read to the start", risk)
 
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
