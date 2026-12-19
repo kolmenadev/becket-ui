@@ -3011,6 +3011,75 @@ class SkippedRunStatus(unittest.TestCase):
         self.assertFalse((ws / "out/status-final.json").exists())
 
 
+class FilteredFiles(unittest.TestCase):
+    def diff(self, path, head="new file mode 100644", hunk="@@ -0,0 +1 @@\n+run();"):
+        return f"diff --git a/{path} b/{path}\n{head}\n--- /dev/null\n+++ b/{path}\n{hunk}"
+
+    def test_what_can_run_or_ship_is_never_filtered_out(self):
+        c = Case(
+            [
+                self.diff("packages/mcp/src/vendor/x.ts"),
+                self.diff("packages/react/src/__markup__/x.test.ts"),
+                self.diff("packages/react/src/__markup__/y.test.mts"),
+                self.diff("packages/react/src/helpers/x.generated.ts"),
+                self.diff("packages/react/src/__markup__/x.snap", "new file mode 100755"),
+                self.diff("packages/react/src/__markup__/y.snap", "old mode 100644\nnew mode 100755"),
+                self.diff("packages/react/src/__markup__/z.snap", "index 1111111..2222222 100755"),
+                self.diff("packages/tokens/theme/icon.svg"),
+                self.diff("packages/mcp/src/pnpm-lock.yaml"),
+            ]
+        )
+        self.assertEqual({p: f["skip"] for p, f in c.files().items() if f["skip"]}, {})
+
+    def test_assets_snapshots_and_lock_files_are_still_filtered_out(self):
+        c = Case(
+            [
+                self.diff("packages/react/src/__markup__/Button.png"),
+                self.diff("packages/react/src/__markup__/Button.html"),
+                self.diff("packages/react/src/__markup__/Button.snap", "old mode 100755\nnew mode 100644"),
+                self.diff("packages/react/CHANGELOG.md"),
+                self.diff("pnpm-lock.yaml"),
+                self.diff("examples/app/package-lock.json"),
+            ]
+        )
+        self.assertEqual([p for p, f in c.files().items() if not f["skip"]], [])
+        self.assertIn("no reviewable files", json.loads((c.ws / "pr.json").read_text())["skip_reason"])
+
+    def test_a_pr_of_only_code_under_a_filtered_folder_reaches_a_review_call(self):
+        c = Case([self.diff("packages/react/src/__markup__/x.test.ts")])
+        self.assertFalse(json.loads((c.ws / "pr.json").read_text())["skip_reason"])
+        for step in (["18.22", "--phase", "gate"], ["13.2", "--phase", "pre"], ["13.2", "--phase", "parse"], ["14.1"]):
+            run("run", step[0], "--ws", str(c.ws), *step[1:])
+        self.assertFalse((c.ws / "out/status-final.json").exists(), "the gate posts no Review skipped")
+        self.assertEqual(
+            json.loads((c.ws / "worklist.json").read_text()),
+            [c.files()["packages/react/src/__markup__/x.test.ts"]["fid"]],
+        )
+
+    def test_a_skipped_file_keeps_its_risk(self):
+        png = "packages/tokens/theme/logo.png"
+        f = Case([f"diff --git a/{png} b/{png}\nBinary files a/{png} and b/{png} differ"]).files()[png]
+        self.assertEqual((f["skip"], f["risk"]), ("binary file", ["path matches packages/tokens/theme/**"]))
+
+    def test_a_path_filter_over_code_never_passes_a_pr_on_its_own(self):
+        for filters, path, reason in (
+            (["!vendor/**"], "vendor/x.ts", "`path_filters` leaves code unreviewed: vendor/x.ts"),
+            (["docs/**"], "vendor/x.ts", "`path_filters` leaves code unreviewed: vendor/x.ts"),
+            (["!vendor/**"], "vendor/notes.txt", "no reviewable files after the filters"),
+        ):
+            with self.subTest(path, filters=filters):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+                (tmp / "pr.diff").write_text(self.diff(path) + "\n")
+                (tmp / "cfg.json").write_text(json.dumps({"path_filters": filters}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+                )
+                self.assertEqual(json.loads((tmp / "ws/pr.json").read_text())["skip_reason"], reason)
+                run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+                self.assertEqual((tmp / "ws/out/status-final.json").exists(), path == "vendor/notes.txt")
+
+
 class RequestChanges(unittest.TestCase):
     def test_a_finding_at_the_threshold_requests_changes_and_fails_the_status(self):
         ws = event_ws(findings=[{"id": "F1", "severity": "major"}])

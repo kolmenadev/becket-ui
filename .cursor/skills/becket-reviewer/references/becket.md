@@ -140,6 +140,10 @@ Lock files, binaries and images, `dist/`, `styled-system/`, `__markup__/` snapsh
 `CHANGELOG.md` files (Changesets writes them), the checker's pinned `repo-report.txt`, `.design-sync/`,
 `.ds-sync/`, `.turbo/` and `*.tsbuildinfo`. Their source is what gets reviewed.
 
+A file that can run or ship is reviewed in those folders too (MAV-533): one on a risk path, one with an executable mode, and
+code by extension (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.py`, `.sh`, `.yml`, `.yaml`, `.json`). Lock files stay
+out unless they're on a risk path or executable. A skipped file keeps its risk.
+
 ## 7. Becket-specific defaults
 
 - Status context `bere`; placeholders `@bere summary` (description) and `@bere` (title); `@bere ignore` in the
