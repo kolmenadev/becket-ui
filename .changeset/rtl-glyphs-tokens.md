@@ -2,4 +2,4 @@
 "@becket-ui/tokens": patch
 ---
 
-Components: Breadcrumb, Icon. Under `dir="rtl"` the chevron Breadcrumb separator and the icon `svg`s marked `data-mirror` flip horizontally (`transform: scaleX(-1)`). They match the `dir` attribute as well as `:dir()`, so they also flip in builds whose CSS minifier rewrites `:dir()` (Vite 8's default). A left-to-right region inside a right-to-left page keeps its arrows.
+Components: Breadcrumb, Icon. Under `dir="rtl"` the chevron Breadcrumb separator and the icon `svg`s marked `data-mirror` flip horizontally (`transform: scaleX(-1)`). They match the `dir` attribute as well as `:dir()`, so they also flip in builds whose CSS minifier rewrites `:dir()` (Vite 8's default). A region with its own `dir` that resolves to left-to-right keeps its arrows inside a right-to-left page.

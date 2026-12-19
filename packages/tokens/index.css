@@ -481,7 +481,7 @@
       width: 100%;
       height: 100%;
     }
-    .beckui--icon:is(:dir(rtl), [dir="rtl"] *:not([dir="rtl"] [dir="ltr"] *)) > svg[data-mirror] {
+    .beckui--icon:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > svg[data-mirror] {
       transform: scaleX(-1);
     }
     .beckui--image {
@@ -2999,7 +2999,7 @@
       width: var(--beckui--font-sizes-text-md);
       height: var(--beckui--font-sizes-text-md);
     }
-    .beckui--breadcrumb__list--separator_chevron:is(:dir(rtl), [dir="rtl"] *:not([dir="rtl"] [dir="ltr"] *)) > li:not(:last-child)::after {
+    .beckui--breadcrumb__list--separator_chevron:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > li:not(:last-child)::after {
       transform: scaleX(-1);
     }
     .beckui--breadcrumb__list--separator_slash > li:not(:last-child)::after {

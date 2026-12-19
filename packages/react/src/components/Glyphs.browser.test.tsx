@@ -15,6 +15,7 @@ describe('Glyphs', () => {
     { outer: 'ltr', dir: 'rtl', transform: 'matrix(-1, 0, 0, 1, 0, 0)' },
     { outer: 'ltr', dir: 'ltr', transform: 'none' },
     { outer: 'rtl', dir: 'ltr', transform: 'none' },
+    { outer: 'rtl', dir: 'auto', transform: 'none' },
   ])(
     'turns the directional glyphs for dir="$dir" inside dir="$outer"',
     ({ outer, dir, transform }) => {
@@ -61,4 +62,27 @@ describe('Glyphs', () => {
       ).toEqual(['none', 'none']);
     },
   );
+
+  it.each([
+    { outer: 'rtl', dir: 'ltr', transform: 'none' },
+    { outer: 'ltr', dir: 'rtl', transform: 'matrix(-1, 0, 0, 1, 0, 0)' },
+  ])('follows its own dir="$dir" inside dir="$outer"', ({ outer, dir, transform }) => {
+    render(
+      <div dir={outer}>
+        <ExternalLinkIcon dir={dir} aria-label="Opens in a new tab" />
+        <Breadcrumb dir={dir}>
+          <BreadcrumbItem href="#home">Home</BreadcrumbItem>
+          <BreadcrumbItem current>Docs</BreadcrumbItem>
+        </Breadcrumb>
+      </div>,
+    );
+
+    expect(
+      // `!`: the glyph renders exactly one svg inside its icon span.
+      getComputedStyle(page.getByRole('img').element().querySelector('svg')!).transform,
+    ).toBe(transform);
+    expect(getComputedStyle(page.getByRole('listitem').nth(0).element(), '::after').transform).toBe(
+      transform,
+    );
+  });
 });
