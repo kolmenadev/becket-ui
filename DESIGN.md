@@ -267,8 +267,7 @@ The mono is for code, keys and token names only. The faces ship opt-in: the app 
   (1.5rem) is the default heading.
 - **Title** (700, 1–1.25rem, 1.25): card titles and small headings (`md`, `lg`).
 - **Body** (400, 1rem, 1.5): all reading text. Muted copy drops to `sm` (0.875rem) in Ash.
-- **Label** (700, 1rem, 1.5): button labels. Badges add uppercase and wide letter spacing at small
-  sizes.
+- **Label** (700, 1rem, 1.5): button labels. Badges add wide letter spacing at small sizes.
 - **Code** (400 mono, 0.875rem): `Code`, `Kbd`, install commands.
 
 Sizes run `xs` 0.75rem, `sm` 0.875rem, `md` 1rem, `lg` 1.25rem, `xl` 1.5rem, `2xl` 2rem, `3xl` 3rem,
@@ -377,7 +376,8 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 - **Tag:** a neutral chip by default, with a 1px `borderControl` border (a neutral Badge has the
   same) so it shows on a surface of its own color. The outline variant colors its label `accent`.
   Sizes set their padding with density variables.
-- **Badge:** a small, bold, uppercase label with wide letter spacing, for counts and status.
+- **Badge:** a small, bold label with wide letter spacing, for counts and status. It keeps the case
+  its text is written in, because CSS uppercasing gets Turkish i and German ß wrong.
 
 ### Navigation
 

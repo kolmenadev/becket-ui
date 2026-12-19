@@ -32,13 +32,13 @@ It ships with the same version number as `@becket-ui/react`: `@becket-ui/mcp@lat
 **Claude Code**
 
 ```bash
-claude mcp add becket-ui -- npx -y @becket-ui/mcp
+claude mcp add becket-ui -- npx -y @becket-ui/mcp@0.13.0
 ```
 
 On native Windows (not WSL), `npx` needs a `cmd /c` wrapper:
 
 ```bash
-claude mcp add becket-ui -- cmd /c npx -y @becket-ui/mcp
+claude mcp add becket-ui -- cmd /c npx -y @becket-ui/mcp@0.13.0
 ```
 
 **Cursor**: `.cursor/mcp.json` in your app (or `~/.cursor/mcp.json`):
@@ -48,7 +48,7 @@ claude mcp add becket-ui -- cmd /c npx -y @becket-ui/mcp
   "mcpServers": {
     "becket-ui": {
       "command": "npx",
-      "args": ["-y", "@becket-ui/mcp"]
+      "args": ["-y", "@becket-ui/mcp@0.13.0"]
     }
   }
 }
@@ -62,14 +62,19 @@ claude mcp add becket-ui -- cmd /c npx -y @becket-ui/mcp
     "becket-ui": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@becket-ui/mcp"]
+      "args": ["-y", "@becket-ui/mcp@0.13.0"]
     }
   }
 }
 ```
 
-To match an app that pins an older Becket, pin the server to the same version:
-`@becket-ui/mcp@<version>`.
+The version is pinned, so a new release runs on your machine only when you move the pin. To get a
+newer one, fixes included, run `npm view @becket-ui/mcp version`, put that version in your config
+and restart your agent. To match an app that pins an older Becket, pin the server to the same
+version.
+
+The server can read the files under the folder your agent starts it in, plus any file path or public
+`https` URL given to `suggest_theme`.
 
 Then ask your agent something like "build a settings page with Becket UI". It should call
 `get_guidelines` and `list_components` first, and `review_usage` before it finishes. Add this to your
@@ -107,3 +112,6 @@ look, never a failure: inline flex/grid, raw text styles, a raw divider, pixel s
 `position: fixed`, a loop over a hand-written array of objects). The text lists primary findings, then advisories; the structured result holds
 the counts and every finding with its file, line, rule, severity and `ruleID`: the `kind:id` of
 the rule in the guide that the check enforces, which the text prints at the end of the finding.
+
+`review_usage` and `doctor` echo a file path, version or package name from your app only when it's
+well formed. Anything else, such as a path with a space in it, shows as `<unrecognised value>`.

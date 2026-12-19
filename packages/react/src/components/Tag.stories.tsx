@@ -19,7 +19,7 @@ const meta: Meta<typeof Tag> = {
     children: 'Tag',
     variant: 'neutral',
     size: 'md',
-    radius: 'full',
+    radius: 'md',
     gradient: false,
   },
   argTypes: {
@@ -43,6 +43,8 @@ export default meta;
 type Story = StoryObj<TagProps>;
 
 export const Default: Story = {};
+
+export const Pill: Story = { args: { radius: 'full' } };
 
 export const Sizes: Story = {
   render: () => (

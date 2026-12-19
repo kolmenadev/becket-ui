@@ -9,7 +9,6 @@
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  text-overflow: ellipsis;
   font-weight: var(--beckui--font-weights-bold);
   letter-spacing: var(--beckui--letter-spacings-wide);
   line-height: var(--beckui--line-heights-tight);
@@ -17,29 +16,35 @@
   vertical-align: middle;
   -webkit-user-select: none;
   user-select: none;
-  text-transform: uppercase;
   max-width: 100%;
+}
+
+@layer recipes > @layer base
+.beckui--badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: var(--beckui--sizes-0);
 }
 
 @layer recipes > @layer variants
 .beckui--badge--size_sm {
-  padding-inline: var(--beckui--spacing-2);
-  padding-block: var(--beckui--spacing-1);
+  padding-inline: var(--beckui-tag-px-sm);
+  padding-block: var(--beckui-tag-py-sm);
   font-size: var(--beckui--font-sizes-xs);
 }
 
 @layer recipes > @layer variants
 .beckui--badge--size_md {
-  padding-inline: var(--beckui--spacing-3);
-  padding-block: var(--beckui--spacing-1);
-  font-size: var(--beckui--font-sizes-xs);
+  padding-inline: var(--beckui-tag-px-md);
+  padding-block: var(--beckui-tag-py-md);
+  font-size: var(--beckui--font-sizes-sm);
 }
 
 @layer recipes > @layer variants
 .beckui--badge--size_lg {
-  padding-inline: var(--beckui--spacing-3);
-  padding-block: var(--beckui--spacing-2);
-  font-size: var(--beckui--font-sizes-sm);
+  padding-inline: var(--beckui-tag-px-lg);
+  padding-block: var(--beckui-tag-py-lg);
+  font-size: var(--beckui--font-sizes-md);
 }
 
 @layer recipes > @layer variants
@@ -97,7 +102,6 @@
   position: relative;
   background-image: none;
   color: var(--beckui-label-color, var(--beckui--colors-accent));
-  text-transform: uppercase;
 }
 
 @layer recipes > @layer compound_variants
