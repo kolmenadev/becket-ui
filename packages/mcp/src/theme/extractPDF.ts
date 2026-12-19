@@ -118,17 +118,19 @@ export async function extractPDF(source: Source): Promise<Findings> {
           const hex = formatHex(color);
           if (statedHexes.has(hex)) continue;
           statedHexes.add(hex);
-          // The words right before the color, e.g. "Ocean Blue" in "Ocean Blue #0A3D91".
+          // The words right before the color, e.g. "Ocean Blue" in "Ocean Blue #0A3D91". Two words of
+          // up to 24 characters name a color; three per row let a crafted PDF spell an instruction
+          // to the agent down the table.
           const name = line
             .slice(0, match.index ?? 0)
             .replace(/(primary|secondary|accent|color|colour|hex|rgb|cmyk)\s*:?\s*$/i, '')
             .trim()
             .split(/\s+/)
-            .slice(-3)
+            .slice(-2)
             .filter((word) => /^[A-Za-z][A-Za-z'’-]*:?$/.test(word))
             .join(' ')
             .replace(/:$/, '')
-            .slice(0, 48);
+            .slice(0, 24);
           const label = name.length >= 3 ? name : undefined;
           stated.colors.push({
             hex,
