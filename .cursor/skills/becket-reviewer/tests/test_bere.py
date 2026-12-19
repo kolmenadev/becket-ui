@@ -408,7 +408,9 @@ def git_repo(tmp, base_files, head_files):
         (repo / p).write_text(t)
     git("add", "-A")
     git("commit", "-qm", "head", "--allow-empty")
-    return repo, base, git("diff", base + "...HEAD")
+    # As bytes: text mode would turn a lone carriage return into a line break.
+    diff = subprocess.run(["git", "-C", str(repo), "diff", base + "...HEAD"], capture_output=True, check=True).stdout
+    return repo, base, diff.decode()
 
 
 def fake_gh(tmp, login):
@@ -425,7 +427,7 @@ if a[:2] == ["api", "user"]:
 elif a[:2] == ["pr", "view"] and (d / "pr.json").exists():
     print((d / "pr.json").read_text())
 elif a[:2] == ["pr", "diff"] and (d / "pr.diff").exists():
-    sys.stdout.write((d / "pr.diff").read_text())
+    sys.stdout.buffer.write((d / "pr.diff").read_bytes())
 elif a[:2] == ["pr", "checks"]:
     print("[]")
 elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
@@ -4598,6 +4600,81 @@ LOOK_FOR = (
     "- In `scripts/**/*.mjs`: an entry point that converts `process.argv[1]` checks first that it is set.\n"
     "- In `**`: <the check, in Bere's words> (source: https://github.com/o/r/pull/1#discussion_r1)\n"
 )
+
+
+class CommentRule(unittest.TestCase):
+    def triage(self, hunks, path="scripts/prepare.mjs"):
+        c = Case(
+            [
+                "\n".join(
+                    [f"diff --git a/{path} b/{path}", f"--- a/{path}", f"+++ b/{path}"]
+                    + [
+                        x
+                        for h in hunks
+                        for x in [f"@@ -1,{sum(y[0] != '+' for y in h)} +1,{sum(y[0] != '-' for y in h)} @@", *h]
+                    ]
+                )
+            ]
+        )
+        f = c.files()[path]
+        self.assertFalse(f["skip"] or f["risk"], "the rule only sees a file that is neither")
+        for step in (["13.2", "--phase", "pre"], ["13.2", "--phase", "parse"], ["14.1"]):
+            run("run", step[0], "--ws", str(c.ws), *step[1:])
+        v = json.loads((c.ws / "triage.json").read_text())[f["fid"]]
+        self.assertEqual(
+            json.loads((c.ws / "worklist.json").read_text()), [f["fid"]] if v["verdict"] == "NEEDS_REVIEW" else []
+        )
+        return v["verdict"], v["by"]
+
+    def test_code_that_shares_a_line_with_a_comment_is_reviewed(self):
+        for name, lines in {
+            "a block comment, then a statement": ["+/* note */ run();"],
+            "a JSDoc close, then a statement": ["+/**", "+ * Note.", "+ */ run();"],
+            "a starred line outside a comment": ["+* run();"],
+            "a plain block, then a statement on its closing line": ["+/* one", "+two", "+*/ run();"],
+            "a second comment opened after the close": ["+/*", "+*/ run(); /*", "+*/"],
+            "a statement between two block comments": ["+/* a */ run(); /* b */"],
+            "a removed statement": ["-/* note */ run();", "+/* note */"],
+            "a line separator that ends the // comment": ["+// note\u2028run();"],
+            "a carriage return that ends the // comment": ["+// note\rrun();"],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
+
+    def test_a_comment_mark_that_turns_unchanged_code_on_or_off_is_reviewed(self):
+        for name, hunks in {
+            "marks removed around it": [["-/*", " run();", "-*/"]],
+            "marks added around it": [["+/*", " run();", "+*/"]],
+            "an open left for the code below the hunk": [[" a();", "+/*"]],
+            "an open in one hunk, the close in the next": [["+/*", " a();"], [" b();", "+*/"]],
+            "a block the hunk starts in, closed by a // line": [["+// */ run();", " still a note", " */"]],
+            "a block the hunk starts in, closed early": [[" * note", "+/* x */", " * run();"]],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage(hunks), ("NEEDS_REVIEW", "model"))
+
+    def test_code_after_a_lone_carriage_return_survives_the_diff_github_sends(self):
+        _out, ws = Markers().review("mkolmena", {}, head_files={"scripts/prepare.mjs": "// note\rrun();\n"})
+        fids = {f["path"]: f["fid"] for f in json.loads((ws / "files.json").read_text())}
+        self.assertEqual(
+            json.loads((ws / "hunks.json").read_text())[fids["scripts/prepare.mjs"]][0]["new"],
+            [[1, "+", "// note\rrun();"]],
+        )
+        run("run", "13.2", "--ws", str(ws), "--phase", "pre")
+        self.assertFalse((ws / "summaries" / (fids["scripts/prepare.mjs"] + ".md")).exists(), "no rule approved it")
+
+    def test_whole_line_comments_are_approved_by_rule(self):
+        for name, path, lines in (
+            ("// lines", "scripts/prepare.mjs", [" a();", "-// old", "+// new", "+", "+  // more", " b();"]),
+            ("a whole JSDoc block", "scripts/prepare.mjs", ["+/**", "+ * Note.", "+ *", "+ */", " a();"]),
+            ("a block with no stars", "scripts/prepare.mjs", ["+/* one", "+two */", " a();"]),
+            ("a one-line block", "scripts/prepare.mjs", ["-/* old */", "+/* new */", " a();"]),
+            ("a line inside a block the hunk shows", "scripts/prepare.mjs", [" /**", "- * old", "+ * new", "  */"]),
+            ("Windows line ends", "scripts/prepare.mjs", ["+// note\r", " a();\r"]),
+            ("# lines", "scripts/prepare.py", [" a()", "+# a * b */ c"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("APPROVED", "rule"))
 
 
 class LearnFromCodeRabbit(unittest.TestCase):

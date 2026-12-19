@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.36.2"
+VERSION = "0.37.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -799,13 +799,15 @@ def gh(args, *, payload=None, ok_fail=False):
             return None
         sys.exit("The GitHub CLI `gh` is not installed or not on PATH.")
     r = subprocess.run(
-        ["gh"] + args, input=(json.dumps(payload) if payload is not None else None), capture_output=True, text=True
+        ["gh"] + args, input=(json.dumps(payload).encode() if payload is not None else None), capture_output=True
     )
     if r.returncode != 0:
         if ok_fail:
             return None
-        sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.strip()[:400]))
-    return r.stdout
+        sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.decode(errors="replace").strip()[:400]))
+    # Decoded here, as text mode turns a lone carriage return in a diff into a line break. JavaScript ends a "//"
+    # comment there, and the code after it, with no "+" in front, would be read as no part of the diff.
+    return r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
 
 def gh_api(method, path, *, payload=None, ok_fail=False, paginate=False):
@@ -1414,7 +1416,8 @@ def cmd_intake(args):
     )
     pr, threads, issue_comments, checks, issues, review_threads = {}, [], [], [], [], []
     if args.diff:
-        diff = Path(args.diff).read_text(encoding="utf-8", errors="replace")
+        # As in gh(): read_text would turn a lone carriage return into a line break.
+        diff = Path(args.diff).read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
         pr = {
             "number": int(args.pr) if args.pr and str(args.pr).isdigit() else 0,
             "repo": args.repo or "",
@@ -2088,6 +2091,40 @@ def s_13_4(ws):
     return f"{len(skipped)} files skipped as similar to previous changes"
 
 
+# style-check keep: it returns from inside three loops; inlined in s_13_2's chain of reasons, each return is a flag
+def only_comments(hunks, mark):
+    for h in hunks:
+        # Whether each context line, and the end of the hunk, sits inside a block comment, on the old side and the new.
+        inside = []
+        for side in (h["old"], [(k, t) for _n, k, t in h["new"]]):
+            in_block, seen = False, []
+            for kind, line in side:
+                text = line.strip()
+                if kind == " ":
+                    seen.append(in_block)
+                if in_block:
+                    is_comment = text.find("*/") in (-1, len(text) - 2)
+                    in_block = "*/" not in text
+                elif mark == "//" and text.startswith("/*"):
+                    # From 2: the "*/" of "/*/" is still the opening mark.
+                    is_comment = text.find("*/", 2) in (-1, len(text) - 2)
+                    in_block = text.find("*/", 2) == -1
+                elif mark == "//" and (text.startswith("*") or "*/" in text):
+                    # The hunk may start inside a block comment it doesn't show, so nothing in it can be told apart
+                    # from code: there, "// */ run();" runs.
+                    return False
+                else:
+                    # JavaScript ends a "//" comment at these characters too.
+                    is_comment = not text or (text.startswith(mark) and not re.search("[\r\u2028\u2029]", text))
+                if kind != " " and not is_comment:
+                    return False
+            inside.append(seen + [in_block])
+        # A comment mark added or removed around unchanged code turns that code off or on.
+        if inside[0] != inside[1]:
+            return False
+    return True
+
+
 def s_13_2(ws, phase):
     files, hunks = ws.files(), ws.hunks()
     if phase == "pre":
@@ -2097,9 +2134,9 @@ def s_13_2(ws, phase):
                 continue
             rem = [t for h in hunks[f["fid"]] for k, t in h["old"] if k == "-"]
             add = [t for h in hunks[f["fid"]] for _n, k, t in h["new"] if k == "+"]
-            path, pats = f["path"].lower(), []
+            path, mark = f["path"].lower(), None
             if path.endswith((".py", ".sh", ".rb", ".yml", ".yaml", ".toml", ".pl")):
-                pats.append(r"#")
+                mark = "#"
             if path.endswith(
                 (
                     ".js",
@@ -2122,14 +2159,12 @@ def s_13_2(ws, phase):
                     ".css",
                 )
             ):
-                pats += [r"//", r"/\*", r"\*"]
-            # style-check keep: compiled once per file, matched against each of its changed lines
-            comment = re.compile(r"^\s*({})".format("|".join(pats))) if pats else None
+                mark = "//"
             if not rem and not add:
                 why = "Rename only, no content change."
             elif [re.sub(r"\s+", "", x) for x in rem if x.strip()] == [re.sub(r"\s+", "", x) for x in add if x.strip()]:
                 why = "Whitespace or formatting only, no change to the code itself."
-            elif comment and all((not x.strip()) or comment.match(x) for x in rem + add):
+            elif mark and only_comments(hunks[f["fid"]], mark):
                 why = "Comments only, no change to executable code."
             else:
                 continue
