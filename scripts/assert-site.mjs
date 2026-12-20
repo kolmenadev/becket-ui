@@ -133,10 +133,6 @@ for (const page of pages) {
         `${path}: the footer doesn't show ${name} from facts.json (${facts[name]})`,
       );
     }
-    expect(
-      html.includes('data-prompt=') === html.includes('<script'),
-      `${path}: only a page with an interactive part may load a script`,
-    );
   }
 }
 
@@ -388,6 +384,24 @@ try {
         ),
         `${path}: the copy button didn't copy the prompt`,
       );
+    }
+    if (path === '/') {
+      await browser.execute(() => document.querySelector('[data-theme-switch]').focus());
+      await browser.keys(['Enter']);
+      await browser.waitUntil(
+        () => browser.execute(() => document.documentElement.dataset.theme === 'light'),
+        { timeoutMsg: `${path}: Enter on the theme button did nothing` },
+      );
+      await browser.refresh();
+      expect(
+        await browser.execute(
+          () =>
+            document.documentElement.dataset.theme === 'light' &&
+            document.querySelector('[data-theme-switch]').ariaPressed === 'true',
+        ),
+        `${path}: the light theme didn't last through a reload`,
+      );
+      await browser.execute(() => localStorage.clear());
     }
     for (const { message } of (await browser.getLogs('browser')).filter(
       ({ level }) => level === 'SEVERE',

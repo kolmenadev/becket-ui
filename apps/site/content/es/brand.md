@@ -14,7 +14,7 @@ mostrar que tu proyecto está hecho con él. Usa los archivos tal como están.
 
 ## El logo
 
-<img src="/brand/becket-ui-lockup-on-dark.svg" alt="Becket UI" width="320">
+<img src="/brand/becket-ui-lockup-on-dark.svg" alt="Becket UI" width="320"><img src="/brand/becket-ui-lockup-color.svg" alt="Becket UI" width="320">
 
 La colmena es el logo. El nombre viene del inglés antiguo <i lang="ang">bēo-cot</i>, "cabaña de
 abejas", una colmena. Becket es obra de Kolmena, cuyo nombre viene de la misma palabra.

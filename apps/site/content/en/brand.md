@@ -12,7 +12,7 @@ project is built with it. Use the files as they are.
 
 ## The logo
 
-<img src="/brand/becket-ui-lockup-on-dark.svg" alt="Becket UI" width="320">
+<img src="/brand/becket-ui-lockup-on-dark.svg" alt="Becket UI" width="320"><img src="/brand/becket-ui-lockup-color.svg" alt="Becket UI" width="320">
 
 The hive is the logo. The name comes from the Old English _bēo-cot_, "bee cottage", a beehive.
 Becket is made by Kolmena, from the Spanish _colmena_, which also means beehive.

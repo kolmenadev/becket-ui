@@ -20,7 +20,7 @@
     "github": "GitHub",
     "npm": "npm",
     "license": "MIT license",
-    "owner": "© 2026 Kolmena de Software. Becket UI™ is a Kolmena de Software product."
+    "owner": "© 2026 Kolmena de Software. Becket UI™."
   },
   "status": {
     "claim": "Claim, linked to its evidence",
@@ -29,12 +29,17 @@
   },
   "review": {
     "before": "Before the check",
-    "after": "After the check"
+    "after": "After the check",
+    "issues": "{{reviewIssueCount}} issues",
+    "clean": "No issues",
+    "output": "What review_usage says"
   },
   "prompt": {
     "label": "Prompt for your agent",
     "copy": "Copy the prompt",
     "copied": "Prompt copied.",
     "copyFailed": "The browser blocked the copy. Select the text and copy it."
-  }
+  },
+  "theme": "Light theme",
+  "showcase": "Every part here is a Becket UI component. Switch the theme at the top and they follow."
 }

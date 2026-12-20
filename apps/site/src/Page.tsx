@@ -1,9 +1,12 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   Box,
   Button,
+  CheckIcon,
+  ChevronDownIcon,
   Code,
   Container,
+  CopyIcon,
   Figure,
   Flex,
   Grid,
@@ -11,25 +14,64 @@ import {
   Heading,
   Hide,
   Image,
+  InfoIcon,
   Link,
+  LinkIcon,
+  MoonIcon,
   Prose,
+  SearchIcon,
   Separator,
   SimpleGrid,
   SkipLink,
   Stack,
+  SunIcon,
+  Tag,
   Text,
+  WarningIcon,
 } from '@becket-ui/react';
 
 import { InviteCard as DriftedCard } from '../content/review/src/InviteCard';
 import { InviteCard } from '../content/review/src/InviteCard.fixed';
+import { SiteIcon } from './icons';
 import { PromptBlock, type PromptBlockProps } from './PromptBlock';
+import { Showcase } from './Showcase';
 
 type Language = 'en' | 'es';
+
+// By block, then by heading inside it, because the headings' own ids change with the language.
+// style-check keep: inlined, every section would build the whole table again.
+const sectionIcons: Record<string, ReactNode[]> = {
+  'step-paste': [<CopyIcon />],
+  steps: [<CheckIcon />, <LinkIcon />, <SiteIcon name="drop" />, <WarningIcon />, <InfoIcon />],
+  contract: [
+    <InfoIcon />,
+    <SiteIcon name="package" />,
+    <LinkIcon />,
+    <SiteIcon name="blocks" />,
+    <SiteIcon name="book" />,
+    <CheckIcon />,
+    <SiteIcon name="document" />,
+    <SiteIcon name="clock" />,
+    <SearchIcon />,
+  ],
+  'compiled-css': [<SiteIcon name="code" />],
+  'no-provider': [<SunIcon />],
+  'native-elements': [<SiteIcon name="blocks" />],
+  'client-javascript': [<SiteIcon name="terminal" />],
+  theming: [<SiteIcon name="drop" />],
+  'not-for': [<InfoIcon />],
+  claims: [<CheckIcon />],
+  'open-findings': [<SearchIcon />],
+  name: [<SiteIcon name="book" />],
+  files: [<SiteIcon name="document" />],
+  colors: [<SiteIcon name="drop" />],
+};
 
 type DocumentProps = {
   language: Language;
   title: string;
   stylesheets: string[];
+  script: string;
   children: ReactNode;
 };
 
@@ -42,7 +84,9 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
     clientJS: string;
     builtWith: string;
     footer: Record<'site' | 'project' | 'github' | 'npm' | 'license' | 'owner', string>;
-    review: { before: string; after: string };
+    theme: string;
+    showcase: string;
+    review: Record<'before' | 'after' | 'issues' | 'clean' | 'output', string>;
     prompt: PromptBlockProps['strings'];
   };
   // Home comes first: the logo is its link.
@@ -55,7 +99,13 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
     text: string;
     html: string;
     // The same HTML, cut at each <h2>; text with no <h2> above it has an empty heading.
-    sections: { id: string; heading: string; body: string }[];
+    sections: {
+      id: string;
+      heading: string;
+      body: string;
+      items: string[];
+      questions: { id: string; question: string; answer: string }[];
+    }[];
     links: { href: string; label: string }[];
   }[];
   prompt: string;
@@ -64,14 +114,13 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
   // Each one's colors are the theme build.mjs derives from `colors`, under [data-brand].
   brands: { id: string; colors: string[] }[];
   updated: { date: string; label: string };
-  script?: string;
 };
 
 export type NotFoundProps = Omit<DocumentProps, 'children' | 'language'> & {
   versions: { language: Language; html: string; clientJS: string }[];
 };
 
-function Document({ language, title, stylesheets, children }: DocumentProps) {
+function Document({ language, title, stylesheets, script, children }: DocumentProps) {
   return (
     <html lang={language} data-theme="dark">
       <head>
@@ -82,9 +131,20 @@ function Document({ language, title, stylesheets, children }: DocumentProps) {
         {stylesheets.map((href) => (
           <link key={href} rel="stylesheet" href={href} />
         ))}
+        {/* Not deferred: it sets the reader's theme before the first paint. */}
+        <script src={script} />
       </head>
       <body>{children}</body>
     </html>
+  );
+}
+
+function FooterLink({ icon, ...props }: ComponentProps<typeof Link> & { icon: ReactNode }) {
+  return (
+    <Flex gap="sm" align="center">
+      {icon}
+      <Link variant="muted" {...props} />
+    </Flex>
   );
 }
 
@@ -99,11 +159,38 @@ export function Page({
   review,
   brands,
   updated,
-  script,
   ...document
 }: PageProps) {
   // style-check keep: read five times below; only the home page has this line.
   const display = blocks.find(({ key }) => key === 'display');
+  // style-check keep: beside the logo on a phone and after the links on a wider screen, where the Tab
+  // order must follow what the reader sees.
+  const controls = (
+    <Flex gap="xs" align="center">
+      <Button
+        as="a"
+        href={twin.href}
+        lang={twin.language}
+        hrefLang={twin.language}
+        aria-label={twin.label}
+        variant="neutral"
+        data-square=""
+      >
+        {twin.language.toUpperCase()}
+      </Button>
+      <Button
+        type="button"
+        variant="neutral"
+        aria-label={strings.theme}
+        aria-pressed={false}
+        data-theme-switch=""
+        data-square=""
+      >
+        <SunIcon />
+        <MoonIcon />
+      </Button>
+    </Flex>
+  );
   return (
     <Document {...document}>
       {/* React moves these into <head>. */}
@@ -114,9 +201,10 @@ export function Page({
       <Image src="/brand/becket-rings-flat.svg" alt="" width="100%" data-rings="" loading="eager" />
       <Container as="header" data-header="">
         <Flex direction={{ base: 'column', md: 'row' }} gap="md" justify="between">
-          <Flex gap="md" justify="between" align="center">
+          <Flex gap="sm" justify="between" align="center">
             <Link href={links[0].href} aria-current={links[0].isCurrent ? 'page' : undefined}>
-              {/* 48 pixels tall, the smallest size docs/BRAND.md allows this lockup. */}
+              {/* 48 pixels tall, the smallest size docs/BRAND.md allows this lockup. build.mjs hides
+                  the one drawn for the other theme. */}
               <Image
                 src="/brand/becket-ui-lockup-on-dark.svg"
                 alt="Becket UI"
@@ -124,42 +212,42 @@ export function Page({
                 height={48}
                 loading="eager"
               />
+              <Image
+                src="/brand/becket-ui-lockup-color.svg"
+                alt="Becket UI"
+                width={197}
+                height={48}
+              />
             </Link>
-            <Hide from="md">
-              <Link href={twin.href} lang={twin.language} hrefLang={twin.language}>
-                {twin.label}
-              </Link>
-            </Hide>
+            <Hide from="md">{controls}</Hide>
           </Flex>
-          <Flex
-            as="nav"
-            aria-label={strings.navigation}
-            gap={{ base: 'md', md: 'lg' }}
-            wrap="wrap"
-            align="center"
-          >
-            {links.slice(1).map(({ href, label, isCurrent }) => (
-              <Link
-                key={href}
-                href={href}
-                variant={isCurrent ? 'default' : 'muted'}
-                aria-current={isCurrent ? 'page' : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-            <Hide below="md">
-              <Link href={twin.href} lang={twin.language} hrefLang={twin.language}>
-                {twin.label}
-              </Link>
-            </Hide>
+          <Flex gap="lg" align="center">
+            <Flex
+              as="nav"
+              aria-label={strings.navigation}
+              gap={{ base: 'md', md: 'lg' }}
+              wrap="wrap"
+              align="center"
+            >
+              {links.slice(1).map(({ href, label, isCurrent }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  variant={isCurrent ? 'default' : 'muted'}
+                  aria-current={isCurrent ? 'page' : undefined}
+                >
+                  {label}
+                </Link>
+              ))}
+            </Flex>
+            <Hide below="md">{controls}</Hide>
           </Flex>
         </Flex>
       </Container>
       <main id="main" tabIndex={-1}>
-        <Box data-band="">
+        <Box data-band="" data-hero="">
           <Container>
-            <Stack gap="xl">
+            <Stack gap="lg">
               {display && (
                 // Not the <h1>, which is the sentence under it. build.mjs sets its brand typeface.
                 <Heading as="p" size="6xl" data-display="">
@@ -203,6 +291,11 @@ export function Page({
                                 .filter(({ href }) => href !== '#prompt')
                                 .map(({ href, label }) => (
                                   <Button key={href} as="a" href={href}>
+                                    {href.startsWith('https://github.com') ? (
+                                      <SiteIcon name="github" />
+                                    ) : (
+                                      <SiteIcon name="book" />
+                                    )}
                                     {label}
                                   </Button>
                                 ))}
@@ -219,6 +312,14 @@ export function Page({
                     </GridItem>
                   )}
               </Grid>
+              {display && (
+                <Stack gap="md">
+                  <Showcase />
+                  <Text fontSize="sm" color="muted">
+                    {strings.showcase}
+                  </Text>
+                </Stack>
+              )}
             </Stack>
           </Container>
         </Box>
@@ -250,6 +351,7 @@ export function Page({
                         </Heading>
                         {block.links.map(({ href, label }) => (
                           <Button key={href} as="a" href={href} variant="primary">
+                            <CopyIcon />
                             {label}
                           </Button>
                         ))}
@@ -308,7 +410,7 @@ export function Page({
                 </Box>
               ));
           }
-          return block.sections.map(({ id, heading, body }, position) => (
+          return block.sections.map(({ id, heading, body, items, questions }, position) => (
             <Box
               key={id || `${block.key}-${position}`}
               as="section"
@@ -325,13 +427,53 @@ export function Page({
                   {!display && <Separator decorative />}
                   <Grid columns={{ base: 1, md: 12 }} gap="lg">
                     <GridItem colSpan={{ base: 'full', md: 4 }}>
-                      <Heading id={id} size="2xl" dangerouslySetInnerHTML={{ __html: heading }} />
+                      <Flex gap="sm" align="start" data-section-heading="">
+                        {!display && sectionIcons[block.key]?.[position]}
+                        <Heading id={id} size="2xl" dangerouslySetInnerHTML={{ __html: heading }} />
+                      </Flex>
                     </GridItem>
                     <GridItem colSpan={{ base: 'full', md: 8 }}>
-                      <Prose
-                        size={block.key === 'problem' ? 'lg' : 'md'}
-                        dangerouslySetInnerHTML={{ __html: body }}
-                      />
+                      {block.key === 'faq' &&
+                        questions.map((entry, order) => (
+                          <details key={entry.id} open={order === 0}>
+                            <summary>
+                              <Heading
+                                as="h3"
+                                id={entry.id}
+                                size="md"
+                                dangerouslySetInnerHTML={{ __html: entry.question }}
+                              />
+                              <ChevronDownIcon />
+                            </summary>
+                            <Prose dangerouslySetInnerHTML={{ __html: entry.answer }} />
+                          </details>
+                        ))}
+                      {['how', 'engineering'].includes(block.key) && (
+                        <Stack as={block.key === 'how' ? 'ol' : 'ul'} gap="lg" data-plain-list="">
+                          {items.map((item, order) => (
+                            <Flex key={item} as="li" gap="md" align="start">
+                              <Box background="subtle" radius="md" padding="sm" data-accent="">
+                                {block.key === 'how' ? (
+                                  [
+                                    <SiteIcon key="read" name="book" size="lg" />,
+                                    <SiteIcon key="build" name="blocks" size="lg" />,
+                                    <SearchIcon key="check" size="lg" />,
+                                  ][order]
+                                ) : (
+                                  <CheckIcon />
+                                )}
+                              </Box>
+                              <Prose dangerouslySetInnerHTML={{ __html: item }} />
+                            </Flex>
+                          ))}
+                        </Stack>
+                      )}
+                      {!['faq', 'how', 'engineering'].includes(block.key) && (
+                        <Prose
+                          size={block.key === 'problem' ? 'lg' : 'md'}
+                          dangerouslySetInnerHTML={{ __html: body }}
+                        />
+                      )}
                       {block.key === 'step-paste' && (
                         <PromptBlock id="prompt" text={prompt} strings={strings.prompt} />
                       )}
@@ -342,7 +484,15 @@ export function Page({
                       <Grid columns={{ base: 1, md: 12 }} gap="lg" data-review="">
                         <GridItem colSpan={{ base: 'full', md: 4 }}>
                           <Stack gap="sm">
-                            <Text>{strings.review.before}</Text>
+                            <Flex gap="sm" justify="between" align="center">
+                              <Text>
+                                <strong>{strings.review.before}</strong>
+                              </Text>
+                              <Tag variant="warning" data-icon-tag="">
+                                <WarningIcon size="sm" />
+                                {strings.review.issues}
+                              </Tag>
+                            </Flex>
                             {/* Pictures of the component, here and below: nothing in them can be used or focused. */}
                             <Box aria-hidden inert lang="en" background="subtle" radius="md">
                               <DriftedCard />
@@ -351,14 +501,28 @@ export function Page({
                         </GridItem>
                         <GridItem colSpan={{ base: 'full', md: 8 }} lang="en">
                           <Prose>
-                            <pre>{review.issues}</pre>
+                            <pre
+                              role="region"
+                              aria-label={`${strings.review.output}: ${strings.review.issues}`}
+                              tabIndex={0}
+                            >
+                              {review.issues}
+                            </pre>
                           </Prose>
                         </GridItem>
                       </Grid>
                       <Grid columns={{ base: 1, md: 12 }} gap="lg" data-review="">
                         <GridItem colSpan={{ base: 'full', md: 4 }}>
                           <Stack gap="sm">
-                            <Text>{strings.review.after}</Text>
+                            <Flex gap="sm" justify="between" align="center">
+                              <Text>
+                                <strong>{strings.review.after}</strong>
+                              </Text>
+                              <Tag variant="success" data-icon-tag="">
+                                <CheckIcon size="sm" />
+                                {strings.review.clean}
+                              </Tag>
+                            </Flex>
                             <Box aria-hidden inert lang="en">
                               <InviteCard />
                             </Box>
@@ -366,7 +530,13 @@ export function Page({
                         </GridItem>
                         <GridItem colSpan={{ base: 'full', md: 8 }} lang="en">
                           <Prose>
-                            <pre>{review.clean}</pre>
+                            <pre
+                              role="region"
+                              aria-label={`${strings.review.output}: ${strings.review.clean}`}
+                              tabIndex={0}
+                            >
+                              {review.clean}
+                            </pre>
                           </Prose>
                         </GridItem>
                       </Grid>
@@ -391,6 +561,7 @@ export function Page({
                   height={48}
                   loading="eager"
                 />
+                <Image src="/brand/becket-ui-lockup-color.svg" alt="" width={197} height={48} />
                 <Text color="muted">{strings.builtWith}</Text>
               </Stack>
             </GridItem>
@@ -413,21 +584,27 @@ export function Page({
                 <Text id="footer-project">
                   <strong>{strings.footer.project}</strong>
                 </Text>
-                {[
-                  ['https://github.com/kolmenadev/becket-ui', strings.footer.github],
-                  ['https://www.npmjs.com/package/@becket-ui/react', strings.footer.npm],
-                  [
-                    'https://github.com/kolmenadev/becket-ui/blob/main/LICENSE',
-                    strings.footer.license,
-                  ],
-                  [markdownHref, strings.viewMarkdown],
-                ].map(([href, label]) => (
-                  <Text key={href}>
-                    <Link href={href} variant="muted">
-                      {label}
-                    </Link>
-                  </Text>
-                ))}
+                <FooterLink
+                  href="https://github.com/kolmenadev/becket-ui"
+                  icon={<SiteIcon name="github" />}
+                >
+                  {strings.footer.github}
+                </FooterLink>
+                <FooterLink
+                  href="https://www.npmjs.com/package/@becket-ui/react"
+                  icon={<SiteIcon name="package" />}
+                >
+                  {strings.footer.npm}
+                </FooterLink>
+                <FooterLink
+                  href="https://github.com/kolmenadev/becket-ui/blob/main/LICENSE"
+                  icon={<SiteIcon name="scale" />}
+                >
+                  {strings.footer.license}
+                </FooterLink>
+                <FooterLink href={markdownHref} icon={<SiteIcon name="document" />}>
+                  {strings.viewMarkdown}
+                </FooterLink>
               </Stack>
             </GridItem>
           </Grid>
@@ -446,7 +623,6 @@ export function Page({
           </Flex>
         </Stack>
       </Container>
-      {script && <script type="module" src={script} />}
     </Document>
   );
 }

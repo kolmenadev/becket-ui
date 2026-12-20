@@ -1,18 +1,30 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   Button,
+  Card,
+  CardBody,
+  CheckIcon,
   Code,
+  Flex,
+  InfoIcon,
   Link,
+  ListItem,
+  SimpleGrid,
+  Stack,
   Table,
   TableContainer,
   Tbody,
+  Tag,
   Td,
+  Text,
   Th,
   Thead,
   Tr,
+  WarningIcon,
 } from '@becket-ui/react';
 
 import { NotFound, Page, type NotFoundProps, type PageProps } from './Page';
+import { SiteIcon } from './icons';
 
 export function renderPage(props: PageProps) {
   return `<!doctype html>${renderToStaticMarkup(<Page {...props} />)}`;
@@ -33,6 +45,67 @@ export function renderLink({ href, html }: { href: string; html: string }) {
 
 export function renderCode(text: string) {
   return renderToStaticMarkup(<Code>{text}</Code>);
+}
+
+export function renderTags(names: string[]) {
+  return renderToStaticMarkup(
+    <Flex as="ul" gap="sm" wrap="wrap" data-plain-list="">
+      {names.map((name) => (
+        <ListItem key={name}>
+          <Tag>{name}</Tag>
+        </ListItem>
+      ))}
+    </Flex>,
+  );
+}
+
+export function renderStatusCards({
+  checked,
+  rows,
+}: {
+  checked: string;
+  rows: {
+    claim: string;
+    tone: 'success' | 'info' | 'warning' | 'neutral';
+    state: string;
+    detail?: string;
+    href: string;
+    date: string;
+    dateLabel: string;
+  }[];
+}) {
+  return renderToStaticMarkup(
+    <SimpleGrid as="ul" columns={{ base: 1, md: 2 }} gap="md" data-plain-list="">
+      {rows.map(({ claim, tone, state, detail, href, date, dateLabel }) => (
+        <Card key={href + claim} as="li" fullWidth>
+          <CardBody>
+            <Stack gap="sm" align="start">
+              <Tag variant={tone} data-icon-tag="">
+                {
+                  {
+                    success: <CheckIcon size="sm" />,
+                    info: <InfoIcon size="sm" />,
+                    warning: <WarningIcon size="sm" />,
+                    neutral: <SiteIcon name="clock" size="sm" />,
+                  }[tone]
+                }
+                {state}
+              </Tag>
+              <Text>
+                <strong>
+                  <Link href={href} dangerouslySetInnerHTML={{ __html: claim }} />
+                </strong>
+              </Text>
+              {detail && <Text fontSize="sm" dangerouslySetInnerHTML={{ __html: detail }} />}
+              <Text fontSize="sm" color="muted">
+                {checked} <time dateTime={date}>{dateLabel}</time>
+              </Text>
+            </Stack>
+          </CardBody>
+        </Card>
+      ))}
+    </SimpleGrid>,
+  );
 }
 
 export function renderTable({

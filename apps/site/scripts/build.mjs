@@ -54,13 +54,72 @@ h1[data-display], [data-band][data-theme] [data-display] {
 }
 [data-header] { padding-block: var(--beckui--spacing-lg); }
 [data-band] { padding-block: var(--beckui--spacing-xl); }
+[data-hero] { padding-block-start: var(--beckui--spacing-sm); }
 [data-band='ruled'] { padding-block-start: 0; }
 @media (min-width: 48rem) {
   [data-band]:not([data-band='ruled']) { padding-block: var(--beckui--spacing-2xl); }
   [data-band][data-theme] { padding-block: var(--beckui--spacing-21); }
 }
 [data-prompt] pre { white-space: normal; }
-[data-review] pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-review] pre {
+  max-block-size: 21rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-icon-tag] { display: inline-flex; align-items: center; gap: var(--beckui--spacing-xs); }
+/* As tall as the heading's first line, so the icon centers on it. */
+[data-section-heading] > span {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: calc(var(--beckui--font-sizes-2xl) * 1.25);
+  color: var(--beckui--colors-link);
+}
+[data-section-heading] svg { inline-size: 100%; block-size: auto; }
+/* Empty until the first copy; without this its gap shows under the button. */
+[data-prompt] [role='status']:empty { margin-block-start: calc(var(--beckui--spacing-md) * -1); }
+[data-showcase] > div { display: grid; }
+pre { scrollbar-width: thin; scrollbar-color: var(--beckui--colors-border-control) transparent; }
+[data-accent] { color: var(--beckui--colors-link); }
+[data-plain-list] { list-style: none; margin: 0; padding: 0; }
+[data-square] { inline-size: 2.5rem; block-size: 2.5rem; padding: 0; }
+[data-prompt] pre { margin: 0; padding: 0; border: 0; background: none; }
+[data-prompt]:not([data-is-copied]) button > :nth-child(2), [data-is-copied] button > :first-child {
+  display: none;
+}
+html:not([data-js]) [data-theme-switch] { display: none; }
+[data-theme-switch][aria-pressed='false'] > :last-child,
+[data-theme-switch][aria-pressed='true'] > :first-child,
+html[data-theme='light'] img[src$='lockup-on-dark.svg'],
+html[data-theme='dark'] img[src$='lockup-color.svg'] { display: none; }
+/* In the light theme the page is already cream, so these bands turn to paper to keep the rhythm. */
+html[data-theme='light'] [data-band][data-theme='light'] { background: var(--beckui--colors-surface); }
+summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--beckui--spacing-md);
+  padding-block: var(--beckui--spacing-md);
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline: 2px solid var(--beckui--colors-focus-ring); outline-offset: 2px; }
+summary > :last-child { transition: rotate 0.2s ease-out; }
+details { border-block-end: 1px solid var(--beckui--colors-border); }
+details[open] { padding-block-end: var(--beckui--spacing-md); }
+details[open] summary > :last-child { rotate: 180deg; }
+::selection { background: var(--beckui--colors-primary); color: var(--beckui--colors-text-on-brand); }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: light 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes light {
+  from { clip-path: circle(0 at var(--light-x) var(--light-y)); }
+  to { clip-path: circle(150vmax at var(--light-x) var(--light-y)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) { animation: none; }
+  summary > :last-child { transition: none; }
+}
 td code { white-space: nowrap; }
 /* Cover crops the stripes' ends. At its natural height the band is a fraction of a pixel tall on a
    phone, and Safari rounds that by drawing it narrower than the screen. */
@@ -132,9 +191,14 @@ await build({
   format: 'esm',
 });
 // As a URL, because Windows reads the C: of a path as a URL scheme.
-const { renderPage, renderNotFound, renderButtonSample, ...elements } = await import(
-  pathToFileURL(bundle).href
-);
+const {
+  renderPage,
+  renderNotFound,
+  renderButtonSample,
+  renderStatusCards,
+  renderTags,
+  ...elements
+} = await import(pathToFileURL(bundle).href);
 
 // A shallow clone has one commit, so every page would carry that commit's date.
 if (
@@ -148,6 +212,8 @@ if (
   );
 }
 const statusRows = selectRelease(JSON.parse(fill(readContent('status.json'), values)), release);
+// style-check keep: one file for every page, looked up once.
+const script = assets.find(({ entryPoint }) => entryPoint === 'src/client.ts');
 
 function readStrings(language, clientJSBytes) {
   return JSON.parse(
@@ -169,21 +235,36 @@ for (const page of pages) {
       values,
     );
     const source = readContent(`${language}/${page.id}.md`);
-    const [statusTable, homeStatusTable] = [
+    const [[statusTable, statusCards], [homeStatusTable, homeStatusCards]] = [
       statusRows,
       statusRows
         .filter(({ homePosition }) => homePosition)
         .toSorted((first, second) => first.homePosition - second.homePosition),
-    ].map((rows) =>
+    ].map((rows) => [
       [
         `| ${strings.status.claim} | ${strings.status.state} | ${strings.status.updated} |`,
         '| --- | --- | --- |',
         ...rows.map(
-          ({ claim, state, evidence_url: evidence, updated }) =>
-            `| [${claim[language]}](${evidence}) | ${state[language]} | ${updated} |`,
+          ({ claim, state, detail, evidence_url: evidence, updated }) =>
+            `| [${claim[language]}](${evidence}) | ${[state[language], detail?.[language]].filter(Boolean).join(': ')} | ${updated} |`,
         ),
       ].join('\n'),
-    );
+      renderStatusCards({
+        checked: strings.status.updated,
+        rows: rows.map(({ claim, tone, state, detail, evidence_url: href, updated: date }) => ({
+          claim: createMarkdown(elements).parseInline(claim[language]),
+          tone,
+          state: state[language],
+          detail: detail?.[language],
+          href,
+          date,
+          dateLabel: new Date(`${date}T12:00:00`).toLocaleDateString(
+            language === 'es' ? 'es-MX' : 'en-US',
+            { dateStyle: 'medium' },
+          ),
+        })),
+      }),
+    ]);
     const blocks = selectBlocks(source, release).map(({ key, markdown }) => ({
       key,
       markdown: fill(markdown, {
@@ -191,6 +272,19 @@ for (const page of pages) {
         prompt,
         statusTable,
         homeStatusTable,
+        buttonHTML: renderButtonSample(),
+      }),
+      // The page shows cards and tags where its Markdown twin has a table and a line of names.
+      source: fill(markdown, {
+        ...values,
+        ...Object.fromEntries(
+          Object.entries(values)
+            .filter(([name]) => name.endsWith('JSNames'))
+            .map(([name, names]) => [name, renderTags(names.match(/\w+/g))]),
+        ),
+        prompt,
+        statusTable: statusCards,
+        homeStatusTable: homeStatusCards,
         buttonHTML: renderButtonSample(),
       }),
     }));
@@ -206,10 +300,6 @@ for (const page of pages) {
         { cwd: join(site, 'content'), encoding: 'utf8' },
         // Not committed yet, so it changed today.
       ).trim() || new Date().toISOString().slice(0, 10);
-    // A page with nothing interactive gets no script tag at all.
-    const script = blocks.some(({ key }) => key === 'prompt')
-      ? assets.find(({ entryPoint }) => entryPoint === 'src/client.ts')
-      : undefined;
     // style-check keep: one for the whole page; inlined, a table would lose the heading of an earlier block.
     const markdownParser = createMarkdown(elements);
     write(
@@ -218,7 +308,8 @@ for (const page of pages) {
         language,
         title: blocks.find(({ key }) => key === 'heading').markdown.match(/^# (.+)$/m)[1],
         stylesheets,
-        strings: readStrings(language, script?.bytes ?? 0),
+        script: script.href,
+        strings: readStrings(language, script.bytes),
         links: pages.map(({ id, [language]: href }) => ({
           href,
           label: strings.nav[id],
@@ -227,12 +318,16 @@ for (const page of pages) {
         alternates: listAlternates(page, siteURL),
         twin: {
           language: twinLanguage,
-          label: readStrings(twinLanguage, 0).language,
+          label: `${twinLanguage.toUpperCase()}, ${readStrings(twinLanguage, 0).language}`,
           href: page[twinLanguage],
         },
         markdownHref: twinPath(page[language]),
         blocks: blocks
-          .map(({ key, markdown }) => ({ key, markdown, html: markdownParser.parse(markdown) }))
+          .map(({ key, markdown, source: richMarkdown }) => ({
+            key,
+            markdown,
+            html: markdownParser.parse(richMarkdown),
+          }))
           // `faq-price` is its own block for the release switch, but it reads as part of `faq`.
           .reduce(
             (merged, block) =>
@@ -251,7 +346,15 @@ for (const page of pages) {
             sections: html.split(/(?=<h2 )/).map((part) => {
               const [, id = '', heading = '', body = part] =
                 part.match(/^<h2 id="([^"]*)">([\s\S]*?)<\/h2>([\s\S]*)$/) ?? [];
-              return { id, heading, body };
+              return {
+                id,
+                heading,
+                body,
+                items: [...body.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item]) => item),
+                questions: [
+                  ...body.matchAll(/<h3 id="([^"]*)">([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3 |$)/g),
+                ].map(([, questionID, question, answer]) => ({ id: questionID, question, answer })),
+              };
             }),
             links: [...markdown.matchAll(/^(?:- )?\[(.+?)\]\((.+?)\)$/gm)].map(
               ([, label, href]) => ({ label, href }),
@@ -268,7 +371,6 @@ for (const page of pages) {
             { dateStyle: 'long' },
           ),
         },
-        script: script?.href,
       }),
     );
     write(
@@ -283,10 +385,11 @@ write(
   renderNotFound({
     title: readContent('en/404.md').match(/^# (.+)$/m)[1],
     stylesheets,
+    script: script.href,
     versions: ['en', 'es'].map((language) => ({
       language,
       html: createMarkdown(elements).parse(readContent(`${language}/404.md`)),
-      clientJS: readStrings(language, 0).clientJS,
+      clientJS: readStrings(language, script.bytes).clientJS,
     })),
   }),
 );
@@ -305,9 +408,9 @@ write(
   `${JSON.stringify(
     {
       version: facts.version,
-      rows: statusRows.map(({ claim, state, evidence_url, updated }) => ({
+      rows: statusRows.map(({ claim, state, detail, evidence_url, updated }) => ({
         claim: claim.en,
-        state: state.en,
+        state: [state.en, detail?.en].filter(Boolean).join(': '),
         evidence_url,
         updated,
       })),

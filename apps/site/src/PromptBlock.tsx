@@ -1,4 +1,17 @@
-import { Button, Flex, Prose, Stack, Text } from '@becket-ui/react';
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CheckIcon,
+  CopyIcon,
+  Flex,
+  Prose,
+  Stack,
+  Text,
+} from '@becket-ui/react';
+
+import { SiteIcon } from './icons';
 
 export type PromptBlockProps = {
   id: string;
@@ -9,26 +22,37 @@ export type PromptBlockProps = {
 // client.ts copies the text of the `pre` and shows one of the two messages in the status line.
 export function PromptBlock({ id, text, strings }: PromptBlockProps) {
   return (
-    <Stack
+    <Card
       id={id}
-      gap="sm"
+      fullWidth
       data-prompt=""
       data-copied={strings.copied}
       data-copy-failed={strings.copyFailed}
     >
-      <Prose>
-        {/* build.mjs wraps its lines; the stop stays so the keyboard can reach and select the text. */}
-        <pre role="region" aria-label={strings.label} tabIndex={0}>
-          {text}
-        </pre>
-      </Prose>
-      {/* In a row, so the button keeps its own width while the prompt above takes the full one. */}
-      <Flex>
-        <Button type="button" variant="primary">
-          {strings.copy}
-        </Button>
-      </Flex>
-      <Text role="status" fontSize="sm" />
-    </Stack>
+      <CardHeader>
+        <Flex gap="sm" align="center">
+          <SiteIcon name="terminal" data-accent="" />
+          <Text>
+            <strong>{strings.label}</strong>
+          </Text>
+        </Flex>
+      </CardHeader>
+      <CardBody>
+        <Stack gap="md">
+          <Prose>
+            {/* build.mjs wraps its lines; the stop stays so the keyboard can reach and select the text. */}
+            <pre role="region" aria-label={strings.label} tabIndex={0}>
+              {text}
+            </pre>
+          </Prose>
+          <Button type="button" variant="primary" fullWidth>
+            <CopyIcon />
+            <CheckIcon />
+            {strings.copy}
+          </Button>
+          <Text role="status" fontSize="sm" />
+        </Stack>
+      </CardBody>
+    </Card>
   );
 }
