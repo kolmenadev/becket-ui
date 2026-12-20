@@ -1,6 +1,6 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
-import { focusRing, focusRingVisible } from './controlStyles';
+import { focusRing, focusRingVisible, forcedColorsEdge } from './controlStyles';
 
 export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'dialog',
@@ -75,6 +75,7 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _hover: { color: 'text' },
       ...focusRing,
       _focusVisible: focusRingVisible,
+      ...forcedColorsEdge,
     },
   },
 });
