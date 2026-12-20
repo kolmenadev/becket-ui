@@ -5562,6 +5562,7 @@ def bump(**changes):
             PNPM_LOCK.replace("8.4.0", "8.4.1").replace("sha512-OLD==", "sha512-NEW=="),
         ),
         "apps/next-example/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1")),
+        "apps/site/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1")),
         "apps/next-example/package.json": (
             json.dumps({"name": "next-example", "dependencies": {"next": "16.1.0"}}),
             json.dumps({"name": "next-example", "dependencies": {"next": "16.1.1"}}),
@@ -5786,6 +5787,19 @@ else:
                     )
                 },
                 "apps/next-example/package-lock.json: node_modules/next brings an install script",
+            ),
+            (
+                {
+                    "apps/site/package-lock.json": (
+                        npm_lock("16.1.0"),
+                        npm_lock("16.1.1", hasInstallScript=True),
+                    )
+                },
+                "apps/site/package-lock.json: node_modules/next brings an install script",
+            ),
+            (
+                {"apps/other/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1"))},
+                "apps/other/package-lock.json is no manifest, lockfile or workflow",
             ),
             (
                 {

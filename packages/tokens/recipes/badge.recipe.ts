@@ -1,5 +1,6 @@
 import { defineRecipe } from '@pandacss/dev';
 import { filledGradient, outlineGradient } from './gradientStyles';
+import { tagSizeStyles } from './density';
 
 export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
   className: 'badge',
@@ -11,7 +12,6 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
     maxWidth: '100%',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
-    textOverflow: 'ellipsis',
     fontWeight: 'bold',
     letterSpacing: 'wide',
     lineHeight: 'tight',
@@ -22,14 +22,12 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
     color: 'var(--beckui-label-color, inherit)',
     verticalAlign: 'middle',
     userSelect: 'none',
-    textTransform: 'uppercase',
+    // text-overflow reaches only a block's own text, not the box's anonymous flex item, so the
+    // component wraps its children in a span that truncates at the inline end.
+    '& > span': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
   },
   variants: {
-    size: {
-      sm: { fontSize: 'xs', px: '2', py: '1' },
-      md: { fontSize: 'xs', px: '3', py: '1' },
-      lg: { fontSize: 'sm', px: '3', py: '2' },
-    },
+    size: tagSizeStyles,
     variant: {
       primary: {},
       secondary: {},
@@ -67,14 +65,13 @@ export const badge: ReturnType<typeof defineRecipe> = defineRecipe({
       css: {
         ...outlineGradient('var(--beckui-label-gradient, {gradients.primary})'),
         color: 'var(--beckui-label-color, {colors.accent})',
-        textTransform: 'uppercase',
       },
     },
   ],
   defaultVariants: {
     size: 'md',
     variant: 'neutral',
-    radius: 'full',
+    radius: 'md',
     gradient: false,
   },
 });

@@ -92,3 +92,10 @@
   outline-offset: 2px;
 }
 
+@layer recipes.slots > @layer base > @media (forced-colors: active)
+.beckui--dialog__close, .beckui--drawer__close {
+  border-width: 1px;
+  border-style: solid;
+  border-color: ButtonText;
+}
+
