@@ -46,6 +46,8 @@ It has no kit to build from and nothing to check against.
 3. **It checks its own work.** `review_usage` lists what drifted, with the file, the line and the
    fix. The agent repeats until the answer is "No issues found."
 
+<!-- block review -->
+
 ```text
 {{reviewIssues}}
 ```
@@ -68,15 +70,15 @@ every component takes it. Change one value later and the whole app follows.
 - Styles are compiled CSS, not a CSS-in-JS runtime
 - Dark and light are a `data-theme` attribute and CSS variables
 - Native elements first: `<button>`, `<dialog>`, `<select>`, `<input>`, `<table>`
-- {{componentsWithoutClientJSCount}} of {{componentCount}} components ship no client JavaScript;
-  your agent can ask which
+- {{componentsUsableWithoutJSCount}} of {{componentCount}} components work without JavaScript, and
+  {{componentsWithoutClientJSCount}} ship none; your agent can ask which
 - Two packages, one stylesheet import
 
 <!-- block status -->
 
 ## What works now, and what doesn't yet.
 
-Becket is a 0.x release, built by one person in the open. This table is kept current.
+Becket is a 0.x release, built by one person in the open. This list is kept current.
 
 {{homeStatusTable}}
 
@@ -115,8 +117,9 @@ Becket is made for new projects. It is not designed to sit on top of another lib
 
 ### Does it ship JavaScript?
 
-{{componentsWithoutClientJSCount}} of {{componentCount}} components ship none. The rest carry only
-what they need, and [the status page](/status#client-javascript-by-component) lists them.
+{{componentsWithoutClientJSCount}} of {{componentCount}} components ship none, and
+{{componentsUsableWithoutJSCount}} work without it. The rest carry only what they need, and
+[the status page](/status#client-javascript-by-component) lists them.
 
 <!-- block faq-price -->
 
