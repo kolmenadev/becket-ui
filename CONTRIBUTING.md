@@ -257,14 +257,18 @@ pnpm site:check
 changes. `site:build` writes `apps/site/dist`, a folder any static host can serve, with its URLs on
 `SITE_URL` (default `https://becket-ui.com`). `site:check` reads that folder and fails on a missing
 page, language pair or Markdown twin, a footer figure that isn't the built JavaScript, or a count
-typed into the copy. Then it runs axe on every page in both themes, in the Chrome that
-`test:browser` uses.
+typed into the copy. Then it copies the prompt with the keyboard and runs axe on every page in both
+themes, in the Chrome that `test:browser` uses. Each page's "Last updated" date comes from git, so a
+build to deploy needs the full history, not a shallow clone.
 
 - **Copy** lives in `apps/site/content`, never in `src`. A `<!-- block key -->` line starts a block
   the layout places by its key, and `<!-- block key rc1 -->` holds the text that replaces it when
   `site.config.json` says `"release": "rc1"`. With no `rc1` text, the `pre-rc` one stays.
 - **Counts** come from the installed packages. Write `{{componentCount}}`, or any other name in
-  `dist/facts.json`.
+  `dist/facts.json`. The tool list, the MCP setup, the accessibility statement and the
+  `review_usage` output are generated too: `scripts/facts.mjs` has their names.
+- **Claims** each have a row in `content/status.json`, with a link to their evidence at the
+  release's tag and the day somebody last checked it.
 - **A new page** is a line in `content/pages.json`, its Markdown file in `content/en` and
   `content/es`, and its label in both `strings.json`. Its twin is `<path>.md`; for `/` and `/es/` it
   is `/index.md` and `/es/index.md`.

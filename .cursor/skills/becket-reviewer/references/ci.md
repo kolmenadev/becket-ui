@@ -1071,7 +1071,11 @@ The result is a row of the pre-merge checks, with the `name@version` pairs the P
 all there is to review, the status and the comment give the gate's result instead of "Review skipped". `send` reads the
 lockfiles again with its own token, since the model could have edited the first result. No config turns the gate off.
 
-An alias or a workspace link the PR means to add fails too: a person with the right to merge past the check decides.
+An alias or a workspace link the PR means to add fails too, and nobody can merge past a failed `bere`: `main`'s
+ruleset has no bypass list. If a maintainer has read the lockfile change and wants it, a repository admin takes `bere`
+off the ruleset's required checks, merges that PR and puts `bere` back right away. Until it's back, every other PR can
+merge without Bere.
+
 What it doesn't cover: whether a package or version from npm is the right one. A PR can still add one, and it is in the
 list; a dependency that moves to another version already in the lockfile isn't. A registry set in `.npmrc` or
 `pnpm-workspace.yaml` is the review's to catch, since the lockfile doesn't show it.
