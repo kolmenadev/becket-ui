@@ -266,14 +266,15 @@ describe('Combobox', () => {
   });
 
   it("doesn't bring back an earlier query's server results after a local edit", async () => {
-    const onSearch = async () => products;
-    const { rerender } = render(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={0} onSearch={async () => products} />,
+    );
     fireEvent.change(input(), { target: { value: 'M6' } });
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
     rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
     fireEvent.change(input(), { target: { value: 'ban' } });
     expect(screen.getByRole('option', { name: 'Banana' })).toBeTruthy();
-    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={async () => products} />);
     expect(screen.queryAllByRole('option')).toHaveLength(0);
   });
 
