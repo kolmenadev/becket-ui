@@ -122,16 +122,17 @@ for (const page of pages) {
     // Tables are named by a heading's id and the prompt is linked by its own.
     const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
     expect(new Set(ids).size === ids.length, `${path}: two elements share an id`);
-    for (const name of ['version', 'componentCount', 'componentsWithoutClientJSCount']) {
+    for (const name of [
+      'version',
+      'componentCount',
+      'componentsWithoutClientJSCount',
+      'componentsUsableWithoutJSCount',
+    ]) {
       expect(
         html.match(/(?:Built with|Hecho con) [^<]*/)?.[0].includes(facts[name]),
         `${path}: the footer doesn't show ${name} from facts.json (${facts[name]})`,
       );
     }
-    expect(
-      html.includes('data-prompt=') === html.includes('<script'),
-      `${path}: only a page with an interactive part may load a script`,
-    );
   }
 }
 
@@ -222,12 +223,14 @@ for (const file of listFiles(dist).filter((name) => /\.(html|md|txt)$/.test(name
     ),
   );
   expect(!/<[^>]+\son\w+="/.test(text), `${file}: an on… attribute the footer doesn't count`);
-  const figures = [...text.matchAll(/JavaScript[^<]*?: ([\d,]+) B/g)].map(([, figure]) =>
-    Number(figure.replaceAll(',', '')),
-  );
+  const figures = [...text.matchAll(/data-js-bytes="(\d+)"[^>]*>[^<]*?: ([\d.]+) KB/g)];
   expect(
-    figures.length > 0 && figures.every((figure) => figure === bytes),
-    `${file}: the footer says ${figures.join(' and ') || 'nothing'}, the build has ${bytes} B`,
+    figures.length > 0 &&
+      figures.every(
+        ([, exact, shown]) =>
+          Number(exact) === bytes && Number(shown) === Number((bytes / 1000).toPrecision(1)),
+      ),
+    `${file}: the footer says ${figures.map(([, exact, shown]) => `${exact} B, shown as ${shown} KB`).join(' and ') || 'nothing'}, the build has ${bytes} B`,
   );
 }
 
@@ -352,12 +355,7 @@ try {
         .getEntriesByType('resource')
         .filter(({ name }) => name.endsWith('.js'))
         .reduce((total, { decodedBodySize }) => total + decodedBodySize, 0),
-      shown: Number(
-        document
-          .querySelector('footer')
-          .textContent.match(/: ([\d,]+) B/)[1]
-          .replaceAll(',', ''),
-      ),
+      shown: Number(document.querySelector('footer [data-js-bytes]').dataset.jsBytes),
     }));
     expect(
       loaded === shown,
@@ -389,6 +387,35 @@ try {
         ),
         `${path}: the copy button didn't copy the prompt`,
       );
+    }
+    if (path === '/') {
+      // The header has one theme button for a phone and one for a wider screen, and hides the other.
+      for (const width of [500, 1280]) {
+        await browser.setWindowSize(width, 900);
+        await browser.execute(() =>
+          [...document.querySelectorAll('[data-theme-switch]')]
+            .find((button) => button.checkVisibility())
+            ?.focus(),
+        );
+        await browser.keys(['Enter']);
+        await browser.waitUntil(
+          () => browser.execute(() => document.documentElement.dataset.theme === 'light'),
+          { timeoutMsg: `${path}: Enter on the theme button did nothing at ${width} px` },
+        );
+        await browser.refresh();
+        expect(
+          await browser.execute(
+            () =>
+              document.documentElement.dataset.theme === 'light' &&
+              [...document.querySelectorAll('[data-theme-switch]')].every(
+                ({ ariaPressed }) => ariaPressed === 'true',
+              ),
+          ),
+          `${path}: the light theme didn't last through a reload at ${width} px`,
+        );
+        await browser.execute(() => localStorage.clear());
+        await browser.refresh();
+      }
     }
     for (const { message } of (await browser.getLogs('browser')).filter(
       ({ level }) => level === 'SEVERE',

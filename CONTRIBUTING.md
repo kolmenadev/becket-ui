@@ -11,7 +11,8 @@ gates, roadmap, and first-party dogfood in the Confluence
 
 ## Prerequisites
 
-- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS).
+- Node.js 22.12+ (`engines` sets the floor). `.nvmrc` pins the newer version we develop and test on;
+  CI also builds and packs on the floor and on the current LTS.
 - pnpm 12+ (repo `packageManager`: `pnpm@12.26.0`)
 
 ```bash
