@@ -96,6 +96,7 @@ h1[data-display], [data-band][data-theme] [data-display] {
 [data-prompt] [role='status']:empty { margin-block-start: calc(var(--beckui--spacing-md) * -1); }
 /* The cards go as wide as the column; only running text keeps the reading measure. */
 :has(> [data-status]) { max-inline-size: none; }
+[data-status] > li > :last-child { justify-content: space-between; }
 [data-status] code { padding: 0; background: none; white-space: nowrap; }
 /* As tall as a line of the text beside it, so the icon centers on the first one. */
 [data-check] { display: flex; align-items: center; block-size: 1.75rem; }

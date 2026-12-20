@@ -536,7 +536,7 @@ export function Page({
                         </Stack>
                         <details>
                           <summary>
-                            <Text>
+                            <Text as="span">
                               <strong>{strings.review.output}</strong>
                             </Text>
                             <ChevronDownIcon />

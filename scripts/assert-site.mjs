@@ -391,9 +391,20 @@ try {
     if (path === '/') {
       await browser.execute(() => document.querySelector('[data-theme-switch]').focus());
       await browser.keys(['Enter']);
-      await browser.waitUntil(
-        () => browser.execute(() => document.documentElement.dataset.theme === 'light'),
-        { timeoutMsg: `${path}: Enter on the theme button did nothing` },
+      expect(
+        await browser
+          .waitUntil(() =>
+            browser.execute(() => document.documentElement.dataset.theme === 'light'),
+          )
+          .catch(() => false),
+        // A stored theme with the old one still showing: the press arrived and the change didn't.
+        `${path}: Enter on the theme button did nothing in Chrome ${browser.capabilities.browserVersion}: ${JSON.stringify(
+          await browser.execute(() => ({
+            stored: localStorage.theme,
+            visibility: document.visibilityState,
+            focused: document.activeElement?.outerHTML.slice(0, 80),
+          })),
+        )}`,
       );
       await browser.refresh();
       expect(

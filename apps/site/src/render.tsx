@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   CardBody,
+  CardFooter,
   CheckIcon,
   Code,
   Flex,
@@ -100,7 +101,7 @@ export function renderStatusCards({
               {detail && <Text color="muted" dangerouslySetInnerHTML={{ __html: detail }} />}
             </Stack>
           </CardBody>
-          <Flex gap="md" justify="between" align="center">
+          <CardFooter>
             <Text fontSize="sm" color="muted">
               {checked} <time dateTime={date}>{dateLabel}</time>
             </Text>
@@ -109,7 +110,7 @@ export function renderStatusCards({
                 {evidence}
               </Link>
             </Text>
-          </Flex>
+          </CardFooter>
         </Card>
       ))}
     </SimpleGrid>,
