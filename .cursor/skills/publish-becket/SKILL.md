@@ -192,10 +192,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A canary ships only a commit that CI passed: a dispatch can name any ref.
-      - run: >-
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check&filter=latest"
-          --jq '.check_runs[0].conclusion' | grep -x success
+      # A canary ships only a commit that CI passed: a dispatch can name any ref. `types-compat` is its own job,
+      # so `check` says nothing about the older TypeScript versions the README promises (MAV-575).
+      - run: |
+          for name in check types-compat; do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name&filter=latest" \
+              --jq '.check_runs[0].conclusion' | grep -x success ||
+              { echo "::error::$name has not passed on $GITHUB_SHA, so there is no canary."; exit 1; }
+          done
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -287,7 +291,7 @@ A canary lets a first-party app try what's on `main` before it ships, a breaking
 It uses the release's trusted publishers and approval, so the checks under "Cut a release" step 2 apply. Dispatch it only when `.changeset/` holds a pending changeset: with none, `canary-pack` stops at `changeset version --snapshot` ("No unreleased changesets found") and nothing is published.
 
 1. Actions → Publish → **Run workflow**, on `main`. The `npm-publish` Environment deploys only from `main`, so a run from another branch packs and then can't publish.
-2. `canary-pack` fails unless CI's `check` run on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
+2. `canary-pack` fails unless CI's `check` and `types-compat` runs on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
 3. `canary-publish` waits for review: approve `npm-publish` as in "Cut a release" step 3. It publishes tokens, then react, then mcp with `npm publish --tag canary`, skipping any of the three npm already has.
 4. Confirm with `npm view @becket-ui/react dist-tags` (and the same for tokens and mcp), then tell the app to install `@becket-ui/react@canary` and `@becket-ui/tokens@canary` together.
 
