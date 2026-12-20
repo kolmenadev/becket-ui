@@ -25,7 +25,8 @@
   "status": {
     "claim": "Claim, linked to its evidence",
     "state": "State",
-    "updated": "Checked"
+    "updated": "Checked",
+    "evidence": "Evidence"
   },
   "review": {
     "before": "Before the check",

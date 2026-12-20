@@ -14,6 +14,7 @@ const shapes = {
   ),
   code: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />,
   document: <path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7" />,
+  dot: <circle cx="12" cy="12" r="9" fill="currentColor" />,
   drop: <path d="M12 3c4 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6.5 6-11z" />,
   package: (
     <path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM3.5 7.25L12 12l8.5-4.75M12 12v9.5" />
@@ -32,6 +33,7 @@ const shapes = {
 
 export function SiteIcon({
   name,
+  color,
   ...props
 }: Omit<ComponentProps<typeof Icon>, 'children'> & { name: keyof typeof shapes }) {
   return (
@@ -39,6 +41,7 @@ export function SiteIcon({
       {
         // style-check keep: this is the SVG that Icon takes.
         <svg
+          color={color}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

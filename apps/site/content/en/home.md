@@ -78,7 +78,7 @@ every component takes it. Change one value later and the whole app follows.
 
 ## What works now, and what doesn't yet.
 
-Becket is a 0.x release, built by one person in the open. This table is kept current.
+Becket is a 0.x release, built by one person in the open. This list is kept current.
 
 {{homeStatusTable}}
 

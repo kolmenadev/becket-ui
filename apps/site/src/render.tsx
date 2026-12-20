@@ -6,6 +6,7 @@ import {
   CheckIcon,
   Code,
   Flex,
+  Heading,
   InfoIcon,
   Link,
   ListItem,
@@ -61,9 +62,11 @@ export function renderTags(names: string[]) {
 
 export function renderStatusCards({
   checked,
+  evidence,
   rows,
 }: {
   checked: string;
+  evidence: string;
   rows: {
     claim: string;
     tone: 'success' | 'info' | 'warning' | 'neutral';
@@ -75,33 +78,38 @@ export function renderStatusCards({
   }[];
 }) {
   return renderToStaticMarkup(
-    <SimpleGrid as="ul" columns={{ base: 1, md: 2 }} gap="md" data-plain-list="">
+    <SimpleGrid as="ul" columns={{ base: 1, md: 2 }} gap="md" data-plain-list="" data-status="">
       {rows.map(({ claim, tone, state, detail, href, date, dateLabel }) => (
-        <Card key={href + claim} as="li" fullWidth>
+        <Card key={claim} as="li" size="lg" fullWidth>
           <CardBody>
-            <Stack gap="sm" align="start">
-              <Tag variant={tone} data-icon-tag="">
-                {
+            <Stack gap="sm">
+              <Flex gap="md" justify="between" align="start">
+                <Heading as="h3" size="md" dangerouslySetInnerHTML={{ __html: claim }} />
+                <Tag variant={tone} size="sm" data-icon-tag="">
                   {
-                    success: <CheckIcon size="sm" />,
-                    info: <InfoIcon size="sm" />,
-                    warning: <WarningIcon size="sm" />,
-                    neutral: <SiteIcon name="clock" size="sm" />,
-                  }[tone]
-                }
-                {state}
-              </Tag>
-              <Text>
-                <strong>
-                  <Link href={href} dangerouslySetInnerHTML={{ __html: claim }} />
-                </strong>
-              </Text>
-              {detail && <Text fontSize="sm" dangerouslySetInnerHTML={{ __html: detail }} />}
-              <Text fontSize="sm" color="muted">
-                {checked} <time dateTime={date}>{dateLabel}</time>
-              </Text>
+                    {
+                      success: <CheckIcon size="sm" />,
+                      info: <InfoIcon size="sm" />,
+                      warning: <WarningIcon size="sm" />,
+                      neutral: <SiteIcon name="clock" size="sm" />,
+                    }[tone]
+                  }
+                  {state}
+                </Tag>
+              </Flex>
+              {detail && <Text color="muted" dangerouslySetInnerHTML={{ __html: detail }} />}
             </Stack>
           </CardBody>
+          <Flex gap="md" justify="between" align="center">
+            <Text fontSize="sm" color="muted">
+              {checked} <time dateTime={date}>{dateLabel}</time>
+            </Text>
+            <Text fontSize="sm">
+              <Link href={href} aria-label={`${evidence}: ${claim.replace(/<[^>]+>/g, '')}`}>
+                {evidence}
+              </Link>
+            </Text>
+          </Flex>
         </Card>
       ))}
     </SimpleGrid>,

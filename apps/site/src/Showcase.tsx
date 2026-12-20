@@ -21,7 +21,7 @@ import {
 export function Showcase() {
   return (
     <SimpleGrid columns={{ base: 1, md: 3 }} gap="lg" data-showcase="" aria-hidden inert lang="en">
-      <Card fullWidth variant="outline">
+      <Card size="lg" fullWidth variant="outline">
         <CardHeader>
           <CardTitle as="p">Your team</CardTitle>
         </CardHeader>
@@ -51,7 +51,7 @@ export function Showcase() {
           </Stack>
         </CardBody>
       </Card>
-      <Card fullWidth variant="outline">
+      <Card size="lg" fullWidth variant="outline">
         <CardHeader>
           <CardTitle as="p">Notifications</CardTitle>
         </CardHeader>
@@ -70,7 +70,7 @@ export function Showcase() {
         </CardBody>
       </Card>
       <Hide below="md">
-        <Card fullWidth variant="outline">
+        <Card size="lg" fullWidth variant="outline">
           <CardHeader>
             <CardTitle as="p">Launch checklist</CardTitle>
           </CardHeader>

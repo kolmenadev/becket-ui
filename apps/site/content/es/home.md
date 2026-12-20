@@ -85,7 +85,7 @@ los componentes lo toman. Cambia un valor después y toda la app lo sigue.
 
 ## Lo que ya funciona y lo que todavía no.
 
-Becket es una versión 0.x, hecha por una persona, en abierto. Esta tabla se mantiene al día.
+Becket es una versión 0.x, hecha por una persona, en abierto. Esta lista se mantiene al día.
 
 {{homeStatusTable}}
 

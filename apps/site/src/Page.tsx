@@ -110,7 +110,11 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
   }[];
   prompt: string;
   // What review_usage says about the two cards under content/review.
-  review: { issues: string; clean: string };
+  review: {
+    issues: string;
+    clean: string;
+    findings: { place: string; rule: string; problem: string }[];
+  };
   // Each one's colors are the theme build.mjs derives from `colors`, under [data-brand].
   brands: { id: string; colors: string[] }[];
   updated: { date: string; label: string };
@@ -199,7 +203,7 @@ export function Page({
       ))}
       <SkipLink href="#main">{strings.skipToContent}</SkipLink>
       <Image src="/brand/becket-rings-flat.svg" alt="" width="100%" data-rings="" loading="eager" />
-      <Container as="header" data-header="">
+      <Container padding="lg" as="header" data-header="">
         <Flex direction={{ base: 'column', md: 'row' }} gap="md" justify="between">
           <Flex gap="sm" justify="between" align="center">
             <Link href={links[0].href} aria-current={links[0].isCurrent ? 'page' : undefined}>
@@ -246,7 +250,7 @@ export function Page({
       </Container>
       <main id="main" tabIndex={-1}>
         <Box data-band="" data-hero="">
-          <Container>
+          <Container padding="lg">
             <Stack gap="lg">
               {display && (
                 // Not the <h1>, which is the sentence under it. build.mjs sets its brand typeface.
@@ -342,7 +346,7 @@ export function Page({
                   data-theme="light"
                   background="background"
                 >
-                  <Container>
+                  <Container padding="lg">
                     <Flex gap="xl" wrap="wrap" align="center">
                       <Image src="/brand/becket-hive-color.svg" alt="" width={120} height={120} />
                       <Stack gap="lg" align="start">
@@ -364,7 +368,7 @@ export function Page({
               if (!display) break;
               return block.sections.map(({ id, heading, body }) => (
                 <Box key={id} as="section" data-band="">
-                  <Container>
+                  <Container padding="lg">
                     <Stack gap="xl">
                       <Stack gap="md">
                         <Heading id={id} size="2xl" dangerouslySetInnerHTML={{ __html: heading }} />
@@ -377,31 +381,36 @@ export function Page({
                             caption={
                               <Flex gap="sm" wrap="wrap">
                                 {brand.colors.map((color) => (
-                                  <Code key={color}>{color}</Code>
+                                  <Tag key={color} data-icon-tag="">
+                                    <SiteIcon name="dot" size="sm" color={color} />
+                                    {color}
+                                  </Tag>
                                 ))}
                               </Flex>
                             }
                           >
                             {/* A picture of the component: nothing in it can be used or focused. */}
-                            <SimpleGrid
-                              columns={{ base: 2, md: 1 }}
-                              gap={0}
-                              aria-hidden
-                              inert
-                              lang="en"
-                            >
-                              {['dark', 'light'].map((theme) => (
-                                <Box
-                                  key={theme}
-                                  data-theme={theme}
-                                  data-brand={brand.id}
-                                  background="background"
-                                  padding="md"
-                                >
-                                  <InviteCard />
-                                </Box>
-                              ))}
-                            </SimpleGrid>
+                            <Box radius="lg" data-preview="">
+                              <SimpleGrid
+                                columns={{ base: 2, md: 1 }}
+                                gap={0}
+                                aria-hidden
+                                inert
+                                lang="en"
+                              >
+                                {['dark', 'light'].map((theme) => (
+                                  <Box
+                                    key={theme}
+                                    data-theme={theme}
+                                    data-brand={brand.id}
+                                    background="background"
+                                    padding="md"
+                                  >
+                                    <InviteCard />
+                                  </Box>
+                                ))}
+                              </SimpleGrid>
+                            </Box>
                           </Figure>
                         ))}
                       </SimpleGrid>
@@ -422,7 +431,7 @@ export function Page({
                   background: 'background',
                 })}
             >
-              <Container>
+              <Container padding="lg">
                 <Stack gap="xl">
                   {!display && <Separator decorative />}
                   <Grid columns={{ base: 1, md: 12 }} gap="lg">
@@ -452,17 +461,27 @@ export function Page({
                         <Stack as={block.key === 'how' ? 'ol' : 'ul'} gap="lg" data-plain-list="">
                           {items.map((item, order) => (
                             <Flex key={item} as="li" gap="md" align="start">
-                              <Box background="subtle" radius="md" padding="sm" data-accent="">
-                                {block.key === 'how' ? (
-                                  [
-                                    <SiteIcon key="read" name="book" size="lg" />,
-                                    <SiteIcon key="build" name="blocks" size="lg" />,
-                                    <SearchIcon key="check" size="lg" />,
-                                  ][order]
-                                ) : (
+                              {block.key === 'how' ? (
+                                <Box
+                                  background="subtle"
+                                  radius="md"
+                                  padding="sm"
+                                  data-accent=""
+                                  data-preview=""
+                                >
+                                  {
+                                    [
+                                      <SiteIcon key="read" name="book" size="lg" />,
+                                      <SiteIcon key="build" name="blocks" size="lg" />,
+                                      <SearchIcon key="check" size="lg" />,
+                                    ][order]
+                                  }
+                                </Box>
+                              ) : (
+                                <Box data-accent="" data-check="">
                                   <CheckIcon />
-                                )}
-                              </Box>
+                                </Box>
+                              )}
                               <Prose dangerouslySetInnerHTML={{ __html: item }} />
                             </Flex>
                           ))}
@@ -480,67 +499,69 @@ export function Page({
                     </GridItem>
                   </Grid>
                   {block.key === 'how' && (
-                    <>
-                      <Grid columns={{ base: 1, md: 12 }} gap="lg" data-review="">
-                        <GridItem colSpan={{ base: 'full', md: 4 }}>
-                          <Stack gap="sm">
-                            <Flex gap="sm" justify="between" align="center">
-                              <Text>
-                                <strong>{strings.review.before}</strong>
-                              </Text>
-                              <Tag variant="warning" data-icon-tag="">
-                                <WarningIcon size="sm" />
-                                {strings.review.issues}
-                              </Tag>
-                            </Flex>
-                            {/* Pictures of the component, here and below: nothing in them can be used or focused. */}
-                            <Box aria-hidden inert lang="en" background="subtle" radius="md">
-                              <DriftedCard />
-                            </Box>
-                          </Stack>
-                        </GridItem>
-                        <GridItem colSpan={{ base: 'full', md: 8 }} lang="en">
-                          <Prose>
-                            <pre
-                              role="region"
-                              aria-label={`${strings.review.output}: ${strings.review.issues}`}
-                              tabIndex={0}
-                            >
-                              {review.issues}
-                            </pre>
+                    <SimpleGrid columns={{ base: 1, md: 2 }} gap="xl" data-review="">
+                      <Stack gap="lg">
+                        <Flex gap="md" justify="between" align="center">
+                          <Heading as="h3" size="lg">
+                            {strings.review.before}
+                          </Heading>
+                          <Tag variant="warning" data-icon-tag="">
+                            <WarningIcon size="sm" />
+                            {strings.review.issues}
+                          </Tag>
+                        </Flex>
+                        {/* Pictures of the component, here and below: nothing in them can be used or focused. */}
+                        <Box
+                          aria-hidden
+                          inert
+                          lang="en"
+                          background="subtle"
+                          radius="md"
+                          data-preview=""
+                        >
+                          <DriftedCard />
+                        </Box>
+                        <Stack as="ul" gap="md" lang="en" data-plain-list="">
+                          {review.findings.map(({ place, rule, problem }) => (
+                            <Stack key={`${place} ${rule}`} as="li" gap="xs">
+                              <Flex gap="md" justify="between" align="center">
+                                <Code>{rule}</Code>
+                                <Text fontSize="sm" color="muted">
+                                  {place}
+                                </Text>
+                              </Flex>
+                              <Text>{problem}</Text>
+                            </Stack>
+                          ))}
+                        </Stack>
+                        <details>
+                          <summary>
+                            <Text>
+                              <strong>{strings.review.output}</strong>
+                            </Text>
+                            <ChevronDownIcon />
+                          </summary>
+                          <Prose lang="en">
+                            <pre>{review.issues}</pre>
                           </Prose>
-                        </GridItem>
-                      </Grid>
-                      <Grid columns={{ base: 1, md: 12 }} gap="lg" data-review="">
-                        <GridItem colSpan={{ base: 'full', md: 4 }}>
-                          <Stack gap="sm">
-                            <Flex gap="sm" justify="between" align="center">
-                              <Text>
-                                <strong>{strings.review.after}</strong>
-                              </Text>
-                              <Tag variant="success" data-icon-tag="">
-                                <CheckIcon size="sm" />
-                                {strings.review.clean}
-                              </Tag>
-                            </Flex>
-                            <Box aria-hidden inert lang="en">
-                              <InviteCard />
-                            </Box>
-                          </Stack>
-                        </GridItem>
-                        <GridItem colSpan={{ base: 'full', md: 8 }} lang="en">
-                          <Prose>
-                            <pre
-                              role="region"
-                              aria-label={`${strings.review.output}: ${strings.review.clean}`}
-                              tabIndex={0}
-                            >
-                              {review.clean}
-                            </pre>
-                          </Prose>
-                        </GridItem>
-                      </Grid>
-                    </>
+                        </details>
+                      </Stack>
+                      <Stack gap="lg">
+                        <Flex gap="md" justify="between" align="center">
+                          <Heading as="h3" size="lg">
+                            {strings.review.after}
+                          </Heading>
+                          <Tag variant="success" data-icon-tag="">
+                            <CheckIcon size="sm" />
+                            {strings.review.clean}
+                          </Tag>
+                        </Flex>
+                        <Box aria-hidden inert lang="en">
+                          <InviteCard />
+                        </Box>
+                        <Text lang="en">{review.clean}</Text>
+                      </Stack>
+                    </SimpleGrid>
                   )}
                 </Stack>
               </Container>
@@ -548,7 +569,7 @@ export function Page({
           ));
         })}
       </main>
-      <Container as="footer" data-band="">
+      <Container padding="lg" as="footer" data-band="">
         <Stack gap="xl">
           {!display && <Separator decorative />}
           <Grid columns={{ base: 2, md: 12 }} gap="xl">
@@ -631,12 +652,12 @@ export function NotFound({ versions, ...document }: NotFoundProps) {
   return (
     <Document {...document} language={versions[0].language}>
       <Stack gap="lg">
-        <Container as="main" data-band="">
+        <Container padding="lg" as="main" data-band="">
           {versions.map(({ language, html }) => (
             <Prose key={language} lang={language} dangerouslySetInnerHTML={{ __html: html }} />
           ))}
         </Container>
-        <Container as="footer">
+        <Container padding="lg" as="footer">
           {versions.map(({ language, clientJS }) => (
             <Text
               key={language}

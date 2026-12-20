@@ -56,18 +56,34 @@ h1[data-display], [data-band][data-theme] [data-display] {
 [data-band] { padding-block: var(--beckui--spacing-xl); }
 [data-hero] { padding-block-start: var(--beckui--spacing-sm); }
 [data-band='ruled'] { padding-block-start: 0; }
+/* So the prompt and its button fit the first screen of a phone. */
+@media (max-width: 47.99rem) {
+  [data-hero] > div > div { gap: var(--beckui--spacing-md); }
+  [data-hero] h1:not([data-display]) { font-size: 1.75rem; }
+  [data-hero] p:not([data-display]) { line-height: 1.5; }
+  [data-header] { padding-block: var(--beckui--spacing-md); }
+  /* One line across the screen, also with the longer Spanish names. */
+  [data-header] nav {
+    inline-size: 100%;
+    justify-content: space-between;
+    column-gap: var(--beckui--spacing-sm);
+  }
+  [data-hero]:has(h1[data-display]) { padding-block-start: var(--beckui--spacing-lg); }
+}
 @media (min-width: 48rem) {
   [data-band]:not([data-band='ruled']) { padding-block: var(--beckui--spacing-2xl); }
   [data-band][data-theme] { padding-block: var(--beckui--spacing-21); }
+  [data-hero] > div > div { gap: var(--beckui--spacing-xl); }
+  /* The wrapper that hides the last card on a phone; as a grid it stretches the card to the row. */
+  [data-showcase] > :last-child { display: grid; }
 }
 [data-prompt] pre { white-space: normal; }
 [data-review] pre {
-  max-block-size: 21rem;
-  overflow: auto;
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-[data-icon-tag] { display: inline-flex; align-items: center; gap: var(--beckui--spacing-xs); }
+[data-icon-tag] { flex: none; display: inline-flex; align-items: center; gap: var(--beckui--spacing-xs); }
 /* As tall as the heading's first line, so the icon centers on it. */
 [data-section-heading] > span {
   flex: none;
@@ -78,7 +94,12 @@ h1[data-display], [data-band][data-theme] [data-display] {
 [data-section-heading] svg { inline-size: 100%; block-size: auto; }
 /* Empty until the first copy; without this its gap shows under the button. */
 [data-prompt] [role='status']:empty { margin-block-start: calc(var(--beckui--spacing-md) * -1); }
-[data-showcase] > div { display: grid; }
+/* The cards go as wide as the column; only running text keeps the reading measure. */
+:has(> [data-status]) { max-inline-size: none; }
+[data-status] code { padding: 0; background: none; white-space: nowrap; }
+/* As tall as a line of the text beside it, so the icon centers on the first one. */
+[data-check] { display: flex; align-items: center; block-size: 1.75rem; }
+[data-preview] { flex: none; overflow: hidden; border: 1px solid var(--beckui--colors-border); }
 pre { scrollbar-width: thin; scrollbar-color: var(--beckui--colors-border-control) transparent; }
 [data-accent] { color: var(--beckui--colors-link); }
 [data-plain-list] { list-style: none; margin: 0; padding: 0; }
@@ -254,6 +275,7 @@ for (const page of pages) {
       ].join('\n'),
       renderStatusCards({
         checked: strings.status.updated,
+        evidence: strings.status.evidence,
         rows: rows.map(({ claim, tone, state, detail, evidence_url: href, updated: date }) => ({
           claim: createMarkdown(elements).parseInline(claim[language]),
           tone,
@@ -364,7 +386,15 @@ for (const page of pages) {
             ),
           })),
         prompt,
-        review: { issues: values.reviewIssues, clean: values.reviewClean },
+        review: {
+          issues: values.reviewIssues,
+          clean: values.reviewClean,
+          findings: [
+            ...values.reviewIssues
+              .split('advisory')[0]
+              .matchAll(/^- \S*?([^/\s]+:\d+) \[([\w-]+)\] (.+?) Fix: /gm),
+          ].map(([, place, rule, problem]) => ({ place, rule, problem })),
+        },
         brands,
         updated: {
           date: updated,

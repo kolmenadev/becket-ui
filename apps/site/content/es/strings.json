@@ -25,7 +25,8 @@
   "status": {
     "claim": "Afirmación, con enlace a su evidencia",
     "state": "Estado",
-    "updated": "Revisado"
+    "updated": "Revisado",
+    "evidence": "Evidencia"
   },
   "review": {
     "before": "Antes de la revisión",

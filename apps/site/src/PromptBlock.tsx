@@ -24,6 +24,7 @@ export function PromptBlock({ id, text, strings }: PromptBlockProps) {
   return (
     <Card
       id={id}
+      size="lg"
       fullWidth
       data-prompt=""
       data-copied={strings.copied}
