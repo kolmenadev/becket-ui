@@ -234,6 +234,37 @@ describe('Combobox', () => {
     await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
   });
 
+  it.each([
+    { state: 'waiting', searchDelay: 60_000 },
+    { state: 'running', searchDelay: 0 },
+  ])(
+    'filters options again when onSearch goes while a search is $state',
+    async ({ searchDelay }) => {
+      const onSearch = vi.fn(() => new Promise<never>(() => {}));
+      const { rerender } = render(
+        <Combobox label="Fruit" searchDelay={searchDelay} onSearch={onSearch} />,
+      );
+      fireEvent.change(input(), { target: { value: 'b' } });
+      if (searchDelay === 0) await waitFor(() => expect(onSearch).toHaveBeenCalled());
+      expect(status().textContent).toBe('Searching…');
+      rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+      fireEvent.change(input(), { target: { value: 'Mexco' } });
+      await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
+      expect(screen.queryByText('Searching…')).toBeNull();
+    },
+  );
+
+  it('drops a failed search when onSearch goes', async () => {
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={0} onSearch={() => Promise.reject(new Error('down'))} />,
+    );
+    fireEvent.change(input(), { target: { value: 'b' } });
+    await waitFor(() => expect(status().textContent).toBe("Couldn't load results"));
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    fireEvent.change(input(), { target: { value: 'Mexco' } });
+    await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
+  });
+
   it('announces a translated no-results message built from the query', async () => {
     render(
       <Combobox

@@ -292,18 +292,18 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setHasTyped(true);
               setActiveValue(null);
               onInputChange?.(text);
+              // Both kinds of search start clean: an app can add or drop onSearch while one is pending.
               clearTimeout(search.current.timer);
-              // Cleared with onSearch too: an app can add it during the pause, whose timer is gone now.
+              search.current.controller?.abort();
+              setHasError(false);
+              setIsSearching(false);
               setIsTyping(!onSearch);
               if (!onSearch) {
                 search.current.timer = setTimeout(() => setIsTyping(false), searchDelay);
                 return;
               }
-              search.current.controller?.abort();
-              setHasError(false);
               if (text.trim().length < minQueryLength) {
                 setResults([]);
-                setIsSearching(false);
                 return;
               }
               setIsSearching(true);
