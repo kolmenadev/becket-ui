@@ -389,33 +389,33 @@ try {
       );
     }
     if (path === '/') {
-      await browser.execute(() => document.querySelector('[data-theme-switch]').focus());
-      await browser.keys(['Enter']);
-      expect(
-        await browser
-          .waitUntil(() =>
-            browser.execute(() => document.documentElement.dataset.theme === 'light'),
-          )
-          .catch(() => false),
-        // A stored theme with the old one still showing: the press arrived and the change didn't.
-        `${path}: Enter on the theme button did nothing in Chrome ${browser.capabilities.browserVersion}: ${JSON.stringify(
-          await browser.execute(() => ({
-            stored: localStorage.theme,
-            visibility: document.visibilityState,
-            focused: document.activeElement?.outerHTML.slice(0, 80),
-          })),
-        )}`,
-      );
-      await browser.refresh();
-      expect(
-        await browser.execute(
-          () =>
-            document.documentElement.dataset.theme === 'light' &&
-            document.querySelector('[data-theme-switch]').ariaPressed === 'true',
-        ),
-        `${path}: the light theme didn't last through a reload`,
-      );
-      await browser.execute(() => localStorage.clear());
+      // The header has one theme button for a phone and one for a wider screen, and hides the other.
+      for (const width of [500, 1280]) {
+        await browser.setWindowSize(width, 900);
+        await browser.execute(() =>
+          [...document.querySelectorAll('[data-theme-switch]')]
+            .find((button) => button.checkVisibility())
+            ?.focus(),
+        );
+        await browser.keys(['Enter']);
+        await browser.waitUntil(
+          () => browser.execute(() => document.documentElement.dataset.theme === 'light'),
+          { timeoutMsg: `${path}: Enter on the theme button did nothing at ${width} px` },
+        );
+        await browser.refresh();
+        expect(
+          await browser.execute(
+            () =>
+              document.documentElement.dataset.theme === 'light' &&
+              [...document.querySelectorAll('[data-theme-switch]')].every(
+                ({ ariaPressed }) => ariaPressed === 'true',
+              ),
+          ),
+          `${path}: the light theme didn't last through a reload at ${width} px`,
+        );
+        await browser.execute(() => localStorage.clear());
+        await browser.refresh();
+      }
     }
     for (const { message } of (await browser.getLogs('browser')).filter(
       ({ level }) => level === 'SEVERE',

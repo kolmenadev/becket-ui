@@ -16,7 +16,8 @@ function showTheme(theme: string) {
 try {
   if (localStorage.theme === 'light') {
     showTheme('light');
-    document.addEventListener('DOMContentLoaded', () => showTheme('light'));
+    // The buttons exist by now, and a quick reader may already have switched back.
+    document.addEventListener('DOMContentLoaded', () => showTheme(root.dataset.theme ?? 'light'));
   }
 } catch {}
 

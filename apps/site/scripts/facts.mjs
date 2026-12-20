@@ -124,7 +124,7 @@ export async function collectFacts() {
       mcpVSCode: setups[3],
       mcpPinning: connect.match(/^The version is pinned[\s\S]*?(?=\n\n)/m)?.[0],
       reviewIssues: reviews[0],
-      reviewIssueCount: reviews[0].match(/^\d+/)[0],
+      reviewIssueCount: Number.parseInt(reviews[0], 10),
       reviewClean: reviews[1],
       accessibilityStatement: readme.match(/Becket UI is designed toward WCAG.*?verified\./)?.[0],
       rtlStatement: readme.match(
