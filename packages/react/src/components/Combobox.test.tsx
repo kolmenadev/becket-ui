@@ -280,7 +280,9 @@ describe('Combobox', () => {
 
   it('searches for the current text when onSearch comes back after a local edit', async () => {
     const onSearch = vi.fn(async (query: string) => (query === 'M6' ? products : []));
-    const { rerender } = render(<Combobox label="Fruit" searchDelay={60_000} onSearch={onSearch} />);
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={60_000} onSearch={onSearch} />,
+    );
     fireEvent.change(input(), { target: { value: 'M6' } });
     rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
     fireEvent.change(input(), { target: { value: 'M6 ' } });
@@ -301,6 +303,23 @@ describe('Combobox', () => {
     rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
     expect(screen.getAllByRole('option')).toHaveLength(3);
     expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't send the label of a value the app sets while a search waits", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onSearch = vi.fn(async () => products);
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={50} onSearch={onSearch} value={null} />,
+    );
+    fireEvent.change(input(), { target: { value: 'ban' } });
+    rerender(<Combobox label="Fruit" searchDelay={50} onSearch={onSearch} value={fruits[0]} />);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(input()).toHaveProperty('value', fruits[0].label);
+    expect(status().textContent).toBe('');
   });
 
   it('announces a translated no-results message built from the query', async () => {

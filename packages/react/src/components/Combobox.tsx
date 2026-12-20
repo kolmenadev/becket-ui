@@ -149,6 +149,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     if ((current?.value ?? null) !== shownValue) {
       setShownValue(current?.value ?? null);
       setQuery(current?.label ?? '');
+      // The label isn't typed text, so it's never sent to onSearch.
+      setHasTyped(false);
     }
 
     // A query under minQueryLength never reaches onSearch, so there's no answer to report yet.
