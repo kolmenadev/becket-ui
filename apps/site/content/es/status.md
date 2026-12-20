@@ -28,9 +28,21 @@ Planeado. Los hallazgos se publicarán aquí; todavía no están publicados.
 
 ## JavaScript en el cliente, por componente
 
-| JavaScript en el navegador                                         | Componentes                        |
-| ------------------------------------------------------------------ | ---------------------------------- |
-| Ninguno                                                            | {{componentsWithoutClientJSNames}} |
-| Opcional: funciona completo sin él                                 | {{componentsOptionalJSNames}}      |
-| Mejorado: se puede usar sin él, y agrega comportamiento de teclado | {{componentsEnhancedJSNames}}      |
-| Requerido                                                          | {{componentsRequiredJSNames}}      |
+{{componentsUsableWithoutJSCount}} de {{componentCount}} componentes funcionan sin JavaScript en el
+navegador. {{componentsWithoutClientJSCount}} de ellos no envían nada.
+
+### {{componentsWithoutClientJSCount}} no envían nada
+
+{{componentsWithoutClientJSNames}}
+
+### {{componentsOptionalJSCount}} funcionan completos sin él
+
+{{componentsOptionalJSNames}}
+
+### {{componentsEnhancedJSCount}} se pueden usar sin él, y agrega comportamiento de teclado
+
+{{componentsEnhancedJSNames}}
+
+### {{componentsRequiredJSCount}} lo necesitan
+
+{{componentsRequiredJSNames}}
