@@ -116,7 +116,7 @@
     }
   },
   "devDependencies": {
-    "@fontsource/inter": "5.3.1",
+    "@fontsource/inter": "5.3.2",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@pandacss/dev": "2.7.0",
     "@pandacss/preset-base": "2.7.0",
