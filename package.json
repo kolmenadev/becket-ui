@@ -47,7 +47,7 @@
     "site:dev": "pnpm site:prepare && npm --prefix apps/site run dev",
     "site:build": "pnpm site:prepare && npm --prefix apps/site run build",
     "site:check": "tsc --noEmit -p apps/site && node scripts/assert-site.mjs",
-    "test:site": "node --test \"apps/site/scripts/*.test.mjs\"",
+    "test:site": "pnpm site:prepare && node --test \"apps/site/scripts/*.test.mjs\"",
     "prepare": "node scripts/prepare.mjs",
     "test:types-compat": "node --test scripts/types-compat.test.mjs"
   },
