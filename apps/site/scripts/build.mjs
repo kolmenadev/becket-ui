@@ -219,7 +219,10 @@ function readStrings(language, clientJSBytes) {
   return JSON.parse(
     fill(readContent(`${language}/strings.json`), {
       ...values,
-      clientJSBytes: clientJSBytes.toLocaleString(language === 'es' ? 'es-MX' : 'en-US'),
+      clientJSKilobytes: (clientJSBytes / 1000).toLocaleString(
+        language === 'es' ? 'es-MX' : 'en-US',
+        { maximumSignificantDigits: 1 },
+      ),
     }),
   );
 }
@@ -308,7 +311,7 @@ for (const page of pages) {
         language,
         title: blocks.find(({ key }) => key === 'heading').markdown.match(/^# (.+)$/m)[1],
         stylesheets,
-        script: script.href,
+        script,
         strings: readStrings(language, script.bytes),
         links: pages.map(({ id, [language]: href }) => ({
           href,
@@ -385,7 +388,7 @@ write(
   renderNotFound({
     title: readContent('en/404.md').match(/^# (.+)$/m)[1],
     stylesheets,
-    script: script.href,
+    script,
     versions: ['en', 'es'].map((language) => ({
       language,
       html: createMarkdown(elements).parse(readContent(`${language}/404.md`)),

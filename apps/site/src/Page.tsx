@@ -71,7 +71,7 @@ type DocumentProps = {
   language: Language;
   title: string;
   stylesheets: string[];
-  script: string;
+  script: { href: string; bytes: number };
   children: ReactNode;
 };
 
@@ -132,7 +132,7 @@ function Document({ language, title, stylesheets, script, children }: DocumentPr
           <link key={href} rel="stylesheet" href={href} />
         ))}
         {/* Not deferred: it sets the reader's theme before the first paint. */}
-        <script src={script} />
+        <script src={script.href} />
       </head>
       <body>{children}</body>
     </html>
@@ -613,7 +613,7 @@ export function Page({
               <Text fontSize="sm" color="muted">
                 {strings.footer.owner}
               </Text>
-              <Text fontSize="sm" color="muted">
+              <Text fontSize="sm" color="muted" data-js-bytes={document.script.bytes}>
                 {strings.clientJS}
               </Text>
             </Stack>
@@ -638,7 +638,12 @@ export function NotFound({ versions, ...document }: NotFoundProps) {
         </Container>
         <Container as="footer">
           {versions.map(({ language, clientJS }) => (
-            <Text key={language} lang={language} fontSize="sm">
+            <Text
+              key={language}
+              lang={language}
+              fontSize="sm"
+              data-js-bytes={document.script.bytes}
+            >
               {clientJS}
             </Text>
           ))}

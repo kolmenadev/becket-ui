@@ -217,12 +217,14 @@ for (const file of listFiles(dist).filter((name) => /\.(html|md|txt)$/.test(name
     ),
   );
   expect(!/<[^>]+\son\w+="/.test(text), `${file}: an on… attribute the footer doesn't count`);
-  const figures = [...text.matchAll(/JavaScript[^<]*?: ([\d,]+) B/g)].map(([, figure]) =>
-    Number(figure.replaceAll(',', '')),
-  );
+  const figures = [...text.matchAll(/data-js-bytes="(\d+)"[^>]*>[^<]*?: ([\d.]+) KB/g)];
   expect(
-    figures.length > 0 && figures.every((figure) => figure === bytes),
-    `${file}: the footer says ${figures.join(' and ') || 'nothing'}, the build has ${bytes} B`,
+    figures.length > 0 &&
+      figures.every(
+        ([, exact, shown]) =>
+          Number(exact) === bytes && Number(shown) === Number((bytes / 1000).toPrecision(1)),
+      ),
+    `${file}: the footer says ${figures.map(([, exact, shown]) => `${exact} B, shown as ${shown} KB`).join(' and ') || 'nothing'}, the build has ${bytes} B`,
   );
 }
 
@@ -347,12 +349,7 @@ try {
         .getEntriesByType('resource')
         .filter(({ name }) => name.endsWith('.js'))
         .reduce((total, { decodedBodySize }) => total + decodedBodySize, 0),
-      shown: Number(
-        document
-          .querySelector('footer')
-          .textContent.match(/: ([\d,]+) B/)[1]
-          .replaceAll(',', ''),
-      ),
+      shown: Number(document.querySelector('footer [data-js-bytes]').dataset.jsBytes),
     }));
     expect(
       loaded === shown,

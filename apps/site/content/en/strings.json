@@ -12,7 +12,7 @@
   },
   "viewMarkdown": "View as Markdown",
   "lastUpdated": "Last updated:",
-  "clientJS": "JavaScript this page loads: {{clientJSBytes}} B, uncompressed.",
+  "clientJS": "JavaScript this page loads: {{clientJSKilobytes}} KB, uncompressed.",
   "builtWith": "Built with Becket UI {{version}}. {{componentsUsableWithoutJSCount}} of its {{componentCount}} components work without JavaScript; {{componentsWithoutClientJSCount}} ship none.",
   "footer": {
     "site": "Site",
