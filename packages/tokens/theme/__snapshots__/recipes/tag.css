@@ -9,7 +9,6 @@
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  text-overflow: ellipsis;
   font-weight: var(--beckui--font-weights-medium);
   line-height: var(--beckui--line-heights-tight);
   color: var(--beckui-label-color, inherit);
@@ -17,6 +16,13 @@
   -webkit-user-select: none;
   user-select: none;
   max-width: 100%;
+}
+
+@layer recipes > @layer base
+.beckui--tag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: var(--beckui--sizes-0);
 }
 
 @layer recipes > @layer variants
@@ -86,13 +92,26 @@
 
 @layer recipes > @layer compound_variants
 .beckui--tag--compound__gradient_true__variant_outline {
-  border-width: 2px;
+  --beckui-gradient-edge: 2px;
+  overflow: visible;
+  border-width: var(--beckui-gradient-edge);
   border-style: solid;
   border-color: transparent;
-  background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
-  background-origin: border-box;
-  -webkit-background-clip: padding-box, border-box;
-  background-clip: padding-box, border-box;
+  position: relative;
+  background-image: none;
   color: var(--beckui-label-color, var(--beckui--colors-accent));
+}
+
+@layer recipes > @layer compound_variants
+.beckui--tag--compound__gradient_true__variant_outline::before {
+  inset: calc(-1 * var(--beckui-gradient-edge));
+  padding: var(--beckui-gradient-edge);
+  border-radius: inherit;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 

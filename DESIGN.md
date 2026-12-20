@@ -125,6 +125,15 @@ components:
     padding: "0.5rem 1rem"
   button-neutral-hover:
     backgroundColor: "{colors.fillNeutralHover}"
+  button-danger:
+    backgroundColor: "transparent"
+    textColor: "{colors.danger}"
+    typography: "{typography.label}"
+    rounded: "{rounded.md}"
+    padding: "0.5rem 1rem"
+  button-danger-hover:
+    backgroundColor: "{colors.surfaceHover}"
+    textColor: "{colors.text}"
   text-field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -258,8 +267,7 @@ The mono is for code, keys and token names only. The faces ship opt-in: the app 
   (1.5rem) is the default heading.
 - **Title** (700, 1–1.25rem, 1.25): card titles and small headings (`md`, `lg`).
 - **Body** (400, 1rem, 1.5): all reading text. Muted copy drops to `sm` (0.875rem) in Ash.
-- **Label** (700, 1rem, 1.5): button labels. Badges add uppercase and wide letter spacing at small
-  sizes.
+- **Label** (700, 1rem, 1.5): button labels. Badges add wide letter spacing at small sizes.
 - **Code** (400 mono, 0.875rem): `Code`, `Kbd`, install commands.
 
 Sizes run `xs` 0.75rem, `sm` 0.875rem, `md` 1rem, `lg` 1.25rem, `xl` 1.5rem, `2xl` 2rem, `3xl` 3rem,
@@ -337,6 +345,10 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 - **Neutral:** the `fillNeutral` fill with `textOnNeutral` ink and a 2px inset `borderControl` ring,
   for actions that shouldn't carry brand color. In dark the fill is the surface color, so the ring
   is what shows where the button is on a card or dialog.
+- **Danger:** the outline button in `danger`: a 2px `danger` border and label on a transparent fill.
+  It confirms a destructive action, such as Delete in an alertdialog. The hover fills with
+  `surfaceHover` and turns the label to `text`, because `danger` on that fill is 3.1:1 in dark; the
+  border stays `danger`. There is no filled danger button and no danger gradient.
 - **Focus:** a 2px ring in `focusRing` with a 2px canvas gap, shown on keyboard focus only
   (`:focus-visible`). Transitions run 0.2s on color, border and shadow only.
 - **Disabled:** 60% opacity and a not-allowed cursor.
@@ -364,7 +376,8 @@ Sturdy and plain-spoken: bold labels, clear edges, a visible focus ring, no orna
 - **Tag:** a neutral chip by default, with a 1px `borderControl` border (a neutral Badge has the
   same) so it shows on a surface of its own color. The outline variant colors its label `accent`.
   Sizes set their padding with density variables.
-- **Badge:** a small, bold, uppercase label with wide letter spacing, for counts and status.
+- **Badge:** a small, bold label with wide letter spacing, for counts and status. It keeps the case
+  its text is written in, because CSS uppercasing gets Turkish i and German ß wrong.
 
 ### Navigation
 

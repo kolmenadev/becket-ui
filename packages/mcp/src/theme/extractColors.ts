@@ -163,7 +163,11 @@ export function extractImageColors(source: Source): {
     for (const [, , raw] of svg.matchAll(
       /(?:^|[\s;"'{])(fill|stroke|stop-color|color|flood-color)\s*(?:=\s*["']|:\s*)([^"';}>]+)/gi,
     )) {
-      const value = raw.trim().replace(/\s*!important$/, '');
+      // No color value comes near 100 characters, while a crafted one of 80 KB of spaces took
+      // 3.6 s in the `\s*!important$` pattern this used to run.
+      if (raw.length > 100) continue;
+      let value = raw.trim();
+      if (value.endsWith('!important')) value = value.slice(0, -'!important'.length).trimEnd();
       const lower = value.toLowerCase();
       if (
         ['none', 'currentcolor', 'transparent', 'inherit', 'initial', 'unset'].includes(lower) ||

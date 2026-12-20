@@ -260,6 +260,7 @@
     --beckui--gradients-primary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-tertiary));
     --beckui--gradients-primary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-tertiary));
     --beckui--gradients-secondary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-secondary));
+    --beckui--gradients-secondary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-secondary-hover));
     --beckui--gradients-neutral: linear-gradient(to right, var(--beckui--colors-neutral-100), var(--beckui--colors-neutral-200));
     --beckui--gradients-text: linear-gradient(to right, var(--beckui--colors-link), var(--beckui--colors-tertiary));
     --beckui--breakpoints-sm: 30rem;
@@ -399,7 +400,6 @@
       align-items: center;
       justify-content: center;
       white-space: nowrap;
-      text-overflow: ellipsis;
       font-weight: var(--beckui--font-weights-bold);
       letter-spacing: var(--beckui--letter-spacings-wide);
       line-height: var(--beckui--line-heights-tight);
@@ -407,8 +407,12 @@
       vertical-align: middle;
       -webkit-user-select: none;
       user-select: none;
-      text-transform: uppercase;
       max-width: 100%;
+    }
+    .beckui--badge > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: var(--beckui--sizes-0);
     }
     .beckui--box {
       box-sizing: border-box;
@@ -834,7 +838,6 @@
       align-items: center;
       justify-content: center;
       white-space: nowrap;
-      text-overflow: ellipsis;
       font-weight: var(--beckui--font-weights-medium);
       line-height: var(--beckui--line-heights-tight);
       color: var(--beckui-label-color, inherit);
@@ -842,6 +845,11 @@
       -webkit-user-select: none;
       user-select: none;
       max-width: 100%;
+    }
+    .beckui--tag > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: var(--beckui--sizes-0);
     }
     .beckui--textField {
       border-width: 1px;
@@ -995,19 +1003,19 @@
       aspect-ratio: 9 / 16;
     }
     .beckui--badge--size_sm {
-      padding-inline: var(--beckui--spacing-2);
-      padding-block: var(--beckui--spacing-1);
+      padding-inline: var(--beckui-tag-px-sm);
+      padding-block: var(--beckui-tag-py-sm);
       font-size: var(--beckui--font-sizes-xs);
     }
     .beckui--badge--size_md {
-      padding-inline: var(--beckui--spacing-3);
-      padding-block: var(--beckui--spacing-1);
-      font-size: var(--beckui--font-sizes-xs);
+      padding-inline: var(--beckui-tag-px-md);
+      padding-block: var(--beckui-tag-py-md);
+      font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--badge--size_lg {
-      padding-inline: var(--beckui--spacing-3);
-      padding-block: var(--beckui--spacing-2);
-      font-size: var(--beckui--font-sizes-sm);
+      padding-inline: var(--beckui-tag-px-lg);
+      padding-block: var(--beckui-tag-py-lg);
+      font-size: var(--beckui--font-sizes-md);
     }
     .beckui--badge--radius_none {
       border-radius: var(--beckui--radii-none);
@@ -1100,6 +1108,17 @@
     }
     .beckui--button--variant_outline:is(:hover, [data-hover]) {
       background-color: var(--beckui--colors-surface-hover);
+    }
+    .beckui--button--variant_danger {
+      border-width: 2px;
+      border-style: solid;
+      border-color: var(--beckui--colors-danger);
+      color: var(--beckui--colors-danger);
+      background-color: transparent;
+    }
+    .beckui--button--variant_danger:is(:hover, [data-hover]) {
+      background-color: var(--beckui--colors-surface-hover);
+      color: var(--beckui--colors-text);
     }
     .beckui--button--size_sm {
       padding-inline: var(--beckui-button-px-sm);
@@ -1407,6 +1426,13 @@
       position-area: right;
       position-try-fallbacks: flip-inline;
     }
+    @media (forced-colors: active) {
+      .beckui--button--variant_primary, .beckui--button--variant_secondary, .beckui--button--variant_neutral {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
+      }
+    }
   }
   @layer compound_variants {
     .beckui--badge--compound__gradient_true {
@@ -1423,15 +1449,25 @@
       color: var(--beckui-label-color, var(--beckui--colors-text-on-brand));
     }
     .beckui--badge--compound__gradient_true__variant_outline {
-      border-width: 2px;
+      --beckui-gradient-edge: 2px;
+      overflow: visible;
+      border-width: var(--beckui-gradient-edge);
       border-style: solid;
       border-color: transparent;
-      background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
-      background-origin: border-box;
-      -webkit-background-clip: padding-box, border-box;
-      background-clip: padding-box, border-box;
+      position: relative;
+      background-image: none;
       color: var(--beckui-label-color, var(--beckui--colors-accent));
-      text-transform: uppercase;
+    }
+    .beckui--badge--compound__gradient_true__variant_outline::before {
+      inset: calc(-1 * var(--beckui-gradient-edge));
+      padding: var(--beckui-gradient-edge);
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
+      -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
     .beckui--button--compound__gradient_true__variant_primary {
       border-width: 0px;
@@ -1462,6 +1498,9 @@
       background-size: 100% 100%;
       color: var(--beckui--colors-text-on-brand);
     }
+    .beckui--button--compound__gradient_true__variant_secondary:is(:hover, [data-hover]) {
+      background-image: var(--beckui--gradients-secondary-hover);
+    }
     .beckui--button--compound__gradient_true__variant_neutral {
       border-width: 0px;
       border-style: solid;
@@ -1473,17 +1512,28 @@
       background-clip: border-box;
       background-repeat: no-repeat;
       background-size: 100% 100%;
-      color: var(--beckui--colors-neutral-900);
+      color: var(--beckui--colors-text-on-brand);
     }
     .beckui--button--compound__gradient_true__variant_outline {
-      border-width: 2px;
+      --beckui-gradient-edge: 2px;
+      overflow: visible;
+      border-width: var(--beckui-gradient-edge);
       border-style: solid;
       border-color: transparent;
-      background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui--gradients-primary);
-      background-origin: border-box;
-      -webkit-background-clip: padding-box, border-box;
-      background-clip: padding-box, border-box;
+      position: relative;
+      background-image: none;
       color: var(--beckui--colors-accent);
+    }
+    .beckui--button--compound__gradient_true__variant_outline::before {
+      inset: calc(-1 * var(--beckui-gradient-edge));
+      padding: var(--beckui-gradient-edge);
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      background-image: var(--beckui--gradients-primary);
+      -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
     .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
       display: inline;
@@ -1550,14 +1600,25 @@
       background-size: 100% 100%;
     }
     .beckui--tag--compound__gradient_true__variant_outline {
-      border-width: 2px;
+      --beckui-gradient-edge: 2px;
+      overflow: visible;
+      border-width: var(--beckui-gradient-edge);
       border-style: solid;
       border-color: transparent;
-      background-image: linear-gradient(var(--beckui--colors-background), var(--beckui--colors-background)), var(--beckui-label-gradient, var(--beckui--gradients-primary));
-      background-origin: border-box;
-      -webkit-background-clip: padding-box, border-box;
-      background-clip: padding-box, border-box;
+      position: relative;
+      background-image: none;
       color: var(--beckui-label-color, var(--beckui--colors-accent));
+    }
+    .beckui--tag--compound__gradient_true__variant_outline::before {
+      inset: calc(-1 * var(--beckui-gradient-edge));
+      padding: var(--beckui-gradient-edge);
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      background-image: var(--beckui-label-gradient, var(--beckui--gradients-primary));
+      -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     }
     @media (width >= 30rem) {
       .beckui--hide--compound__asContents_true__below_sm {
@@ -1615,6 +1676,11 @@
       }
     }
     @media (forced-colors: active) {
+      .beckui--button--compound__gradient_true__variant_primary, .beckui--button--compound__gradient_true__variant_secondary, .beckui--button--compound__gradient_true__variant_neutral {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
+      }
       .beckui--heading--compound__gradient_true__size_xl\|2xl\|3xl\|4xl\|5xl\|6xl {
         background: none;
         -webkit-background-clip: border-box;
@@ -1722,7 +1788,11 @@
     }
     .beckui--avatar__initials {
       line-height: 1;
-      text-transform: uppercase;
+    }
+    .beckui--avatar__glyph {
+      display: none;
+      width: calc(var(--beckui-avatar-size) * 2 / 3);
+      height: calc(var(--beckui-avatar-size) * 2 / 3);
     }
     .beckui--blockquote__root {
       margin: var(--beckui--spacing-0);
@@ -2288,10 +2358,6 @@
     }
     input:disabled + .beckui--fileUpload__trigger:is(:hover, [data-hover]) {
       background-color: transparent;
-    }
-    .beckui--fileUpload__hint {
-      font-size: var(--beckui--font-sizes-xs);
-      color: var(--beckui--colors-muted);
     }
     .beckui--fileUpload__files {
       margin: var(--beckui--spacing-0);
@@ -2868,6 +2934,11 @@
       box-shadow: var(--beckui--shadows-overlay);
     }
     @media (forced-colors: active) {
+      .beckui--alert__dismiss {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
+      }
       .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + * {
         border-color: Highlight;
         display: inline-flex;
@@ -2887,6 +2958,11 @@
         line-height: 1;
         width: auto;
         height: auto;
+      }
+      .beckui--dialog__close, .beckui--drawer__close {
+        border-width: 1px;
+        border-style: solid;
+        border-color: ButtonText;
       }
       .beckui--pagination__link[aria-current="page"] {
         text-decoration: underline;
@@ -2967,6 +3043,9 @@
     }
     .beckui--avatar__initials--size_sm {
       display: none;
+    }
+    .beckui--avatar__glyph--size_sm {
+      display: block;
     }
     .beckui--avatar__root--size_md {
       --beckui-avatar-size: var(--beckui--sizes-8);

@@ -16,12 +16,13 @@ const grep = spawnSync(
     '--include=*.ts',
     '--include=*.tsx',
     '--include=*.mjs',
+    '--include=*.txt',
+    '--include=strings.json',
     '--exclude=CHANGELOG.md',
     '--exclude-dir=node_modules',
     '--exclude-dir=dist',
-    'README.md',
-    'docs',
-    'packages',
+    // Paths named on the command line replace the defaults, so the site can check its copy alone.
+    ...(process.argv.length > 2 ? process.argv.slice(2) : ['README.md', 'docs', 'packages']),
   ],
   {
     cwd: root,
