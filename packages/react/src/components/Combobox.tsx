@@ -299,6 +299,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setIsSearching(false);
               setIsTyping(!onSearch);
               if (!onSearch) {
+                // The last server answer was for other text, so it can't come back with onSearch.
+                setResults([]);
                 search.current.timer = setTimeout(() => setIsTyping(false), searchDelay);
                 return;
               }
