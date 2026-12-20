@@ -77,8 +77,8 @@ los componentes lo toman. Cambia un valor después y toda la app lo sigue.
 - Los estilos son CSS compilado, no un runtime de CSS-in-JS
 - Oscuro y claro son un atributo `data-theme` y variables CSS
 - Elementos nativos primero
-- {{componentsWithoutClientJSCount}} de {{componentCount}} componentes no envían JavaScript al
-  cliente; tu agente puede preguntar cuáles
+- {{componentsUsableWithoutJSCount}} de {{componentCount}} componentes funcionan sin JavaScript, y
+  {{componentsWithoutClientJSCount}} no envían nada; tu agente puede preguntar cuáles
 - Dos paquetes, un import de CSS
 
 <!-- block status -->
@@ -127,9 +127,9 @@ La conformidad aún no está verificada. El README lo dice así:
 
 ### ¿Envía JavaScript?
 
-{{componentsWithoutClientJSCount}} de {{componentCount}} componentes no envían nada. El resto lleva
-solo lo que necesita, y [la página de estado](/es/estado#javascript-en-el-cliente-por-componente)
-los enlista.
+{{componentsWithoutClientJSCount}} de {{componentCount}} componentes no envían nada, y
+{{componentsUsableWithoutJSCount}} funcionan sin él. El resto lleva solo lo que necesita, y
+[la página de estado](/es/estado#javascript-en-el-cliente-por-componente) los enlista.
 
 <!-- block faq-price -->
 

@@ -62,6 +62,29 @@ h1[data-display], [data-band][data-theme] [data-display] {
 [data-prompt] pre { white-space: normal; }
 [data-review] pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 td code { white-space: nowrap; }
+/* Cover crops the stripes' ends. At its natural height the band is a fraction of a pixel tall on a
+   phone, and Safari rounds that by drawing it narrower than the screen. */
+[data-rings] { block-size: max(0.75rem, 2.2vw); }
+td { vertical-align: top; }
+/* A swatch sits beside its name, with an edge so Ink shows on Ink. */
+td img {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: var(--beckui--spacing-sm);
+  border-radius: var(--beckui--radii-sm);
+  outline: 1px solid var(--beckui--colors-border-control);
+}
+@media (max-width: 47.99rem) {
+  thead { position: absolute; clip-path: inset(50%); }
+  table, tbody, tr, td { display: block; }
+  table { font-size: var(--beckui--font-sizes-md); }
+  tr { padding-block: var(--beckui--spacing-md); }
+  tbody tr:first-child { padding-block-start: 0; }
+  td { padding: 0; }
+  td:first-child { font-weight: 600; }
+  td + td { margin-block-start: var(--beckui--spacing-xs); }
+  td + td::before { content: attr(data-label) ': '; color: var(--beckui--colors-muted); }
+}
 ${brands
   .map(({ id, colors }) =>
     // Each theme on its own previews only. The derived colors read the brand ones, so both go on the

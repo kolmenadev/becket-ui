@@ -41,6 +41,7 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
     lastUpdated: string;
     clientJS: string;
     builtWith: string;
+    footer: Record<'site' | 'project' | 'github' | 'npm' | 'license' | 'owner', string>;
     review: { before: string; after: string };
     prompt: PromptBlockProps['strings'];
   };
@@ -110,7 +111,7 @@ export function Page({
         <link key={hreflang} rel="alternate" hrefLang={hreflang} href={href} />
       ))}
       <SkipLink href="#main">{strings.skipToContent}</SkipLink>
-      <Image src="/brand/becket-rings-flat.svg" alt="" width="100%" loading="eager" />
+      <Image src="/brand/becket-rings-flat.svg" alt="" width="100%" data-rings="" loading="eager" />
       <Container as="header" data-header="">
         <Flex direction={{ base: 'column', md: 'row' }} gap="md" justify="between">
           <Flex gap="md" justify="between" align="center">
@@ -378,25 +379,70 @@ export function Page({
         })}
       </main>
       <Container as="footer" data-band="">
-        <Stack gap="lg">
-          <Separator decorative />
-          <Flex direction={{ base: 'column', md: 'row' }} gap="lg" justify="between">
-            <Stack gap="xs">
+        <Stack gap="xl">
+          {!display && <Separator decorative />}
+          <Grid columns={{ base: 2, md: 12 }} gap="xl">
+            <GridItem colSpan={{ base: 'full', md: 6 }}>
+              <Stack gap="md">
+                <Image
+                  src="/brand/becket-ui-lockup-on-dark.svg"
+                  alt=""
+                  width={197}
+                  height={48}
+                  loading="eager"
+                />
+                <Text color="muted">{strings.builtWith}</Text>
+              </Stack>
+            </GridItem>
+            <GridItem colSpan={{ base: 1, md: 3 }}>
+              <Stack as="nav" aria-labelledby="footer-site" gap="sm">
+                <Text id="footer-site">
+                  <strong>{strings.footer.site}</strong>
+                </Text>
+                {links.slice(1).map(({ href, label, isCurrent }) => (
+                  <Text key={href}>
+                    <Link href={href} variant="muted" aria-current={isCurrent ? 'page' : undefined}>
+                      {label}
+                    </Link>
+                  </Text>
+                ))}
+              </Stack>
+            </GridItem>
+            <GridItem colSpan={{ base: 1, md: 3 }}>
+              <Stack as="nav" aria-labelledby="footer-project" gap="sm">
+                <Text id="footer-project">
+                  <strong>{strings.footer.project}</strong>
+                </Text>
+                {[
+                  ['https://github.com/kolmenadev/becket-ui', strings.footer.github],
+                  ['https://www.npmjs.com/package/@becket-ui/react', strings.footer.npm],
+                  [
+                    'https://github.com/kolmenadev/becket-ui/blob/main/LICENSE',
+                    strings.footer.license,
+                  ],
+                  [markdownHref, strings.viewMarkdown],
+                ].map(([href, label]) => (
+                  <Text key={href}>
+                    <Link href={href} variant="muted">
+                      {label}
+                    </Link>
+                  </Text>
+                ))}
+              </Stack>
+            </GridItem>
+          </Grid>
+          <Flex direction={{ base: 'column', md: 'row' }} gap="sm" justify="between">
+            <Stack gap="sm">
               <Text fontSize="sm" color="muted">
-                {strings.builtWith}
+                {strings.footer.owner}
               </Text>
               <Text fontSize="sm" color="muted">
                 {strings.clientJS}
               </Text>
             </Stack>
-            <Stack gap="xs">
-              <Text fontSize="sm" color="muted">
-                {strings.lastUpdated} <time dateTime={updated.date}>{updated.label}</time>
-              </Text>
-              <Text fontSize="sm">
-                <Link href={markdownHref}>{strings.viewMarkdown}</Link>
-              </Text>
-            </Stack>
+            <Text fontSize="sm" color="muted">
+              {strings.lastUpdated} <time dateTime={updated.date}>{updated.label}</time>
+            </Text>
           </Flex>
         </Stack>
       </Container>

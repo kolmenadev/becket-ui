@@ -46,19 +46,31 @@ export function renderTable({
 }) {
   return renderToStaticMarkup(
     <TableContainer aria-labelledby={labelledBy}>
-      <Table>
-        <Thead>
-          <Tr>
+      {/* The roles are explicit because build.mjs stacks the rows on a phone, and CSS that changes a
+          table's display takes its built-in ones away. */}
+      <Table role="table">
+        <Thead role="rowgroup">
+          <Tr role="row">
             {header.map((html) => (
-              <Th key={html} scope="col" dangerouslySetInnerHTML={{ __html: html }} />
+              <Th
+                key={html}
+                role="columnheader"
+                scope="col"
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
             ))}
           </Tr>
         </Thead>
-        <Tbody>
+        <Tbody role="rowgroup">
           {rows.map((cells) => (
-            <Tr key={cells[0]}>
+            <Tr key={cells[0]} role="row">
               {cells.map((html, column) => (
-                <Td key={header[column]} dangerouslySetInnerHTML={{ __html: html }} />
+                <Td
+                  key={header[column]}
+                  role="cell"
+                  data-label={header[column].replace(/<[^>]+>/g, '')}
+                  dangerouslySetInnerHTML={{ __html: html }}
+                />
               ))}
             </Tr>
           ))}

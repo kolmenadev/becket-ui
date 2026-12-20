@@ -42,8 +42,8 @@
         "es": "JavaScript en el cliente"
       },
       "state": {
-        "en": "Counted: {{componentsWithoutClientJSCount}} of {{componentCount}} components ship none",
-        "es": "Contado: {{componentsWithoutClientJSCount}} de {{componentCount}} componentes no envían nada"
+        "en": "Counted: {{componentsUsableWithoutJSCount}} of {{componentCount}} components work without it, {{componentsWithoutClientJSCount}} ship none",
+        "es": "Contado: {{componentsUsableWithoutJSCount}} de {{componentCount}} componentes funcionan sin él, {{componentsWithoutClientJSCount}} no envían nada"
       },
       "evidence_url": "{{siteURL}}/facts.json",
       "updated": "2026-12-19",

@@ -70,8 +70,8 @@ every component takes it. Change one value later and the whole app follows.
 - Styles are compiled CSS, not a CSS-in-JS runtime
 - Dark and light are a `data-theme` attribute and CSS variables
 - Native elements first: `<button>`, `<dialog>`, `<select>`, `<input>`, `<table>`
-- {{componentsWithoutClientJSCount}} of {{componentCount}} components ship no client JavaScript;
-  your agent can ask which
+- {{componentsUsableWithoutJSCount}} of {{componentCount}} components work without JavaScript, and
+  {{componentsWithoutClientJSCount}} ship none; your agent can ask which
 - Two packages, one stylesheet import
 
 <!-- block status -->
@@ -117,8 +117,9 @@ Becket is made for new projects. It is not designed to sit on top of another lib
 
 ### Does it ship JavaScript?
 
-{{componentsWithoutClientJSCount}} of {{componentCount}} components ship none. The rest carry only
-what they need, and [the status page](/status#client-javascript-by-component) lists them.
+{{componentsWithoutClientJSCount}} of {{componentCount}} components ship none, and
+{{componentsUsableWithoutJSCount}} work without it. The rest carry only what they need, and
+[the status page](/status#client-javascript-by-component) lists them.
 
 <!-- block faq-price -->
 

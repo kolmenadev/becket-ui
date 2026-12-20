@@ -13,7 +13,15 @@
   "viewMarkdown": "View as Markdown",
   "lastUpdated": "Last updated:",
   "clientJS": "JavaScript this page loads: {{clientJSBytes}} B, uncompressed.",
-  "builtWith": "Built with Becket UI {{version}}. {{componentsWithoutClientJSCount}} of its {{componentCount}} components ship no client JavaScript.",
+  "builtWith": "Built with Becket UI {{version}}. {{componentsUsableWithoutJSCount}} of its {{componentCount}} components work without JavaScript; {{componentsWithoutClientJSCount}} ship none.",
+  "footer": {
+    "site": "Site",
+    "project": "Project",
+    "github": "GitHub",
+    "npm": "npm",
+    "license": "MIT license",
+    "owner": "© 2026 Kolmena de Software. Becket UI™ is a Kolmena de Software product."
+  },
   "status": {
     "claim": "Claim, linked to its evidence",
     "state": "State",

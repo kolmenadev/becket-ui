@@ -122,7 +122,12 @@ for (const page of pages) {
     // Tables are named by a heading's id and the prompt is linked by its own.
     const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
     expect(new Set(ids).size === ids.length, `${path}: two elements share an id`);
-    for (const name of ['version', 'componentCount', 'componentsWithoutClientJSCount']) {
+    for (const name of [
+      'version',
+      'componentCount',
+      'componentsWithoutClientJSCount',
+      'componentsUsableWithoutJSCount',
+    ]) {
       expect(
         html.match(/(?:Built with|Hecho con) [^<]*/)?.[0].includes(facts[name]),
         `${path}: the footer doesn't show ${name} from facts.json (${facts[name]})`,
