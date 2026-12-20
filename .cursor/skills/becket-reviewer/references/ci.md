@@ -1084,8 +1084,9 @@ all there is to review, the status and the comment give the gate's result instea
 replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. `send`
 reads the lockfiles again with its own token, and a failed gate sends `failure` whatever the workspace holds, even when
 `send` refuses the workspace's other writes, since the model could have edited the first result, left it out, marked it
-as sent or staged a write to be refused. No config turns the gate off, but it blocks a merge only through the status:
-with `commit_status` off it is a row of the pre-merge checks and nothing more.
+as sent or staged a write to be refused. `send` posts a failed gate before it reads any write the workspace stages.
+No config turns the gate off, but with `commit_status` off it blocks a merge only through a "Changes requested" review,
+which needs `request_changes_workflow` on and a reviewed PR; otherwise it is a row of the pre-merge checks.
 
 A failure because a lockfile could not be read, such as during a GitHub outage, can need a new push to clear: once the
 walkthrough holds a review of that head, a rerun finds no new commits and posts no passing status.

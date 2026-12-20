@@ -6608,7 +6608,8 @@ class LockfileGate(unittest.TestCase):
                 Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), GOOD_WRITES, lockfiles=lockfiles
             )
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            payload = calls[-1][2]
+            # One status, whether the gate's or the workspace's.
+            [payload] = [c[2] for c in calls if "/statuses/" in c[1]]
             self.assertEqual((payload["context"], payload["state"]), ("bere", state), description)
             # A passed gate leaves the staged status as it was: "d" is the whole description of GOOD_WRITES.
             if state == "success":
@@ -6627,6 +6628,37 @@ class LockfileGate(unittest.TestCase):
             )
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("status-final: the status context is other, not bere", r.stderr)
+            self.assertEqual([c[2]["state"] for c in calls], states, "nothing but the failed gate")
+
+    def test_a_failed_gate_is_sent_before_a_staged_write_that_is_no_object_is_read(self):
+        # A list where the dismissal's object goes stopped send before the gate ran.
+        writes = dict(
+            GOOD_WRITES,
+            **{
+                "dismissal-55": {
+                    "method": "PUT",
+                    "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                    "payload": ["DISMISS"],
+                }
+            },
+        )
+        for head, states in ((GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"), ["failure"]), (GATE_LOCK, [])):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                writes,
+                comments={
+                    "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                        "id": 55,
+                        "user": {"login": "github-actions[bot]"},
+                        "state": "CHANGES_REQUESTED",
+                    }
+                },
+                base_cfg={"request_changes_workflow": True},
+                lockfiles=(GATE_LOCK, head),
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("dismissal-55: only Bere's own changes-requested review", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
             self.assertEqual([c[2]["state"] for c in calls], states, "nothing but the failed gate")
 
     def test_a_failed_gate_is_sent_when_the_workspace_has_no_status_or_marks_it_as_sent(self):

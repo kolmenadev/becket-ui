@@ -7402,6 +7402,23 @@ def cmd_send(args):
         shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
     if cfg.get("auto_assign_reviewers"):
         shapes["request-reviewers"] = ("POST", pull + "/requested_reviewers", {"reviewers"})
+    # Read again, with this job's own token, before any write the workspace stages is read: the model could have
+    # edited the status, left it out, marked it as sent, or staged a write that is refused or can't be read (MAV-546).
+    # A failed gate is sent first, so nothing the workspace holds keeps it from the required status.
+    gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
+    sent = already = failed = 0
+    if gate:
+        print(f"{gate['status']}\n  {gate['text']}")
+    if gate and gate["problems"]:
+        resp = gh_api(
+            "POST",
+            shapes["status-final"][1],
+            payload={"state": "failure", "context": cfg["status_context"], "description": gate["status"][:140]},
+            ok_fail=True,
+        )
+        print(("sent   " if resp is not None else "FAILED ") + " status-final: the failed lockfile gate")
+        sent += resp is not None
+        failed += resp is None
     calls, refused = [], []
     for name in (
         "skip-comment",
@@ -7485,7 +7502,8 @@ def cmd_send(args):
                 or (rv.get("user") or {}).get("login")
                 not in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
                 or rv.get("state") != "CHANGES_REQUESTED"
-                or (payload or {}).get("event") != "DISMISS"
+                or not isinstance(payload, dict)
+                or payload.get("event") != "DISMISS"
             ):
                 why = "only Bere's own changes-requested review on this PR may be dismissed"
         if not why and not method:
@@ -7588,40 +7606,14 @@ def cmd_send(args):
                 refused.append(f"follow-up: comment {x.get('reaction_to')} is not a reply on thread {x['thread_id']}")
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
-    # Read again, with this job's own token, and whatever the workspace holds: the model could have edited the status,
-    # left it out, written the response file that says it was already sent, or asked for a write that is refused below
-    # (MAV-546).
-    gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
-    if gate:
-        print(f"{gate['status']}\n  {gate['text']}")
-    if gate and gate["problems"]:
-        calls = [call for call in calls if call[0] != "status-final"] + [
-            (
-                "status-final",
-                out / "status-final.response.json",
-                {
-                    "method": "POST",
-                    "path": shapes["status-final"][1],
-                    "payload": {
-                        "state": "failure",
-                        "context": cfg["status_context"],
-                        "description": gate["status"][:140],
-                    },
-                },
-            )
-        ]
     if refused:
-        if gate and gate["problems"]:
-            # A refused write sends nothing else, but a failed gate still reaches the required status: else a model
-            # could refuse its own send to keep an earlier success on this head.
-            request = calls[-1][2]
-            resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)
-            print(("SENT" if resp is not None else "FAILED") + "    status-final: the failed lockfile gate")
         sys.exit(
             "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing else was sent.\n  "
             + "\n  ".join(refused)
         )
-    sent = already = failed = 0
+    if gate and gate["problems"]:
+        # Sent above: the workspace's own status must not follow it.
+        calls = [call for call in calls if call[0] != "status-final"]
     label_failed = False
     for name, r, request in calls:
         if request is None:
