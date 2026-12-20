@@ -101,6 +101,7 @@
   --beckui--gradients-primary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-tertiary));
   --beckui--gradients-primary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-tertiary));
   --beckui--gradients-secondary: linear-gradient(to right, var(--beckui--colors-primary), var(--beckui--colors-secondary));
+  --beckui--gradients-secondary-hover: linear-gradient(to right, var(--beckui--colors-primary-hover), var(--beckui--colors-secondary-hover));
   --beckui--gradients-neutral: linear-gradient(to right, var(--beckui--colors-neutral-100), var(--beckui--colors-neutral-200));
   --beckui--gradients-text: linear-gradient(to right, var(--beckui--colors-link), var(--beckui--colors-tertiary));
   --beckui--breakpoints-sm: 30rem;
