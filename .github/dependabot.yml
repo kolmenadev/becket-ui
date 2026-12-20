@@ -37,6 +37,8 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
+    # MAV-506. The `typescript-5.0` and `typescript-5.9` aliases need no entry: Dependabot skips `npm:`
+    # aliases, so those pins move by hand.
     ignore:
       # Node 22 is the floor (.nvmrc, engines); newer types would allow APIs it doesn't have.
       - dependency-name: '@types/node'
@@ -69,6 +71,27 @@ updates:
       # CI builds the example on the .nvmrc Node, 22.
       - dependency-name: '@types/node'
         versions: ['>=23']
+
+  # Not in the pnpm workspace either: the website installs the published packages.
+  - package-ecosystem: npm
+    directory: /apps/site
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    versioning-strategy: increase
+    groups:
+      # The build stops unless the three are on one version.
+      becket:
+        patterns:
+          - '@becket-ui/*'
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
 
   # Dependabot keeps the SHA pins and moves their version comments with them.
   - package-ecosystem: github-actions

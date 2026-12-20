@@ -45,10 +45,10 @@ Raw elements with inline styles are the most common mistake. Use this table: <!-
 | `p` / `span` with font size or color                 | `Text fontSize="sm" color="muted"`                                                                                         |
 | bold `span`                                          | `Text as="strong"`                                                                                                         |
 | `hr`, or a 1px `div`                                 | `Separator` (`orientation="vertical"` inside a row)                                                                        |
-| `button`                                             | `Button variant="primary\|secondary\|neutral\|outline"`                                                                    |
+| `button`                                             | `Button variant="primary\|secondary\|neutral\|outline\|danger"`                                                            |
 | `input` + `label`                                    | `Field` + `FieldLabel` + `FieldInput`, or `TextField label`                                                                |
 | `select` / `textarea`                                | `Select` / `Textarea` (or `FieldSelect` / `FieldTextarea` inside `Field`)                                                  |
-| `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize` (`multiple`, `maxFiles`)                                                                 |
+| `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize helperText` (`multiple`, `maxFiles`); state the limits in `helperText`                    |
 | searchable `input` + dropdown list (autocomplete)    | `Combobox label options` (`onSearch` for server results, `suggestions` for a group above them)                             |
 | checkbox / radio / toggle `input`                    | `Checkbox`, `RadioGroup` + `Radio`, `Switch`                                                                               |
 | `table`, `tr`, `td`                                  | `Table`, `Thead`, `Tbody`, `Tr`, `Th`, `Td`; wrap a wide table in `TableContainer` (named with `aria-label`) so it scrolls instead of the page                                                                                |
@@ -86,12 +86,12 @@ When two Becket components could fit, pick by what the user sees happen. <!-- ru
 
 **Show a message**
 
-| When                                                               | Use                                                                    | Because it                                                                   |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| The message belongs to a page or section (a failed load, a notice) | `Alert status title`                                                   | stays next to its content until dismissed (`onDismiss`) or its cause is gone |
-| Something finished and needs no answer ("Saved", "Invite sent")    | `useToast().show({ status, title })`, `ToastProvider` once at the root | disappears after 5 seconds, unless it's `danger` or has an `action`          |
-| The user must decide before going on (delete, discard changes)     | `Dialog role="alertdialog"`                                            | blocks the page; a backdrop click doesn't close it, Escape cancels           |
-| One field's value is wrong                                         | `TextField invalid errorText`, or `FieldError` inside `Field`          | sits under the field and is read with it by screen readers                   |
+| When                                                               | Use                                                                                  | Because it                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| The message belongs to a page or section (a failed load, a notice) | `Alert status title`                                                                 | stays next to its content until dismissed (`onDismiss`) or its cause is gone |
+| Something finished and needs no answer ("Saved", "Invite sent")    | `useToast().show({ status, title })`, `ToastProvider` once at the root               | disappears after 5 seconds, unless it's `danger` or has an `action`          |
+| The user must decide before going on (delete, discard changes)     | `Dialog role="alertdialog"`, with `Button variant="danger"` on a destructive confirm | blocks the page; a backdrop click doesn't close it, Escape cancels           |
+| One field's value is wrong                                         | `TextField invalid errorText`, or `FieldError` inside `Field`                        | sits under the field and is read with it by screen readers                   |
 
 **Ask for something in an overlay**
 
@@ -165,6 +165,11 @@ Then: <!-- rule house-style:inline-first -->
   ([CODING-STYLE § Prefer code colocation](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-code-colocation)). <!-- rule house-style:helpers-colocated -->
 - Name it for what it shows (`MemberName`), not how (`TitleCell`)
   ([CODING-STYLE § Prefer descriptive names](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-descriptive-names)). <!-- rule house-style:helpers-named-for-content -->
+
+**Prefer** to write static rows out, as in § 10, and not to loop over a hand-written array of
+objects. Loop when the rows come from props, state, a hook or an API, or when several places use the
+list
+([CODING-STYLE § Prefer to write static rows out](https://github.com/kolmenadev/becket-ui/blob/main/docs/CODING-STYLE.md#prefer-to-write-static-rows-out)). <!-- rule house-style:static-rows -->
 
 ## 5. Prefer inversion of control: compose, don't configure
 
@@ -324,11 +329,12 @@ What's wrong:
 - Pixel gaps.
 - A background the CSS already paints.
 - A cryptic data key (`k`), and an UPPER_SNAKE constant (`PREFS`).
+- A loop over a hand-written array, so each row's state is looked up by key.
 
 ### Prefer
 
 ```tsx
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import {
   Card,
   CardBody,
@@ -341,31 +347,33 @@ import {
   VStack,
 } from "@becket-ui/react";
 
-// as const: the state's keys below are the union of these ids.
-const preferences = [
-  {
-    id: "public",
-    title: "Public workspace",
-    description: "Anyone with the link can request to join.",
-  },
-  {
-    id: "guests",
-    title: "Allow guests",
-    description: "Invite people outside your domain with limited access.",
-  },
-  {
-    id: "sso",
-    title: "Require SSO",
-    description: "Members sign in through your identity provider.",
-  },
-] as const;
+function Preference({
+  title,
+  description,
+  ...props
+}: Omit<ComponentProps<typeof Switch>, "aria-label" | "label" | "title"> & {
+  title: string;
+  description: string;
+}) {
+  return (
+    <HStack justify="between" align="center" gap="lg">
+      <VStack gap="xs">
+        <Text as="strong" fontSize="sm">
+          {title}
+        </Text>
+        <Text fontSize="sm" color="muted">
+          {description}
+        </Text>
+      </VStack>
+      <Switch aria-label={title} {...props} />
+    </HStack>
+  );
+}
 
 export function WorkspaceSettings() {
-  const [enabled, setEnabled] = useState<Record<(typeof preferences)[number]["id"], boolean>>({
-    public: false,
-    guests: true,
-    sso: true,
-  });
+  const [isPublic, setIsPublic] = useState(false);
+  const [canInviteGuests, setCanInviteGuests] = useState(true);
+  const [isSSORequired, setIsSSORequired] = useState(true);
 
   return (
     <Container as="main" size="md">
@@ -382,28 +390,26 @@ export function WorkspaceSettings() {
         <Card variant="outline" fullWidth>
           <CardBody>
             <VStack gap="md">
-              {preferences.map((preference, index) => (
-                <VStack key={preference.id} gap="md">
-                  {index > 0 && <Separator />}
-                  <HStack justify="between" align="center" gap="lg">
-                    <VStack gap="xs">
-                      <Text as="strong" fontSize="sm">
-                        {preference.title}
-                      </Text>
-                      <Text fontSize="sm" color="muted">
-                        {preference.description}
-                      </Text>
-                    </VStack>
-                    <Switch
-                      aria-label={preference.title}
-                      checked={enabled[preference.id]}
-                      onCheckedChange={(isOn) =>
-                        setEnabled((current) => ({ ...current, [preference.id]: isOn }))
-                      }
-                    />
-                  </HStack>
-                </VStack>
-              ))}
+              <Preference
+                title="Public workspace"
+                description="Anyone with the link can request to join."
+                checked={isPublic}
+                onCheckedChange={setIsPublic}
+              />
+              <Separator />
+              <Preference
+                title="Allow guests"
+                description="Invite people outside your domain with limited access."
+                checked={canInviteGuests}
+                onCheckedChange={setCanInviteGuests}
+              />
+              <Separator />
+              <Preference
+                title="Require SSO"
+                description="Members sign in through your identity provider."
+                checked={isSSORequired}
+                onCheckedChange={setIsSSORequired}
+              />
             </VStack>
           </CardBody>
         </Card>
@@ -414,7 +420,8 @@ export function WorkspaceSettings() {
 ```
 
 No raw layout or text elements are left: `Container` renders the `main` landmark, and every visual
-decision is a prop with a token value.
+decision is a prop with a token value. The three settings are written out, each with its own state,
+and `Preference` holds the markup they share because it has three uses.
 
 ## 11. Before you finish
 

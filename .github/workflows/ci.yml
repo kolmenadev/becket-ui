@@ -46,6 +46,8 @@ jobs:
       - run: pnpm publish:check
       - run: node scripts/check-example-themes.mjs
       - run: node scripts/check-story-tags.mjs
+      # A root test:* script runs here only when a step names it.
+      - run: node scripts/check-ci-tests.mjs
       - run: pnpm build
       - run: pnpm --filter @becket-ui/design-system test
       # Off until MAV-237 commits .design-sync/sync-state.json; that file turns it on.
@@ -74,8 +76,18 @@ jobs:
       - run: pnpm test:design-md
       - run: pnpm test:conventions
       - run: pnpm test:pins
+      - run: pnpm test:exotic-subdeps
       - run: pnpm test:release-tags
       - run: pnpm test:size-budget
+      - run: pnpm test:ci-tests
+      - run: pnpm test:codemods
+      - run: pnpm test:eslint-config
+      - run: pnpm test:example-themes
+      - run: pnpm test:metrics
+      - run: pnpm test:migration
+      - run: pnpm test:publish-check
+      - run: pnpm test:snippet
+      - run: pnpm test:story-tags
       - run: pnpm pack:check
       - run: pnpm size:check
       - run: pnpm --filter docs build-storybook
@@ -118,6 +130,24 @@ jobs:
       - run: pnpm pack:check
         env:
           BECKET_PROBE_REACT: ${{ matrix.react }}
+
+  # Its own job, not a step of `check`: it takes minutes, and `check` is already the longest job (MAV-506).
+  types-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:types-compat
 
   safari:
     needs: check
@@ -176,3 +206,23 @@ jobs:
         with:
           name: axe-results
           path: packages/react/axe-results/
+
+  site:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:site
+      - run: pnpm site:build
+      - run: pnpm site:check

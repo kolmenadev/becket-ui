@@ -142,10 +142,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A canary ships only a commit that CI passed: a dispatch can name any ref.
-      - run: >-
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check&filter=latest"
-          --jq '.check_runs[0].conclusion' | grep -x success
+      # A canary ships only a commit that CI passed: a dispatch can name any ref. `types-compat` is its own job,
+      # so `check` says nothing about the older TypeScript versions the README promises (MAV-575).
+      - run: |
+          for name in check types-compat; do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name&filter=latest" \
+              --jq '.check_runs[0].conclusion' | grep -x success ||
+              { echo "::error::$name has not passed on $GITHUB_SHA, so there is no canary."; exit 1; }
+          done
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
