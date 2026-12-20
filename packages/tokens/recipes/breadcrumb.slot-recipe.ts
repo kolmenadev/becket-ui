@@ -51,11 +51,10 @@ export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
               "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E\")",
             maskSize: 'contain',
             maskRepeat: 'no-repeat',
+            // The chevron points along the trail, so --becket-dir (theme-base.css) turns it around
+            // under rtl.
+            transform: 'scaleX(var(--becket-dir, 1))',
           },
-          // The chevron points along the trail, so it turns around under dir="rtl". The attribute is
-          // matched as well as :dir() because of CSS minifiers: see icon.recipe.ts.
-          '&:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *)) > li:not(:last-child)::after':
-            { transform: 'scaleX(-1)' },
         },
       },
       slash: { list: { '& > li:not(:last-child)::after': { content: '"/" / ""' } } },

@@ -13,9 +13,9 @@ describe('Glyphs', () => {
   // becket.mdc "Text direction": these point along the reading direction; Check and Close never do.
   it.each([
     { outer: 'ltr', dir: 'rtl', transform: 'matrix(-1, 0, 0, 1, 0, 0)' },
-    { outer: 'ltr', dir: 'ltr', transform: 'none' },
-    { outer: 'rtl', dir: 'ltr', transform: 'none' },
-    { outer: 'rtl', dir: 'auto', transform: 'none' },
+    { outer: 'ltr', dir: 'ltr', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+    { outer: 'rtl', dir: 'ltr', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+    { outer: 'rtl', dir: 'auto', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
   ])(
     'turns the directional glyphs for dir="$dir" inside dir="$outer"',
     ({ outer, dir, transform }) => {
@@ -64,7 +64,7 @@ describe('Glyphs', () => {
   );
 
   it.each([
-    { outer: 'rtl', dir: 'ltr', transform: 'none' },
+    { outer: 'rtl', dir: 'ltr', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
     { outer: 'ltr', dir: 'rtl', transform: 'matrix(-1, 0, 0, 1, 0, 0)' },
   ])('follows its own dir="$dir" inside dir="$outer"', ({ outer, dir, transform }) => {
     render(
