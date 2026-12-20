@@ -202,7 +202,13 @@ for (const page of pages) {
     );
     write(
       twinPath(page[language]),
-      `${[...blocks.map(({ markdown }) => markdown), `${strings.lastUpdated} ${updated}`].join('\n\n')}\n`,
+      `${[
+        ...blocks.map(({ key, markdown }) =>
+          // The page's links go to #prompt, and a code block has no id of its own in Markdown.
+          key === 'prompt' ? `<a id="prompt"></a>\n\n${markdown}` : markdown,
+        ),
+        `${strings.lastUpdated} ${updated}`,
+      ].join('\n\n')}\n`,
     );
   }
 }

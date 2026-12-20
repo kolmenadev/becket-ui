@@ -21,8 +21,8 @@ solo. Tres pasos.
 
 ## 2. Mira cómo se revisa
 
-Al final ejecuta una revisión y muestra lo que corrigió. Si dice "No issues found", la pantalla
-sigue el kit.
+Al final ejecuta una revisión y muestra lo que corrigió. Si dice "No issues found", los archivos que
+leyó cumplen todas las reglas que cubre la revisión.
 
 ## 3. Hazlo permanente
 

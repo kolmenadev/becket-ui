@@ -31,6 +31,8 @@ export async function collectFacts() {
   // The pin it names is the repo's own release, so the site's takes its place.
   // style-check keep: searched twice below, for the setup blocks and for the pinning rule.
   const connect = readFileSync(new URL('../../../packages/mcp/README.md', import.meta.url), 'utf8')
+    // Git on Windows can check the file out with CRLF.
+    .replaceAll('\r\n', '\n')
     .match(/^## Connect\n([\s\S]*?)^## /m)[1]
     .replace(/@becket-ui\/mcp@[\w.-]+/g, `@becket-ui/mcp@${version}`);
   const setups = [...connect.matchAll(/^```(?:bash|json)\n([\s\S]*?)\n```$/gm)].map(

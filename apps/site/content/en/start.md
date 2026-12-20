@@ -21,8 +21,8 @@ itself. Three steps.
 
 ## 2. Watch it check
 
-At the end it runs a check and shows what it fixed. If it says "No issues found", the screen follows
-the kit.
+At the end it runs a check and shows what it fixed. If it says "No issues found", the files it read
+follow every rule the check covers.
 
 ## 3. Make it stick
 
