@@ -4,13 +4,19 @@ import { commands, page, server, userEvent } from 'vitest/browser';
 
 import '@becket-ui/tokens/index.css';
 
+import { Alert } from './Alert';
+import { Badge } from './Badge';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
+import { Dialog } from './Dialog';
+import { Drawer } from './Drawer';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
 import { Select } from './Select';
 import { Switch } from './Switch';
+import { Tag } from './Tag';
 import { TextField } from './TextField';
+import { ToastProvider, useToast } from './Toast';
 import { Tooltip } from './Tooltip';
 
 declare module 'vitest/browser' {
@@ -21,6 +27,12 @@ declare module 'vitest/browser' {
 }
 
 afterEach(cleanup);
+
+// style-check keep: useToast needs a component inside the provider, so the call can't be inlined.
+function ShowToast() {
+  const { show } = useToast();
+  return <Button onClick={() => show({ title: 'Saved', duration: null })}>Show toast</Button>;
+}
 
 // Only Chrome can emulate forced colors over WebDriver.
 describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
@@ -56,6 +68,122 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
       expect(getComputedStyle(ring).outlineStyle).toBe('solid');
       expect(getComputedStyle(ring).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
     }
+  });
+
+  it('draws a border on primary, secondary and neutral buttons, with and without gradient', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        {/* as const: Button's variant takes only these literals. */}
+        {(['primary', 'secondary', 'neutral'] as const).flatMap((variant) =>
+          [false, true].map((gradient) => (
+            <Button key={`${variant}-${gradient}`} variant={variant} gradient={gradient}>
+              {gradient ? `${variant} gradient` : variant}
+            </Button>
+          )),
+        )}
+      </>,
+    );
+
+    // Forced colors drop the fill, the gradient and the neutral inset shadow, so only a border is left.
+    expect(
+      page
+        .getByRole('button')
+        .elements()
+        .map(
+          (button) =>
+            `${button.textContent} ${getComputedStyle(button).borderStyle} ${getComputedStyle(button).borderWidth}`,
+        ),
+    ).toEqual([
+      'primary solid 1px',
+      'primary gradient solid 1px',
+      'secondary solid 1px',
+      'secondary gradient solid 1px',
+      'neutral solid 1px',
+      'neutral gradient solid 1px',
+    ]);
+  });
+
+  it('keeps the danger Button border', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(<Button variant="danger">Delete</Button>);
+
+    expect(getComputedStyle(page.getByRole('button', { name: 'Delete' }).element())).toMatchObject({
+      borderStyle: 'solid',
+      borderWidth: '2px',
+    });
+  });
+
+  it('keeps the outline gradient edge of a Button, Tag and Badge', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Button variant="outline" gradient>
+          Save
+        </Button>
+        <Tag as="button" variant="outline" gradient>
+          New
+        </Tag>
+        <Badge as="button" variant="outline" gradient>
+          Beta
+        </Badge>
+      </>,
+    );
+
+    // Forced colors drop the gradient and repaint the transparent border the edge sits on.
+    expect(
+      ['Save', 'New', 'Beta'].map((name) => {
+        // style-check keep: read three times for the style, width and color.
+        const style = getComputedStyle(page.getByRole('button', { name, exact: true }).element());
+        return `${name} ${style.borderStyle} ${style.borderWidth} ${style.borderTopColor === 'rgba(0, 0, 0, 0)' ? 'transparent' : 'painted'}`;
+      }),
+    ).toEqual(['Save solid 2px painted', 'New solid 2px painted', 'Beta solid 2px painted']);
+  });
+
+  it('draws a border on the icon-only close and dismiss buttons', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    render(
+      <>
+        <Alert onDismiss={() => {}} dismissLabel="Dismiss alert">
+          Saved.
+        </Alert>
+        <ToastProvider dismissLabel="Dismiss toast">
+          <ShowToast />
+        </ToastProvider>
+      </>,
+    );
+    // Before the modals open, which make the rest of the page inert.
+    await userEvent.click(page.getByRole('button', { name: 'Show toast' }));
+    render(
+      <>
+        <Dialog open onOpenChange={() => {}} title="Rename" closeLabel="Close dialog">
+          Body
+        </Dialog>
+        <Drawer open onOpenChange={() => {}} title="Filters" closeLabel="Close drawer">
+          Body
+        </Drawer>
+      </>,
+    );
+
+    // Only the glyph is drawn otherwise, and forced colors show no hover fill either.
+    expect(
+      ['Dismiss alert', 'Dismiss toast', 'Close dialog', 'Close drawer'].map((name) => {
+        // style-check keep: read twice for the style and the width.
+        const style = getComputedStyle(
+          page.getByRole('button', { name, includeHidden: true }).element(),
+        );
+        return `${name} ${style.borderStyle} ${style.borderWidth}`;
+      }),
+    ).toEqual([
+      'Dismiss alert solid 1px',
+      'Dismiss toast solid 1px',
+      'Close dialog solid 1px',
+      'Close drawer solid 1px',
+    ]);
   });
 
   it('fills the current page link and rings it on keyboard focus', async () => {
