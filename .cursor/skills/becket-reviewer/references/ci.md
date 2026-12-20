@@ -1070,8 +1070,10 @@ two, and the `bere` status fails with the first problem when the change holds on
 The result is a row of the pre-merge checks, with the `name@version` pairs the PR adds and removes. When the lockfile is
 all there is to review, the status and the comment give the gate's result instead of "Review skipped", and the next push
 replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. `send`
-reads the lockfiles again with its own token, and a failed gate sends `failure` whatever the workspace holds, since the
-model could have edited the first result, left it out or marked it as sent. No config turns the gate off.
+reads the lockfiles again with its own token, and a failed gate sends `failure` whatever the workspace holds, even when
+`send` refuses the workspace's other writes, since the model could have edited the first result, left it out, marked it
+as sent or staged a write to be refused. No config turns the gate off, but it blocks a merge only through the status:
+with `commit_status` off it is a row of the pre-merge checks and nothing more.
 
 A failure because a lockfile could not be read, such as during a GitHub outage, can need a new push to clear: once the
 walkthrough holds a review of that head, a rerun finds no new commits and posts no passing status.

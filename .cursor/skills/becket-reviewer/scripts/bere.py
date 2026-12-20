@@ -7588,13 +7588,9 @@ def cmd_send(args):
                 refused.append(f"follow-up: comment {x.get('reaction_to')} is not a reply on thread {x['thread_id']}")
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
-    if refused:
-        sys.exit(
-            "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing was sent.\n  "
-            + "\n  ".join(refused)
-        )
     # Read again, with this job's own token, and whatever the workspace holds: the model could have edited the status,
-    # left it out, or written the response file that says it was already sent (MAV-546).
+    # left it out, written the response file that says it was already sent, or asked for a write that is refused below
+    # (MAV-546).
     gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
     if gate:
         print(f"{gate['status']}\n  {gate['text']}")
@@ -7614,6 +7610,17 @@ def cmd_send(args):
                 },
             )
         ]
+    if refused:
+        if gate and gate["problems"]:
+            # A refused write sends nothing else, but a failed gate still reaches the required status: else a model
+            # could refuse its own send to keep an earlier success on this head.
+            request = calls[-1][2]
+            resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)
+            print(("SENT" if resp is not None else "FAILED") + "    status-final: the failed lockfile gate")
+        sys.exit(
+            "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing else was sent.\n  "
+            + "\n  ".join(refused)
+        )
     sent = already = failed = 0
     label_failed = False
     for name, r, request in calls:
@@ -8755,7 +8762,8 @@ def cmd_coderabbit_retry(args):
 # second reading that differs from pnpm's. Scalars stay strings. Returns one dict per document.
 def parse_pnpm_yaml(text, *, comments=False):
     # Main's lockfile is 0.3 MB. The cap keeps a PR from making this slow.
-    if len(text) > 5_000_000:
+    # Bytes, not characters: a notice in a script of three bytes a character would pass at a third of its size.
+    if len(text.encode()) > 5_000_000:
         raise ValueError("it is over 5 MB")
 
     def scalar(raw, at, *, stop=""):

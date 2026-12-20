@@ -6315,6 +6315,24 @@ class LockfileGate(unittest.TestCase):
                 ),
             )
 
+    def test_a_peer_from_somewhere_other_than_npm_fails_through_the_entries_pnpm_installs_it_from(self):
+        problems = "\n".join(
+            self.gate(
+                ("version: 8.4.0(typescript@5.0.4)", "version: 8.4.0(typescript@file:../evil)"),
+                (
+                    "  vite@8.4.0(typescript@5.0.4):\n    dependencies:\n",
+                    "  vite@8.4.0(typescript@file:../evil):\n    dependencies:\n      typescript: file:../evil\n",
+                ),
+                (
+                    "  vite@8.4.0:\n",
+                    "  typescript@file:../evil:\n    resolution: {directory: ../evil, type: directory}\n\n"
+                    "  vite@8.4.0:\n",
+                ),
+            )["problems"]
+        )
+        self.assertIn("typescript@file:../evil comes from somewhere other than npm", problems)
+        self.assertIn("vite@8.4.0(typescript@file:../evil) gets typescript from file:../evil", problems)
+
     def test_a_package_swapped_under_the_same_name_and_version_fails(self):
         self.fails("vite@8.4.0 changes its integrity but not its version", ("sha512-OLD==", "sha512-EVIL=="))
         # pnpm reads `name` and `version` before the key.
@@ -6471,6 +6489,8 @@ class LockfileGate(unittest.TestCase):
             ("a:\nb: c", "line 1 has no value"),
             ("a: b\na: c", "line 2 repeats the key a"),
             ("a: b\n" * 1_300_000, "it is over 5 MB"),
+            # 1.7 million characters, but three bytes each.
+            ("a: " + "語" * 1_700_000, "it is over 5 MB"),
             ("\n".join(f"{'  ' * depth}a:" for depth in range(14)) + " b", "line 14 is nested too deep"),
         ):
             with self.subTest(text[:40]), self.assertRaisesRegex(ValueError, f"^{re.escape(why)}$"):
@@ -6595,6 +6615,19 @@ class LockfileGate(unittest.TestCase):
                 self.assertEqual(payload["description"], description)
             self.assertIn(description, payload["description"])
             self.assertLessEqual(len(payload["description"]), 140)
+
+    def test_a_failed_gate_is_sent_before_a_refused_write_stops_the_rest(self):
+        wrong = dict(
+            GOOD_WRITES,
+            **{"status-final": dict(GOOD_WRITES["status-final"], payload={"state": "success", "context": "other"})},
+        )
+        for head, states in ((GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"), ["failure"]), (GATE_LOCK, [])):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), wrong, lockfiles=(GATE_LOCK, head)
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("status-final: the status context is other, not bere", r.stderr)
+            self.assertEqual([c[2]["state"] for c in calls], states, "nothing but the failed gate")
 
     def test_a_failed_gate_is_sent_when_the_workspace_has_no_status_or_marks_it_as_sent(self):
         marked = dict(GOOD_WRITES, **{"status-final.response": {"id": 1}})
