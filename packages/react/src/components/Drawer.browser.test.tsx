@@ -1,5 +1,5 @@
-import { useState, type ComponentProps } from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
@@ -394,6 +394,66 @@ describe('Drawer', () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     expect(document.querySelectorAll('[role="region"], [tabindex="0"]')).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'hidden',
+      <div hidden>
+        <Button>More</Button>
+      </div>,
+    ],
+    [
+      'inert',
+      <div inert>
+        <Button>More</Button>
+      </div>,
+    ],
+    ['visibility: hidden', <Button style={{ visibility: 'hidden' }}>More</Button>],
+    ['out of the tab order', <Button tabIndex={-1}>More</Button>],
+  ])('makes a long body a tab stop when its only control is %s', async (_, control) => {
+    render(
+      <Drawer defaultOpen title="Terms">
+        <p style={{ height: '200vh' }}>Clause 1</p>
+        {control}
+      </Drawer>,
+    );
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
+  it('follows content a child adds and changes by itself after the drawer opened', async () => {
+    function Terms() {
+      const [step, setStep] = useState(0);
+      // style-check keep: steps from a window event, since a button in the body would be its tab stop.
+      useEffect(() => {
+        const advance = () => setStep((previous) => previous + 1);
+        window.addEventListener('test-advance', advance);
+        return () => window.removeEventListener('test-advance', advance);
+      }, []);
+      return (
+        <>
+          <p>Terms of sale</p>
+          {step > 0 && <p style={{ height: '200vh' }}>Clause 1</p>}
+          {step > 1 && <Checkbox label="Agree" />}
+        </>
+      );
+    }
+    render(
+      <Drawer defaultOpen title="Terms">
+        <Terms />
+      </Drawer>,
+    );
+    await expect.element(page.getByText('Terms of sale')).toBeVisible();
+    act(() => window.dispatchEvent(new Event('test-advance')));
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+
+    act(() => window.dispatchEvent(new Event('test-advance')));
+    await expect.element(page.getByRole('checkbox', { name: 'Agree' })).toBeInTheDocument();
+    await expect.element(page.getByRole('region', { name: 'Terms' })).not.toBeInTheDocument();
   });
 
   it('sits the footer at the end of the panel under short content', async () => {

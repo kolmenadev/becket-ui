@@ -5,6 +5,7 @@ import {
   forwardRef,
   useContext,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -217,33 +218,56 @@ DrawerTitle.displayName = 'DrawerTitle';
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
     const { label, labelledBy } = useDrawer();
-    const innerRef = useRef<HTMLDivElement | null>(null);
+    const innerRef = useRef<HTMLDivElement>(null);
+    // Not assignRef in an inline callback: that would call a consumer's callback ref on every render and drop the
+    // cleanup it returns. as: the div is mounted whenever React sets the handle.
+    useImperativeHandle(ref, () => innerRef.current as HTMLDivElement, []);
     const [isTabStop, setIsTabStop] = useState(false);
     // The body scrolls, so a keyboard user needs a tab stop in it (WCAG 2.1.1). A field or link inside is one; only
     // long plain text needs the body itself to be one. Overflow is layout, so it's measured, not derived.
-    // style-check keep: syncs with the browser's layout through a ResizeObserver.
+    // style-check keep: syncs with the browser's layout and DOM through observers.
     useEffect(() => {
       const body = innerRef.current;
       // jsdom has no ResizeObserver, and no layout to measure.
       if (!body || typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() =>
+      const resizes = new ResizeObserver(() =>
         setIsTabStop(
           body.scrollHeight > body.clientHeight &&
-            !body.querySelector(
-              'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex^="-"])',
+            ![
+              ...body.querySelectorAll(
+                'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not(:disabled)',
+              ),
+            ].some(
+              // The same test useNativeDialog uses to pick the first focus: a control nobody can reach is no tab stop.
+              // jsdom has no checkVisibility, and test setups often add a ResizeObserver to it.
+              (control) =>
+                !control.matches('[tabindex^="-"]') &&
+                !control.closest('[hidden], [inert]') &&
+                control.checkVisibility?.({ visibilityProperty: true }) !== false,
             ),
         ),
       );
-      // The body keeps its height while its content grows, so the content is observed too.
-      for (const element of [body, ...body.children]) observer.observe(element);
-      return () => observer.disconnect();
-    }, [props.children]);
+      // The body keeps its height while its content grows, so the content is observed too. A child can add or hide
+      // content without this component rendering; starting over observes the new elements and always reports once.
+      const mutations = new MutationObserver(() => {
+        resizes.disconnect();
+        for (const element of [body, ...body.children]) resizes.observe(element);
+      });
+      mutations.observe(body, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      for (const element of [body, ...body.children]) resizes.observe(element);
+      return () => {
+        mutations.disconnect();
+        resizes.disconnect();
+      };
+    }, []);
     return (
       <div
-        ref={(node) => {
-          innerRef.current = node;
-          assignRef(ref, node);
-        }}
+        ref={innerRef}
         {...(isTabStop && {
           role: 'region',
           tabIndex: 0,
