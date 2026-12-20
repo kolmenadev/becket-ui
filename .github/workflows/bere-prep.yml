@@ -83,8 +83,10 @@ jobs:
 
   # main requires the `bere` status, and review skips bot PRs, so the Changesets "Version Packages" PR would never
   # get one and could never merge. It passes without a review only while it holds nothing but what Changesets
-  # writes: removed changesets, changelogs, and package.json lines that set a version. Commit authors are not
-  # checked, since anyone can write them. The bot's pushes start this run only once a maintainer approves it.
+  # writes: removed changesets, changelogs, and package.json lines that set a version. In pre mode (MAV-508) a
+  # changeset moves unchanged into .changeset/pre/ instead, and pre.json may change in its `changesets` list. Commit
+  # authors are not checked, since anyone can write them. The bot's pushes start this run only once a maintainer
+  # approves it.
   release:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -104,10 +106,20 @@ jobs:
         run: |
           # Every read below must see HEAD_SHA, the commit the status goes on: a push mid-run fails it.
           [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
-          # A package.json line passes only as one half of a bump: each key added is a key removed. A missing
-          # patch (too large to show) counts as a change, so it fails.
+          # A package.json line passes only as one half of a bump: each key added is a key removed. A pre.json line
+          # passes only as a bare string, the `changesets` key or a closing bracket, with each `changesets` key added
+          # a key removed: `changesets` stays pre.json's only list, so a bare string can only be one of its entries.
+          # A missing patch (too large to show) counts as a change, so it fails.
           others=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | select((
               (.status == "removed" and (.filename | test("^\\.changeset/[^/]+\\.md$"))) or
+              (.status == "renamed" and .changes == 0 and (.filename | test("^\\.changeset/pre/[^/]+\\.md$"))
+                and (.previous_filename | test("^\\.changeset/[^/]+\\.md$"))
+                and (.previous_filename | ltrimstr(".changeset/")) == (.filename | ltrimstr(".changeset/pre/"))) or
+              (.status == "modified" and .filename == ".changeset/pre.json" and
+                ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))] as $lines
+                  | ($lines | all(test("^[-+] *(\"[A-Za-z0-9._-]+\",?|\"changesets\": \\[(\\],?)?|\\],?)$")))
+                    and ([$lines[] | select(test("^\\+ *\"changesets\""))] | length)
+                      == ([$lines[] | select(test("^- *\"changesets\""))] | length))) or
               (.status == "modified" and (.filename | test("^packages/[^/]+/CHANGELOG\\.md$"))) or
               (.status == "modified" and (.filename | test("^packages/[^/]+/package\\.json$")) and
                 ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))] as $lines
