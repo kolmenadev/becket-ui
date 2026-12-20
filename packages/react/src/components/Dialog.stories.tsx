@@ -93,7 +93,7 @@ export const Alert: Story = {
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" onClick={() => setOpen(false)}>
+              <Button variant="danger" onClick={() => setOpen(false)}>
                 Delete
               </Button>
             </>

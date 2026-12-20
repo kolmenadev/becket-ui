@@ -1,6 +1,6 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
-import { focusRing, focusRingVisible } from './controlStyles';
+import { focusRing, focusRingVisible, forcedColorsEdge } from './controlStyles';
 
 export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'drawer',
@@ -86,6 +86,7 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _hover: { color: 'text' },
       ...focusRing,
       _focusVisible: focusRingVisible,
+      ...forcedColorsEdge,
     },
   },
   variants: {

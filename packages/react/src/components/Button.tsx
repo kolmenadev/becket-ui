@@ -9,7 +9,7 @@ import type { Radius } from '../helpers/radius';
 
 // style-check keep: public API, the prop type is named in the published .d.ts
 /** @public */
-export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral' | 'danger';
 // style-check keep: public API, the prop type is named in the published .d.ts
 /** @public */
 export type ButtonSize = 'sm' | 'md';
