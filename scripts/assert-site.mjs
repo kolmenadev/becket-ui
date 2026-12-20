@@ -167,7 +167,9 @@ expect(
 // style-check keep: counted once, then each row is read.
 const { rows } = JSON.parse(read(dist, 'status.json'));
 expect(rows.length > 0, 'status.json needs its rows');
-for (const { claim, state, evidence_url: evidence = '', updated } of rows) {
+for (const { claim, state, updated, ...row } of rows) {
+  // A missing, null or numeric link must fail the checks below, not crash them.
+  const evidence = String(row.evidence_url);
   expect(
     claim &&
       state &&
