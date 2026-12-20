@@ -167,7 +167,7 @@ expect(
 // style-check keep: counted once, then each row is read.
 const { rows } = JSON.parse(read(dist, 'status.json'));
 expect(rows.length > 0, 'status.json needs its rows');
-for (const { claim, state, evidence_url: evidence, updated } of rows) {
+for (const { claim, state, evidence_url: evidence = '', updated } of rows) {
   expect(
     claim &&
       state &&
