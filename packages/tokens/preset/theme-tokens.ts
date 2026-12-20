@@ -374,6 +374,9 @@ export const gradients = {
   secondary: {
     value: 'linear-gradient(to right, {colors.primary}, {colors.secondary})',
   },
+  secondaryHover: {
+    value: 'linear-gradient(to right, {colors.primaryHover}, {colors.secondaryHover})',
+  },
   neutral: {
     value: 'linear-gradient(to right, {colors.neutral.100}, {colors.neutral.200})',
   },

@@ -13,7 +13,7 @@
     "lint": "turbo run lint",
     "lint:style": "node .cursor/skills/becket-guides/scripts/style-check.mjs",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:pins && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:snippet && pnpm test:package-readmes && pnpm test:design-md && pnpm test:codemods && pnpm test:migration && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config && pnpm test:metrics",
+    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:pins && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:snippet && pnpm test:package-readmes && pnpm test:design-md && pnpm test:codemods && pnpm test:migration && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config && pnpm test:metrics && pnpm test:site",
     "test:prepare": "node --test scripts/prepare.test.mjs",
     "test:token-snapshots": "node --test packages/tokens/theme/snapshots.test.mjs",
     "test:style-check": "node --test \".cursor/skills/becket-guides/tests/*.test.mjs\"",
@@ -41,7 +41,13 @@
     "example:prepare": "node scripts/prepare-next-example.mjs",
     "example:dev": "pnpm example:prepare && npm --prefix apps/next-example run dev",
     "example:build": "pnpm example:prepare && npm --prefix apps/next-example run build",
-    "prepare": "node scripts/prepare.mjs"
+    "site:prepare": "npm --prefix apps/site ci --ignore-scripts",
+    "site:dev": "pnpm site:prepare && npm --prefix apps/site run dev",
+    "site:build": "pnpm site:prepare && npm --prefix apps/site run build",
+    "site:check": "tsc --noEmit -p apps/site && node scripts/assert-site.mjs",
+    "test:site": "node --test \"apps/site/scripts/*.test.mjs\"",
+    "prepare": "node scripts/prepare.mjs",
+    "test:types-compat": "node --test scripts/types-compat.test.mjs"
   },
   "workspaces": [
     "apps/docs",
@@ -59,6 +65,8 @@
     "prettier": "3.10.2",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
+    "typescript-5.0": "npm:typescript@5.0.4",
+    "typescript-5.9": "npm:typescript@5.9.3",
     "yaml": "2.9.1"
   }
 }
