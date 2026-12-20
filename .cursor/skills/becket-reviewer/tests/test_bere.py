@@ -990,6 +990,7 @@ class Markers(unittest.TestCase):
         comment="",
         outdated=False,
         links=None,
+        fork=False,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1024,6 +1025,7 @@ class Markers(unittest.TestCase):
                     "url": "https://github.com/o/r/pull/5",
                     "closingIssuesReferences": [],
                     "changedFiles": 1,
+                    "isCrossRepository": fork,
                 }
             )
         )
@@ -1129,6 +1131,28 @@ class Markers(unittest.TestCase):
             env=env,
             check=True,
         ).stdout, tmp / "ws"
+
+    def test_a_fork_is_never_told_to_install_its_checkout(self):
+        for fork, reason in (
+            (True, "fork: do not install this checkout; the guides check is not run"),
+            (
+                False,
+                "dependencies are not installed by pnpm (run pnpm install on a trusted checkout), so the checker "
+                "is not run",
+            ),
+        ):
+            with self.subTest(fork=fork):
+                _out, ws = self.review(
+                    "mkolmena",
+                    {},
+                    guides={".cursor/skills/becket-guides/scripts/style-check.mjs": "process.exit(0);\n"},
+                    fork=fork,
+                )
+                self.assertEqual("pnpm install" in run("run", "20.1", "--ws", str(ws)), not fork)
+                guides = json.loads((ws / "guides.json").read_text())
+                self.assertEqual((guides["status"], guides["reason"]), ("skipped", reason))
+                run("run", "18.8", "--ws", str(ws))
+                self.assertIn(f"not run ({reason})", (ws / "out/walkthrough-sections.md").read_text())
 
     def test_the_guide_section_a_reply_cites_is_quoted_from_the_guide_itself(self):
         # MAV-361: the checklist's summary of CODING-STYLE left out "work repeated on every pass of a loop", so a
@@ -5538,6 +5562,7 @@ def bump(**changes):
             PNPM_LOCK.replace("8.4.0", "8.4.1").replace("sha512-OLD==", "sha512-NEW=="),
         ),
         "apps/next-example/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1")),
+        "apps/site/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1")),
         "apps/next-example/package.json": (
             json.dumps({"name": "next-example", "dependencies": {"next": "16.1.0"}}),
             json.dumps({"name": "next-example", "dependencies": {"next": "16.1.1"}}),
@@ -5762,6 +5787,19 @@ else:
                     )
                 },
                 "apps/next-example/package-lock.json: node_modules/next brings an install script",
+            ),
+            (
+                {
+                    "apps/site/package-lock.json": (
+                        npm_lock("16.1.0"),
+                        npm_lock("16.1.1", hasInstallScript=True),
+                    )
+                },
+                "apps/site/package-lock.json: node_modules/next brings an install script",
+            ),
+            (
+                {"apps/other/package-lock.json": (npm_lock("16.1.0"), npm_lock("16.1.1"))},
+                "apps/other/package-lock.json is no manifest, lockfile or workflow",
             ),
             (
                 {

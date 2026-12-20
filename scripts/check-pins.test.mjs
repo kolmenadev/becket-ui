@@ -43,3 +43,36 @@ test('every dependency, devDependency and override is pinned to an exact version
     [],
   );
 });
+
+// MAV-545. Before 12.23.0, pnpm doesn't hold lockfile entries to blockExoticSubdeps: a frozen
+// install runs a dependency the lockfile moved to another host, a git repo or a local file.
+// exotic-subdeps.test.mjs shows the pinned version refusing each.
+test('packageManager is pnpm 12.23.0 or newer', () => {
+  for (const [packageManager, isAllowed] of [
+    [
+      JSON.parse(
+        readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'),
+      ).packageManager,
+      true,
+    ],
+    ['pnpm@12.23.0', true],
+    ['pnpm@12.100.0', true],
+    ['pnpm@13.0.0', true],
+    ['pnpm@12.26.0+sha512.0123abcd', true],
+    ['pnpm@12.22.0', false],
+    // A string comparison would put 12.9 above 12.23.
+    ['pnpm@12.9.0', false],
+    ['pnpm@11.99.0', false],
+    ['pnpm@12.23.0-rc.1', false],
+    ['yarn@13.0.0', false],
+    [undefined, false],
+  ]) {
+    const version = /^pnpm@(\d+)\.(\d+)\.\d+(\+[0-9A-Za-z.]+)?$/.exec(packageManager ?? '');
+    assert.equal(
+      Boolean(version) &&
+        (Number(version[1]) > 12 || (Number(version[1]) === 12 && Number(version[2]) >= 23)),
+      isAllowed,
+      `packageManager ${packageManager}: the floor is pnpm 12.23.0`,
+    );
+  }
+});

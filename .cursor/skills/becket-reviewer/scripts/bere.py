@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.36.3"
+VERSION = "0.36.5"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -1435,7 +1435,7 @@ def cmd_intake(args):
         rarg = ["--repo", args.repo] if args.repo else []
         fields = (
             "number,title,body,baseRefName,headRefName,headRefOid,baseRefOid,isDraft,author,labels,state,url,"
-            "closingIssuesReferences,changedFiles"
+            "closingIssuesReferences,changedFiles,isCrossRepository"
         )
         pr_json = json.loads(gh(["pr", "view", str(args.pr), "--json", fields] + rarg))
         m = re.search(r"github\.com/([^/]+/[^/]+)/pull/", pr_json.get("url", ""))
@@ -1455,6 +1455,7 @@ def cmd_intake(args):
             "url": pr_json.get("url", ""),
             "source": "gh",
             "branch": pr_json.get("headRefName", ""),
+            "fork": bool(pr_json.get("isCrossRepository")),
             "changed_files_total": pr_json.get("changedFiles"),
         }
         diff = gh(["pr", "diff", str(pr_json["number"])] + rarg)
@@ -4154,8 +4155,11 @@ def s_20_1(ws):
             not (typescript := (Path(repo) / "node_modules/@typescript/typescript6").resolve()).is_dir()
             or (Path(repo) / "node_modules/.pnpm").resolve() not in typescript.parents
         ):
+            # Installing a fork's checkout runs the code its author wrote, so that message never suggests it (MAV-520).
             res["reason"] = (
-                "dependencies are not installed by pnpm (run pnpm install on a trusted checkout), so the checker "
+                "fork: do not install this checkout; the guides check is not run"
+                if pr.get("fork")
+                else "dependencies are not installed by pnpm (run pnpm install on a trusted checkout), so the checker "
                 "is not run"
             )
         else:
@@ -8728,7 +8732,7 @@ def cmd_dependabot(args):
                 for name, pattern in (
                     ("workflow", r"\.github/workflows/[\w.-]+\.yml"),
                     ("pnpm-lock", r"pnpm-lock\.yaml"),
-                    ("npm-lock", r"apps/next-example/package-lock\.json"),
+                    ("npm-lock", r"apps/(?:next-example|site)/package-lock\.json"),
                     ("manifest", r"(?:[\w.-]+/)*package\.json"),
                 )
                 if re.fullmatch(pattern, path) and "node_modules/" not in path
