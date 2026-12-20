@@ -21,17 +21,12 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     backgroundImage:
       'linear-gradient(45deg, transparent calc(50% - {fontSizes.md} / 16), {colors.muted} calc(50% - {fontSizes.md} / 48) calc(50% + {fontSizes.md} / 48), transparent calc(50% + {fontSizes.md} / 16)), linear-gradient(135deg, transparent calc(50% - {fontSizes.md} / 16), {colors.muted} calc(50% - {fontSizes.md} / 48) calc(50% + {fontSizes.md} / 48), transparent calc(50% + {fontSizes.md} / 16))',
     backgroundRepeat: 'no-repeat',
+    // background-position has no logical value, so --becket-dir (theme-base.css) mirrors it in RTL
+    // (MAV-218). The first half is drawn on the left in both directions, at
+    // `100% - inset - half` in LTR and `inset` in RTL; the second is one half further right.
     backgroundPosition:
-      'calc(100% - {spacing.3} - var(--beckui-select-arrow)) center, calc(100% - {spacing.3}) center',
+      'calc((1 + var(--becket-dir, 1)) / 2 * (100% - var(--beckui-select-arrow)) - var(--becket-dir, 1) * {spacing.3}) center, calc((1 + var(--becket-dir, 1)) / 2 * (100% - var(--beckui-select-arrow)) - var(--becket-dir, 1) * {spacing.3} + var(--beckui-select-arrow)) center',
     backgroundSize: 'var(--beckui-select-arrow) var(--beckui-select-arrow)',
-    // background-position has no logical value, so RTL swaps the offset by hand (MAV-218).
-    // :dir() reads the element's resolved direction (own dir, dir=auto, nearest ancestor), not an ancestor attribute.
-    // Vite's CSS minifier (Lightning CSS) rewrites :dir() to a list of :lang(), so the attribute has to
-    // match too: on the select itself or on an ancestor, but not across an ltr or auto region.
-    // A bare length is measured from the left edge.
-    '&:is(:dir(rtl), [dir="rtl"], [dir="rtl"] *:not([dir], [dir="rtl"] [dir]:not([dir="rtl"]) *))': {
-      backgroundPosition: '{spacing.3} center, calc({spacing.3} + var(--beckui-select-arrow)) center',
-    },
   },
   variants: {
     // The end padding sits in the size variant, because the variant's `paddingInline` outranks the
@@ -39,15 +34,18 @@ export const selectRecipe: ReturnType<typeof defineRecipe> = defineRecipe({
     size: {
       sm: {
         ...controlSizeVariants.sm,
-        paddingInlineEnd: 'calc(var(--beckui-field-px-sm) + {spacing.3} + var(--beckui-select-arrow) * 2)',
+        paddingInlineEnd:
+          'calc(var(--beckui-field-px-sm) + {spacing.3} + var(--beckui-select-arrow) * 2)',
       },
       md: {
         ...controlSizeVariants.md,
-        paddingInlineEnd: 'calc(var(--beckui-field-px-md) + {spacing.3} + var(--beckui-select-arrow) * 2)',
+        paddingInlineEnd:
+          'calc(var(--beckui-field-px-md) + {spacing.3} + var(--beckui-select-arrow) * 2)',
       },
       lg: {
         ...controlSizeVariants.lg,
-        paddingInlineEnd: 'calc(var(--beckui-field-px-lg) + {spacing.3} + var(--beckui-select-arrow) * 2)',
+        paddingInlineEnd:
+          'calc(var(--beckui-field-px-lg) + {spacing.3} + var(--beckui-select-arrow) * 2)',
       },
     },
     invalid: controlInvalidVariants,

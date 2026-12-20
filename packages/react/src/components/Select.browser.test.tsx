@@ -73,6 +73,37 @@ describe('Select', () => {
     ).not.toMatch(/100%/);
   });
 
+  it('moves the chevron left in a nested, an auto and a <bdi> RTL region', () => {
+    render(
+      <>
+        <div dir="rtl">
+          <div dir="ltr">
+            <div dir="rtl">
+              <Select label="Nested">
+                <option>Apple</option>
+              </Select>
+            </div>
+          </div>
+        </div>
+        <div dir="auto">
+          <Select label="فاكهة">
+            <option>تفاح</option>
+          </Select>
+        </div>
+        <bdi>
+          <Select label="لون">
+            <option>أحمر</option>
+          </Select>
+        </bdi>
+      </>,
+    );
+    expect(
+      ['Nested', 'فاكهة', 'لون'].map((label) =>
+        getComputedStyle(page.getByLabelText(label).element()).backgroundPositionX.includes('100%'),
+      ),
+    ).toEqual([false, false, false]);
+  });
+
   // as const: Select's `size` only takes these literals.
   it.each(['sm', 'md', 'lg'] as const)(
     'keeps a long value clear of the arrow at %s, on the inline end in both directions',

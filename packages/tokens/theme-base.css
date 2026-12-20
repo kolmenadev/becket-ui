@@ -31,19 +31,30 @@
 
 @layer tokens {
   /*
-   * A recipe multiplies a physical offset (translateX) by this, so it mirrors under RTL (MAV-218).
-   * :dir() follows the resolved direction, so dir="auto" and an LTR island inside an RTL page work.
-   * The :root rule stays separate so a browser without :dir() keeps the LTR value.
+   * A recipe multiplies a physical offset by this, so it mirrors under RTL (MAV-218).
+   * Direction changes only at an element with `dir` or at a <bdi>, so it's set there and inherited:
+   * the nearest one wins at any depth. :dir() resolves dir="auto".
+   * The attribute rules come last because Lightning CSS (Vite's minifier) rewrites :dir() to a list
+   * of :lang(), which would otherwise decide for dir="rtl" in English and dir="ltr" in Arabic.
+   * Each rule stays separate so a browser without :dir() keeps the others.
    */
   :where(:root) {
     --becket-dir: 1;
   }
 
-  :where(:dir(ltr)) {
+  :where(:is([dir], bdi):dir(ltr)) {
     --becket-dir: 1;
   }
 
-  :where(:dir(rtl)) {
+  :where(:is([dir], bdi):dir(rtl)) {
+    --becket-dir: -1;
+  }
+
+  :where([dir='ltr']) {
+    --becket-dir: 1;
+  }
+
+  :where([dir='rtl']) {
     --becket-dir: -1;
   }
 }
