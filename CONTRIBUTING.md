@@ -12,7 +12,7 @@ gates, roadmap, and first-party dogfood in the Confluence
 ## Prerequisites
 
 - Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS).
-- pnpm 12+ (repo `packageManager`: `pnpm@12.4.1`)
+- pnpm 12+ (repo `packageManager`: `pnpm@12.26.0`)
 
 ```bash
 pnpm install
@@ -30,16 +30,13 @@ To check a change against all of these guides, run `pnpm lint:style` (your branc
 add `--paths <folder>` or `--all` for more). The script covers the rules a parser can check. The
 [becket-guides skill](./.cursor/skills/becket-guides/SKILL.md) walks through the rest.
 
-The same check runs in two more places:
+CI runs the same check on pull requests. It checks the lines the PR adds against its base branch and
+puts each finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with
+a `style-check keep: <reason>` line above it.
 
-- **On every commit.** `pnpm install` points git at `.githooks/`, whose `pre-commit` checks the
-  lines you staged. It blocks the first time it sees a set of findings. Fix them, or keep one for a
-  reason the guide accepts by writing `// style-check keep: <reason>` on the line above it. A kept
-  finding doesn't block, and the same findings also pass the second time you commit. Turn it off
-  with `git config --unset core.hooksPath`.
-- **On pull requests.** CI checks the lines the PR adds against its base branch and puts each
-  finding on the PR as an annotation. It blocks the PR: fix the finding, or keep a name with a
-  `style-check keep: <reason>` line above it.
+There is no git hook for it. A hook that ships in the repo runs from whatever branch is checked out,
+so checking out someone else's pull request would run their code on your machine. `pnpm install`
+removes the `core.hooksPath` that earlier versions set. Run `pnpm lint:style` before you push.
 
 To add a component, follow [docs/ADDING-COMPONENTS.md](./docs/ADDING-COMPONENTS.md): it lists every
 step from the recipe to the Claude Design re-sync, in order.
@@ -52,6 +49,13 @@ step from the recipe to the Claude Design re-sync, in order.
   automatic review: a maintainer reads its diff and starts one by hand (Actions → Bere → Run
   workflow, with the PR number and the head commit they read), which also gives it the `bere` status
   `main` requires ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), section 3).
+- **Outside pull requests.** Start with the diff on GitHub and a manual Bere run; use a local clone
+  only if that isn't enough. For a pull request whose author is not an OWNER, MEMBER or COLLABORATOR
+  of the repo: read it with `gh pr diff`, or in a separate clone (never the main checkout or one of
+  its worktrees) with `git -c core.hooksPath=/dev/null` on every command; fetch it, compare its head
+  SHA with the pull request's, then check it out. Run no `pnpm` command and no repo script there,
+  and no commit, push or agent session with project hooks. If its dependencies are really needed,
+  use a disposable machine with no credentials.
 - **CodeRabbit** reviews only when asked (`.coderabbit.yaml`). Bere asks for a second opinion when
   the merge risk is High, when it can't settle a finding, or when the PR changes CI, scripts or
   Python tooling, by adding the `coderabbit-review` label; it takes the label off once CodeRabbit
@@ -72,6 +76,9 @@ step from the recipe to the Claude Design re-sync, in order.
 - Before you merge, read every thread and comment on the PR again, replies posted after yours
   included. Merge only when none is open or unanswered. Green checks don't cover this: Bere and
   CodeRabbit can report a pass or skip while a thread is still waiting on you.
+- Before you merge a pull request from a fork, open the details of each required check: `bere` must
+  come from a run of the Bere workflow, and `check` from `ci.yml` as it is on `main`. A fork's pull
+  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name.
 
 ## Develop
 
@@ -153,7 +160,9 @@ file. The prose, the `components` block and each `tonalRamp` stay hand-written.
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
 summary) and fails when a measure is over its budget. Each budget is the measurement on the day
 times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the
-commit message; there is no override flag.
+commit message; there is no override flag. One exception: the maintainer set the react tarball to
+200,000 B on 2026-12-18, because pnpm 12.26 orders tarball files by extension, so identical contents
+pack about 9.5% larger.
 
 `pnpm --filter @becket-ui/react test` also server-renders every story under Node
 (`stories.ssr.test.tsx`, no `window` or `document`), so a component that reads the browser while
@@ -182,6 +191,9 @@ a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stay
 `test:browser` also runs browser axe over every story, dark and light: critical and serious
 violations fail, and each story's `violations` and `incomplete` results go to
 `packages/react/axe-results/<browser>/axe-results-<theme>.json`.
+
+Run the pixel tier's steps below on your own branches only: they check out and install each commit,
+so an outside pull request follows [Reviews](#reviews) instead.
 
 `pnpm --filter @becket-ui/react test:visual:update` and `pnpm --filter @becket-ui/react test:visual`
 are the pixel tier: every story, dark and light, screenshotted by the chrome-headless-shell build
@@ -229,6 +241,36 @@ integrity changes on every build. To bump `next` or another dependency, edit
 
 Example app: `http://localhost:3002`.
 
+Website (`apps/site`, not in the pnpm workspace): static HTML from React's `react-dom/server` and
+esbuild, on the published `@becket-ui/*` packages at one exact version.
+
+```bash
+pnpm site:dev
+```
+
+```bash
+pnpm site:build
+pnpm site:check
+```
+
+`site:dev` serves `http://localhost:3003` and rebuilds when `content`, `src` or `site.config.json`
+changes. `site:build` writes `apps/site/dist`, a folder any static host can serve, with its URLs on
+`SITE_URL` (default `https://becket-ui.com`). `site:check` reads that folder and fails on a missing
+page, language pair or Markdown twin, a footer figure that isn't the built JavaScript, or a count
+typed into the copy. Then it runs axe on every page in both themes, in the Chrome that
+`test:browser` uses.
+
+- **Copy** lives in `apps/site/content`, never in `src`. A `<!-- block key -->` line starts a block
+  the layout places by its key, and `<!-- block key rc1 -->` holds the text that replaces it when
+  `site.config.json` says `"release": "rc1"`. With no `rc1` text, the `pre-rc` one stays.
+- **Counts** come from the installed packages. Write `{{componentCount}}`, or any other name in
+  `dist/facts.json`.
+- **A new page** is a line in `content/pages.json`, its Markdown file in `content/en` and
+  `content/es`, and its label in both `strings.json`. Its twin is `<path>.md`; for `/` and `/es/` it
+  is `/index.md` and `/es/index.md`.
+- **A new version of Becket** is a new pin for the three `@becket-ui/*` packages in
+  `apps/site/package.json`, then `npm install --package-lock-only --ignore-scripts` there.
+
 Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on
 `packages/react/src` (React hooks and `jsx-a11y-x` rules); findings that predate it are listed in
 `packages/react/eslint-suppressions.json`, and CI fails only on new ones.
@@ -240,6 +282,7 @@ Format: Prettier is a root devDependency (`pnpm prettier --write .`).
 ```
 apps/docs           Storybook
 apps/next-example   Packed-tarball consumer (distribution dogfood)
+apps/site           Website, on the published packages
 packages/mcp        @becket-ui/mcp
 packages/react      @becket-ui/react
 packages/tokens     @becket-ui/tokens
@@ -280,16 +323,29 @@ Components: Stack, Flex, Grid, SimpleGrid.
 
 `.changeset/README.md` has the full format.
 
+Becket supports consumers on TypeScript 5.0 and later, with `moduleResolution` `"bundler"` or
+`"node16"`. `pnpm test:types-compat` builds `@becket-ui/react` and `@becket-ui/tokens` through Turbo
+(a cache hit when nothing changed), packs them, installs the tarballs into a scratch app, and
+type-checks `scripts/types-compat.fixture.tsx`, which imports every public entry point, with
+`strict` and `skipLibCheck: false`. It runs each compiler pinned as a root devDependency, in both
+modes: `typescript-5.0` (the floor), `typescript-5.9` (the last 5.x), `@typescript/typescript6` and
+`typescript` (7). A declaration that needs a newer compiler than the floor (`NoInfer` needs 5.4)
+fails it, naming the compiler and the file. Type errors inside Panda's and React's own declarations
+don't count; a syntax error there does, because it stops tsc before it checks Becket's types. The
+JavaScript compilers take most of a minute each, so it isn't part of `pnpm test`: CI runs it in its
+own `types-compat` job. Dependabot skips aliases, so `typescript-5.0` and `typescript-5.9` move by
+hand.
+
 Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned to exact versions;
 only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and
 `pnpm test:pins` fails on any range.
 
 Dependabot (`.github/dependabot.yml`) opens those PRs every Monday, for the workspace,
-`apps/next-example` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React and the
-actions each come as one grouped PR. It waits until a release is 7 days old, because a hijacked
-release is usually found and pulled within days; a security update comes right away. Bere doesn't
-review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR is
-Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
+`apps/next-example`, `apps/site` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React
+and the actions each come as one grouped PR. It waits until a release is 7 days old, because a
+hijacked release is usually found and pulled within days; a security update comes right away. Bere
+doesn't review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR
+is Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
 registry.npmjs.org and the `uses:` pins of workflows, and fails it naming the first file that does
 more ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "Dependabot PRs"). A major bump
 also asks CodeRabbit and gets a note: whoever merges it reads the release notes first. CI still has

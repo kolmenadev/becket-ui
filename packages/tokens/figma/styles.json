@@ -54,6 +54,24 @@
         }
       }
     },
+    "secondaryHover": {
+      "$type": "gradient",
+      "$value": [
+        {
+          "color": "#e5ac49",
+          "position": 0
+        },
+        {
+          "color": "#99b663",
+          "position": 1
+        }
+      ],
+      "$extensions": {
+        "com.becket": {
+          "css": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.736 0.1144 125))"
+        }
+      }
+    },
     "neutral": {
       "$type": "gradient",
       "$value": [

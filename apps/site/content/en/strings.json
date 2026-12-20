@@ -1,0 +1,22 @@
+{
+  "language": "English",
+  "skipToContent": "Skip to content",
+  "navigation": "Main",
+  "nav": {
+    "home": "Becket UI",
+    "start": "Start",
+    "agents": "For agents",
+    "why": "Why",
+    "status": "Status",
+    "brand": "Brand"
+  },
+  "viewMarkdown": "View as Markdown",
+  "clientJS": "JavaScript this page loads: {{clientJSBytes}} B, uncompressed.",
+  "builtWith": "Built with Becket UI {{version}}. {{componentsWithoutClientJSCount}} of its {{componentCount}} components ship no client JavaScript.",
+  "prompt": {
+    "label": "Prompt for your agent",
+    "copy": "Copy the prompt",
+    "copied": "Prompt copied.",
+    "copyFailed": "The browser blocked the copy. Select the text and copy it."
+  }
+}
