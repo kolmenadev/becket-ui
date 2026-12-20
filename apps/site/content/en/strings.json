@@ -11,8 +11,14 @@
     "brand": "Brand"
   },
   "viewMarkdown": "View as Markdown",
+  "lastUpdated": "Last updated:",
   "clientJS": "JavaScript this page loads: {{clientJSBytes}} B, uncompressed.",
   "builtWith": "Built with Becket UI {{version}}. {{componentsWithoutClientJSCount}} of its {{componentCount}} components ship no client JavaScript.",
+  "status": {
+    "claim": "Claim, linked to its evidence",
+    "state": "State",
+    "updated": "Checked"
+  },
   "prompt": {
     "label": "Prompt for your agent",
     "copy": "Copy the prompt",
