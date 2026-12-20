@@ -38,3 +38,8 @@ overrides:
   # the MCP stdio test) depend on cross-spawn 7.1.1 or newer
   # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f)
   cross-spawn: 7.1.2
+  # MAV-569, remove when webdriverio takes @puppeteer/browsers 3 or newer, which drops proxy-agent, whose get-uri
+  # asks for basic-ftp 5 (GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr)
+  basic-ftp: 6.2.6
+  # MAV-569, review by 2027-03-01: extract-zip 2.0.1 has two high advisories and no patched version to override to
+  # (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3). It goes when webdriverio or @puppeteer/browsers drops it.
