@@ -168,9 +168,15 @@ expect(
 // style-check keep: counted once, then each row is read.
 const { rows } = JSON.parse(read(dist, 'status.json'));
 expect(rows.length > 0, 'status.json needs its rows');
-for (const { claim, state, evidence_url: evidence, updated } of rows) {
+for (const { claim, state, updated, ...row } of rows) {
+  // A missing, null or numeric link must fail the checks below, not crash them.
+  const evidence = String(row.evidence_url);
   expect(
-    claim && state && /^https:\/\//.test(evidence) && /^\d{4}-\d{2}-\d{2}$/.test(updated),
+    claim &&
+      state &&
+      // A local SITE_URL is http, and so is the evidence the site itself serves.
+      (evidence.startsWith(`${siteURL}/`) || evidence.startsWith('https://')) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(updated),
     `status.json: "${claim}" needs a state, an evidence link and a date`,
   );
   // A branch moves on; the evidence for this release is in its tag.
