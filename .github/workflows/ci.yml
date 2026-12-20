@@ -46,6 +46,8 @@ jobs:
       - run: pnpm publish:check
       - run: node scripts/check-example-themes.mjs
       - run: node scripts/check-story-tags.mjs
+      # A root test:* script runs here only when a step names it.
+      - run: node scripts/check-ci-tests.mjs
       - run: pnpm build
       - run: pnpm --filter @becket-ui/design-system test
       # Off until MAV-237 commits .design-sync/sync-state.json; that file turns it on.
@@ -76,6 +78,15 @@ jobs:
       - run: pnpm test:pins
       - run: pnpm test:exotic-subdeps
       - run: pnpm test:size-budget
+      - run: pnpm test:ci-tests
+      - run: pnpm test:codemods
+      - run: pnpm test:eslint-config
+      - run: pnpm test:example-themes
+      - run: pnpm test:metrics
+      - run: pnpm test:migration
+      - run: pnpm test:publish-check
+      - run: pnpm test:snippet
+      - run: pnpm test:story-tags
       - run: pnpm pack:check
       - run: pnpm size:check
       - run: pnpm --filter docs build-storybook
