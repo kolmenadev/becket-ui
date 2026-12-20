@@ -69,7 +69,8 @@ stable versions of Chrome, Edge, Firefox and Safari.
 
 ## Client JavaScript, counted
 
-{{componentsWithoutClientJSCount}} of {{componentCount}} components ship no client JavaScript.
+{{componentsUsableWithoutJSCount}} of {{componentCount}} components work without JavaScript in the
+browser, and {{componentsWithoutClientJSCount}} ship none.
 
 ```tsx
 // app/page.tsx, a React Server Component
