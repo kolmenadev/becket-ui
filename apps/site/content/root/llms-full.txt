@@ -1,0 +1,17 @@
+# Becket UI {{version}}, in one file
+
+Short version: {{siteURL}}/llms.txt
+
+{{installation}}
+
+# MCP tools
+
+{{toolList}}
+
+{{guide}}
+
+# Props by component
+
+TypeScript declarations from @becket-ui/react {{version}}.
+
+{{propTypes}}

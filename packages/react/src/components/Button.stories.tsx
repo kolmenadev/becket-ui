@@ -2,10 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { button as buttonRecipe } from '@becket-ui/tokens/recipes';
 import { defineBecketTheme } from '@becket-ui/tokens/theme';
+import { Badge } from './Badge';
+import { Box } from './Box';
 import { Button, type ButtonProps } from './Button';
 import { Card, CardBody } from './Card';
 import { Dialog } from './Dialog';
 import { HStack, Stack } from './Stack';
+import { Tag } from './Tag';
 import { Text } from './Text';
 import { TextField } from './TextField';
 
@@ -116,6 +119,48 @@ export const Gradient: Story = {
     variant: 'primary',
     gradient: true,
   },
+};
+
+export const Danger: Story = {
+  args: {
+    children: 'Delete project',
+    variant: 'danger',
+  },
+};
+
+export const OutlineGradientOnSurfaces: Story = {
+  render: () => (
+    <Stack gap="md" align="start">
+      <Box background="surface" padding="md" radius="md">
+        <HStack gap="md">
+          <Button variant="outline" gradient>
+            Button on surface
+          </Button>
+          <Tag variant="outline" gradient>
+            Tag
+          </Tag>
+          <Badge variant="outline" gradient>
+            Badge
+          </Badge>
+        </HStack>
+      </Box>
+      <Card variant="elevated">
+        <CardBody>
+          <HStack gap="md">
+            <Button variant="outline" gradient>
+              Button on surfaceRaised
+            </Button>
+            <Tag variant="outline" gradient>
+              Tag
+            </Tag>
+            <Badge variant="outline" gradient>
+              Badge
+            </Badge>
+          </HStack>
+        </CardBody>
+      </Card>
+    </Stack>
+  ),
 };
 
 export const FullWidth: Story = {
