@@ -742,8 +742,7 @@
       border-color: var(--beckui--colors-border-control);
       border-radius: var(--beckui--radii-md);
       transition: border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease;
-      background-position: calc(100% - var(--beckui--spacing-3) - var(--beckui-select-arrow)) center, calc(100% - var(--beckui--spacing-3)) center;
-      padding-inline-end: var(--beckui--spacing-8);
+      background-position: calc((1 + var(--becket-dir, 1)) / 2 * (100% - var(--beckui-select-arrow)) - var(--becket-dir, 1) * var(--beckui--spacing-3)) center, calc((1 + var(--becket-dir, 1)) / 2 * (100% - var(--beckui-select-arrow)) - var(--becket-dir, 1) * var(--beckui--spacing-3) + var(--beckui-select-arrow)) center;
       font-family: var(--beckui--fonts-sans);
       color: var(--beckui--colors-text);
       background-color: var(--beckui--colors-surface);
@@ -754,7 +753,7 @@
       -webkit-appearance: none;
       appearance: none;
       cursor: pointer;
-      background-image: linear-gradient(45deg, transparent 50%, var(--beckui--colors-muted) 50%), linear-gradient(135deg, var(--beckui--colors-muted) 50%, transparent 50%);
+      background-image: linear-gradient(45deg, transparent calc(50% - var(--beckui--font-sizes-md) / 16), var(--beckui--colors-muted) calc(50% - var(--beckui--font-sizes-md) / 48) calc(50% + var(--beckui--font-sizes-md) / 48), transparent calc(50% + var(--beckui--font-sizes-md) / 16)), linear-gradient(135deg, transparent calc(50% - var(--beckui--font-sizes-md) / 16), var(--beckui--colors-muted) calc(50% - var(--beckui--font-sizes-md) / 48) calc(50% + var(--beckui--font-sizes-md) / 48), transparent calc(50% + var(--beckui--font-sizes-md) / 16));
       background-repeat: no-repeat;
       background-size: var(--beckui-select-arrow) var(--beckui-select-arrow);
       width: 100%;
@@ -762,6 +761,10 @@
     }
     .beckui--select::placeholder, .beckui--select[data-placeholder] {
       color: var(--beckui--colors-muted);
+    }
+    .beckui--select[readonly] {
+      border-color: var(--beckui--colors-border);
+      background-color: var(--beckui--colors-background);
     }
     .beckui--select:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
@@ -771,9 +774,6 @@
     .beckui--select:is(:disabled, [disabled], [data-disabled], [aria-disabled=true]) {
       opacity: 0.6;
       cursor: not-allowed;
-    }
-    .beckui--select:dir(rtl) {
-      background-position: var(--beckui--spacing-3) center, calc(var(--beckui--spacing-3) + var(--beckui-select-arrow)) center;
     }
     .beckui--separator {
       border: none;
@@ -873,6 +873,10 @@
     .beckui--textField::placeholder, .beckui--textField[data-placeholder] {
       color: var(--beckui--colors-muted);
     }
+    .beckui--textField[readonly] {
+      border-color: var(--beckui--colors-border);
+      background-color: var(--beckui--colors-background);
+    }
     .beckui--textField:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
       outline-width: 2px;
@@ -903,6 +907,10 @@
     }
     .beckui--textarea::placeholder, .beckui--textarea[data-placeholder] {
       color: var(--beckui--colors-muted);
+    }
+    .beckui--textarea[readonly] {
+      border-color: var(--beckui--colors-border);
+      background-color: var(--beckui--colors-background);
     }
     .beckui--textarea:is(:focus-visible, [data-focus-visible]) {
       border-color: var(--beckui--colors-focus-ring);
@@ -952,6 +960,10 @@
       height: 1px;
     }
     @media (forced-colors: active) {
+      .beckui--select {
+        -webkit-appearance: auto;
+        appearance: auto;
+      }
       .beckui--tooltip {
         border-color: CanvasText;
       }
@@ -1301,16 +1313,19 @@
     .beckui--select--size_sm {
       padding-inline: var(--beckui-field-px-sm);
       padding-block: var(--beckui-field-py-sm);
+      padding-inline-end: calc(var(--beckui-field-px-sm) + var(--beckui--spacing-3) + var(--beckui-select-arrow) * 2);
       font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--select--size_md {
       padding-inline: var(--beckui-field-px-md);
       padding-block: var(--beckui-field-py-md);
+      padding-inline-end: calc(var(--beckui-field-px-md) + var(--beckui--spacing-3) + var(--beckui-select-arrow) * 2);
       font-size: var(--beckui--font-sizes-md);
     }
     .beckui--select--size_lg {
       padding-inline: var(--beckui-field-px-lg);
       padding-block: var(--beckui-field-py-lg);
+      padding-inline-end: calc(var(--beckui-field-px-lg) + var(--beckui--spacing-3) + var(--beckui-select-arrow) * 2);
       font-size: var(--beckui--font-sizes-lg);
     }
     .beckui--select--invalid_true {
@@ -1376,15 +1391,24 @@
       padding-block: var(--beckui-field-py-sm);
       font-size: var(--beckui--font-sizes-sm);
     }
+    .beckui--textField--size_sm[role=combobox] {
+      padding-inline-end: calc(var(--beckui-field-px-sm) + var(--beckui--spacing-8));
+    }
     .beckui--textField--size_md {
       padding-inline: var(--beckui-field-px-md);
       padding-block: var(--beckui-field-py-md);
       font-size: var(--beckui--font-sizes-md);
     }
+    .beckui--textField--size_md[role=combobox] {
+      padding-inline-end: calc(var(--beckui-field-px-md) + var(--beckui--spacing-8));
+    }
     .beckui--textField--size_lg {
       padding-inline: var(--beckui-field-px-lg);
       padding-block: var(--beckui-field-py-lg);
       font-size: var(--beckui--font-sizes-lg);
+    }
+    .beckui--textField--size_lg[role=combobox] {
+      padding-inline-end: calc(var(--beckui-field-px-lg) + var(--beckui--spacing-8));
     }
     .beckui--textField--invalid_true {
       border-color: var(--beckui--colors-danger);
@@ -1983,9 +2007,6 @@
     .beckui--combobox__control {
       position: relative;
       width: 100%;
-    }
-    .beckui--combobox__control input {
-      padding-inline-end: var(--beckui--spacing-8);
     }
     .beckui--combobox__toggle {
       border: none;
@@ -3177,8 +3198,11 @@
     .beckui--field__label--size_md {
       font-size: var(--beckui--font-sizes-sm);
     }
-    .beckui--field__helper--size_md, .beckui--field__error--size_md {
+    .beckui--field__helper--size_md {
       font-size: var(--beckui--font-sizes-xs);
+    }
+    .beckui--field__error--size_md {
+      font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--field__label--size_lg {
       font-size: var(--beckui--font-sizes-md);
@@ -5129,19 +5153,30 @@
 
 @layer tokens {
   /*
-   * A recipe multiplies a physical offset (translateX) by this, so it mirrors under RTL (MAV-218).
-   * :dir() follows the resolved direction, so dir="auto" and an LTR island inside an RTL page work.
-   * The :root rule stays separate so a browser without :dir() keeps the LTR value.
+   * A recipe multiplies a physical offset by this, so it mirrors under RTL (MAV-218).
+   * Direction changes only at an element with `dir` or at a <bdi>, so it's set there and inherited:
+   * the nearest one wins at any depth. :dir() resolves dir="auto".
+   * The attribute rules come last because Lightning CSS (Vite's minifier) rewrites :dir() to a list
+   * of :lang(), which would otherwise decide for dir="rtl" in English and dir="ltr" in Arabic.
+   * Each rule stays separate so a browser without :dir() keeps the others.
    */
   :where(:root) {
     --becket-dir: 1;
   }
 
-  :where(:dir(ltr)) {
+  :where(:is([dir], bdi):dir(ltr)) {
     --becket-dir: 1;
   }
 
-  :where(:dir(rtl)) {
+  :where(:is([dir], bdi):dir(rtl)) {
+    --becket-dir: -1;
+  }
+
+  :where([dir='ltr']) {
+    --becket-dir: 1;
+  }
+
+  :where([dir='rtl']) {
     --becket-dir: -1;
   }
 }

@@ -25,6 +25,12 @@
 }
 
 @layer recipes > @layer base
+.beckui--textarea[readonly] {
+  border-color: var(--beckui--colors-border);
+  background-color: var(--beckui--colors-background);
+}
+
+@layer recipes > @layer base
 .beckui--textarea:is(:focus-visible, [data-focus-visible]) {
   border-color: var(--beckui--colors-focus-ring);
   outline-width: 2px;

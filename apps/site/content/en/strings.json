@@ -11,12 +11,36 @@
     "brand": "Brand"
   },
   "viewMarkdown": "View as Markdown",
-  "clientJS": "JavaScript this page loads: {{clientJSBytes}} B, uncompressed.",
-  "builtWith": "Built with Becket UI {{version}}. {{componentsWithoutClientJSCount}} of its {{componentCount}} components ship no client JavaScript.",
+  "lastUpdated": "Last updated:",
+  "clientJS": "JavaScript this page loads: {{clientJSKilobytes}} KB, uncompressed.",
+  "builtWith": "Built with Becket UI {{version}}. {{componentsUsableWithoutJSCount}} of its {{componentCount}} components work without JavaScript; {{componentsWithoutClientJSCount}} ship none.",
+  "footer": {
+    "site": "Site",
+    "project": "Project",
+    "github": "GitHub",
+    "npm": "npm",
+    "license": "MIT license",
+    "owner": "© 2026 Kolmena de Software. Becket UI™."
+  },
+  "status": {
+    "claim": "Claim, linked to its evidence",
+    "state": "State",
+    "updated": "Checked",
+    "evidence": "Evidence"
+  },
+  "review": {
+    "before": "Before the check",
+    "after": "After the check",
+    "issues": "{{reviewIssueCount}} issues",
+    "clean": "No issues",
+    "output": "What review_usage says"
+  },
   "prompt": {
     "label": "Prompt for your agent",
     "copy": "Copy the prompt",
     "copied": "Prompt copied.",
     "copyFailed": "The browser blocked the copy. Select the text and copy it."
-  }
+  },
+  "theme": "Light theme",
+  "showcase": "Every part here is a Becket UI component. Switch the theme at the top and they follow."
 }
