@@ -278,6 +278,31 @@ describe('Combobox', () => {
     expect(screen.queryAllByRole('option')).toHaveLength(0);
   });
 
+  it('searches for the current text when onSearch comes back after a local edit', async () => {
+    const onSearch = vi.fn(async (query: string) => (query === 'M6' ? products : []));
+    const { rerender } = render(<Combobox label="Fruit" searchDelay={60_000} onSearch={onSearch} />);
+    fireEvent.change(input(), { target: { value: 'M6' } });
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    fireEvent.change(input(), { target: { value: 'M6 ' } });
+    await waitFor(() => expect(status().textContent).toBe('No results for “M6”'));
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    expect(status().textContent).toBe('Searching…');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(onSearch.mock.calls[0]?.[0]).toBe('M6');
+  });
+
+  it('keeps the answer when onSearch goes and comes back without an edit', async () => {
+    const onSearch = vi.fn(async () => products);
+    const { rerender } = render(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    fireEvent.change(input(), { target: { value: 'M6' } });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
   it('announces a translated no-results message built from the query', async () => {
     render(
       <Combobox

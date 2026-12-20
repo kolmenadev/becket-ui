@@ -125,9 +125,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     // Kept by value, not position, so new `options` can't move it onto an option the user never
     // reached.
     const [activeValue, setActiveValue] = useState<string | null>(null);
-    const [results, setResults] = useState<ComboboxOption[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
-    const [hasError, setHasError] = useState(false);
+    // What onSearch said about the typed text; null until it answers, and again after every edit.
+    const [answer, setAnswer] = useState<{ options: ComboboxOption[]; hasError: boolean } | null>(
+      null,
+    );
     // Read-only or disabled closes the list, also when that changes while it's open. Closed, not
     // hidden: disabling drops focus without a blur, so a hidden list would come back unfocused.
     if (isOpen && (readOnly || disabled)) {
@@ -139,12 +140,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     if (disabled && hasTyped) {
       setHasTyped(false);
       setQuery(current?.label ?? '');
-      setIsSearching(false);
-      setHasError(false);
     }
-    const search = useRef<{ timer?: ReturnType<typeof setTimeout>; controller?: AbortController }>(
-      {},
-    );
     const styles = comboboxRecipe();
 
     // A new controlled value shows its label. Keyed by `value`, so a parent that recreates the same
@@ -155,22 +151,38 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       setQuery(current?.label ?? '');
     }
 
-    // style-check keep: cancels a pending search timer and request when the combobox unmounts.
-    useEffect(
-      () => () => {
-        clearTimeout(search.current.timer);
-        search.current.controller?.abort();
-      },
-      [],
-    );
+    // A query under minQueryLength never reaches onSearch, so there's no answer to report yet.
+    const isBelowMinimum = onSearch !== undefined && query.trim().length < minQueryLength;
+    const isSearching = onSearch !== undefined && hasTyped && !isBelowMinimum && answer === null;
 
-    // style-check keep: cancels the search timer and request (outside React) once disabled, where
-    // no blur runs to do it; an aborted search's answer is ignored.
+    // style-check keep: the search timer and request are outside React. Keyed by whether an answer
+    // is missing, so an app that drops onSearch and brings it back gets one for the current text.
     useEffect(() => {
-      if (!disabled) return;
-      clearTimeout(search.current.timer);
-      search.current.controller?.abort();
-    }, [disabled]);
+      if (!isSearching) return;
+      const controller = new AbortController();
+      // style-check keep: has to start here, before the cleanup that clears it.
+      const timer = setTimeout(async () => {
+        try {
+          // style-check keep: the answer has to be read before the abort check that guards it.
+          const found = await onSearch(query.trim(), { signal: controller.signal });
+          if (!controller.signal.aborted) setAnswer({ options: found, hasError: false });
+        } catch {
+          if (!controller.signal.aborted) setAnswer({ options: [], hasError: true });
+        }
+      }, searchDelay);
+      return () => {
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }, [isSearching, query]);
+
+    // style-check keep: the timer that ends a typing pause is outside React.
+    useEffect(() => {
+      if (!isTyping) return;
+      // style-check keep: has to start here, before the cleanup that clears it.
+      const timer = setTimeout(() => setIsTyping(false), searchDelay);
+      return () => clearTimeout(timer);
+    }, [isTyping, query]);
 
     // Matching starts once the user types; opening the list on a chosen option shows all of them.
     const [shownSuggestions, matchingOptions] = [suggestions, options].map((list) =>
@@ -192,7 +204,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       }),
     );
     const shownResults = (
-      onSearch ? (isSearching ? [] : results) : filter === false ? options : matchingOptions
+      onSearch ? (answer?.options ?? []) : filter === false ? options : matchingOptions
     ).filter((option) => !shownSuggestions.some((suggestion) => suggestion.value === option.value));
     const shownOptions = [...shownSuggestions, ...shownResults];
     // -1 once the active option is gone or disabled, so neither aria-activedescendant nor Enter can
@@ -200,12 +212,10 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const activeIndex = shownOptions.findIndex(
       (option) => option.value === activeValue && !option.disabled,
     );
-    // A query under minQueryLength never reaches onSearch, so there's no answer to report yet.
-    const isBelowMinimum = onSearch !== undefined && query.trim().length < minQueryLength;
     const message =
       isLoading || isSearching
         ? (labels?.loading ?? 'Searching…')
-        : hasError
+        : onSearch && hasTyped && answer?.hasError
           ? (labels?.error ?? "Couldn't load results")
           : shownOptions.length === 0 && hasTyped && query.trim() !== '' && !isBelowMinimum
             ? (labels?.empty?.(query.trim()) ?? `No results for “${query.trim()}”`)
@@ -223,11 +233,6 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     }, [activeIndex, inputID]);
 
     const choose = (option: ComboboxOption | null) => {
-      // A search for the text the user just replaced mustn't land on the chosen label.
-      clearTimeout(search.current.timer);
-      search.current.controller?.abort();
-      setIsSearching(false);
-      setHasError(false);
       if (value === undefined) setUncontrolledValue(option);
       if ((option?.value ?? null) !== (current?.value ?? null)) onValueChange?.(option);
       setShownValue(option?.value ?? null);
@@ -292,38 +297,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setHasTyped(true);
               setActiveValue(null);
               onInputChange?.(text);
-              // Both kinds of search start clean: an app can add or drop onSearch while one is pending.
-              clearTimeout(search.current.timer);
-              search.current.controller?.abort();
-              setHasError(false);
-              setIsSearching(false);
+              setAnswer(null);
               setIsTyping(!onSearch);
-              if (!onSearch) {
-                // The last server answer was for other text, so it can't come back with onSearch.
-                setResults([]);
-                search.current.timer = setTimeout(() => setIsTyping(false), searchDelay);
-                return;
-              }
-              if (text.trim().length < minQueryLength) {
-                setResults([]);
-                return;
-              }
-              setIsSearching(true);
-              search.current.timer = setTimeout(async () => {
-                const controller = new AbortController();
-                search.current.controller = controller;
-                try {
-                  // style-check keep: the answer has to be read before the abort check that guards it.
-                  const found = await onSearch(text.trim(), { signal: controller.signal });
-                  if (controller.signal.aborted) return;
-                  setResults(found);
-                } catch {
-                  if (controller.signal.aborted) return;
-                  setResults([]);
-                  setHasError(true);
-                }
-                setIsSearching(false);
-              }, searchDelay);
             }}
             onKeyDown={(event) => {
               onKeyDown?.(event);
@@ -407,10 +382,6 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
                 choose(null);
                 return;
               }
-              clearTimeout(search.current.timer);
-              search.current.controller?.abort();
-              setIsSearching(false);
-              setHasError(false);
               setQuery(current?.label ?? '');
             }}
           />
@@ -497,7 +468,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
           {/* Under minQueryLength only the suggestions can be on screen; they're still counted. */}
           {/* The no-results message repeats the query, so it waits for a pause in the typing: a new
               one on every key would talk over the user. With onSearch, "Searching…" covers the wait. */}
-          {isOpen && !(isTyping && !isLoading && shownOptions.length === 0)
+          {isOpen && !(isTyping && !isLoading && !isSearching && shownOptions.length === 0)
             ? message ||
               (hasTyped && (!isBelowMinimum || shownOptions.length > 0)
                 ? (labels?.count?.(shownOptions.length) ??
