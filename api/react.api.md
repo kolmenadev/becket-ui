@@ -207,7 +207,7 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 export type ButtonSize = 'sm' | 'md';
 
 // @public (undocumented)
-export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral' | 'danger';
 
 // @public
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -642,7 +642,7 @@ export type GapValue = ResponsiveValue<SpacingScale>;
 export type GlyphProps = Omit<IconProps, 'children'>;
 
 // @public (undocumented)
-type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'text'>;
+type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'secondaryHover' | 'text'>;
 
 // @public
 export const Grid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
