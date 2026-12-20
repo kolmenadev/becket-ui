@@ -1068,13 +1068,20 @@ two, and the `bere` status fails with the first problem when the change holds on
 - A lockfile that can't be read, or YAML that pnpm wouldn't write (anchors, repeated keys, comments, double quotes).
 
 The result is a row of the pre-merge checks, with the `name@version` pairs the PR adds and removes. When the lockfile is
-all there is to review, the status and the comment give the gate's result instead of "Review skipped". `send` reads the
-lockfiles again with its own token, since the model could have edited the first result. No config turns the gate off.
+all there is to review, the status and the comment give the gate's result instead of "Review skipped", and the next push
+replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. `send`
+reads the lockfiles again with its own token, and a failed gate sends `failure` whatever the workspace holds, since the
+model could have edited the first result, left it out or marked it as sent. No config turns the gate off.
+
+A failure because a lockfile could not be read, such as during a GitHub outage, can need a new push to clear: once the
+walkthrough holds a review of that head, a rerun finds no new commits and posts no passing status.
 
 An alias or a workspace link the PR means to add fails too, and nobody can merge past a failed `bere`: `main`'s
-ruleset has no bypass list. If a maintainer has read the lockfile change and wants it, a repository admin takes `bere`
-off the ruleset's required checks, merges that PR and puts `bere` back right away. Until it's back, every other PR can
-merge without Bere.
+ruleset has no bypass list. If a maintainer has read the lockfile change and wants it:
+
+1. The maintainer dismisses Bere's "Changes requested" review on the PR, if there is one: it blocks the merge too.
+2. A repository admin takes `bere` off the ruleset's required checks, merges that PR and puts `bere` back right away.
+   Until it's back, every other PR can merge without Bere.
 
 What it doesn't cover: whether a package or version from npm is the right one. A PR can still add one, and it is in the
 list; a dependency that moves to another version already in the lockfile isn't. A registry set in `.npmrc` or

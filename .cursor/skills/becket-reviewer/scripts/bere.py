@@ -5084,20 +5084,27 @@ def s_18_22(ws, phase):
             f"**{gate['status'].partition('.')[0]}.** {gate['text']}\n" if gate else f"**Review skipped:** {why}.\n"
         )
         write_text(ws.f("out", "skip.md"), body)
-        if (
-            cfg.get("review_status")
-            and pr.get("number")
-            and not pr.get("walkthrough_comment_id")
-            and "no new commits" not in why
-        ):
-            emit(
-                ws,
-                "skip-comment",
-                method="POST",
-                path=repo_api_path(ws, "/issues/{}/comments".format(pr["number"])),
-                payload={"body": body},
-                why="say why the review was skipped",
-            )
+        if cfg.get("review_status") and pr.get("number") and "no new commits" not in why:
+            if not pr.get("walkthrough_comment_id"):
+                emit(
+                    ws,
+                    "skip-comment",
+                    method="POST",
+                    path=repo_api_path(ws, "/issues/{}/comments".format(pr["number"])),
+                    payload={"body": body},
+                    why="say why the review was skipped",
+                )
+            # An earlier skip or gate result is replaced, so it never contradicts the status. A comment with the state
+            # block holds a review, which stays, since the next run reads that state (MAV-546).
+            elif not RE_STATE.search(read_text(ws.f("context", "walkthrough-body.md"))):
+                emit(
+                    ws,
+                    "walkthrough",
+                    method="PATCH",
+                    path=repo_api_path(ws, "/issues/comments/{}".format(pr["walkthrough_comment_id"])),
+                    payload={"body": body},
+                    why="replace the result of an earlier skipped run",
+                )
         # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
         # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing.
         if why == NOTHING_TO_REVIEW and cfg.get("commit_status") and pr.get("head_sha"):
@@ -7586,20 +7593,33 @@ def cmd_send(args):
             "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing was sent.\n  "
             + "\n  ".join(refused)
         )
-    # Read again, with this job's own token: the model could have edited the status the workspace holds (MAV-546).
-    gate = (
-        lockfile_gate(pr["repo"], pr.get("head_sha")) if any(n == "status-final" and q for n, _, q in calls) else None
-    )
+    # Read again, with this job's own token, and whatever the workspace holds: the model could have edited the status,
+    # left it out, or written the response file that says it was already sent (MAV-546).
+    gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
     if gate:
         print(f"{gate['status']}\n  {gate['text']}")
+    if gate and gate["problems"]:
+        calls = [call for call in calls if call[0] != "status-final"] + [
+            (
+                "status-final",
+                out / "status-final.response.json",
+                {
+                    "method": "POST",
+                    "path": shapes["status-final"][1],
+                    "payload": {
+                        "state": "failure",
+                        "context": cfg["status_context"],
+                        "description": gate["status"][:140],
+                    },
+                },
+            )
+        ]
     sent = already = failed = 0
     label_failed = False
     for name, r, request in calls:
         if request is None:
             already += 1
             continue
-        if name == "status-final" and gate and gate["problems"]:
-            request["payload"].update(state="failure", description=gate["status"][:140])
         # The note marks the head as asked for good, so it waits for the label: a later send retries both.
         if name == "second-opinion" and label_failed:
             print("HELD    second-opinion: the label call failed, so the ask isn't marked as made")
@@ -8792,8 +8812,14 @@ def parse_pnpm_yaml(text, *, comments=False):
                 node[key], i = block(lines, i, depth + 1)
             elif key == "deprecated" and re.fullmatch(r"[|>][-+]?", value):
                 # A maintainer's notice over several lines: the one text in a lockfile that has line breaks.
+                # pnpm indents it by two, and YAML takes the first line's indent for all of them, so a line further
+                # left is malformed.
                 node[key] = ""
+                if i == len(lines) or lines[i][1] != indent + 2:
+                    raise ValueError(f"line {at:d} isn't in the form pnpm writes")
                 while i < len(lines) and lines[i][1] > indent:
+                    if lines[i][1] < indent + 2:
+                        raise ValueError(f"line {lines[i][0]:d} isn't in the form pnpm writes")
                     i += 1
             else:
                 node[key] = flow(value, at) if value[:1] in ("{", "[") else scalar(value, at)

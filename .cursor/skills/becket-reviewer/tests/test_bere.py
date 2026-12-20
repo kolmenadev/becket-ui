@@ -6436,6 +6436,9 @@ class LockfileGate(unittest.TestCase):
             (edge, "      cliui:  evil@1.0.0\n"),
             (edge, "      cliui : evil@1.0.0\n"),
             (edge, "\tcliui: evil@1.0.0\n"),
+            # A notice whose later line sits left of its first one, or whose first line sits too far right.
+            ("        of a notice\n", "     of a notice\n"),
+            ("      Two lines:\n", "        Two lines:\n"),
             # Characters some parsers read as a line break, and others don't.
             (edge, "      cliui: 8.0.2\u2028      evil: 1.0.0\n"),
             (edge, "      cliui: 8.0.2\x85      evil: 1.0.0\n"),
@@ -6529,6 +6532,30 @@ class LockfileGate(unittest.TestCase):
         ws = self.intake(GATE_LOCK, path="image.png")
         self.assertIn("Review skipped", (ws / "out/skip.md").read_text())
 
+    def test_a_later_skip_replaces_the_comment_of_an_earlier_one_but_never_a_review(self):
+        for walkthrough, method in (
+            ("<!-- bere:walkthrough -->\n> **Lockfile gate passed.** Added: `a@1.0.0`.", "PATCH"),
+            ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->", None),
+        ):
+            ws = Markers().review(
+                "mkolmena",
+                {},
+                path="pnpm-lock.yaml",
+                lockfiles=(GATE_LOCK, GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0")),
+            )[1]
+            (ws / "context/walkthrough-body.md").write_text(walkthrough)
+            run("next", "--ws", str(ws))
+            self.assertFalse((ws / "out/skip-comment.json").exists(), "no second comment")
+            self.assertEqual((ws / "out/walkthrough.json").exists(), bool(method), walkthrough)
+            if method:
+                edit = json.loads((ws / "out/walkthrough.json").read_text())
+                self.assertEqual((edit["method"], edit["path"]), (method, "repos/o/r/issues/comments/9"))
+                self.assertIn("gets cliui from evil@1.0.0", edit["payload"]["body"])
+            # The status has the new result either way.
+            self.assertEqual(
+                json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure", walkthrough
+            )
+
     def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_names_a_pass(self):
         for problems, state, description in (
             (["pnpm-lock.yaml: x gets y from evil@1.0.0"], "failure", "Lockfile gate failed. pnpm-lock.yaml: x gets y"),
@@ -6568,6 +6595,25 @@ class LockfileGate(unittest.TestCase):
                 self.assertEqual(payload["description"], description)
             self.assertIn(description, payload["description"])
             self.assertLessEqual(len(payload["description"]), 140)
+
+    def test_a_failed_gate_is_sent_when_the_workspace_has_no_status_or_marks_it_as_sent(self):
+        marked = dict(GOOD_WRITES, **{"status-final.response": {"id": 1}})
+        for writes, head, states in (
+            (marked, GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"), ["failure"]),
+            (
+                {"review": GOOD_WRITES["review"]},
+                GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"),
+                ["failure"],
+            ),
+            # A passed gate adds no status of its own: a real second send repeats nothing.
+            (marked, GATE_LOCK, []),
+            ({"review": GOOD_WRITES["review"]}, GATE_LOCK.replace("12.26.0", "12.26.1"), []),
+        ):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), writes, lockfiles=(GATE_LOCK, head)
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual([c[2]["state"] for c in calls if "/statuses/" in c[1]], states, list(writes))
 
 
 if __name__ == "__main__":
