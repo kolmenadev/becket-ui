@@ -54,6 +54,11 @@ for (const [name, steps, missing] of [
   ['a filtered package does not', ['      - run: pnpm -F @becket-ui/cli test:a'], ['test:a']],
   ['a step in a multi-line run counts', ['        run: |', '          pnpm test:a && echo ok'], []],
   ['a commented-out step does not', ['      # - run: pnpm test:a'], ['test:a']],
+  [
+    "a step's name does not",
+    ['      - name: Run pnpm test:a', '        run: pnpm lint', '        name: pnpm test:a'],
+    ['test:a'],
+  ],
   ['a comment after a step does not', ['      - run: pnpm lint # pnpm test:a'], ['test:a']],
   [
     'a longer script name does not',

@@ -11,8 +11,8 @@ export function findMissingTests(root, exempt) {
       .flatMap((name) => readFileSync(join(root, '.github/workflows', name), 'utf8').split('\n'))
       .flatMap((line) => [
         ...line
-          // A commented-out step doesn't run.
-          .replace(/(?:^|\s)#.*/, '')
+          // A commented-out step doesn't run, and neither does a step's name.
+          .replace(/(?:^|\s)#.*|^\s*(?:- )?name:.*/, '')
           .matchAll(/\bpnpm (?:(?:-w|--workspace-root) )?(?:run )?(test:[^\s;&|()'"]+)/g),
       ])
       .map(([, name]) => name),
