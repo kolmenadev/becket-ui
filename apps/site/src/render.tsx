@@ -1,4 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  Button,
+  Code,
+  Link,
+  Table,
+  TableContainer,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr,
+} from '@becket-ui/react';
 
 import { NotFound, Page, type NotFoundProps, type PageProps } from './Page';
 
@@ -8,4 +20,50 @@ export function renderPage(props: PageProps) {
 
 export function renderNotFound(props: NotFoundProps) {
   return `<!doctype html>${renderToStaticMarkup(<NotFound {...props} />)}`;
+}
+
+// What /why shows as the HTML a browser receives, from the component itself.
+export function renderButtonSample() {
+  return renderToStaticMarkup(<Button variant="primary">Save</Button>);
+}
+
+export function renderLink({ href, html }: { href: string; html: string }) {
+  return renderToStaticMarkup(<Link href={href} dangerouslySetInnerHTML={{ __html: html }} />);
+}
+
+export function renderCode(text: string) {
+  return renderToStaticMarkup(<Code>{text}</Code>);
+}
+
+export function renderTable({
+  labelledBy,
+  header,
+  rows,
+}: {
+  labelledBy: string;
+  header: string[];
+  rows: string[][];
+}) {
+  return renderToStaticMarkup(
+    <TableContainer aria-labelledby={labelledBy}>
+      <Table size="sm">
+        <Thead>
+          <Tr>
+            {header.map((html) => (
+              <Th key={html} scope="col" dangerouslySetInnerHTML={{ __html: html }} />
+            ))}
+          </Tr>
+        </Thead>
+        <Tbody>
+          {rows.map((cells) => (
+            <Tr key={cells[0]}>
+              {cells.map((html, column) => (
+                <Td key={header[column]} dangerouslySetInnerHTML={{ __html: html }} />
+              ))}
+            </Tr>
+          ))}
+        </Tbody>
+      </Table>
+    </TableContainer>,
+  );
 }
