@@ -329,7 +329,7 @@ labels?: {
 suggestions?: string;
 results?: string;
 loading?: string;
-empty?: string;
+empty?: (query: string) => string;
 error?: string;
 count?: (count: number) => string;
 toggle?: string;
@@ -363,7 +363,7 @@ export type ComboboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'va
         suggestions?: string;
         results?: string;
         loading?: string;
-        empty?: string;
+        empty?: (query: string) => string;
         error?: string;
         count?: (count: number) => string;
         toggle?: string;

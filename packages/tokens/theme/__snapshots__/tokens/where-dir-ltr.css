@@ -1,5 +1,5 @@
 @layer tokens
-:where(:dir(ltr)) {
+:where([dir='ltr']) {
   --becket-dir: 1;
 }
 

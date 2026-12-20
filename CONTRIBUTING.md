@@ -11,8 +11,9 @@ gates, roadmap, and first-party dogfood in the Confluence
 
 ## Prerequisites
 
-- Node.js 22.12+ (`.nvmrc` pins the floor; CI runs it and the current LTS).
-- pnpm 12+ (repo `packageManager`: `pnpm@12.4.1`)
+- Node.js 22.12+ (`engines` sets the floor). `.nvmrc` pins the newer version we develop and test on;
+  CI also builds and packs on the floor and on the current LTS.
+- pnpm 12+ (repo `packageManager`: `pnpm@12.26.0`)
 
 ```bash
 pnpm install
@@ -160,7 +161,9 @@ file. The prose, the `components` block and each `tonalRamp` stay hand-written.
 tokens and mcp tarballs against `scripts/size-budget.json`, prints the table (also in the PR job
 summary) and fails when a measure is over its budget. Each budget is the measurement on the day
 times 1.10, rounded up to 100 B. To change one, edit the JSON in a PR and give the reason in the
-commit message; there is no override flag.
+commit message; there is no override flag. One exception: the maintainer set the react tarball to
+200,000 B on 2026-12-18, because pnpm 12.26 orders tarball files by extension, so identical contents
+pack about 9.5% larger.
 
 `pnpm --filter @becket-ui/react test` also server-renders every story under Node
 (`stories.ssr.test.tsx`, no `window` or `document`), so a component that reads the browser while
@@ -255,14 +258,18 @@ pnpm site:check
 changes. `site:build` writes `apps/site/dist`, a folder any static host can serve, with its URLs on
 `SITE_URL` (default `https://becket-ui.com`). `site:check` reads that folder and fails on a missing
 page, language pair or Markdown twin, a footer figure that isn't the built JavaScript, or a count
-typed into the copy. Then it runs axe on every page in both themes, in the Chrome that
-`test:browser` uses.
+typed into the copy. Then it copies the prompt with the keyboard and runs axe on every page in both
+themes, in the Chrome that `test:browser` uses. Each page's "Last updated" date comes from git, so a
+build to deploy needs the full history, not a shallow clone.
 
 - **Copy** lives in `apps/site/content`, never in `src`. A `<!-- block key -->` line starts a block
   the layout places by its key, and `<!-- block key rc1 -->` holds the text that replaces it when
   `site.config.json` says `"release": "rc1"`. With no `rc1` text, the `pre-rc` one stays.
 - **Counts** come from the installed packages. Write `{{componentCount}}`, or any other name in
-  `dist/facts.json`.
+  `dist/facts.json`. The tool list, the MCP setup, the accessibility statement and the
+  `review_usage` output are generated too: `scripts/facts.mjs` has their names.
+- **Claims** each have a row in `content/status.json`, with a link to their evidence at the
+  release's tag and the day somebody last checked it.
 - **A new page** is a line in `content/pages.json`, its Markdown file in `content/en` and
   `content/es`, and its label in both `strings.json`. Its twin is `<path>.md`; for `/` and `/es/` it
   is `/index.md` and `/es/index.md`.
@@ -339,11 +346,11 @@ only `peerDependencies` take ranges. An update is a reviewed PR that moves the p
 `pnpm test:pins` fails on any range.
 
 Dependabot (`.github/dependabot.yml`) opens those PRs every Monday, for the workspace,
-`apps/next-example` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React and the
-actions each come as one grouped PR. It waits until a release is 7 days old, because a hijacked
-release is usually found and pulled within days; a security update comes right away. Bere doesn't
-review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR is
-Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
+`apps/next-example`, `apps/site` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React
+and the actions each come as one grouped PR. It waits until a release is 7 days old, because a
+hijacked release is usually found and pulled within days; a security update comes right away. Bere
+doesn't review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR
+is Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
 registry.npmjs.org and the `uses:` pins of workflows, and fails it naming the first file that does
 more ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "Dependabot PRs"). A major bump
 also asks CodeRabbit and gets a note: whoever merges it reads the release notes first. CI still has
