@@ -230,6 +230,16 @@
     "source": "linear-gradient(to right, {colors.primary}, {colors.secondary})"
   },
   {
+    "panda": "gradients.secondaryHover",
+    "css": "--beckui--gradients-secondary-hover",
+    "figma": "gradients/secondaryHover",
+    "artifact": null,
+    "type": "gradient",
+    "dark": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.736 0.1144 125))",
+    "light": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.736 0.1144 125))",
+    "source": "linear-gradient(to right, {colors.primaryHover}, {colors.secondaryHover})"
+  },
+  {
     "panda": "gradients.neutral",
     "css": "--beckui--gradients-neutral",
     "figma": "gradients/neutral",
