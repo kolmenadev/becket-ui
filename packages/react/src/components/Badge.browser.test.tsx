@@ -38,6 +38,26 @@ describe('Badge long text', () => {
       );
     }
   });
+
+  // The outline gradient doesn't clip at the root, so only the inner span keeps the text in.
+  it('keeps a long outline gradient label inside its edge', () => {
+    render(
+      <div style={{ maxWidth: '6rem' }}>
+        <Badge as="button" variant="outline" gradient>
+          Very-long-label-that-truncates
+        </Badge>
+      </div>,
+    );
+
+    const badge = page.getByRole('button', { name: 'Very-long-label-that-truncates' }).element();
+    const text = page.getByText('Very-long-label-that-truncates').element();
+    expect(getComputedStyle(badge).overflow).toBe('visible');
+    expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      badge.getBoundingClientRect().right - parseFloat(getComputedStyle(badge).borderRightWidth),
+    );
+  });
 });
 
 describe('Badge corners', () => {
