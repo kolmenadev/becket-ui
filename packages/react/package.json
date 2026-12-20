@@ -69,7 +69,7 @@
     "@becket-ui/a11y": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
     "@pandacss/dev": "2.6.0",
-    "@puppeteer/browsers": "3.3.1",
+    "@puppeteer/browsers": "3.3.2",
     "@storybook/react": "11.0.5",
     "@storybook/react-vite": "11.0.5",
     "@testing-library/react": "16.3.3",
