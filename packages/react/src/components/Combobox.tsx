@@ -46,6 +46,7 @@ export type ComboboxProps = Omit<
     /**
      * Server-side search. Called `searchDelay` ms after typing stops, with a signal that aborts when
      * a newer search starts; an answer to an older query is ignored even if it isn't aborted.
+     * Adding it, or lowering `minQueryLength`, while the user types searches for the text already there.
      */
     onSearch?: (query: string, options: { signal: AbortSignal }) => Promise<ComboboxOption[]>;
     /** Debounce for `onSearch` and for announcing that nothing matches, in milliseconds. Default 300. */
@@ -144,18 +145,23 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const styles = comboboxRecipe();
 
     // A new controlled value shows its label. Keyed by `value`, so a parent that recreates the same
-    // option on every render doesn't reset what the user is typing.
+    // option on every render doesn't reset what the user is typing. Nor does one that clears the
+    // choice on every edit: the typed text stays, and leaving the field clears it.
     const [shownValue, setShownValue] = useState(current?.value ?? null);
     if ((current?.value ?? null) !== shownValue) {
       setShownValue(current?.value ?? null);
-      setQuery(current?.label ?? '');
-      // The label isn't typed text, so it's never sent to onSearch.
-      setHasTyped(false);
+      if (current || !hasTyped) {
+        setQuery(current?.label ?? '');
+        // The label isn't typed text, so it's never sent to onSearch.
+        setHasTyped(false);
+      }
     }
 
     // A query under minQueryLength never reaches onSearch, so there's no answer to report yet.
     const isBelowMinimum = onSearch !== undefined && query.trim().length < minQueryLength;
-    const isSearching = onSearch !== undefined && hasTyped && !isBelowMinimum && answer === null;
+    // Only typed text is searched for, so an answer is shown only while that text is in the field.
+    const isSearchable = onSearch !== undefined && hasTyped && !isBelowMinimum;
+    const isSearching = isSearchable && answer === null;
 
     // Keyed by whether an answer is missing, so an app that drops onSearch and brings it back gets
     // one for the current text.
@@ -209,7 +215,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       }),
     );
     const shownResults = (
-      onSearch ? (answer?.options ?? []) : filter === false ? options : matchingOptions
+      onSearch
+        ? (isSearchable && answer?.options) || []
+        : filter === false
+          ? options
+          : matchingOptions
     ).filter((option) => !shownSuggestions.some((suggestion) => suggestion.value === option.value));
     const shownOptions = [...shownSuggestions, ...shownResults];
     // -1 once the active option is gone or disabled, so neither aria-activedescendant nor Enter can
@@ -220,7 +230,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const message =
       isLoading || isSearching
         ? (labels?.loading ?? 'Searching…')
-        : onSearch && hasTyped && answer?.hasError
+        : isSearchable && answer?.hasError
           ? (labels?.error ?? "Couldn't load results")
           : shownOptions.length === 0 && hasTyped && query.trim() !== '' && !isBelowMinimum
             ? (labels?.empty?.(query.trim()) ?? `No results for “${query.trim()}”`)

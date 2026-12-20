@@ -322,6 +322,51 @@ describe('Combobox', () => {
     expect(status().textContent).toBe('');
   });
 
+  it.each(['chosen', 'left', 'set by the app', 'under a raised minimum'])(
+    'drops the server results once the typed text is %s',
+    async (ending) => {
+      const onSearch = vi.fn(async () => products);
+      const { rerender } = render(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+      if (ending === 'set by the app')
+        rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} value={null} />);
+      fireEvent.change(input(), { target: { value: 'M6' } });
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+      if (ending === 'chosen') fireEvent.click(screen.getByRole('option', { name: /NUT-M6/ }));
+      if (ending === 'left') fireEvent.blur(input());
+      if (ending === 'set by the app')
+        rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} value={fruits[0]} />);
+      if (ending === 'under a raised minimum')
+        rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} minQueryLength={3} />);
+      fireEvent.keyDown(input(), { key: 'ArrowDown' });
+      expect(screen.queryAllByRole('option')).toHaveLength(0);
+    },
+  );
+
+  it('keeps and searches for the typed text when the app clears the choice on every edit', async () => {
+    const onSearch = vi.fn(async () => products);
+    // style-check keep: a controlled parent has to be a component to hold the state.
+    function ClearedOnEdit() {
+      const [fruit, setFruit] = useState<ComboboxOption | null>(fruits[0] ?? null);
+      return (
+        <Combobox
+          label="Fruit"
+          searchDelay={0}
+          onSearch={onSearch}
+          value={fruit}
+          onValueChange={setFruit}
+          onInputChange={() => setFruit(null)}
+        />
+      );
+    }
+    render(<ClearedOnEdit />);
+    fireEvent.change(input(), { target: { value: 'Apple M6' } });
+    expect(input()).toHaveProperty('value', 'Apple M6');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    expect(onSearch.mock.calls).toEqual([['Apple M6', { signal: expect.any(AbortSignal) }]]);
+    fireEvent.blur(input());
+    expect(input()).toHaveProperty('value', '');
+  });
+
   it('announces a translated no-results message built from the query', async () => {
     render(
       <Combobox
