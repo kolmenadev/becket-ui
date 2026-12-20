@@ -46,6 +46,8 @@ It has no kit to build from and nothing to check against.
 3. **It checks its own work.** `review_usage` lists what drifted, with the file, the line and the
    fix. The agent repeats until the answer is "No issues found."
 
+<!-- block review -->
+
 ```text
 {{reviewIssues}}
 ```

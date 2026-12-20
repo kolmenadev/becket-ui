@@ -17,14 +17,16 @@ export function PromptBlock({ id, text, strings }: PromptBlockProps) {
       data-copy-failed={strings.copyFailed}
     >
       <Prose>
-        {/* A long line scrolls inside the box, so the keyboard must be able to reach it. */}
+        {/* build.mjs wraps its lines; the stop stays so the keyboard can reach and select the text. */}
         <pre role="region" aria-label={strings.label} tabIndex={0}>
           {text}
         </pre>
       </Prose>
       {/* In a row, so the button keeps its own width while the prompt above takes the full one. */}
       <Flex>
-        <Button type="button">{strings.copy}</Button>
+        <Button type="button" variant="primary">
+          {strings.copy}
+        </Button>
       </Flex>
       <Text role="status" fontSize="sm" />
     </Stack>

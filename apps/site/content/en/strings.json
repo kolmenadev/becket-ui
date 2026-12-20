@@ -19,6 +19,10 @@
     "state": "State",
     "updated": "Checked"
   },
+  "review": {
+    "before": "Before the check",
+    "after": "After the check"
+  },
   "prompt": {
     "label": "Prompt for your agent",
     "copy": "Copy the prompt",

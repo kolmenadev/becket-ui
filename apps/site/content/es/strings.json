@@ -19,6 +19,10 @@
     "state": "Estado",
     "updated": "Revisado"
   },
+  "review": {
+    "before": "Antes de la revisión",
+    "after": "Después de la revisión"
+  },
   "prompt": {
     "label": "Prompt para tu agente",
     "copy": "Copia el prompt",

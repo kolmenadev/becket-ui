@@ -46,16 +46,16 @@ Deja un margen de un cuarto de la altura de la colmena en cada lado. El texto al
 
 ## Colores
 
-| Nombre | Hex       | Uso                                                                |
-| ------ | --------- | ------------------------------------------------------------------ |
-| Honey  | `#F7BF16` | Acento principal sobre oscuro. Nunca texto sobre claro             |
-| Amber  | `#EC8D1B` | Acento secundario, destacados sobre oscuro                         |
-| Ember  | `#DD5F22` | "UI" en el logotipo. Enlaces y foco sobre claro, solo texto grande |
-| Comb   | `#59341D` | El contorno de la colmena. Logotipo y títulos sobre claro          |
-| Wax    | `#F6DE8F` | Rellenos suaves sobre oscuro. Nunca texto sobre claro              |
-| Hollow | `#8F5E2F` | Texto secundario sobre crema                                       |
-| Ink    | `#201914` | Fondo oscuro, texto sobre claro                                    |
-| Cream  | `#F6F1E9` | Fondo claro, texto sobre oscuro                                    |
+| Nombre                                                                      | Hex       | Uso                                                                |
+| --------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------ |
+| <img src="/brand/swatches/honey.svg" alt="" width="24" height="24"> Honey   | `#F7BF16` | Acento principal sobre oscuro. Nunca texto sobre claro             |
+| <img src="/brand/swatches/amber.svg" alt="" width="24" height="24"> Amber   | `#EC8D1B` | Acento secundario, destacados sobre oscuro                         |
+| <img src="/brand/swatches/ember.svg" alt="" width="24" height="24"> Ember   | `#DD5F22` | "UI" en el logotipo. Enlaces y foco sobre claro, solo texto grande |
+| <img src="/brand/swatches/comb.svg" alt="" width="24" height="24"> Comb     | `#59341D` | El contorno de la colmena. Logotipo y títulos sobre claro          |
+| <img src="/brand/swatches/wax.svg" alt="" width="24" height="24"> Wax       | `#F6DE8F` | Rellenos suaves sobre oscuro. Nunca texto sobre claro              |
+| <img src="/brand/swatches/hollow.svg" alt="" width="24" height="24"> Hollow | `#8F5E2F` | Texto secundario sobre crema                                       |
+| <img src="/brand/swatches/ink.svg" alt="" width="24" height="24"> Ink       | `#201914` | Fondo oscuro, texto sobre claro                                    |
+| <img src="/brand/swatches/cream.svg" alt="" width="24" height="24"> Cream   | `#F6F1E9` | Fondo claro, texto sobre oscuro                                    |
 
 <!-- block type -->
 

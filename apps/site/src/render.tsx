@@ -46,7 +46,7 @@ export function renderTable({
 }) {
   return renderToStaticMarkup(
     <TableContainer aria-labelledby={labelledBy}>
-      <Table size="sm">
+      <Table>
         <Thead>
           <Tr>
             {header.map((html) => (

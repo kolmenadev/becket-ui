@@ -49,6 +49,8 @@ tiene un kit con qué construir ni contra qué revisar.
 3. **Revisa su propio trabajo.** `review_usage` enlista lo que se desvió, con archivo, línea y
    corrección. El agente repite hasta que la respuesta es "No issues found."
 
+<!-- block review -->
+
 <div lang="en">
 
 ```text

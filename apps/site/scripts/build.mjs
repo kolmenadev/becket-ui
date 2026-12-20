@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { defineBecketTheme, deriveBecketTheme } from '@becket-ui/tokens/theme';
 
 import { fill, selectBlocks, selectRelease } from './content.mjs';
 import { collectFacts } from './facts.mjs';
@@ -33,23 +34,51 @@ const pages = JSON.parse(readContent('pages.json'));
 rmSync(dist, { recursive: true, force: true });
 // The supplied logo files, unchanged, for the header and for the brand page to link to.
 cpSync(join(site, '../docs/public/brand'), join(dist, 'brand'), { recursive: true });
-// docs/BRAND.md sets display headlines in Baloo 2. Becket has no prop for a second typeface, so the
-// one display line gets its own value of the token every Heading reads. In node_modules, so the
-// import finds its package.
-const displayCSS = join(site, 'node_modules/.cache/site/display.css');
-mkdirSync(dirname(displayCSS), { recursive: true });
+const brands = JSON.parse(readContent('brands.json'));
+// What Becket has no prop for, in Becket's own variables: a second typeface and a size that follows
+// the screen for the display lines (docs/BRAND.md), block padding on a full-width band, and wrapping
+// in code. In node_modules, so the import finds its package.
+const siteCSS = join(site, 'node_modules/.cache/site/site.css');
+mkdirSync(dirname(siteCSS), { recursive: true });
 writeFileSync(
-  displayCSS,
+  siteCSS,
   `@import '@fontsource/baloo-2/latin-800.css';
-[data-display] { --beckui--fonts-sans: 'Baloo 2', system-ui, sans-serif; }
-`,
+[data-display] {
+  --beckui--fonts-sans: 'Baloo 2', system-ui, sans-serif;
+  font-size: clamp(2.5rem, 1rem + 8vw, var(--beckui--font-sizes-6xl));
+  line-height: 1.05;
+  text-wrap: balance;
+}
+h1[data-display], [data-band][data-theme] [data-display] {
+  font-size: clamp(2rem, 1rem + 5vw, var(--beckui--font-sizes-4xl));
+}
+[data-header] { padding-block: var(--beckui--spacing-lg); }
+[data-band] { padding-block: var(--beckui--spacing-xl); }
+[data-band='ruled'] { padding-block-start: 0; }
+@media (min-width: 48rem) {
+  [data-band]:not([data-band='ruled']) { padding-block: var(--beckui--spacing-2xl); }
+  [data-band][data-theme] { padding-block: var(--beckui--spacing-21); }
+}
+[data-prompt] pre { white-space: normal; }
+[data-review] pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+td code { white-space: nowrap; }
+${brands
+  .map(({ id, colors }) =>
+    // Each theme on its own previews only. The derived colors read the brand ones, so both go on the
+    // element that carries data-theme.
+    defineBecketTheme(deriveBecketTheme({ brand: colors }).theme)
+      .replaceAll(':root, [data-theme]', `[data-brand='${id}']`)
+      .replaceAll(":root, [data-theme='dark']", `[data-brand='${id}'][data-theme='dark']`)
+      .replaceAll(/^\[data-theme='light'\]/gm, `[data-brand='${id}'][data-theme='light']`),
+  )
+  .join('\n')}`,
 );
 const { metafile } = await build({
   absWorkingDir: site,
   entryPoints: [
     { in: '@becket-ui/tokens/index.css', out: 'becket' },
     { in: '@becket-ui/tokens/fonts.css', out: 'fonts' },
-    { in: displayCSS, out: 'display' },
+    { in: siteCSS, out: 'site' },
     { in: './src/client.ts', out: 'client' },
   ],
   outdir: join(dist, 'assets'),
@@ -179,16 +208,35 @@ for (const page of pages) {
           href: page[twinLanguage],
         },
         markdownHref: twinPath(page[language]),
-        blocks: blocks.map(({ key, markdown }) => ({
-          key,
-          text: markdown,
-          html: markdownParser.parse(markdown),
-          links: [...markdown.matchAll(/^- \[(.+?)\]\((.+?)\)$/gm)].map(([, label, href]) => ({
-            label,
-            href,
+        blocks: blocks
+          .map(({ key, markdown }) => ({ key, markdown, html: markdownParser.parse(markdown) }))
+          // `faq-price` is its own block for the release switch, but it reads as part of `faq`.
+          .reduce(
+            (merged, block) =>
+              block.key.startsWith(`${merged.at(-1)?.key}-`)
+                ? merged.with(-1, {
+                    ...merged.at(-1),
+                    html: merged.at(-1).html + block.html,
+                  })
+                : [...merged, block],
+            [],
+          )
+          .map(({ key, markdown, html }) => ({
+            key,
+            text: markdown,
+            html,
+            sections: html.split(/(?=<h2 )/).map((part) => {
+              const [, id = '', heading = '', body = part] =
+                part.match(/^<h2 id="([^"]*)">([\s\S]*?)<\/h2>([\s\S]*)$/) ?? [];
+              return { id, heading, body };
+            }),
+            links: [...markdown.matchAll(/^(?:- )?\[(.+?)\]\((.+?)\)$/gm)].map(
+              ([, label, href]) => ({ label, href }),
+            ),
           })),
-        })),
         prompt,
+        review: { issues: values.reviewIssues, clean: values.reviewClean },
+        brands,
         updated: {
           date: updated,
           // Noon, so no time zone moves it to the day before or after.

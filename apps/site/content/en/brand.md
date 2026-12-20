@@ -43,16 +43,16 @@ Keep a margin of a quarter of the hive's height on every side. The alt text is a
 
 ## Colors
 
-| Name   | Hex       | Use                                                             |
-| ------ | --------- | --------------------------------------------------------------- |
-| Honey  | `#F7BF16` | Main accent on dark. Never text on light                        |
-| Amber  | `#EC8D1B` | Secondary accent, highlights on dark                            |
-| Ember  | `#DD5F22` | "UI" in the wordmark. Links and focus on light, large text only |
-| Comb   | `#59341D` | The hive's outline. Wordmark and headings on light              |
-| Wax    | `#F6DE8F` | Soft fills on dark. Never text on light                         |
-| Hollow | `#8F5E2F` | Secondary text on cream                                         |
-| Ink    | `#201914` | Dark canvas, body text on light                                 |
-| Cream  | `#F6F1E9` | Light canvas, text on dark                                      |
+| Name                                                                        | Hex       | Use                                                             |
+| --------------------------------------------------------------------------- | --------- | --------------------------------------------------------------- |
+| <img src="/brand/swatches/honey.svg" alt="" width="24" height="24"> Honey   | `#F7BF16` | Main accent on dark. Never text on light                        |
+| <img src="/brand/swatches/amber.svg" alt="" width="24" height="24"> Amber   | `#EC8D1B` | Secondary accent, highlights on dark                            |
+| <img src="/brand/swatches/ember.svg" alt="" width="24" height="24"> Ember   | `#DD5F22` | "UI" in the wordmark. Links and focus on light, large text only |
+| <img src="/brand/swatches/comb.svg" alt="" width="24" height="24"> Comb     | `#59341D` | The hive's outline. Wordmark and headings on light              |
+| <img src="/brand/swatches/wax.svg" alt="" width="24" height="24"> Wax       | `#F6DE8F` | Soft fills on dark. Never text on light                         |
+| <img src="/brand/swatches/hollow.svg" alt="" width="24" height="24"> Hollow | `#8F5E2F` | Secondary text on cream                                         |
+| <img src="/brand/swatches/ink.svg" alt="" width="24" height="24"> Ink       | `#201914` | Dark canvas, body text on light                                 |
+| <img src="/brand/swatches/cream.svg" alt="" width="24" height="24"> Cream   | `#F6F1E9` | Light canvas, text on dark                                      |
 
 <!-- block type -->
 
