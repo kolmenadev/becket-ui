@@ -45,7 +45,7 @@ Raw elements with inline styles are the most common mistake. Use this table: <!-
 | `p` / `span` with font size or color                 | `Text fontSize="sm" color="muted"`                                                                                         |
 | bold `span`                                          | `Text as="strong"`                                                                                                         |
 | `hr`, or a 1px `div`                                 | `Separator` (`orientation="vertical"` inside a row)                                                                        |
-| `button`                                             | `Button variant="primary\|secondary\|neutral\|outline"`                                                                    |
+| `button`                                             | `Button variant="primary\|secondary\|neutral\|outline\|danger"`                                                            |
 | `input` + `label`                                    | `Field` + `FieldLabel` + `FieldInput`, or `TextField label`                                                                |
 | `select` / `textarea`                                | `Select` / `Textarea` (or `FieldSelect` / `FieldTextarea` inside `Field`)                                                  |
 | `input type="file"` or a drag-and-drop area          | `FileUpload label accept maxSize helperText` (`multiple`, `maxFiles`); state the limits in `helperText`                    |
@@ -86,12 +86,12 @@ When two Becket components could fit, pick by what the user sees happen. <!-- ru
 
 **Show a message**
 
-| When                                                               | Use                                                                    | Because it                                                                   |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| The message belongs to a page or section (a failed load, a notice) | `Alert status title`                                                   | stays next to its content until dismissed (`onDismiss`) or its cause is gone |
-| Something finished and needs no answer ("Saved", "Invite sent")    | `useToast().show({ status, title })`, `ToastProvider` once at the root | disappears after 5 seconds, unless it's `danger` or has an `action`          |
-| The user must decide before going on (delete, discard changes)     | `Dialog role="alertdialog"`                                            | blocks the page; a backdrop click doesn't close it, Escape cancels           |
-| One field's value is wrong                                         | `TextField invalid errorText`, or `FieldError` inside `Field`          | sits under the field and is read with it by screen readers                   |
+| When                                                               | Use                                                                                  | Because it                                                                   |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| The message belongs to a page or section (a failed load, a notice) | `Alert status title`                                                                 | stays next to its content until dismissed (`onDismiss`) or its cause is gone |
+| Something finished and needs no answer ("Saved", "Invite sent")    | `useToast().show({ status, title })`, `ToastProvider` once at the root               | disappears after 5 seconds, unless it's `danger` or has an `action`          |
+| The user must decide before going on (delete, discard changes)     | `Dialog role="alertdialog"`, with `Button variant="danger"` on a destructive confirm | blocks the page; a backdrop click doesn't close it, Escape cancels           |
+| One field's value is wrong                                         | `TextField invalid errorText`, or `FieldError` inside `Field`                        | sits under the field and is read with it by screen readers                   |
 
 **Ask for something in an overlay**
 
