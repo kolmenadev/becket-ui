@@ -293,8 +293,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
               setActiveValue(null);
               onInputChange?.(text);
               clearTimeout(search.current.timer);
+              // Cleared with onSearch too: an app can add it during the pause, whose timer is gone now.
+              setIsTyping(!onSearch);
               if (!onSearch) {
-                setIsTyping(true);
                 search.current.timer = setTimeout(() => setIsTyping(false), searchDelay);
                 return;
               }

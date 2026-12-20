@@ -226,6 +226,14 @@ describe('Combobox', () => {
     expect(status().textContent).toBe('No results for “Mexco”');
   });
 
+  it('announces empty server results when onSearch arrives during the typing pause', async () => {
+    const { rerender } = render(<Combobox label="Fruit" options={fruits} />);
+    fireEvent.change(input(), { target: { value: 'M' } });
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={async () => []} />);
+    fireEvent.change(input(), { target: { value: 'Mexco' } });
+    await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
+  });
+
   it('announces a translated no-results message built from the query', async () => {
     render(
       <Combobox
@@ -590,9 +598,7 @@ describe('Combobox', () => {
     rerender(<Combobox label="Fruit" options={fruits} readOnly />);
     rerender(<Combobox label="Fruit" options={fruits} />);
     await user.keyboard('{ArrowDown}');
-    expect(input().getAttribute('aria-activedescendant')).toBe(
-      screen.getAllByRole('option')[0].id,
-    );
+    expect(input().getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0].id);
   });
 
   it('drops typed text that was never chosen when it turns disabled', async () => {
