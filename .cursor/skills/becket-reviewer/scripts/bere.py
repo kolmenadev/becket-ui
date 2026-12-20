@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.36.3"
+VERSION = "0.36.4"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -8728,7 +8728,7 @@ def cmd_dependabot(args):
                 for name, pattern in (
                     ("workflow", r"\.github/workflows/[\w.-]+\.yml"),
                     ("pnpm-lock", r"pnpm-lock\.yaml"),
-                    ("npm-lock", r"apps/next-example/package-lock\.json"),
+                    ("npm-lock", r"apps/(?:next-example|site)/package-lock\.json"),
                     ("manifest", r"(?:[\w.-]+/)*package\.json"),
                 )
                 if re.fullmatch(pattern, path) and "node_modules/" not in path

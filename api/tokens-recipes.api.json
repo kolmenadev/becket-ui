@@ -42,7 +42,7 @@
   "badge": {
     "defaultVariants": {
       "gradient": false,
-      "radius": "full",
+      "radius": "md",
       "size": "md",
       "variant": "neutral"
     },
@@ -149,6 +149,7 @@
       "sm"
     ],
     "variant": [
+      "danger",
       "neutral",
       "outline",
       "primary",
@@ -470,7 +471,7 @@
   "tag": {
     "defaultVariants": {
       "gradient": false,
-      "radius": "full",
+      "radius": "md",
       "size": "md",
       "variant": "neutral"
     },

@@ -9,7 +9,7 @@ Read the listed sections in the guide itself. This map only says where to look.
 | `packages/react/src/helpers/**` | becket.mdc: Folder structure (no JSX, shared by 2+ components), Shared gradient border helper |
 | `packages/react/src/components/*.stories.tsx` | becket.mdc: Storybook rules. `packages/react/guides/building-with-becket.md`, except where a story deliberately shows a raw element |
 | `packages/react/src/components/*.test.tsx`, `packages/a11y/**` | CODING-STYLE: Testing. becket.mdc: Accessibility tests (axe through `@becket-ui/a11y`, keyboard tests for APG widgets, no Playwright or Chromatic) |
-| `*.examples.tsx`, `apps/next-example/**`, anything built *with* Becket | `packages/react/guides/building-with-becket.md`, all of it, including the "Before you finish" list |
+| `*.examples.tsx`, `apps/next-example/**`, `apps/site/src/**`, anything built *with* Becket | `packages/react/guides/building-with-becket.md`, all of it, including the "Before you finish" list |
 | `packages/tokens/recipes/**`, `packages/tokens/preset/**` | becket.mdc: Sizing and spacing (scale table and allowed exceptions), Brand vs status colors, the recipe template. `pnpm -F @becket-ui/tokens test` enforces the scale |
 | `packages/tokens/theme/**` | CODING-STYLE. `docs/THEMING.md` for public theming behavior |
 | `packages/mcp/**` | CODING-STYLE. The tool text agents read follows building-with-becket for any code it suggests |

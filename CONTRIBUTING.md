@@ -241,6 +241,36 @@ integrity changes on every build. To bump `next` or another dependency, edit
 
 Example app: `http://localhost:3002`.
 
+Website (`apps/site`, not in the pnpm workspace): static HTML from React's `react-dom/server` and
+esbuild, on the published `@becket-ui/*` packages at one exact version.
+
+```bash
+pnpm site:dev
+```
+
+```bash
+pnpm site:build
+pnpm site:check
+```
+
+`site:dev` serves `http://localhost:3003` and rebuilds when `content`, `src` or `site.config.json`
+changes. `site:build` writes `apps/site/dist`, a folder any static host can serve, with its URLs on
+`SITE_URL` (default `https://becket-ui.com`). `site:check` reads that folder and fails on a missing
+page, language pair or Markdown twin, a footer figure that isn't the built JavaScript, or a count
+typed into the copy. Then it runs axe on every page in both themes, in the Chrome that
+`test:browser` uses.
+
+- **Copy** lives in `apps/site/content`, never in `src`. A `<!-- block key -->` line starts a block
+  the layout places by its key, and `<!-- block key rc1 -->` holds the text that replaces it when
+  `site.config.json` says `"release": "rc1"`. With no `rc1` text, the `pre-rc` one stays.
+- **Counts** come from the installed packages. Write `{{componentCount}}`, or any other name in
+  `dist/facts.json`.
+- **A new page** is a line in `content/pages.json`, its Markdown file in `content/en` and
+  `content/es`, and its label in both `strings.json`. Its twin is `<path>.md`; for `/` and `/es/` it
+  is `/index.md` and `/es/index.md`.
+- **A new version of Becket** is a new pin for the three `@becket-ui/*` packages in
+  `apps/site/package.json`, then `npm install --package-lock-only --ignore-scripts` there.
+
 Root scripts: `pnpm dev` / `pnpm build` / `pnpm lint` run Turbo. `pnpm lint` runs ESLint on
 `packages/react/src` (React hooks and `jsx-a11y-x` rules); findings that predate it are listed in
 `packages/react/eslint-suppressions.json`, and CI fails only on new ones.
@@ -252,6 +282,7 @@ Format: Prettier is a root devDependency (`pnpm prettier --write .`).
 ```
 apps/docs           Storybook
 apps/next-example   Packed-tarball consumer (distribution dogfood)
+apps/site           Website, on the published packages
 packages/mcp        @becket-ui/mcp
 packages/react      @becket-ui/react
 packages/tokens     @becket-ui/tokens
@@ -292,16 +323,29 @@ Components: Stack, Flex, Grid, SimpleGrid.
 
 `.changeset/README.md` has the full format.
 
+Becket supports consumers on TypeScript 5.0 and later, with `moduleResolution` `"bundler"` or
+`"node16"`. `pnpm test:types-compat` builds `@becket-ui/react` and `@becket-ui/tokens` through Turbo
+(a cache hit when nothing changed), packs them, installs the tarballs into a scratch app, and
+type-checks `scripts/types-compat.fixture.tsx`, which imports every public entry point, with
+`strict` and `skipLibCheck: false`. It runs each compiler pinned as a root devDependency, in both
+modes: `typescript-5.0` (the floor), `typescript-5.9` (the last 5.x), `@typescript/typescript6` and
+`typescript` (7). A declaration that needs a newer compiler than the floor (`NoInfer` needs 5.4)
+fails it, naming the compiler and the file. Type errors inside Panda's and React's own declarations
+don't count; a syntax error there does, because it stops tsc before it checks Becket's types. The
+JavaScript compilers take most of a minute each, so it isn't part of `pnpm test`: CI runs it in its
+own `types-compat` job. Dependabot skips aliases, so `typescript-5.0` and `typescript-5.9` move by
+hand.
+
 Dependencies, devDependencies and the `pnpm-workspace.yaml` overrides are pinned to exact versions;
 only `peerDependencies` take ranges. An update is a reviewed PR that moves the pin, and
 `pnpm test:pins` fails on any range.
 
 Dependabot (`.github/dependabot.yml`) opens those PRs every Monday, for the workspace,
-`apps/next-example` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React and the
-actions each come as one grouped PR. It waits until a release is 7 days old, because a hijacked
-release is usually found and pulled within days; a security update comes right away. Bere doesn't
-review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR is
-Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
+`apps/next-example`, `apps/site` and the GitHub Actions. Storybook, Vitest, Panda, Changesets, React
+and the actions each come as one grouped PR. It waits until a release is 7 days old, because a
+hijacked release is usually found and pulled within days; a security update comes right away. Bere
+doesn't review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR
+is Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
 registry.npmjs.org and the `uses:` pins of workflows, and fails it naming the first file that does
 more ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "Dependabot PRs"). A major bump
 also asks CodeRabbit and gets a note: whoever merges it reads the release notes first. CI still has
