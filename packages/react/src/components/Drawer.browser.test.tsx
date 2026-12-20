@@ -424,10 +424,12 @@ describe('Drawer', () => {
   });
 
   it('follows content a child adds and changes by itself after the drawer opened', async () => {
+    // style-check keep: the test needs a child with its own state, which the JSX below can't hold.
     function Terms() {
       const [step, setStep] = useState(0);
       // style-check keep: steps from a window event, since a button in the body would be its tab stop.
       useEffect(() => {
+        // style-check keep: removeEventListener needs the same function that was added.
         const advance = () => setStep((previous) => previous + 1);
         window.addEventListener('test-advance', advance);
         return () => window.removeEventListener('test-advance', advance);
