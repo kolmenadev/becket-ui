@@ -85,6 +85,10 @@ for (const page of pages) {
     }
     expect(html.match(/<h1\b/g)?.length === 1, `${path}: needs exactly one <h1>`);
     expect(
+      html.match(/<html\b/g)?.length === 1,
+      `${path}: an <html> in its text was read as a tag; write it as code`,
+    );
+    expect(
       html.includes(`<html lang="${language}" data-theme="dark">`),
       `${path}: <html> must say lang="${language}" and data-theme="dark"`,
     );
@@ -111,6 +115,13 @@ for (const page of pages) {
         ].join(),
       `${path}: hreflang must list en, es and x-default`,
     );
+    expect(
+      /<time dateTime="\d{4}-\d{2}-\d{2}">/i.test(html),
+      `${path}: no "Last updated" date in its footer`,
+    );
+    // Tables are named by a heading's id and the prompt is linked by its own.
+    const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
+    expect(new Set(ids).size === ids.length, `${path}: two elements share an id`);
     for (const name of ['version', 'componentCount', 'componentsWithoutClientJSCount']) {
       expect(
         html.match(/(?:Built with|Hecho con) [^<]*/)?.[0].includes(facts[name]),
@@ -118,7 +129,7 @@ for (const page of pages) {
       );
     }
     expect(
-      html.includes('data-props=') === html.includes('<script'),
+      html.includes('data-prompt=') === html.includes('<script'),
       `${path}: only a page with an interactive part may load a script`,
     );
   }
@@ -153,7 +164,20 @@ expect(
   read(dist, 'robots.txt').includes(`Sitemap: ${siteURL}/sitemap.xml`),
   'robots.txt must name the sitemap',
 );
-expect(Array.isArray(JSON.parse(read(dist, 'status.json')).rows), 'status.json needs its rows');
+// style-check keep: counted once, then each row is read.
+const { rows } = JSON.parse(read(dist, 'status.json'));
+expect(rows.length > 0, 'status.json needs its rows');
+for (const { claim, state, evidence_url: evidence, updated } of rows) {
+  expect(
+    claim && state && /^https:\/\//.test(evidence) && /^\d{4}-\d{2}-\d{2}$/.test(updated),
+    `status.json: "${claim}" needs a state, an evidence link and a date`,
+  );
+  // A branch moves on; the evidence for this release is in its tag.
+  expect(
+    evidence.startsWith(siteURL) || evidence.includes(`@becket-ui/react@${facts.version}/`),
+    `status.json: "${claim}" must link to the ${facts.version} tag, not to ${evidence}`,
+  );
+}
 for (const name of ['version', 'componentCount']) {
   expect(read(dist, 'llms.txt').includes(facts[name]), `llms.txt: no ${name} from facts.json`);
 }
@@ -242,7 +266,7 @@ for (const [name, version] of Object.entries({
 })) {
   // A name to add here is a package to justify: the site takes no UI or CSS from anyone but Becket.
   expect(
-    /^(?:@becket-ui\/(?:react|tokens|mcp)|@types\/react(?:-dom)?|react|react-dom|esbuild|marked)$/.test(
+    /^(?:@becket-ui\/(?:react|tokens|mcp)|@types\/react(?:-dom)?|@fontsource\/baloo-2|react|react-dom|esbuild|marked)$/.test(
       name,
     ),
     `package.json: ${name} isn't on the site's list of allowed packages`,
@@ -262,7 +286,7 @@ if (problems.length) {
   );
   process.exit(1);
 }
-console.log('site files ok; starting Chrome for axe and hydration');
+console.log('site files ok; starting Chrome for axe and the copy button');
 
 // The browser, driver and axe standard @becket-ui/react tests its own stories with.
 const requireFromReact = createRequire(join(root, 'packages/react/package.json'));
@@ -334,12 +358,30 @@ try {
       `${path}: Chrome loaded ${loaded} B of JavaScript, the footer says ${shown}`,
     );
 
-    if (await browser.$('[data-props] button').isExisting()) {
-      await browser.$('[data-props] button').click();
-      // Copied or refused, the message only appears when React has hydrated the button.
+    if (await browser.$('[data-prompt] button').isExisting()) {
+      // With the keyboard alone: Tab leaves the prompt's scrolling box and lands on the button.
+      await browser.execute(() => {
+        // Headless Chrome refuses the clipboard, so this keeps what the button would have put there.
+        navigator.clipboard.writeText = async (text) => {
+          document.body.dataset.clipboard = text;
+        };
+        document.querySelector('[data-prompt] pre').focus();
+      });
+      await browser.keys(['Tab']);
+      await browser.keys(['Enter']);
       await browser.waitUntil(
-        async () => (await browser.$('[data-props] [role="status"]').getText()) !== '',
-        { timeoutMsg: `${path}: the copy button did nothing, so it isn't hydrated` },
+        async () => (await browser.$('[data-prompt] [role="status"]').getText()) !== '',
+        { timeoutMsg: `${path}: Tab and Enter on the copy button did nothing` },
+      );
+      expect(
+        await browser.execute(
+          () =>
+            document.body.dataset.clipboard ===
+              document.querySelector('[data-prompt] pre').textContent &&
+            document.querySelector('[data-prompt] [role="status"]').textContent ===
+              document.querySelector('[data-prompt]').dataset.copied,
+        ),
+        `${path}: the copy button didn't copy the prompt`,
       );
     }
     for (const { message } of (await browser.getLogs('browser')).filter(

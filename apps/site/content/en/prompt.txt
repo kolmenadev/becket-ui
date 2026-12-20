@@ -1,4 +1,4 @@
 Use Becket UI for all the UI in this project. Add its MCP server
-(npx -y @becket-ui/mcp), read its guidelines before you write any
-screen, and run review_usage on every file you change until it
-reports no issues.
+(npx -y @becket-ui/mcp@{{version}}), read its guidelines before you
+write any screen, and run review_usage on every UI file you change
+until it reports no issues.
