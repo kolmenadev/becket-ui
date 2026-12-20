@@ -6563,6 +6563,9 @@ class LockfileGate(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             payload = calls[-1][2]
             self.assertEqual((payload["context"], payload["state"]), ("bere", state), description)
+            # A passed gate leaves the staged status as it was: "d" is the whole description of GOOD_WRITES.
+            if state == "success":
+                self.assertEqual(payload["description"], description)
             self.assertIn(description, payload["description"])
             self.assertLessEqual(len(payload["description"]), 140)
 
