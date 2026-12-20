@@ -13,6 +13,7 @@ import { Drawer } from './Drawer';
 import { Link } from './Link';
 import { Pagination } from './Pagination';
 import { Radio, RadioGroup } from './Radio';
+import { Select } from './Select';
 import { Switch } from './Switch';
 import { Tag } from './Tag';
 import { TextField } from './TextField';
@@ -332,6 +333,19 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     expect(getComputedStyle(box).borderTopColor).not.toBe(
       getComputedStyle(page.getByTestId('canvas').element()).backgroundColor,
     );
+  });
+
+  it('gives Select its native arrow back, which the dropped gradients drew', async () => {
+    render(
+      <Select label="Fruit">
+        <option>Apple</option>
+      </Select>,
+    );
+    expect(getComputedStyle(page.getByLabelText('Fruit').element()).appearance).toBe('none');
+
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    expect(getComputedStyle(page.getByLabelText('Fruit').element()).appearance).toBe('auto');
   });
 
   it('outlines the open tooltip with a system-color border on the system background', async () => {

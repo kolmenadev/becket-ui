@@ -21,7 +21,7 @@ screen. It is not designed to sit on top of another UI library.
 
 - [Install]({{siteURL}}/agents.md#install): two packages, one
   stylesheet import, data-theme on <html>, no provider
-- [MCP server]({{siteURL}}/agents.md#mcp): npx -y @becket-ui/mcp
+- [MCP server]({{siteURL}}/agents.md#mcp): npx -y @becket-ui/mcp@{{version}}
 
 ## Rules for agents
 

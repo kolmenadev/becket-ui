@@ -1,1 +1,154 @@
-{ "pre-rc": [] }
+{
+  "pre-rc": [
+    {
+      "claim": {
+        "en": "Compiled CSS, no CSS-in-JS runtime",
+        "es": "CSS compilado, sin runtime de CSS-in-JS"
+      },
+      "tone": "success",
+      "state": {
+        "en": "Shipped",
+        "es": "Disponible"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/packages/react/package.json",
+      "updated": "2026-12-19"
+    },
+    {
+      "claim": {
+        "en": "No theme provider; `data-theme` and CSS variables",
+        "es": "Sin provider de tema; `data-theme` y variables CSS"
+      },
+      "tone": "success",
+      "state": {
+        "en": "Shipped",
+        "es": "Disponible"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/docs/THEMING.md",
+      "updated": "2026-12-19"
+    },
+    {
+      "claim": {
+        "en": "Native elements first",
+        "es": "Elementos nativos primero"
+      },
+      "tone": "success",
+      "state": {
+        "en": "Shipped",
+        "es": "Disponible"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/tree/@becket-ui/react@{{version}}/packages/react/src/components",
+      "updated": "2026-12-19"
+    },
+    {
+      "claim": {
+        "en": "Client JavaScript",
+        "es": "JavaScript en el cliente"
+      },
+      "tone": "info",
+      "state": {
+        "en": "Counted",
+        "es": "Contado"
+      },
+      "detail": {
+        "en": "{{componentsUsableWithoutJSCount}} of {{componentCount}} components work without it, {{componentsWithoutClientJSCount}} ship none",
+        "es": "{{componentsUsableWithoutJSCount}} de {{componentCount}} componentes funcionan sin él, {{componentsWithoutClientJSCount}} no envían nada"
+      },
+      "evidence_url": "{{siteURL}}/facts.json",
+      "updated": "2026-12-19",
+      "homePosition": 2
+    },
+    {
+      "claim": {
+        "en": "Agent check over MCP (`review_usage`)",
+        "es": "Revisión del agente por MCP (`review_usage`)"
+      },
+      "tone": "success",
+      "state": {
+        "en": "Shipped",
+        "es": "Disponible"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/packages/mcp/README.md",
+      "updated": "2026-12-19",
+      "homePosition": 1
+    },
+    {
+      "claim": {
+        "en": "Check as a command, in CI and as a hook",
+        "es": "La revisión como comando, en CI y como hook"
+      },
+      "tone": "info",
+      "state": {
+        "en": "In progress",
+        "es": "En proceso"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/tree/@becket-ui/react@{{version}}/packages/cli",
+      "updated": "2026-12-19"
+    },
+    {
+      "claim": {
+        "en": "Accessibility",
+        "es": "Accesibilidad"
+      },
+      "tone": "warning",
+      "state": {
+        "en": "Not verified",
+        "es": "Sin verificar"
+      },
+      "detail": {
+        "en": "{{accessibilityStatement}}",
+        "es": "Lo que dice el README: <span lang='en'>{{accessibilityStatement}}</span>"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/README.md#install",
+      "updated": "2026-12-19",
+      "homePosition": 3
+    },
+    {
+      "claim": {
+        "en": "Right-to-left",
+        "es": "De derecha a izquierda"
+      },
+      "tone": "neutral",
+      "state": {
+        "en": "Planned",
+        "es": "Planeado"
+      },
+      "detail": {
+        "en": "{{rtlStatement}}",
+        "es": "Becket UI se prueba solo de izquierda a derecha: los layouts RTL todavía no son compatibles y están planeados para la 1.0."
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/README.md#packages",
+      "updated": "2026-12-19"
+    },
+    {
+      "claim": {
+        "en": "API stability",
+        "es": "Estabilidad del API"
+      },
+      "tone": "neutral",
+      "state": {
+        "en": "0.x",
+        "es": "0.x"
+      },
+      "detail": {
+        "en": "Minor releases may break",
+        "es": "Las versiones menores pueden romper compatibilidad"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/CONTRIBUTING.md#versions",
+      "updated": "2026-12-19",
+      "homePosition": 4
+    },
+    {
+      "claim": {
+        "en": "Consistency, measured",
+        "es": "Consistencia, medida"
+      },
+      "tone": "neutral",
+      "state": {
+        "en": "Not measured",
+        "es": "Sin medir"
+      },
+      "evidence_url": "https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/packages/mcp/README.md",
+      "updated": "2026-12-19"
+    }
+  ]
+}

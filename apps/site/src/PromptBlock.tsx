@@ -1,41 +1,59 @@
-import { useState } from 'react';
-import { Button, Flex, Prose, Stack, Text } from '@becket-ui/react';
+import {
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CheckIcon,
+  CopyIcon,
+  Flex,
+  Prose,
+  Stack,
+  Text,
+} from '@becket-ui/react';
+
+import { SiteIcon } from './icons';
 
 export type PromptBlockProps = {
+  id: string;
   text: string;
   strings: { label: string; copy: string; copied: string; copyFailed: string };
 };
 
-export function PromptBlock({ text, strings }: PromptBlockProps) {
-  const [status, setStatus] = useState('');
+// client.ts copies the text of the `pre` and shows one of the two messages in the status line.
+export function PromptBlock({ id, text, strings }: PromptBlockProps) {
   return (
-    <Stack gap="sm">
-      <Prose>
-        {/* A long line scrolls inside the box, so the keyboard must be able to reach it. */}
-        <pre role="region" aria-label={strings.label} tabIndex={0}>
-          {text}
-        </pre>
-      </Prose>
-      {/* In a row, so the button keeps its own width while the prompt above takes the full one. */}
-      <Flex>
-        <Button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setStatus(strings.copied);
-            } catch {
-              // Denied by the browser, or a page served without HTTPS, where there is no clipboard.
-              setStatus(strings.copyFailed);
-            }
-          }}
-        >
-          {strings.copy}
-        </Button>
-      </Flex>
-      <Text role="status" fontSize="sm">
-        {status}
-      </Text>
-    </Stack>
+    <Card
+      id={id}
+      size="lg"
+      fullWidth
+      data-prompt=""
+      data-copied={strings.copied}
+      data-copy-failed={strings.copyFailed}
+    >
+      <CardHeader>
+        <Flex gap="sm" align="center">
+          <SiteIcon name="terminal" data-accent="" />
+          <Text>
+            <strong>{strings.label}</strong>
+          </Text>
+        </Flex>
+      </CardHeader>
+      <CardBody>
+        <Stack gap="md">
+          <Prose>
+            {/* build.mjs wraps its lines; the stop stays so the keyboard can reach and select the text. */}
+            <pre role="region" aria-label={strings.label} tabIndex={0}>
+              {text}
+            </pre>
+          </Prose>
+          <Button type="button" variant="primary" fullWidth>
+            <CopyIcon />
+            <CheckIcon />
+            {strings.copy}
+          </Button>
+          <Text role="status" fontSize="sm" />
+        </Stack>
+      </CardBody>
+    </Card>
   );
 }
