@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { renderToString } from 'react-dom/server';
 import {
-  Box,
+  Button,
   Container,
   Flex,
+  Heading,
+  Image,
   Link,
   Prose,
   Separator,
@@ -28,16 +29,19 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
     skipToContent: string;
     navigation: string;
     viewMarkdown: string;
+    lastUpdated: string;
     clientJS: string;
     builtWith: string;
     prompt: PromptBlockProps['strings'];
   };
+  // Home comes first: the logo is its link.
   links: { href: string; label: string; isCurrent: boolean }[];
   alternates: { hreflang: string; href: string }[];
   twin: { language: Language; label: string; href: string };
   markdownHref: string;
-  blocks: { key: string; html: string }[];
+  blocks: { key: string; text: string; html: string; links: { href: string; label: string }[] }[];
   prompt: string;
+  updated: { date: string; label: string };
   script?: string;
 };
 
@@ -52,6 +56,7 @@ function Document({ language, title, stylesheets, children }: DocumentProps) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
+        <link rel="icon" href="/brand/becket-hive-favicon.svg" />
         {stylesheets.map((href) => (
           <link key={href} rel="stylesheet" href={href} />
         ))}
@@ -69,6 +74,7 @@ export function Page({
   markdownHref,
   blocks,
   prompt,
+  updated,
   script,
   ...document
 }: PageProps) {
@@ -80,10 +86,21 @@ export function Page({
       ))}
       <SkipLink href="#main">{strings.skipToContent}</SkipLink>
       <Stack gap="lg">
+        <Image src="/brand/becket-rings-flat.svg" alt="" width="100%" loading="eager" />
         <Container as="header">
-          <Flex gap="md" wrap="wrap" justify="between">
-            <Flex as="nav" aria-label={strings.navigation} gap="md" wrap="wrap">
-              {links.map(({ href, label, isCurrent }) => (
+          <Flex gap="md" wrap="wrap" justify="between" align="center">
+            <Flex as="nav" aria-label={strings.navigation} gap="lg" wrap="wrap" align="center">
+              <Link href={links[0].href} aria-current={links[0].isCurrent ? 'page' : undefined}>
+                {/* 48 pixels tall, the smallest size docs/BRAND.md allows this lockup. */}
+                <Image
+                  src="/brand/becket-ui-lockup-on-dark.svg"
+                  alt="Becket UI"
+                  width={197}
+                  height={48}
+                  loading="eager"
+                />
+              </Link>
+              {links.slice(1).map(({ href, label, isCurrent }) => (
                 <Link key={href} href={href} aria-current={isCurrent ? 'page' : undefined}>
                   {label}
                 </Link>
@@ -95,31 +112,52 @@ export function Page({
           </Flex>
         </Container>
         <Container as="main" id="main" tabIndex={-1}>
-          <Stack gap="lg">
-            {blocks.map(({ key, html }) => {
-              if (key !== 'prompt') {
-                return <Prose key={key} dangerouslySetInnerHTML={{ __html: html }} />;
+          <Stack gap="xl">
+            {blocks.map((block) => {
+              switch (block.key) {
+                case 'display':
+                  // Not the <h1>, which is the sentence under it. build.mjs sets its brand typeface.
+                  return (
+                    <Heading key={block.key} as="p" size="6xl" data-display="">
+                      {block.text}
+                    </Heading>
+                  );
+                case 'actions':
+                  return (
+                    <Flex key={block.key} gap="md" wrap="wrap">
+                      {block.links.map(({ href, label }, position) => (
+                        <Button
+                          key={href}
+                          as="a"
+                          href={href}
+                          variant={position === 0 ? 'primary' : 'outline'}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </Flex>
+                  );
+                case 'prompt':
+                  return (
+                    <PromptBlock
+                      key={block.key}
+                      id={block.key}
+                      text={prompt}
+                      strings={strings.prompt}
+                    />
+                  );
+                default:
+                  return <Prose key={block.key} dangerouslySetInnerHTML={{ __html: block.html }} />;
               }
-              // style-check keep: rendered here and sent to the browser; the two must be the same.
-              const props: PromptBlockProps = { text: prompt, strings: strings.prompt };
-              return (
-                <Box
-                  key={key}
-                  id={key}
-                  data-props={JSON.stringify(props)}
-                  dangerouslySetInnerHTML={{
-                    __html: renderToString(<PromptBlock {...props} />, {
-                      identifierPrefix: `${key}-`,
-                    }),
-                  }}
-                />
-              );
             })}
           </Stack>
         </Container>
         <Container as="footer">
           <Stack gap="sm">
             <Separator decorative />
+            <Text fontSize="sm">
+              {strings.lastUpdated} <time dateTime={updated.date}>{updated.label}</time>
+            </Text>
             <Link href={markdownHref}>{strings.viewMarkdown}</Link>
             <Text fontSize="sm">{strings.builtWith}</Text>
             <Text fontSize="sm">{strings.clientJS}</Text>

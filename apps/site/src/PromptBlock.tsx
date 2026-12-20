@@ -1,15 +1,21 @@
-import { useState } from 'react';
 import { Button, Flex, Prose, Stack, Text } from '@becket-ui/react';
 
 export type PromptBlockProps = {
+  id: string;
   text: string;
   strings: { label: string; copy: string; copied: string; copyFailed: string };
 };
 
-export function PromptBlock({ text, strings }: PromptBlockProps) {
-  const [status, setStatus] = useState('');
+// client.ts copies the text of the `pre` and shows one of the two messages in the status line.
+export function PromptBlock({ id, text, strings }: PromptBlockProps) {
   return (
-    <Stack gap="sm">
+    <Stack
+      id={id}
+      gap="sm"
+      data-prompt=""
+      data-copied={strings.copied}
+      data-copy-failed={strings.copyFailed}
+    >
       <Prose>
         {/* A long line scrolls inside the box, so the keyboard must be able to reach it. */}
         <pre role="region" aria-label={strings.label} tabIndex={0}>
@@ -18,24 +24,9 @@ export function PromptBlock({ text, strings }: PromptBlockProps) {
       </Prose>
       {/* In a row, so the button keeps its own width while the prompt above takes the full one. */}
       <Flex>
-        <Button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setStatus(strings.copied);
-            } catch {
-              // Denied by the browser, or a page served without HTTPS, where there is no clipboard.
-              setStatus(strings.copyFailed);
-            }
-          }}
-        >
-          {strings.copy}
-        </Button>
+        <Button type="button">{strings.copy}</Button>
       </Flex>
-      <Text role="status" fontSize="sm">
-        {status}
-      </Text>
+      <Text role="status" fontSize="sm" />
     </Stack>
   );
 }

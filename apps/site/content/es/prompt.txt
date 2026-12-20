@@ -1,4 +1,4 @@
 Usa Becket UI para todo el UI de este proyecto. Agrega su servidor
-MCP (npx -y @becket-ui/mcp), lee sus guías antes de escribir
-cualquier pantalla y ejecuta review_usage en cada archivo que
-cambies hasta que no reporte problemas.
+MCP (npx -y @becket-ui/mcp@{{version}}), lee sus guías antes de
+escribir cualquier pantalla y ejecuta review_usage en cada archivo
+de UI que cambies hasta que no reporte problemas.
