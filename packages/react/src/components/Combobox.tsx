@@ -155,8 +155,9 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
     const isBelowMinimum = onSearch !== undefined && query.trim().length < minQueryLength;
     const isSearching = onSearch !== undefined && hasTyped && !isBelowMinimum && answer === null;
 
-    // style-check keep: the search timer and request are outside React. Keyed by whether an answer
-    // is missing, so an app that drops onSearch and brings it back gets one for the current text.
+    // Keyed by whether an answer is missing, so an app that drops onSearch and brings it back gets
+    // one for the current text.
+    // style-check keep: the search timer and request are outside React.
     useEffect(() => {
       if (!isSearching) return;
       const controller = new AbortController();
@@ -174,6 +175,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
         clearTimeout(timer);
         controller.abort();
       };
+      // An inline onSearch is new on every render: listed, each render would restart the search.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isSearching, query]);
 
     // style-check keep: the timer that ends a typing pause is outside React.
@@ -182,7 +185,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(
       // style-check keep: has to start here, before the cleanup that clears it.
       const timer = setTimeout(() => setIsTyping(false), searchDelay);
       return () => clearTimeout(timer);
-    }, [isTyping, query]);
+    }, [isTyping, query, searchDelay]);
 
     // Matching starts once the user types; opening the list on a chosen option shows all of them.
     const [shownSuggestions, matchingOptions] = [suggestions, options].map((list) =>
