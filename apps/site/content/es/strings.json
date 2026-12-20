@@ -1,0 +1,22 @@
+{
+  "language": "Español",
+  "skipToContent": "Ir al contenido",
+  "navigation": "Principal",
+  "nav": {
+    "home": "Becket UI",
+    "start": "Empieza",
+    "agents": "Para agentes",
+    "why": "Por qué",
+    "status": "Estado",
+    "brand": "Marca"
+  },
+  "viewMarkdown": "Ver como Markdown",
+  "clientJS": "JavaScript que carga esta página: {{clientJSBytes}} B, sin comprimir.",
+  "builtWith": "Hecho con Becket UI {{version}}. {{componentsWithoutClientJSCount}} de sus {{componentCount}} componentes no envían JavaScript al cliente.",
+  "prompt": {
+    "label": "Prompt para tu agente",
+    "copy": "Copia el prompt",
+    "copied": "Prompt copiado.",
+    "copyFailed": "El navegador bloqueó la copia. Selecciona el texto y cópialo."
+  }
+}
