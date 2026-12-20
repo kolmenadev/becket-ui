@@ -50,6 +50,8 @@ test('a script with no step fails the command, which names it and only it', () =
 
 for (const [name, steps, missing] of [
   ['`pnpm run` counts', ['      - run: pnpm run test:a'], []],
+  ['`pnpm -w` counts', ['      - run: pnpm -w test:a'], []],
+  ['a filtered package does not', ['      - run: pnpm -F @becket-ui/cli test:a'], ['test:a']],
   ['a step in a multi-line run counts', ['        run: |', '          pnpm test:a && echo ok'], []],
   ['a commented-out step does not', ['      # - run: pnpm test:a'], ['test:a']],
   ['a comment after a step does not', ['      - run: pnpm lint # pnpm test:a'], ['test:a']],
@@ -66,6 +68,20 @@ for (const [name, steps, missing] of [
     );
   });
 }
+
+test('a dot in a script name matches only a dot', () => {
+  withRepo(
+    { scripts: ['test:a.json', 'test:b.json'], steps: ['pnpm test:a-json', 'pnpm test:b.json'] },
+    (root) => assert.deepEqual(findMissingTests(root, {}), ['test:a.json']),
+  );
+});
+
+test('a .yaml workflow counts', () => {
+  withRepo({ scripts: ['test:a'], steps: [] }, (root) => {
+    writeFileSync(join(root, '.github/workflows/more.yaml'), '      - run: pnpm test:a');
+    assert.deepEqual(findMissingTests(root, {}), []);
+  });
+});
 
 test('an exemption needs a reason', () => {
   withRepo({ scripts: ['test:a', 'test:b'], steps: [] }, (root) =>
