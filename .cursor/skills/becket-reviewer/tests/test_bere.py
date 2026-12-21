@@ -445,6 +445,13 @@ elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/com
     name = "issue-comments.json" if "/issues/" in a[3] else "review-comments.json"
     for c in json.loads((d / name).read_text()) if (d / name).exists() else []:
         print(json.dumps(c))
+elif a[:3] == ["api", "-X", "GET"] and "/compare/HEAD..." in a[3]:
+    print(json.dumps({{"merge_base_commit": {{"sha": "base"}}}}))
+elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
+    # A file no test wrote reads as empty on both sides: unchanged.
+    path, ref = a[3].split("/contents/")[1].split("?ref=")
+    f = d / ("base" if ref == "base" else "head") / path
+    sys.stdout.write(f.read_text() if f.exists() else "")
 else:
     sys.exit(1)
 """.format(str(tmp / "gh"), login)
@@ -991,6 +998,7 @@ class Markers(unittest.TestCase):
         outdated=False,
         links=None,
         fork=False,
+        lockfiles=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1007,6 +1015,9 @@ class Markers(unittest.TestCase):
         ).stdout.strip()
         env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
+        for side, text in zip(("base", "head"), lockfiles or ()):
+            (tmp / "gh" / side).mkdir()
+            (tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
         (tmp / "gh/pr.diff").write_text(diff)
         (tmp / "gh/pr.json").write_text(
             json.dumps(
@@ -2349,7 +2360,17 @@ class SafetyMore(unittest.TestCase):
         self.assertIn("this PR changes Bere", r.stderr + r.stdout, "refused by the self-review gate, not the allowlist")
 
 
-def send_case(tmp, writes, cfg=None, followup=None, comments=None, threads=None, base_cfg=None, failing=()):
+def send_case(
+    tmp,
+    writes,
+    cfg=None,
+    followup=None,
+    comments=None,
+    threads=None,
+    base_cfg=None,
+    failing=(),
+    lockfiles=("same", "same"),
+):
     head, repo = "a" * 40, "kolmenadev/becket-ui"
     ws = tmp / "ws"
     (ws / "out").mkdir(parents=True)
@@ -2375,6 +2396,12 @@ elif a[:2] == ["api", "graphql"] and {threads == "fails"!r}:
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
         "pageInfo": {{"hasNextPage": False, "endCursor": None}}, "nodes": {threads or []!r}}}}}}}}}}}))
+elif a[:3] == ["api", "-X", "GET"] and a[3] == "repos/kolmenadev/becket-ui/compare/HEAD...{head}":
+    print(json.dumps({{"merge_base_commit": {{"sha": "base"}}}}))
+elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
+    path, ref = a[3].split("/contents/")[1].split("?ref=")
+    text = dict(zip(("base", {head!r}), {tuple(lockfiles)!r}))[ref] if path == "pnpm-lock.yaml" else ""
+    sys.exit(1) if text is None else sys.stdout.write(text)
 elif a[:3] == ["api", "-X", "GET"]:
     c = {comments or {}!r}.get(a[3])
     print(json.dumps(c)) if c else sys.exit(1)
@@ -6087,6 +6114,705 @@ else:
         self.assertIn('python3 -I "$RUNNER_TEMP/main/.cursor/skills/becket-reviewer/scripts/bere.py" dependabot', code)
         # The event's values reach the script as environment variables, never written into it.
         self.assertNotIn("${{", code.split("run: |")[1])
+
+
+# The shape of main's lockfile: pnpm's own document, then the workspace's, with a link, an alias a package brought and
+# one the workspace asks for.
+GATE_LOCK = """---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.26.0
+        version: 12.26.0
+
+packages:
+
+  pnpm@12.26.0:
+    resolution: {integrity: sha512-PNPM==}
+
+snapshots:
+
+  pnpm@12.26.0: {}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+overrides:
+  '@scope/pinned': 1.0.0
+
+importers:
+
+  packages/react:
+    dependencies:
+      '@becket-ui/tokens':
+        specifier: workspace:*
+        version: link:../tokens
+    devDependencies:
+      typescript-5.0:
+        specifier: npm:typescript@5.0.4
+        version: typescript@5.0.4
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(typescript@5.0.4)
+
+packages:
+
+  cliui@8.0.2:
+    resolution: {integrity: sha512-CLIUI==}
+    engines: {node: '>=12', npm: '>=6 || <5, 4'}
+
+  string-width@4.2.3:
+    resolution: {integrity: sha512-WIDTH==}
+    deprecated: |-
+      Two lines:
+        of a notice
+
+  typescript@5.0.4:
+    resolution: {integrity: sha512-TS==}
+    hasBin: true
+
+  vite@8.4.0:
+    resolution: {integrity: sha512-OLD==}
+    cpu: [x64, arm64]
+
+snapshots:
+
+  cliui@8.0.2:
+    dependencies:
+      string-width-cjs: string-width@4.2.3
+
+  string-width@4.2.3: {}
+
+  typescript@5.0.4: {}
+
+  vite@8.4.0(typescript@5.0.4):
+    dependencies:
+      cliui: 8.0.2
+    transitivePeerDependencies:
+      - typescript
+"""
+
+
+class LockfileGate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        cls.bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bere)
+
+    def gate(self, *changes, workspace="", manifest="{}", old_manifest="{}", sources=True):
+        head = GATE_LOCK
+        for old, new in changes:
+            self.assertIn(old, head, "the change has to change something")
+            head = head.replace(old, new)
+        return self.bere.lockfile_changes(
+            GATE_LOCK,
+            head,
+            sources={"workspace": workspace, "manifest": manifest, "old_manifest": old_manifest} if sources else None,
+        )
+
+    def fails(self, problem, *changes, **kw):
+        with self.subTest(problem, changes=changes):
+            self.assertIn(problem, "\n".join(self.gate(*changes, **kw)["problems"]))
+
+    def test_main_s_lockfile_against_itself_passes(self):
+        text = (BERE.parents[4] / "pnpm-lock.yaml").read_text()
+        self.assertEqual(self.bere.lockfile_changes(text, text), {"problems": [], "added": [], "removed": []})
+        # Read for real, not passed over: the gate sees the packages and the aliases main has.
+        main = self.bere.parse_pnpm_yaml(text)[-1]
+        self.assertGreater(len(main["packages"]), 500)
+        self.assertIn("typescript@", main["importers"]["."]["devDependencies"]["typescript-5.0"]["version"])
+        self.assertEqual(self.gate()["problems"], [])
+
+    def test_an_alias_a_url_a_git_a_file_or_a_link_form_fails_and_names_the_entry(self):
+        edge, pin = "      cliui: 8.0.2\n", "        version: 8.4.0(typescript@5.0.4)"
+        for form in (
+            "evil@1.0.0",
+            "'@evil/cliui@1.0.0'",
+            "npm:evil@1.0.0",
+            "evil@1.0.0(typescript@5.0.4)",
+            "https://evil.example/cliui.tgz",
+            "https://registry.npmjs.org/evil/-/evil-1.0.0.tgz",
+            "cliui@https://evil.example/cliui.tgz",
+            "git+https://github.com/evil/cliui.git#abc",
+            "https://codeload.github.com/evil/cliui/tar.gz/abc",
+            "git@github.com:evil/cliui.git",
+            "github:evil/cliui",
+            "evil/cliui",
+            "file:../evil",
+            "cliui@file:evil(typescript@5.0.4)",
+            "link:../evil",
+            "link:../tokens",
+            "workspace:*",
+            "'*'",
+            "latest",
+            "'8.0.2 '",
+        ):
+            self.fails("vite@8.4.0(typescript@5.0.4) gets cliui from ", (edge, f"      cliui: {form}\n"))
+            self.fails("packages/react gets vite from ", (pin, f"        version: {form}"))
+        for form in (
+            "npm:evil@1.0.0",
+            "file:../evil",
+            "github:evil/vite",
+            "evil/vite",
+            "link:/etc",
+            "workspace:evil@*",
+        ):
+            self.fails("packages/react gets vite from ", ("specifier: 8.4.0", f"specifier: {form}"))
+        # An optional dependency, and an importer of its own.
+        self.fails(
+            "cliui@8.0.2 gets string-width-cjs from evil@1.0.0",
+            (
+                "    dependencies:\n      string-width-cjs: string-width@4.2.3",
+                "    optionalDependencies:\n      string-width-cjs: evil@1.0.0",
+            ),
+        )
+        self.fails(
+            "apps/new gets x from link:../../packages/react",
+            (
+                "  packages/react:\n",
+                "  apps/new:\n    dependencies:\n      x:\n        specifier: workspace:*\n"
+                "        version: link:../../packages/react\n\n  packages/react:\n",
+            ),
+        )
+        # The document that pins pnpm itself is checked the same way.
+        self.fails(". gets pnpm from evil@1.0.0", ("        version: 12.26.0", "        version: evil@1.0.0"))
+
+    def test_a_package_that_is_no_integrity_only_npm_entry_fails_and_names_the_entry(self):
+        resolution = "{integrity: sha512-OLD==}"
+        for form in (
+            "{integrity: sha512-OLD==, tarball: https://evil.example/vite.tgz}",
+            # npm's own registry, but another package's tarball with that package's integrity.
+            "{integrity: sha512-EVIL==, tarball: https://registry.npmjs.org/evil/-/evil-1.0.0.tgz}",
+            "{tarball: https://evil.example/vite.tgz}",
+            "{type: git, repo: https://github.com/evil/vite, commit: abc}",
+            "{type: directory, directory: ../evil}",
+            "{directory: evil, type: directory, integrity: sha512-OLD==}",
+            "{integrity: sha1-OLD=}",
+            "{}",
+        ):
+            self.fails("vite@8.4.0 comes from somewhere other than npm", (resolution, form))
+        for key in (
+            "evil@file:../evil",
+            "evil@https://evil.example/x.tgz",
+            "evil@git+https://github.com/e/x#1",
+            "evil",
+            "../evil@1.0.0",
+        ):
+            self.fails(
+                " comes from somewhere other than npm",
+                (
+                    "  cliui@8.0.2:\n    resolution",
+                    f"  {key}:\n    resolution: {resolution}\n\n  cliui@8.0.2:\n    resolution",
+                ),
+            )
+
+    def test_a_peer_from_somewhere_other_than_npm_fails_through_the_entries_pnpm_installs_it_from(self):
+        problems = "\n".join(
+            self.gate(
+                ("version: 8.4.0(typescript@5.0.4)", "version: 8.4.0(typescript@file:../evil)"),
+                (
+                    "  vite@8.4.0(typescript@5.0.4):\n    dependencies:\n",
+                    "  vite@8.4.0(typescript@file:../evil):\n    dependencies:\n      typescript: file:../evil\n",
+                ),
+                (
+                    "  vite@8.4.0:\n",
+                    "  typescript@file:../evil:\n    resolution: {directory: ../evil, type: directory}\n\n"
+                    "  vite@8.4.0:\n",
+                ),
+            )["problems"]
+        )
+        self.assertIn("typescript@file:../evil comes from somewhere other than npm", problems)
+        self.assertIn("vite@8.4.0(typescript@file:../evil) gets typescript from file:../evil", problems)
+
+    def test_a_package_swapped_under_the_same_name_and_version_fails(self):
+        self.fails("vite@8.4.0 changes its integrity but not its version", ("sha512-OLD==", "sha512-EVIL=="))
+        # pnpm reads `name` and `version` before the key.
+        self.fails("vite@8.4.0 sets name and version", ("    cpu: [x64, arm64]", "    name: evil\n    version: 1.0.0"))
+        self.fails("cliui@8.0.2 sets patched", ("string-width@4.2.3\n\n", "string-width@4.2.3\n    patched: true\n\n"))
+        self.fails(
+            "evil@1.0.0 is installed but is no package from npm",
+            ("  typescript@5.0.4: {}", "  evil@1.0.0: {}\n\n  typescript@5.0.4: {}"),
+        )
+        # The exact version package.json asks for, and the workspace's own package.
+        self.fails("packages/react gets vite from 8.3.0", ("version: 8.4.0(typescript@5.0.4)", "version: 8.3.0"))
+        self.fails("packages/react gets @becket-ui/tokens from 0.1.0", ("version: link:../tokens", "version: 0.1.0"))
+        # A dependency's name is a folder in node_modules.
+        self.fails("depends on ../../evil, which is no package name", ("      cliui: 8.0.2", "      ../../evil: 8.0.2"))
+        self.fails(
+            "packages/react changes its dependenciesMeta",
+            (
+                "    devDependencies:\n",
+                "    dependenciesMeta:\n      vite:\n        injected: true\n    devDependencies:\n",
+            ),
+        )
+
+    def test_a_version_bump_passes_and_lists_what_moved(self):
+        gate = self.gate(("8.4.0", "8.4.1"), ("sha512-OLD==", "sha512-NEW=="), sources=False)
+        self.assertEqual(gate, {"problems": [], "added": ["vite@8.4.1"], "removed": ["vite@8.4.0"]})
+        # An alias main already has moves its version, and the package that has it moves too.
+        gate = self.gate(
+            ("4.2.3", "4.2.4"), ("cliui@8.0.2", "cliui@8.0.3"), ("cliui: 8.0.2", "cliui: 8.0.3"), ("5.0.4", "5.0.5")
+        )
+        self.assertEqual(gate["problems"], [])
+        self.assertEqual(gate["added"], ["cliui@8.0.3", "string-width@4.2.4", "typescript@5.0.5"])
+        # The same workspace package, linked from another one.
+        gate = self.gate(
+            (
+                "  packages/react:\n",
+                "  apps/docs:\n    dependencies:\n      '@becket-ui/tokens':\n        specifier: workspace:*\n"
+                "        version: link:../../packages/tokens\n\n  packages/react:\n",
+            )
+        )
+        self.assertEqual(gate["problems"], [])
+
+    def test_overrides_and_settings_pass_only_when_the_pr_s_own_files_hold_the_same(self):
+        change = ("  '@scope/pinned': 1.0.0\n", "  '@scope/pinned': 1.0.0\n  basic-ftp: 6.2.6\n")
+        workspace = (
+            "packages:\n  - 'packages/*'\n\n# Why.\noverrides:\n  '@scope/pinned': 1.0.0\n"
+            "  # MAV-569, remove later\n  basic-ftp: 6.2.6\n"
+        )
+        self.assertEqual(self.gate(change, workspace=workspace)["problems"], [])
+        self.assertEqual(
+            self.gate(
+                change,
+                manifest='{"pnpm": {"overrides": {"@scope/pinned": "1.0.0", "basic-ftp": "6.2.6"}}}',
+                workspace="packages:\n  - 'packages/*'\n",
+            )["problems"],
+            [],
+        )
+        for held in (
+            workspace.replace("  basic-ftp: 6.2.6\n", ""),
+            workspace.replace("6.2.6", "6.2.5"),
+            workspace + "  vite: 8.4.1\n",
+        ):
+            self.fails("changes its `overrides` and the PR doesn't change its source", change, workspace=held)
+        # Taken out of the lockfile alone.
+        self.fails("changes its `overrides`", ("overrides:\n  '@scope/pinned': 1.0.0\n\n", ""), workspace=workspace)
+        change = ("autoInstallPeers: true", "autoInstallPeers: false")
+        self.assertEqual(self.gate(change, workspace="autoInstallPeers: false\n")["problems"], [])
+        self.fails("changes its `settings`", change, workspace="autoInstallPeers: true\n")
+        self.fails("changes its `settings`", change, workspace="packages:\n  - 'packages/*'\n")
+        # A workspace file the gate can't read settles nothing.
+        self.fails("could not be read", change, workspace="autoInstallPeers: &x false\n")
+        # A Dependabot PR moves no source, so no section may move either.
+        self.fails("changes its `settings`", change, sources=False)
+
+    def test_the_format_version_passes_only_with_a_package_manager_change_and_other_sections_never(self):
+        change = ("lockfileVersion: '9.0'", "lockfileVersion: '10.0'")
+        old, new = '{"packageManager": "pnpm@12.26.0"}', '{"packageManager": "pnpm@13.0.0"}'
+        self.assertEqual(self.gate(change, manifest=new, old_manifest=old)["problems"], [])
+        self.fails("changes its `lockfileVersion`", change, manifest=old, old_manifest=old)
+        for section in (
+            "patchedDependencies:\n  vite@8.4.0:\n    hash: abc\n    path: patches/vite.patch\n",
+            "catalogs:\n  default:\n    vite:\n      specifier: 8.4.0\n      version: 8.4.0\n",
+            "pnpmfileChecksum: sha256-abc\n",
+        ):
+            self.fails(
+                f"changes its `{section.split(':')[0]}`",
+                ("settings:\n", f"{section}\nsettings:\n"),
+                manifest=new,
+                old_manifest=old,
+            )
+
+    def test_a_spelling_pnpm_never_writes_fails_instead_of_hiding_a_change(self):
+        edge = "      cliui: 8.0.2\n"
+        for old, new in (
+            # An anchor and an alias, a tag, a merge key.
+            (edge, "      cliui: &a evil@1.0.0\n"),
+            (edge, "      cliui: *a\n"),
+            (edge, "      cliui: !!str evil@1.0.0\n"),
+            ("    dependencies:\n" + edge, "    dependencies:\n      <<: {cliui: evil@1.0.0}\n" + edge),
+            # The same key twice: as it is, quoted, and at the top.
+            (edge, edge + "      cliui: evil@1.0.0\n"),
+            (edge, edge + "      'cliui': evil@1.0.0\n"),
+            ("snapshots:\n\n  cliui", "snapshots:\n\n  x@1.0.0: {}\n\nsnapshots:\n\n  cliui"),
+            ("{integrity: sha512-OLD==}", "{integrity: sha512-OLD==, integrity: sha512-EVIL==}"),
+            # Double quotes with an escape, a comment, an explicit key, a value over two lines, a block scalar.
+            (edge, '      "cl\\u0069ui": evil@1.0.0\n'),
+            (edge, '      cliui: "evil@1.0.0"\n'),
+            (edge, "      cliui: 8.0.2 # was evil@1.0.0\n"),
+            (edge, "      # cliui\n" + edge),
+            (edge, "      ? cliui\n      : evil@1.0.0\n"),
+            (edge, "      cliui:\n        evil@1.0.0\n"),
+            (edge, "      cliui: 8.0.2\n        evil\n"),
+            (edge, "      cliui: |-\n        evil@1.0.0\n"),
+            # Other flow spellings, nesting and spacing.
+            ("{integrity: sha512-OLD==}", "{integrity: sha512-OLD==,tarball: https://evil.example/x.tgz}"),
+            ("{integrity: sha512-OLD==}", "{integrity: sha512-OLD==, x: {tarball: y}}"),
+            ("{integrity: sha512-OLD==}", "{integrity: sha512-OLD=="),
+            ("    dependencies:\n" + edge, "    dependencies: {cliui: evil@1.0.0}}\n"),
+            (edge, "       cliui: evil@1.0.0\n"),
+            (edge, "      cliui:  evil@1.0.0\n"),
+            (edge, "      cliui : evil@1.0.0\n"),
+            (edge, "\tcliui: evil@1.0.0\n"),
+            # A notice whose later line sits left of its first one, or whose first line sits too far right.
+            ("        of a notice\n", "     of a notice\n"),
+            ("      Two lines:\n", "        Two lines:\n"),
+            # Characters some parsers read as a line break, and others don't.
+            (edge, "      cliui: 8.0.2\u2028      evil: 1.0.0\n"),
+            (edge, "      cliui: 8.0.2\x85      evil: 1.0.0\n"),
+            (edge, "      cliui: 8.0.2\r"),
+            (
+                "---\nlockfileVersion: '9.0'\n\nimporters:\n\n  .:",
+                "\ufeff---\nlockfileVersion: '9.0'\n\nimporters:\n\n  .:",
+            ),
+            # Another type than pnpm writes, a missing value, a third document, an empty one, a YAML directive.
+            ("    dependencies:\n" + edge, "    dependencies:\n      - cliui\n"),
+            ("version: 8.4.0(typescript@5.0.4)\n", "version:\n"),
+            ("settings:\n", "---\nsettings:\n"),
+            ("snapshots:\n\n  pnpm", "---\n---\nsnapshots:\n\n  pnpm"),
+            (
+                "---\nlockfileVersion: '9.0'\n\nimporters:\n\n  .:",
+                "%YAML 1.1\n---\nlockfileVersion: '9.0'\n\nimporters:\n\n  .:",
+            ),
+        ):
+            self.fails("pnpm-lock.yaml could not be read (", (old, new))
+        # Quotes alone hide nothing: the value is read through them.
+        self.fails("gets cliui from evil@1.0.0", (edge, "      'cliui': 'evil@1.0.0'\n"))
+
+    def test_the_parser_names_the_line_it_refuses_and_why(self):
+        for text, why in (
+            ("a: null", "line 1 isn't in the form pnpm writes"),
+            ("a:\n  <<: b", "line 2 isn't in the form pnpm writes"),
+            ("a: b\x85c", "line 1 holds a control character"),
+            ("a: b\u2028c", "line 1 holds a control character"),
+            ("a:", "line 1 has no value"),
+            ("a:\nb: c", "line 1 has no value"),
+            ("a: b\na: c", "line 2 repeats the key a"),
+            ("a: b\n" * 1_300_000, "it is over 5 MB"),
+            # 1.7 million characters, but three bytes each.
+            ("a: " + "語" * 1_700_000, "it is over 5 MB"),
+            ("\n".join(f"{'  ' * depth}a:" for depth in range(14)) + " b", "line 14 is nested too deep"),
+        ):
+            with self.subTest(text[:40]), self.assertRaisesRegex(ValueError, f"^{re.escape(why)}$"):
+                self.bere.parse_pnpm_yaml(text)
+
+    def test_a_lockfile_made_to_be_slow_or_huge_fails_quickly(self):
+        started = time.monotonic()
+        for text in (
+            "",
+            "x",
+            "a: b\n" * 1_300_000,
+            "\n".join(f"{'  ' * depth}a:" for depth in range(5_000)) + " b",
+            f"a: {'x' * 20_000}",
+            "a: {" + "'" * 9_000 + "}",
+            "a: {b: " + "'x" * 4_000 + "}",
+            "a: [" + "x, " * 3_000 + "}",
+            "'" * 9_001 + ": b",
+        ):
+            problems = self.bere.lockfile_changes(GATE_LOCK, text)["problems"]
+            self.assertIn("pnpm-lock.yaml could not be read (", problems[-1], text[:40])
+        self.assertLess(time.monotonic() - started, 20)
+
+    def test_names_from_the_pr_carry_no_markup_into_a_comment_or_a_status(self):
+        for problem in self.gate(
+            ("      cliui: 8.0.2", "      <!--bere:walkthrough-->`[x](y)|: evil@1.0.0"),
+            ("  vite@8.4.0:\n", "  vite@<img>`8.4.0:\n"),
+        )["problems"]:
+            self.assertIsNone(re.search(r"[<>`|\[\]!]", problem), problem)
+
+    def intake(self, head, path="pnpm-lock.yaml"):
+        # A whole run on a PR, up to where the workflow would start the model.
+        ws = Markers().review("mkolmena", {}, path=path, lockfiles=(GATE_LOCK, head))[1]
+        run("next", "--ws", str(ws))
+        return ws
+
+    def test_a_pr_of_only_the_lockfile_gets_a_status_with_the_gate_s_result_and_no_review_skipped(self):
+        for head, state, description, listed in (
+            (
+                GATE_LOCK.replace("8.4.0", "8.4.1").replace("sha512-OLD==", "sha512-NEW=="),
+                "success",
+                "Lockfile gate passed. pnpm-lock.yaml: 1 added, 1 removed",
+                "Added: `vite@8.4.1`. Removed: `vite@8.4.0`.",
+            ),
+            (
+                GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"),
+                "failure",
+                "Lockfile gate failed. pnpm-lock.yaml: vite@8.4.0(typescript@5.0.4) gets cliui from evil@1.0.0",
+                "gets cliui from evil@1.0.0",
+            ),
+        ):
+            ws = self.intake(head)
+            self.assertEqual(
+                json.loads((ws / "out/status-final.json").read_text())["payload"],
+                {"state": state, "context": "bere", "description": description},
+            )
+            self.assertIn(listed, (ws / "out/skip.md").read_text())
+            self.assertNotIn("Review skipped", (ws / "out/skip.md").read_text())
+        # Nothing to review and the lockfile as it was: the plain skip.
+        ws = self.intake(GATE_LOCK, path="image.png")
+        self.assertIn("Review skipped", (ws / "out/skip.md").read_text())
+
+    def test_a_later_skip_replaces_the_comment_of_an_earlier_one_but_never_a_review(self):
+        for walkthrough, method in (
+            ("<!-- bere:walkthrough -->\n> **Lockfile gate passed.** Added: `a@1.0.0`.", "PATCH"),
+            ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->", None),
+        ):
+            ws = Markers().review(
+                "mkolmena",
+                {},
+                path="pnpm-lock.yaml",
+                lockfiles=(GATE_LOCK, GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0")),
+            )[1]
+            (ws / "context/walkthrough-body.md").write_text(walkthrough)
+            run("next", "--ws", str(ws))
+            self.assertFalse((ws / "out/skip-comment.json").exists(), "no second comment")
+            self.assertEqual((ws / "out/walkthrough.json").exists(), bool(method), walkthrough)
+            if method:
+                edit = json.loads((ws / "out/walkthrough.json").read_text())
+                self.assertEqual((edit["method"], edit["path"]), (method, "repos/o/r/issues/comments/9"))
+                self.assertIn("gets cliui from evil@1.0.0", edit["payload"]["body"])
+            # The status has the new result either way.
+            self.assertEqual(
+                json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure", walkthrough
+            )
+
+    def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_names_a_pass(self):
+        for problems, state, description in (
+            (["pnpm-lock.yaml: x gets y from evil@1.0.0"], "failure", "Lockfile gate failed. pnpm-lock.yaml: x gets y"),
+            ([], "success", "Review completed: 0 actionable comments. Lockfile gate passed."),
+        ):
+            ws = event_ws(cfg={"request_changes_workflow": False, "fail_status_on_error_checks": False})
+            pr = json.loads((ws / "pr.json").read_text())
+            result = "failed. " + problems[0] if problems else "passed."
+            pr["lockfile"] = {"problems": problems, "status": f"Lockfile gate {result}", "text": "Added: `a@1.0.0`."}
+            (ws / "pr.json").write_text(json.dumps(pr))
+            for step in ("17.5", "17.6", "18.21"):
+                run("run", step, "--ws", str(ws))
+            payload = json.loads((ws / "out/status-final.json").read_text())["payload"]
+            self.assertEqual(payload["state"], state)
+            self.assertTrue(payload["description"].startswith(description), payload)
+            row = json.loads((ws / "checks.json").read_text())[-1]
+            self.assertEqual((row["name"], row["verdict"]), ("Lockfile", "fail" if problems else "pass"))
+            self.assertIn("`a@1.0.0`", row["explanation"])
+
+    def test_send_reads_the_lockfile_again_and_overrules_a_status_the_workspace_claims(self):
+        bad = GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0")
+        for lockfiles, state, description in (
+            ((GATE_LOCK, bad), "failure", "gets cliui from evil@1.0.0"),
+            ((GATE_LOCK, None), "failure", "pnpm-lock.yaml could not be read at " + "a" * 40),
+            ((None, GATE_LOCK), "failure", "pnpm-lock.yaml could not be read at base"),
+            ((GATE_LOCK, GATE_LOCK), "success", "d"),
+            ((GATE_LOCK, GATE_LOCK.replace("12.26.0", "12.26.1")), "success", "d"),
+        ):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), GOOD_WRITES, lockfiles=lockfiles
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            # One status, whether the gate's or the workspace's.
+            [payload] = [c[2] for c in calls if "/statuses/" in c[1]]
+            self.assertEqual((payload["context"], payload["state"]), ("bere", state), description)
+            # A passed gate leaves the staged status as it was: "d" is the whole description of GOOD_WRITES.
+            if state == "success":
+                self.assertEqual(payload["description"], description)
+            self.assertIn(description, payload["description"])
+            self.assertLessEqual(len(payload["description"]), 140)
+
+    def test_a_failed_gate_is_sent_before_a_refused_write_stops_the_rest(self):
+        wrong = dict(
+            GOOD_WRITES,
+            **{"status-final": dict(GOOD_WRITES["status-final"], payload={"state": "success", "context": "other"})},
+        )
+        for head, states in ((GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"), ["failure"]), (GATE_LOCK, [])):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), wrong, lockfiles=(GATE_LOCK, head)
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("status-final: the status context is other, not bere", r.stderr)
+            self.assertEqual([c[2]["state"] for c in calls], states, "nothing but the failed gate")
+
+    def test_a_failed_gate_is_sent_before_a_staged_write_that_is_no_object_is_read(self):
+        # A list where the dismissal's object goes stopped send before the gate ran.
+        writes = dict(
+            GOOD_WRITES,
+            **{
+                "dismissal-55": {
+                    "method": "PUT",
+                    "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                    "payload": ["DISMISS"],
+                }
+            },
+        )
+        for head, states in ((GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"), ["failure"]), (GATE_LOCK, [])):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                writes,
+                comments={
+                    "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                        "id": 55,
+                        "user": {"login": "github-actions[bot]"},
+                        "state": "CHANGES_REQUESTED",
+                    }
+                },
+                base_cfg={"request_changes_workflow": True},
+                lockfiles=(GATE_LOCK, head),
+            )
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("dismissal-55: only Bere's own changes-requested review", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual([c[2]["state"] for c in calls], states, "nothing but the failed gate")
+
+    def test_a_failed_gate_is_sent_when_the_workspace_has_no_status_or_marks_it_as_sent(self):
+        marked = dict(GOOD_WRITES, **{"status-final.response": {"id": 1}})
+        for writes, head, states in (
+            (marked, GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"), ["failure"]),
+            (
+                {"review": GOOD_WRITES["review"]},
+                GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"),
+                ["failure"],
+            ),
+            # A passed gate adds no status of its own: a real second send repeats nothing.
+            (marked, GATE_LOCK, []),
+            ({"review": GOOD_WRITES["review"]}, GATE_LOCK.replace("12.26.0", "12.26.1"), []),
+        ):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)), writes, lockfiles=(GATE_LOCK, head)
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual([c[2]["state"] for c in calls if "/statuses/" in c[1]], states, list(writes))
+
+
+# "List PR files" as GitHub would give it for what Changesets 3.1.0 wrote in a scratch clone of main (MAV-508):
+# `normal` is one `changeset version`; `pre-mode` is `pre enter rc`, a major changeset for react and one `version`;
+# `pre-exit` is `pre exit` and one `version` after that.
+RELEASE_FIXTURES = Path(__file__).resolve().parent / "fixtures/release"
+
+
+class ReleaseGate(unittest.TestCase):
+    def gate(self, files):
+        if not shutil.which("jq"):
+            self.skipTest("jq is not installed")
+        tmp = Path(tempfile.mkdtemp(prefix="bere-release-", dir=ROOT.name))
+        (tmp / "files.json").write_text(json.dumps(files))
+        (tmp / "bin").mkdir()
+        # gh's --jq is gojq; jq reads the same filter the same way, since it uses no feature the two treat apart.
+        (tmp / "bin/gh").write_text(
+            f"""#!{sys.executable} -I
+import subprocess, sys
+a = sys.argv[1:]
+if a[1].endswith("/files"):
+    sys.exit(subprocess.run(["jq", "-r", a[a.index("--jq") + 1], {str(tmp / "files.json")!r}]).returncode)
+if "/statuses/" in a[1]:
+    with open({str(tmp / "statuses.log")!r}, "a") as log:
+        log.write(" ".join(a) + "\\n")
+    sys.exit(0)
+print({"c" * 40!r})
+"""
+        )
+        (tmp / "bin/gh").chmod(0o755)
+        # The workflow's own step, run as GitHub runs it (bash -e), so the filter tested is the one that ships.
+        r = subprocess.run(
+            [
+                "bash",
+                "-e",
+                "-c",
+                (BERE.parents[4] / ".github/workflows/bere-prep.yml")
+                .read_text()
+                .split("- name: Pass the release PR\n")[1]
+                .split("run: |\n")[1]
+                .split("\n\n")[0]
+                .replace("\n          ", "\n")
+                .removeprefix("          "),
+            ],
+            capture_output=True,
+            text=True,
+            env={
+                "PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                "GITHUB_REPOSITORY": "o/r",
+                "PR": "7",
+                "HEAD_SHA": "c" * 40,
+            },
+        )
+        return r, (tmp / "statuses.log").read_text() if (tmp / "statuses.log").exists() else ""
+
+    def test_a_normal_version_packages_pr_passes_as_before(self):
+        r, statuses = self.gate(json.loads((RELEASE_FIXTURES / "normal.json").read_text()))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"repos/o/r/statuses/{'c' * 40} -f state=success -f context=bere", statuses)
+
+    def test_a_pre_mode_version_packages_pr_passes_with_or_without_a_pre_json_change_to_its_changesets(self):
+        files = json.loads((RELEASE_FIXTURES / "pre-mode.json").read_text())
+        # The shape the ticket names: x.md moved unchanged into pre/, and react from 0.13.0 to 1.0.0-rc.0.
+        self.assertIn(
+            {
+                "filename": ".changeset/pre/one-point-oh.md",
+                "status": "renamed",
+                "previous_filename": ".changeset/one-point-oh.md",
+                "additions": 0,
+                "deletions": 0,
+                "changes": 0,
+            },
+            files,
+        )
+        self.assertIn(
+            '-  "version": "0.13.0",\n+  "version": "1.0.0-rc.0",',
+            next(f["patch"] for f in files if f["filename"] == "packages/react/package.json"),
+        )
+        # Changesets 3.1.0 leaves pre.json alone in `version`; older ones list each consumed changeset in it.
+        for lines in (
+            ['-  "changesets": []', '+  "changesets": [', '+    "one-point-oh",', '+    "rule-kinds-mcp"', "+  ]"],
+            ['   "changesets": [', '-    "one-point-oh"', '+    "one-point-oh",', '+    "brave-dogs-sing"', "   ]"],
+            None,
+        ):
+            with self.subTest(lines=lines):
+                r, statuses = self.gate(
+                    files + [{"filename": ".changeset/pre.json", "status": "modified", "patch": "\n".join(lines)}]
+                    if lines
+                    else files
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("-f state=success -f context=bere", statuses)
+
+    def test_a_changed_or_misplaced_rename_or_a_pre_json_change_outside_changesets_fails_and_names_the_file(self):
+        # style-check keep: read once, not once per case in the loop below
+        files = json.loads((RELEASE_FIXTURES / "pre-mode.json").read_text())
+        moved = {
+            "filename": ".changeset/pre/one-point-oh.md",
+            "status": "renamed",
+            "previous_filename": ".changeset/one-point-oh.md",
+            "changes": 0,
+        }
+        pre_json = {"filename": ".changeset/pre.json", "status": "modified"}
+        for name, extra in [
+            ("edited on the way", {**moved, "changes": 2, "patch": "@@ -4 +4 @@\n-Becket UI 1.0.\n+Becket UI 2.0."}),
+            ("into another folder", {**moved, "filename": ".changeset/other/one-point-oh.md"}),
+            ("into a deeper folder", {**moved, "filename": ".changeset/pre/rc/one-point-oh.md"}),
+            ("under another name", {**moved, "filename": ".changeset/pre/two-point-oh.md"}),
+            ("from outside .changeset", {**moved, "previous_filename": "docs/one-point-oh.md"}),
+            ("from a .changeset folder", {**moved, "previous_filename": ".changeset/pre/one-point-oh.md"}),
+            ("a pre.json mode", {**pre_json, "patch": '@@ -2 +2 @@\n-  "mode": "pre",\n+  "mode": "exit",'}),
+            (
+                "a pre.json initial version",
+                {**pre_json, "patch": '-    "@becket-ui/react": "0.13.0"\n+    "@becket-ui/react": "0.1.0"'},
+            ),
+            ("a pre.json key", {**pre_json, "patch": '@@ -1,3 +1,4 @@\n {\n+  "tag": "next",'}),
+            ("a second pre.json list", {**pre_json, "patch": '+    "changesets": [\n+      "x"\n+    ],'}),
+            ("a pre.json with no patch", pre_json),
+            ("an added pre.json", {**pre_json, "status": "added", "patch": "@@ -0,0 +1 @@\n+{}"}),
+        ]:
+            with self.subTest(name):
+                r, statuses = self.gate(
+                    [f for f in files if f["filename"] != ".changeset/pre/one-point-oh.md"] + [extra]
+                )
+                self.assertEqual(r.returncode, 1, name)
+                self.assertIn(f"The release PR changes more than Changesets writes: {extra['filename']}", r.stdout)
+                self.assertEqual(statuses, "")
+
+    def test_a_pre_exit_version_packages_pr_still_fails_on_what_pre_exit_removes(self):
+        # Out of MAV-508's scope: only the two pre-mode shapes were added, so the PR that leaves pre mode needs review.
+        r, statuses = self.gate(json.loads((RELEASE_FIXTURES / "pre-exit.json").read_text()))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(".changeset/pre.json\n.changeset/pre/claude-md-snippet-mcp.md\n", r.stdout)
+        self.assertEqual(statuses, "")
 
 
 if __name__ == "__main__":

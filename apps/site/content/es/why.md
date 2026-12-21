@@ -70,8 +70,8 @@ con las versiones estables actuales de Chrome, Edge, Firefox y Safari.
 
 ## JavaScript en el cliente, contado
 
-{{componentsWithoutClientJSCount}} de {{componentCount}} componentes no envían JavaScript al
-cliente.
+{{componentsUsableWithoutJSCount}} de {{componentCount}} componentes funcionan sin JavaScript en el
+navegador, y {{componentsWithoutClientJSCount}} no envían nada.
 
 ```tsx
 // app/page.tsx, a React Server Component

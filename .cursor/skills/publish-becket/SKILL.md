@@ -177,9 +177,24 @@ jobs:
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # The publish plan `pack` wrote, beside the tarballs: the tags below are the ones the publish step creates.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          path: ${{ runner.temp }}/pack
+          merge-multiple: true
+      # The tag ruleset blocks moving and deleting a tag, not creating one, and the action only warns when a tag
+      # exists before attaching the GitHub Release to it (MAV-549). So no planned tag may exist before the publish
+      # (a re-run may find its first attempt's, on this commit), and each must point at this commit after it.
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --absent
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --at "$GITHUB_SHA"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   canary-pack:
     if: github.event_name == 'workflow_dispatch'
@@ -282,7 +297,7 @@ After the workflow file is on `main` and the human steps above are done (wheneve
 
 If publish fails on auth, the trusted publisher is missing, the workflow filename on npm or in the repo is not `publish.yml`, the `publish` job in the repo doesn't name `environment: npm-publish`, the trusted publisher's environment does not read `npm-publish`, or it expired before its first publish. If the workflow file in the repo was renamed, or the job's `environment:` was changed or removed, rename it back to `publish.yml` or restore `environment: npm-publish` and merge that, which starts a new Publish run. If the package isn't on npm at all (a new package merged before its manual publish), npm can't take a trusted publisher for it: publish that version once from `main` as in "Add a new published package" step 2, then re-run the failed Publish run. For every other cause, create the missing trusted publisher, or delete the wrong or expired one and create it again, as in One-time setup step 2's npm item (npm can't edit one), then re-run the failed Publish run. If none of those is the cause and it fails on OIDC on the first release after the environment was set, delete each package's trusted publisher, create it again with no environment, and re-run the failed Publish run right away, so they publish before they expire. Then investigate. As soon as the cause is fixed, delete those three trusted publishers: while the environment is blank, npm accepts a publish from any job of the workflow. Create them again with `npm-publish` just before the next release, as in One-time setup step 2. Never republish a version number. Do not `npm publish` from a laptop, except for a new package's first version (above).
 
-If publish fails with `409 Conflict ... Cannot publish over previously staged version`, a push landed within minutes of a release and npm hadn't shown the new version yet. Check `npm view <package> versions`. If the version is there, re-run the failed Publish run; it publishes nothing and passes.
+If publish fails because a planned tag already exists on the last release's commit, or with `409 Conflict ... Cannot publish over previously staged version`, a push landed within minutes of a release and npm hadn't shown the new version yet. Check `npm view <package> versions`. If the version is there, choose **Re-run all jobs** on the failed Publish run: it plans again, publishes nothing and passes. **Re-run failed jobs** keeps the old plan, so it stops at the same tag. If the tag is on any other commit, nobody should publish until you know who created it.
 
 ## Publish a canary
 
