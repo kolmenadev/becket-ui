@@ -146,6 +146,27 @@ describe('Radio', () => {
     expect(ids.every((id) => document.querySelectorAll(`[id="${id}"]`).length === 1)).toBe(true);
   });
 
+  it('gives its error its own id next to a FieldError in a Field that is not invalid', () => {
+    render(
+      <Field>
+        <RadioGroup legend="Plan" errorText="Pick a plan.">
+          <Radio value="free" label="Free" />
+        </RadioGroup>
+        <FieldError>Your trial has ended.</FieldError>
+      </Field>,
+    );
+    expect(
+      document.getElementById(
+        screen.getByRole('group', { name: 'Plan' }).getAttribute('aria-describedby') ?? '',
+      )?.textContent,
+    ).toBe('Pick a plan.');
+    expect(
+      [...document.querySelectorAll('[id]')].every(
+        (element, _, all) => all.filter((each) => each.id === element.id).length === 1,
+      ),
+    ).toBe(true);
+  });
+
   it('is skipped by tab and a click does not change the selection when disabled', async () => {
     const user = userEvent.setup();
     render(

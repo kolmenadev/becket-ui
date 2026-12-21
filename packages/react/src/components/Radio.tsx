@@ -76,10 +76,15 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
     // false, true and '' render nothing (a `condition && 'message'` value), so they count as no
     // message, as in FieldMessages. Inside a Field the Field's ids, which its missing-message warning
     // looks for, unless the Field already describes with one: then its FieldHelper or FieldError
-    // holds that id, and a second element can't share it.
+    // holds that id, and a second element can't share it. A FieldError holds its id in a Field that
+    // isn't invalid too, where the Field doesn't describe with it and its warning doesn't look.
     const [helperID, errorID] = [
       { text: helperText, fieldID: field?.helperId, ownID: `${autoID}-helper` },
-      { text: errorText, fieldID: field?.errorId, ownID: `${autoID}-error` },
+      {
+        text: errorText,
+        fieldID: field?.invalid ? field.errorId : undefined,
+        ownID: `${autoID}-error`,
+      },
     ].map(({ text, fieldID, ownID }) => {
       if (text == null || typeof text === 'boolean' || text === '') return undefined;
       return fieldID == null || field?.describedBy?.split(' ').includes(fieldID) ? ownID : fieldID;
