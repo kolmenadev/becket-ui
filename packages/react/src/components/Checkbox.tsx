@@ -60,8 +60,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           id={inputID}
           type="checkbox"
           disabled={disabled}
-          aria-invalid={invalid || errorID != null || undefined}
           {...props}
+          // After the spread, so a caller's aria-invalid can't hide an error that invalid or errorText sets.
+          aria-invalid={invalid || errorID != null || props['aria-invalid']}
           // The name is the label text only; the description is read once, through aria-describedby. A consumer aria-label stays the name.
           aria-labelledby={
             props['aria-label'] && !props['aria-labelledby']

@@ -126,6 +126,25 @@ describe('Checkbox', () => {
     await assertNoAxeViolations(checkbox.parentElement ?? document.body);
   });
 
+  it.each([
+    [
+      'invalid and aria-invalid={false}',
+      <Checkbox label="Accept terms" invalid aria-invalid={false} />,
+    ],
+    [
+      'invalid and aria-invalid={undefined}',
+      <Checkbox label="Accept terms" invalid aria-invalid={undefined} />,
+    ],
+    [
+      'errorText and aria-invalid={false}',
+      <Checkbox label="Accept terms" errorText="Accept the terms." aria-invalid={false} />,
+    ],
+    ['only aria-invalid', <Checkbox label="Accept terms" aria-invalid />],
+  ])('stays invalid with %s', (_, checkbox) => {
+    render(checkbox);
+    expect(screen.getByRole('checkbox').getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('renders no error and stays valid when errorText is false or empty', () => {
     const { rerender } = render(<Checkbox label="Accept terms" errorText={false} />);
     expect(screen.getByRole('checkbox').hasAttribute('aria-invalid')).toBe(false);
