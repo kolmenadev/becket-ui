@@ -4833,8 +4833,12 @@ def s_19_1(ws):
     for t in threads:
         # Code under a comment has changed when GitHub marks the thread outdated, or when the file is among
         # those changed since the last review. A comment on unchanged code that nobody answered stays open with no
-        # model call; an answer such as "Invalid: …" changes no code and still needs a verdict.
-        if not (t["outdated"] or t.get("reply") or (inc and t["path"] in (ws.pr.get("changed_since") or {}))):
+        # model call; an answer such as "Invalid: …" changes no code and still needs a verdict. A thread whose
+        # replies couldn't be read to the start gets no verdict either: an addressed or justified one would settle
+        # it without what the unread page holds (MAV-523).
+        if not t.get("history_read", True) or not (
+            t["outdated"] or t.get("reply") or (inc and t["path"] in (ws.pr.get("changed_since") or {}))
+        ):
             res["unchanged"].append({"thread_id": t["thread_id"], "path": t["path"], "title": thread_title(t["body"])})
             continue
         tid = f"T{len(res['candidates']) + 1:02d}"
@@ -4853,6 +4857,9 @@ def s_19_1(ws):
                 "title": thread_title(t["body"]),
                 "hot": hot,
                 "reply_id": (t.get("reply") or {}).get("comment_id"),
+                # The author's newest reply, even one Bere already answered and so left out of `reply`: the next
+                # intake checks Bere's record of a settled thread against it (MAV-522).
+                "settle_id": (t.get("reply_ids") or [0])[-1] or 0,
             }
         )
         sec = [
@@ -5427,15 +5434,15 @@ def s_18_11(ws):
     flt = read_json(ws.f("filtered.json"), {"inline": []})
     posted = set(flt.get("inline", [])) | set(flt.get("outside", []))
     prints = sorted(set((prior.get("fingerprints") or []) + [f["fingerprint"] for f in fs if f["id"] in posted]))[-400:]
-    # Bere's record of the threads it found fixed or justified, each with the author's reply it weighed (0 for a fix
-    # pushed with no reply). A later run takes it as settling the thread until the author writes again, so Bere's own
-    # resolve, or its reaction on a laptop, is told apart from the author's (MAV-522, MAV-524). This run's verdicts
-    # replace the earlier ones.
+    # Bere's record of the threads it found fixed or justified, each with the author's newest reply when it did (0
+    # for a fix pushed with no reply). A later run takes it as settling the thread until the author writes again, so
+    # Bere's own resolve, or its reaction on a laptop, is told apart from the author's (MAV-522, MAV-524). This run's
+    # verdicts replace the earlier ones.
     settled = dict(prior.get("settled") if isinstance(prior.get("settled"), dict) else {})
     for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", []):
         settled.pop(t.get("thread_id"), None)
         if t.get("verdict") in ("addressed", "justified"):
-            settled[t["thread_id"]] = t.get("reply_id") or 0
+            settled[t["thread_id"]] = t.get("settle_id") or 0
     st = {
         "v": 1,
         "head_sha": ws.pr.get("head_sha", ""),

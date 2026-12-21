@@ -1606,8 +1606,8 @@ class Markers(unittest.TestCase):
             json.dumps(
                 {
                     "threads": [
-                        {"thread_id": "T0", "verdict": "addressed", "reply_id": 31},
-                        {"thread_id": "T2", "verdict": "not_addressed", "reply_id": 31},
+                        {"thread_id": "T0", "verdict": "addressed", "reply_id": 31, "settle_id": 31},
+                        {"thread_id": "T2", "verdict": "not_addressed", "reply_id": 31, "settle_id": 31},
                     ]
                 }
             )
@@ -3075,6 +3075,53 @@ class Sending(unittest.TestCase):
         )
         run("run", "19.1", "--ws", str(ws))
         self.assertEqual(json.loads((ws / "followup/candidates.json").read_text())["open"], 0)
+
+    def test_a_thread_whose_replies_weren_t_read_to_the_start_gets_no_verdict(self):
+        # MAV-523: an addressed or justified verdict would settle it, unblocking on a history read only in part.
+        thread = {
+            "thread_id": "T1",
+            "resolved": False,
+            "outdated": True,
+            "path": "x.ts",
+            "body": "b",
+            "comment_id": 11,
+            "answered": False,
+            "reply": {"comment_id": 31, "body": "Fixed."},
+            "reply_ids": [31],
+        }
+        for read, candidates, unchanged in ((False, [], ["T1"]), (True, ["T1"], [])):
+            ws = followup_ws(threads=[thread | {"history_read": read}])
+            run("run", "19.1", "--ws", str(ws))
+            res = json.loads((ws / "followup/candidates.json").read_text())
+            self.assertEqual(
+                ([c["thread_id"] for c in res["candidates"]], [u["thread_id"] for u in res["unchanged"]], res["open"]),
+                (candidates, unchanged, 1),
+            )
+
+    def test_bere_s_record_names_the_newest_reply_even_one_it_already_answered(self):
+        # MAV-522: a reply Bere already answered isn't weighed again, so `reply` is empty; the record still has to
+        # match the newest reply, or the next intake takes the thread as unsettled and follows it up again.
+        thread = {
+            "thread_id": "T1",
+            "resolved": False,
+            "outdated": True,
+            "path": "x.ts",
+            "body": "b",
+            "comment_id": 11,
+            "answered": False,
+            "reply": None,
+            "reply_ids": [30, 31],
+        }
+        ws = followup_ws(threads=[thread])
+        run("run", "19.1", "--ws", str(ws))
+        [candidate] = json.loads((ws / "followup/candidates.json").read_text())["candidates"]
+        self.assertEqual((candidate["reply_id"], candidate["settle_id"]), (None, 31))
+        (ws / "followup/summary.json").write_text(json.dumps({"threads": [candidate | {"verdict": "addressed"}]}))
+        run("run", "18.11", "--ws", str(ws))
+        state = json.loads(
+            base64.b64decode(re.search(r"bere:state:(\S+) -->", (ws / "out/walkthrough-state.md").read_text()).group(1))
+        )
+        self.assertEqual(state["settled"], {"T1": 31})
 
     def test_a_guide_the_author_cites_is_quoted_in_the_follow_up_input(self):
         guides = (

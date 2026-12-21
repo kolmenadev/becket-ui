@@ -14,7 +14,7 @@ Carry the review's memory on the pull request itself, so an incremental run work
 
 ## 2. What the script does
 
-1. Record the head SHA reviewed, the list of reviewed commits and the fingerprints of the findings posted. Record too, under `settled`, each earlier thread Bere judged `addressed` or `justified`, with the id of the author's reply it weighed (0 when the author only pushed). This run's verdicts replace earlier ones. A later run counts the thread answered, and a resolve of it settled, until the author writes again: this is how Bere's own resolve is told apart from the author's, who may sign in as the same login (MAV-522, MAV-524). The step runs after 19.3 so the record holds this run's verdicts.
+1. Record the head SHA reviewed, the list of reviewed commits and the fingerprints of the findings posted. Record too, under `settled`, each earlier thread Bere judged `addressed` or `justified`, with the id of the author's newest reply at that point, even one Bere had already answered (0 when the author never replied). This run's verdicts replace earlier ones. A later run counts the thread answered, and a resolve of it settled, until the author writes again: this is how Bere's own resolve is told apart from the author's, who may sign in as the same login (MAV-522, MAV-524). The step runs after 19.3 so the record holds this run's verdicts.
 2. Encode it and put it in an HTML comment at the end of the walkthrough comment.
 3. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised.
 4. A copy is kept in the workspace as `last-run.json`.
