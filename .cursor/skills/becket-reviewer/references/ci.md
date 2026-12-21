@@ -1226,8 +1226,9 @@ jobs:
   fails `bere` (MAV-523) until an owner, member or collaborator other than the author resolves it: that resolve is
   a person's decision, and Bere's record never settles such a thread. The resolve clears that thread, but while
   replies stay unreadable a changes-requested review of Bere's that still stands keeps `bere` failing: a maintainer
-  dismisses that review too, then re-runs Bere. Dismissing it doesn't make the history readable, and every other
-  merge requirement still applies.
+  dismisses that review too, then re-runs Bere: a rerun with no new commit re-checks a failed `bere` status even
+  with nothing else to follow up. Dismissing it doesn't make the history readable, and every other merge
+  requirement still applies.
 - Resolving a thread starts no workflow run, so a block from that thread stays until Bere runs again. After
   someone other than the author resolves the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the
   keyed run follows it, and doesn't show on the PR itself), or run Bere locally:

@@ -1536,6 +1536,15 @@ def cmd_intake(args):
             for k, r in last.items()
             if r.get("state") == "CHANGES_REQUESTED" and cfg.get("request_changes_workflow")
         ]
+        # A block lifted by hand (a dismissal, a resolve) leaves the failed status on the head, and a rerun with no new
+        # commit and nothing else to follow up would skip and keep it. A status that can't be read may be failed too.
+        if cfg.get("commit_status") and pr.get("head_sha"):
+            combined = gh_api("GET", "repos/{}/commits/{}/status".format(pr["repo"], pr["head_sha"]), ok_fail=True)
+            pr["status_failed"] = not isinstance(combined, dict) or any(
+                s.get("context") == cfg.get("status_context") and s.get("state") in ("failure", "error")
+                for s in combined.get("statuses") or []
+                if isinstance(s, dict)
+            )
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     pr["second_opinion_asked"] = []
@@ -1680,18 +1689,16 @@ def cmd_intake(args):
         t for t in review_threads if not t["resolved"] and (t["outdated"] or t["path"] in pr["changed_since"])
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
+        (pr.get("skip_reason") == NOTHING_TO_REVIEW and incremental and waiting)
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
         # An open thread whose replies couldn't be read to the start too: a skip would pass it unweighed (MAV-523).
-        (
-            pr.get("skip_reason") == NOTHING_TO_REVIEW
-            and (
-                (incremental and waiting)
-                or standing
-                or any(not t["resolved"] and not t.get("history_read", True) for t in review_threads)
-            )
+        # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left, and a
+        # status it failed.
+        or (
+            (pr.get("skip_reason") == NOTHING_TO_REVIEW or (pr.get("skip_reason") or "").startswith("no new commits"))
+            and (standing or any(not t["resolved"] and not t.get("history_read", True) for t in review_threads))
         )
-        # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
-        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
+        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or pr.get("status_failed")))
     ):
         # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
@@ -5844,16 +5851,19 @@ def s_19_3(ws):
             newest = {t["thread_id"]: (t.get("reply_ids") or [0])[-1] or 0 for t in now}
             # style-check keep: read by do_followup and on every pass of the candidate loop below
             moved = {a["thread_id"] for a in acts if newest.get(a["thread_id"]) != a["settle_id"]}
+            # style-check keep: read by do_followup and on every pass of the candidate loop below
+            unread = {t["thread_id"] for t in now if not t["history_read"]}
             do_followup(
                 ws,
                 answered={t["thread_id"] for t in now if t["answered"] or not t["history_read"]},
-                unread={t["thread_id"] for t in now if not t["history_read"]},
+                unread=unread,
                 moved=moved,
             )
-            # Nobody weighed the author's newer reply on a thread that waits: the hidden state and the merge gate read
-            # it as unclear, so its block stands until the next review instead of passing on the older verdict.
+            # Nobody weighed the author's newer reply on a thread that waits, or the replies of one that can no longer
+            # be read to the start: the hidden state and the merge gate read it as unclear, so its block stands until
+            # the next review instead of passing on the older verdict.
             for c in res.get("candidates", []):
-                if c["thread_id"] in moved and c["verdict"] in ("addressed", "justified"):
+                if (c["thread_id"] in moved or c["thread_id"] in unread) and c["verdict"] in ("addressed", "justified"):
                     n[c["verdict"]] -= 1
                     n["unclear"] += 1
                     c["verdict"] = "unclear"
@@ -6519,6 +6529,18 @@ def s_18_7_state(ws):
         read_text(ws.f("out", "walkthrough-state.md")).strip(),
     )
     wid = ws.state.get("walk_id") or ws.pr.get("walkthrough_comment_id")
+    if new_state and not wid:
+        # The next run settles threads by this record, and the status passed on its verdicts waits for it, so a
+        # follow-up with no walkthrough to update publishes one.
+        emit(
+            ws,
+            "walkthrough",
+            method="POST",
+            path=repo_api_path(ws, "/issues/{}/comments".format(ws.pr["number"])),
+            payload={"body": f"{MARK_WALK}\n\n🐝 Bere followed up on its earlier review threads.\n\n{new_state}\n"},
+            why="walkthrough comment: none to update, so the record goes in a new one",
+        )
+        return "no walkthrough to update: a new one records the follow-up; " + mode_word(ws)
     if not body or not wid or not new_state:
         return "no walkthrough comment to update"
     nb = RE_STATE.sub(lambda m: new_state, body) if RE_STATE.search(body) else body.rstrip() + "\n\n" + new_state + "\n"
@@ -7821,6 +7843,13 @@ def cmd_send(args):
     if gate and gate["problems"]:
         # Sent above: the workspace's own status must not follow it.
         calls = [call for call in calls if call[0] != "status-final"]
+    # The author wrote after the reply a verdict weighed, or a thread's replies can't be read to the start: nothing
+    # weighed what is there now, so the thread waits for the next review, and a pass staged on that verdict waits too
+    # (MAV-523, MAV-524).
+    # style-check keep: read by the status hold and by the follow-up below
+    moved = {a["thread_id"] for a in acts if ((replies.get(a["thread_id"]) or [0])[-1] or 0) != a["settle_id"]}
+    # style-check keep: read by the status hold and by the follow-up below
+    unread = {t["thread_id"] for t in live if not t["history_read"]} if acts else set()
     label_failed = walk_failed = False
     for name, r, request in calls:
         if request is None:
@@ -7837,6 +7866,14 @@ def cmd_send(args):
             print(
                 "HELD    status-final: the walkthrough failed, so this run's verdicts aren't recorded for the next run"
             )
+            failed += 1
+            continue
+        if (
+            name == "status-final"
+            and request["payload"].get("state") == "success"
+            and any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts)
+        ):
+            print("HELD    status-final: a thread changed since intake, so its verdict no longer stands; review again")
             failed += 1
             continue
         resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)
@@ -7878,8 +7915,8 @@ def cmd_send(args):
         ok, bad = do_followup(
             ws,
             answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]},
-            unread={t["thread_id"] for t in live if not t["history_read"]},
-            moved={a["thread_id"] for a in acts if ((replies.get(a["thread_id"]) or [0])[-1] or 0) != a["settle_id"]},
+            unread=unread,
+            moved=moved,
         )
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "

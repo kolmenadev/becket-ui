@@ -16,6 +16,7 @@ Keep one walkthrough comment per pull request that is always current.
 
 1. Join the parts in order: marker, merge risk (step 18.17), sections, pre-merge results, action checkboxes, hidden state.
    In a follow-up-only run (`18.7:state`), the merge risk between its markers is replaced with the one computed for the new head.
+   When the PR has no walkthrough to update, `18.7:state` posts a new one with the marker and the hidden state: the next run settles threads by that record, and the status passed on its verdicts waits for it.
 2. When no review will be posted because nothing was found, add a line that says so and put the review details here.
 3. Edit the comment created by step 18.2, or the one of an earlier run. Create a comment only when none exists.
 4. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.
