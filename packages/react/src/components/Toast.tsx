@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -62,6 +63,9 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
   const [toasts, setToasts] = useState<(ToastOptions & { id: string; version: number })[]>([]);
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
+  // The region moves outside React, and a move can drop the focus inside it without a blur React
+  // sees: a render runs the focus repair below.
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
   const count = useRef(0);
   // Where focus was before it entered the region, so a dismissed toast can give it back.
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -96,21 +100,42 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
     // The browser stacks them in that order, not in the document's, and has no way to read it.
     let stack: Element[] = [];
     // style-check keep: passed to the observer, and run once now for a modal already open.
-    const follow = () => {
+    const follow = (records: MutationRecord[] = []) => {
       // The node's own document, not the global: a test environment torn down before the
       // observer's last callback has no global document left.
       // style-check keep: one query, read for each modal below.
       const open = [...container.ownerDocument.querySelectorAll('dialog:modal')];
+      // The open modals shown in this batch, in the order they were shown, so one closed and shown
+      // again goes back on top. A modal open before the observer started has no record.
+      // style-check keep: read twice to build the stack.
+      const shown = records
+        .map(
+          (record) =>
+            record.attributeName === 'open' && open.find((each) => each === record.target),
+        )
+        .filter((each, index, all): each is Element => !!each && all.lastIndexOf(each) === index);
       stack = [
-        ...stack.filter((each) => open.includes(each)),
-        ...open.filter((each) => !stack.includes(each)),
+        ...stack.filter((each) => open.includes(each) && !shown.includes(each)),
+        ...open.filter((each) => !stack.includes(each) && !shown.includes(each)),
+        ...shown,
       ];
-      const modal = stack.at(-1);
+      // A modal opened from a toast is inside the region, which can't move into it. The other toasts
+      // stay inert while it's open, as everything outside a modal does.
+      const modal = stack.filter((each) => !container.contains(each)).at(-1);
       // At home the region has the theme around the provider. A provider inside the top modal is
       // already reachable there.
       const target = !modal || modal.contains(resting) ? resting : modal;
       // Appending a node where it already is would be a mutation too, and call this again.
-      if (container.parentNode !== target) target.append(container);
+      if (container.parentNode === target) return;
+      target.append(container);
+      // At home the region has the theme around the provider; in a modal under another theme it
+      // keeps the provider's.
+      // style-check keep: read once, to test and to set.
+      const theme =
+        target === resting ? null : resting.closest('[data-theme]')?.getAttribute('data-theme');
+      if (theme) container.setAttribute('data-theme', theme);
+      else container.removeAttribute('data-theme');
+      rerender();
     };
     follow();
     // `open` changes when a dialog opens or closes, and a removed dialog fires no event at all.

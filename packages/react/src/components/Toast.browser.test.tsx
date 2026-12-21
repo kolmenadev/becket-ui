@@ -255,6 +255,65 @@ describe.each([
     }
   });
 
+  it("keeps the provider's theme in a modal under another theme", async () => {
+    render(
+      <div data-theme="dark">
+        <Alert role="none" data-testid="dark" title="Dark" />
+        <ToastProvider>
+          <div data-theme="light">
+            <Modal defaultOpen title="Edit">
+              <ArchiveButton />
+            </Modal>
+          </div>
+        </ToastProvider>
+      </div>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+
+    const [dark, toast] = [
+      page.getByTestId('dark').element(),
+      page.getByText('Item archived').element().closest('li')?.lastElementChild,
+    ].map((alert) => {
+      if (!alert) throw new Error('The toast has no Alert to read colors from.');
+      return [getComputedStyle(alert).backgroundColor, getComputedStyle(alert).color];
+    });
+    expect(toast).toEqual(dark);
+  });
+
+  it('opens a modal from inside a toast, and leaves the region where it is', async () => {
+    // style-check keep: useToast needs the provider above it, so it runs in a child component.
+    function DetailsButton() {
+      // style-check keep: a hook, so it can't be called inside the click handler.
+      const toast = useToast();
+      return (
+        <Button
+          onClick={() =>
+            toast.show({
+              title: 'Upload failed',
+              description: (
+                <Modal defaultOpen title="Details">
+                  <Button>Got it</Button>
+                </Modal>
+              ),
+            })
+          }
+        >
+          Upload
+        </Button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <DetailsButton />
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Upload' }));
+
+    await expect.element(page.getByRole('button', { name: 'Got it' })).toBeVisible();
+    expect(page.getByText('Upload failed').element().closest('dialog')).toBe(null);
+  });
+
   it('leaves a modal that outlives the provider, and comes back with it', async () => {
     // style-check keep: the modal outside the provider mounts and unmounts it.
     function Page() {
@@ -311,5 +370,58 @@ describe.each([
           ?.parentElement?.getClientRects(),
       ).toHaveLength(0);
     }
+  });
+});
+
+describe('Toast with native modals', () => {
+  it('goes back on top with a modal closed and shown again in one task', async () => {
+    render(
+      <ToastProvider>
+        <ArchiveButton />
+        <dialog>Edit</dialog>
+        <dialog>Confirm</dialog>
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+    const [edit, confirm] = document.querySelectorAll('dialog');
+    const toast = page.getByText('Item archived').element();
+
+    edit.showModal();
+    confirm.showModal();
+    await expect.poll(() => confirm.contains(toast)).toBe(true);
+
+    edit.close();
+    edit.showModal();
+    await expect.poll(() => edit.contains(toast)).toBe(true);
+  });
+
+  it('dismisses on time after the modal holding the focused toast is removed outside React', async () => {
+    // style-check keep: useToast needs the provider above it, so it runs in a child component.
+    function CopyButton() {
+      // style-check keep: a hook, so it can't be called inside the click handler.
+      const toast = useToast();
+      return (
+        <Button onClick={() => toast.show({ title: 'Link copied', duration: 300 })}>Copy</Button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <CopyButton />
+        <div>
+          <dialog>Edit</dialog>
+        </div>
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Copy' }));
+    const dialog = document.querySelector('dialog');
+    dialog?.showModal();
+    const dismiss = page.getByRole('button', { name: 'Dismiss' }).element();
+    await expect.poll(() => dialog?.contains(dismiss)).toBe(true);
+    dismiss.focus();
+
+    dialog?.remove();
+
+    await expect.element(page.getByText('Link copied')).not.toBeInTheDocument();
   });
 });
