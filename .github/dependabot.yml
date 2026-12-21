@@ -37,14 +37,16 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
+    # MAV-506. The `typescript-5.0` and `typescript-5.9` aliases need no entry: Dependabot skips `npm:`
+    # aliases, so those pins move by hand.
     ignore:
-      # Node 22 is the floor (.nvmrc, engines); newer types would allow APIs it doesn't have.
+      # Node 22 is the floor (engines); newer types would allow APIs it doesn't have.
       - dependency-name: '@types/node'
         versions: ['>=23']
       # unpdf 2 needs Node 24.
       - dependency-name: unpdf
         versions: ['>=2']
-      # MAV-407, review by 2027-03-15. jsdom 29 needs Node 22.13 and 30+ needs 22.22.2; .nvmrc is 22.12.0.
+      # MAV-407, review by 2027-03-15. jsdom 29 needs Node 22.13 and 30+ needs 22.22.2; our floor is 22.12.0.
       - dependency-name: jsdom
         versions: ['>=29']
 
@@ -69,6 +71,36 @@ updates:
       # CI builds the example on the .nvmrc Node, 22.
       - dependency-name: '@types/node'
         versions: ['>=23']
+
+  # Not in the pnpm workspace either: the website installs the published packages.
+  - package-ecosystem: npm
+    directory: /apps/site
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    versioning-strategy: increase
+    groups:
+      # The build stops unless the three are on one version.
+      becket:
+        patterns:
+          - '@becket-ui/*'
+      react:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+
+  # MAV-565. The ruff that CI's `check` job installs: the pin moves with its hashes.
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
 
   # Dependabot keeps the SHA pins and moves their version comments with them.
   - package-ecosystem: github-actions

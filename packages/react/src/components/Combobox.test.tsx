@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -202,11 +202,181 @@ describe('Combobox', () => {
     await assertNoAxeViolations(container);
   });
 
-  it('says politely when nothing matches', async () => {
-    render(<Combobox label="Fruit" options={fruits} labels={{ empty: 'Nothing found' }} />);
-    await userEvent.setup().type(input(), 'zz');
-    expect(status().textContent).toBe('Nothing found');
+  it('says politely when nothing matches, repeating the query', async () => {
+    render(<Combobox label="Fruit" options={fruits} />);
+    await userEvent.setup().type(input(), 'Mexco');
+    await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
     expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('announces the no-results message once typing pauses, not on every key', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(<Combobox label="Fruit" options={fruits} />);
+    for (const text of ['M', 'Me', 'Mex', 'Mexc', 'Mexco']) {
+      fireEvent.change(input(), { target: { value: text } });
+      // On screen at once; only the announcement waits.
+      expect(screen.getByText(`No results for “${text}”`)).toBeTruthy();
+      act(() => vi.advanceTimersByTime(299));
+      expect(status().textContent).toBe('');
+    }
+    act(() => vi.advanceTimersByTime(1));
+    expect(status().textContent).toBe('No results for “Mexco”');
+  });
+
+  it('announces empty server results when onSearch arrives during the typing pause', async () => {
+    const { rerender } = render(<Combobox label="Fruit" options={fruits} />);
+    fireEvent.change(input(), { target: { value: 'M' } });
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={async () => []} />);
+    fireEvent.change(input(), { target: { value: 'Mexco' } });
+    await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
+  });
+
+  it.each([
+    { state: 'waiting', searchDelay: 60_000 },
+    { state: 'running', searchDelay: 0 },
+  ])(
+    'filters options again when onSearch goes while a search is $state',
+    async ({ searchDelay }) => {
+      const onSearch = vi.fn(() => new Promise<never>(() => {}));
+      const { rerender } = render(
+        <Combobox label="Fruit" searchDelay={searchDelay} onSearch={onSearch} />,
+      );
+      fireEvent.change(input(), { target: { value: 'b' } });
+      if (searchDelay === 0) await waitFor(() => expect(onSearch).toHaveBeenCalled());
+      expect(status().textContent).toBe('Searching…');
+      rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+      fireEvent.change(input(), { target: { value: 'Mexco' } });
+      await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
+      expect(screen.queryByText('Searching…')).toBeNull();
+    },
+  );
+
+  it('drops a failed search when onSearch goes', async () => {
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={0} onSearch={() => Promise.reject(new Error('down'))} />,
+    );
+    fireEvent.change(input(), { target: { value: 'b' } });
+    await waitFor(() => expect(status().textContent).toBe("Couldn't load results"));
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    fireEvent.change(input(), { target: { value: 'Mexco' } });
+    await waitFor(() => expect(status().textContent).toBe('No results for “Mexco”'));
+  });
+
+  it("doesn't bring back an earlier query's server results after a local edit", async () => {
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={0} onSearch={async () => products} />,
+    );
+    fireEvent.change(input(), { target: { value: 'M6' } });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    fireEvent.change(input(), { target: { value: 'ban' } });
+    expect(screen.getByRole('option', { name: 'Banana' })).toBeTruthy();
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={async () => products} />);
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('searches for the current text when onSearch comes back after a local edit', async () => {
+    const onSearch = vi.fn(async (query: string) => (query === 'M6' ? products : []));
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={60_000} onSearch={onSearch} />,
+    );
+    fireEvent.change(input(), { target: { value: 'M6' } });
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    fireEvent.change(input(), { target: { value: 'M6 ' } });
+    await waitFor(() => expect(status().textContent).toBe('No results for “M6”'));
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    expect(status().textContent).toBe('Searching…');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(onSearch.mock.calls[0]?.[0]).toBe('M6');
+  });
+
+  it('keeps the answer when onSearch goes and comes back without an edit', async () => {
+    const onSearch = vi.fn(async () => products);
+    const { rerender } = render(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    fireEvent.change(input(), { target: { value: 'M6' } });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    rerender(<Combobox label="Fruit" options={fruits} searchDelay={0} />);
+    rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't send the label of a value the app sets while a search waits", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const onSearch = vi.fn(async () => products);
+    const { rerender } = render(
+      <Combobox label="Fruit" searchDelay={50} onSearch={onSearch} value={null} />,
+    );
+    fireEvent.change(input(), { target: { value: 'ban' } });
+    rerender(<Combobox label="Fruit" searchDelay={50} onSearch={onSearch} value={fruits[0]} />);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(input()).toHaveProperty('value', fruits[0].label);
+    expect(status().textContent).toBe('');
+  });
+
+  it.each(['chosen', 'left', 'set by the app', 'under a raised minimum'])(
+    'drops the server results once the typed text is %s',
+    async (ending) => {
+      const onSearch = vi.fn(async () => products);
+      const { rerender } = render(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} />);
+      if (ending === 'set by the app')
+        rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} value={null} />);
+      fireEvent.change(input(), { target: { value: 'M6' } });
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+      if (ending === 'chosen') fireEvent.click(screen.getByRole('option', { name: /NUT-M6/ }));
+      if (ending === 'left') fireEvent.blur(input());
+      if (ending === 'set by the app')
+        rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} value={fruits[0]} />);
+      if (ending === 'under a raised minimum')
+        rerender(<Combobox label="Fruit" searchDelay={0} onSearch={onSearch} minQueryLength={3} />);
+      fireEvent.keyDown(input(), { key: 'ArrowDown' });
+      expect(screen.queryAllByRole('option')).toHaveLength(0);
+    },
+  );
+
+  it('keeps and searches for the typed text when the app clears the choice on every edit', async () => {
+    const onSearch = vi.fn(async () => products);
+    // style-check keep: a controlled parent has to be a component to hold the state.
+    function ClearedOnEdit() {
+      const [fruit, setFruit] = useState<ComboboxOption | null>(fruits[0] ?? null);
+      return (
+        <Combobox
+          label="Fruit"
+          searchDelay={0}
+          onSearch={onSearch}
+          value={fruit}
+          onValueChange={setFruit}
+          onInputChange={() => setFruit(null)}
+        />
+      );
+    }
+    render(<ClearedOnEdit />);
+    fireEvent.change(input(), { target: { value: 'Apple M6' } });
+    expect(input()).toHaveProperty('value', 'Apple M6');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3));
+    expect(onSearch.mock.calls).toEqual([['Apple M6', { signal: expect.any(AbortSignal) }]]);
+    fireEvent.blur(input());
+    expect(input()).toHaveProperty('value', '');
+  });
+
+  it('announces a translated no-results message built from the query', async () => {
+    render(
+      <Combobox
+        label="Fruit"
+        options={fruits}
+        labels={{ empty: (query) => `Nada para «${query}»` }}
+      />,
+    );
+    await userEvent.setup().type(input(), 'Mexco');
+    await waitFor(() => expect(status().textContent).toBe('Nada para «Mexco»'));
   });
 
   it('debounces onSearch, shows loading, then the server results', async () => {
@@ -322,7 +492,7 @@ describe('Combobox', () => {
     await userEvent.setup().type(input(), 'ab');
     expect(onSearch).not.toHaveBeenCalled();
     expect(status().textContent).toBe('');
-    expect(screen.queryByText('No results')).toBeNull();
+    expect(screen.queryByText(/^No results/)).toBeNull();
   });
 
   it('still counts the suggestions it shows before a query reaches minQueryLength', async () => {
@@ -561,9 +731,7 @@ describe('Combobox', () => {
     rerender(<Combobox label="Fruit" options={fruits} readOnly />);
     rerender(<Combobox label="Fruit" options={fruits} />);
     await user.keyboard('{ArrowDown}');
-    expect(input().getAttribute('aria-activedescendant')).toBe(
-      screen.getAllByRole('option')[0].id,
-    );
+    expect(input().getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0].id);
   });
 
   it('drops typed text that was never chosen when it turns disabled', async () => {
