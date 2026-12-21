@@ -41,8 +41,13 @@
 }
 
 @layer recipes.slots > @layer variants
-.beckui--field__helper--size_md, .beckui--field__error--size_md {
+.beckui--field__helper--size_md {
   font-size: var(--beckui--font-sizes-xs);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--field__error--size_md {
+  font-size: var(--beckui--font-sizes-sm);
 }
 
 @layer recipes.slots > @layer variants

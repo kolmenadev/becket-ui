@@ -57,6 +57,10 @@ export const Disabled: Story = {
   args: { disabled: true, defaultValue: 'Locked' },
 };
 
+export const ReadOnly: Story = {
+  args: { readOnly: true, defaultValue: 'Delivered to the front desk on Monday.' },
+};
+
 export const Sizes: Story = {
   render: () => (
     <Stack gap="md">

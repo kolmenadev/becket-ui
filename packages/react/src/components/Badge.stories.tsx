@@ -14,7 +14,7 @@ const meta: Meta<typeof Badge> = {
     children: 'New',
     variant: 'primary',
     size: 'md',
-    radius: 'full',
+    radius: 'md',
     gradient: false,
   },
   argTypes: {
@@ -38,6 +38,8 @@ export default meta;
 type Story = StoryObj<BadgeProps>;
 
 export const Default: Story = {};
+
+export const Pill: Story = { args: { radius: 'full' } };
 
 export const Sizes: Story = {
   render: () => (

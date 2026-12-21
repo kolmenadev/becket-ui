@@ -90,6 +90,13 @@
   outline-offset: 2px;
 }
 
+@layer recipes.slots > @layer base > @media (forced-colors: active)
+.beckui--alert__dismiss {
+  border-width: 1px;
+  border-style: solid;
+  border-color: ButtonText;
+}
+
 @layer recipes.slots > @layer variants
 .beckui--alert__root--status_info {
   border-color: var(--beckui--colors-info);

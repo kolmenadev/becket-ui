@@ -15,8 +15,9 @@ function packedFiles(filter) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const marker = raw.lastIndexOf('"files"');
-  const start = marker >= 0 ? raw.lastIndexOf('{', marker) : raw.lastIndexOf('{');
+  // The report's top-level `{` sits on a line of its own. pnpm 12.26 nests the package's manifest,
+  // with its own "files", inside the report, so searching back from "files" lands inside it.
+  const start = [...raw.matchAll(/^\{\r?$/gm)].at(-1)?.index ?? -1;
   if (start < 0) {
     throw new Error(`No JSON in pack output for ${filter}:\n${raw.slice(0, 400)}`);
   }
