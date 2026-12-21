@@ -2611,6 +2611,7 @@ a, d = sys.argv[1:], {str(tmp)!r}
 if a[:2] == ["pr", "view"]:
     print(json.dumps({{"state": "OPEN", "headRefOid": {head!r}}}))
 elif a[:2] == ["api", "graphql"] and any("resolveReviewThread" in x for x in a):
+    open(d + "/resolves", "a").write("1")
     sys.exit(1)
 elif a[:2] == ["api", "graphql"] and {threads == "fails"!r}:
     print("{{}}")
@@ -2625,7 +2626,10 @@ elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
     sys.exit(1) if text is None else sys.stdout.write(text)
 elif a[:3] == ["api", "-X", "GET"]:
     c = {comments or {}!r}.get(a[3])
-    print(json.dumps(c)) if c else sys.exit(1)
+    # A list nobody set is empty; a single object nobody set can't be read.
+    if c == "fails" or not c and "--paginate" not in a:
+        sys.exit(1)
+    print(json.dumps(c)) if c else None
 elif a[:2] == ["api", "-X"]:
     if any(x in a[3] for x in {list(failing)!r}):
         sys.exit(1)
@@ -2812,6 +2816,98 @@ class Sending(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertIn("answered since intake", r.stdout)
                 self.assertEqual(calls, [])
+
+    def test_send_reads_bere_s_record_as_published_now(self):
+        # Another run settled the author's reply 21 since intake, with no marked reply: no stale reply. A record for
+        # an older reply, or in a comment from a login that isn't Bere's, settles nothing, and comments that can't be
+        # read leave no thread known to be unanswered.
+        for login, settled, replies in (
+            ("mkolmena", 21, False),
+            ("mkolmena", 20, True),
+            ("dev", 21, True),
+            ("", 21, False),
+        ):
+            with self.subTest(login=login, settled=settled):
+                r, calls = send_case(
+                    Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                    {},
+                    threads=[
+                        {
+                            "id": "T1",
+                            "isResolved": False,
+                            "isOutdated": False,
+                            "path": "x.ts",
+                            "line": 1,
+                            "originalLine": 1,
+                            "comments": {
+                                "nodes": [
+                                    {
+                                        "databaseId": 11,
+                                        "body": "x\n<!-- bere:finding:abcdef -->",
+                                        "author": {"login": "mkolmena", "__typename": "User"},
+                                    }
+                                ]
+                            },
+                            "latest": {
+                                "pageInfo": {"hasPreviousPage": False},
+                                "nodes": [{"databaseId": 21, "body": "Fixed.", "author": {"login": "dev"}}],
+                            },
+                        }
+                    ],
+                    followup=[{"thread_id": "T1", "comment_id": 11, "body": "Still applies.", "resolve": False}],
+                    comments={
+                        "repos/kolmenadev/becket-ui/issues/7/comments": {
+                            "user": {"login": login},
+                            "body": "<!-- bere:walkthrough -->\n\n<!-- bere:state:{} -->".format(
+                                base64.b64encode(json.dumps({"v": 1, "settled": {"T1": settled}}).encode()).decode()
+                            ),
+                        }
+                        if login
+                        else "fails"
+                    },
+                    base_cfg={"post_as": ["mkolmena"]},
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(
+                    calls,
+                    [["POST", "repos/kolmenadev/becket-ui/pulls/7/comments/11/replies", {"body": "Still applies."}]]
+                    * replies,
+                )
+
+    def test_a_resolve_retry_leaves_a_thread_with_unread_replies_open(self):
+        # An earlier send replied but couldn't resolve. With an older page unread, the author may have written since.
+        for unread in (False, True):
+            with self.subTest(unread=unread):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
+                r, calls = send_case(
+                    tmp,
+                    {"followup.response": {"T1": {"replied": True}}},
+                    threads=[
+                        {
+                            "id": "T1",
+                            "isResolved": False,
+                            "isOutdated": False,
+                            "path": "x.ts",
+                            "line": 1,
+                            "originalLine": 1,
+                            "comments": {
+                                "nodes": [
+                                    {
+                                        "databaseId": 11,
+                                        "body": "x\n<!-- bere:finding:abcdef -->",
+                                        "author": {"login": "github-actions", "__typename": "Bot"},
+                                    }
+                                ]
+                            },
+                            "latest": {"pageInfo": {"hasPreviousPage": unread, "startCursor": "c1"}, "nodes": []},
+                        }
+                    ],
+                    followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": True}],
+                    base_cfg={"follow_up": {"enabled": True, "resolve": True, "batch": 8}},
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(calls, [])
+                self.assertEqual((tmp / "resolves").exists(), not unread)
 
     def test_follow_up_answers_a_thread_any_bere_login_started(self):
         threads = [

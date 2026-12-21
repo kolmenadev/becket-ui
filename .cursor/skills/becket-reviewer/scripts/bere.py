@@ -5582,7 +5582,7 @@ def s_18_15(ws):
 
 # Safe to run twice: a reply or a resolve that went through is recorded and never sent again.
 # style-check keep: two callers (19.3, send); inlined, send would pass 130 lines
-def do_followup(ws, *, answered=()):
+def do_followup(ws, *, answered=(), unread=()):
     acts = (read_json(ws.f("out", "followup.json"), {}) or {}).get("actions", [])
     if acts:
         require_poster(ws)
@@ -5621,7 +5621,11 @@ def do_followup(ws, *, answered=()):
                 )
                 is not None
             )
-        if a.get("resolve") and st.get("replied") and not st.get("resolved"):
+        if a.get("resolve") and st.get("replied") and not st.get("resolved") and a["thread_id"] in unread:
+            # A retry after a failed resolve, on a thread whose replies can't be read to the start: the author may
+            # have written again on the unread page, so the thread stays open for a person (MAV-523).
+            print(f"NOTE    thread {a['thread_id']}'s replies couldn't all be read, so it is left open for a person")
+        elif a.get("resolve") and st.get("replied") and not st.get("resolved"):
             out = gh(
                 [
                     "api",
@@ -5641,7 +5645,7 @@ def do_followup(ws, *, answered=()):
         done[a["thread_id"]] = st
         # The reply answers the thread even when resolving fails: GitHub lets the Actions token reply but not
         # resolve without write access to the contents, which send doesn't get. A person resolves it then.
-        if st.get("replied") and a.get("resolve") and not st.get("resolved"):
+        if st.get("replied") and a.get("resolve") and not st.get("resolved") and a["thread_id"] not in unread:
             print(f"NOTE    replied to thread {a['thread_id']} but could not resolve it; it stays open for a person")
         good = bool(st.get("replied")) and (bool(st.get("reacted")) or not a.get("reaction"))
         ok += good
@@ -7635,15 +7639,42 @@ def cmd_send(args):
         # config says so.
         # Any Bere login's thread: one posted from a laptop is followed up by the Actions bot.
         # An unreadable thread list leaves no thread to answer, so every follow-up is refused below.
+        # style-check keep: read on every pass of the comment loop below, built once
+        logins = set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        # Bere's record as published now, read as intake reads it: another run may have settled a thread since
+        # intake, and its reaction alone no longer says so (MAV-524). Comments that can't be read leave no thread
+        # known to be unanswered, so none gets a reply.
+        # style-check keep: read once; None (unreadable) and [] (no comment) mean different things below
+        comments = gh_api("GET", issue + "/comments", ok_fail=True, paginate=True)
+        published = {}
+        for c in comments or []:
+            m = (
+                RE_STATE.search(c.get("body") or "")
+                if (c.get("user") or {}).get("login") in logins and MARK_WALK in (c.get("body") or "")
+                else None
+            )
+            if m:
+                try:
+                    published = json.loads(base64.b64decode(m.group(1)).decode("utf-8"))
+                except Exception:
+                    published = {}
         live = (
             fetch_threads(
                 pr["repo"],
                 pr["number"],
-                logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
+                logins=logins,
                 pr_author=pr.get("author", ""),
                 trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
-                # Intake read Bere's record, and a thread it answered got no follow-up action to check here.
-                settled={},
+                # Only whole comment ids, as at intake: a malformed record settles nothing.
+                settled={
+                    k: v
+                    for k, v in (
+                        published["settled"]
+                        if isinstance(published, dict) and isinstance(published.get("settled"), dict)
+                        else {}
+                    ).items()
+                    if type(v) is int
+                },
             )
             or []
         )
@@ -7724,8 +7755,13 @@ def cmd_send(args):
             sent += 1
     if acts:
         # A thread whose replies can't be read to the start now counts as unanswered, even when another run's reply
-        # since intake is in sight: it gets no reply either, since a duplicate is worse than none (MAV-523).
-        ok, bad = do_followup(ws, answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]})
+        # since intake is in sight: it gets no reply either, since a duplicate is worse than none, and no resolve
+        # (MAV-523).
+        ok, bad = do_followup(
+            ws,
+            answered={t["thread_id"] for t in live if comments is None or t["answered"] or not t["history_read"]},
+            unread={t["thread_id"] for t in live if not t["history_read"]},
+        )
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "
             f"comments answered{' and resolved' if (ws.cfg.get('follow_up') or {}).get('resolve', False) else ''}"
