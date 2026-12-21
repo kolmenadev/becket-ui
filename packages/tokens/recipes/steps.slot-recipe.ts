@@ -73,6 +73,10 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           // take a line of its own.
           containerType: 'inline-size',
           width: '100%',
+          // A parent sized to its content, such as a default Card, would size it as if empty too,
+          // and 100% of that is nothing: there the list counts as the breakpoint's width, where its
+          // steps still sit side by side.
+          containIntrinsicInlineSize: 'token(breakpoints.sm)',
           flexWrap: 'wrap',
           '& > li': { flex: '1' },
           '& > li:not(:last-child)::after': {

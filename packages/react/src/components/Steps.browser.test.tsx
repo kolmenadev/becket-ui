@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '@becket-ui/tokens/index.css';
 
+import { Card } from './Card';
 import { Step, Steps } from './Steps';
 import * as stories from './Steps.stories';
 
@@ -63,6 +64,24 @@ describe('Steps', () => {
       upcoming.box.height,
     ]);
   });
+
+  it.each([
+    { width: 1024, layout: 'side by side', isStacked: false },
+    { width: 320, layout: 'stacked', isStacked: true },
+  ])(
+    'keeps its steps whole inside a Card that sizes to its content, $layout at $width px',
+    async ({ width, isStacked }) => {
+      await page.viewport(width, 768);
+      render(<Card>{createElement(composeStories(stories).Horizontal)}</Card>);
+
+      const list = page.getByRole('list').element();
+      expect(list.clientWidth).toBeGreaterThan(0);
+      expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+      expect(new Set([...list.children].map((step) => step.getBoundingClientRect().top)).size).toBe(
+        isStacked ? list.children.length : 1,
+      );
+    },
+  );
 
   // WCAG 1.4.10: at 320px the horizontal steps stack instead of scrolling sideways.
   // as const: each name indexes the composed stories, which takes the literal story keys.

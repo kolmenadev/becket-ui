@@ -2581,7 +2581,7 @@
       color: var(--beckui--colors-text-on-indicator);
     }
     .beckui--pagination__link[aria-current="page"]:is(:hover, [data-hover]) {
-      background-color: color-mix(in oklch, var(--beckui--colors-indicator) 88%, var(--beckui--colors-text));
+      text-decoration: underline;
     }
     .beckui--pagination__link:not([href]) {
       color: var(--beckui--colors-muted);
@@ -3256,6 +3256,7 @@
       font-size: var(--beckui--font-sizes-sm);
     }
     .beckui--steps__root--orientation_horizontal {
+      contain-intrinsic-inline-size: var(--beckui--breakpoints-sm);
       flex-direction: row;
       container-type: inline-size;
       flex-wrap: wrap;

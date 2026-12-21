@@ -41,12 +41,13 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       '&[href]:not([aria-current="page"])': {
         _hover: { backgroundColor: 'surfaceHover' },
       },
-      // The selected fill Tabs, Checkbox and Radio use, with its own ink. Hover mixes it toward
-      // `text`, which keeps the number's contrast at or above the resting fill's in both themes.
+      // The selected fill Tabs, Checkbox and Radio use, with its own ink. Hover underlines the
+      // number and leaves the fill: a theme can put the ink on either side of the fill, so no
+      // shade of it keeps the number's contrast in every theme.
       '&[aria-current="page"]': {
         backgroundColor: 'indicator',
         color: 'textOnIndicator',
-        _hover: { backgroundColor: 'color-mix(in oklch, {colors.indicator} 88%, {colors.text})' },
+        _hover: { textDecoration: 'underline' },
         // Forced colors drop the indicator fill. A Highlight fill is how Windows marks the selected
         // or current item, and it leaves the outline free for the focus ring (WCAG 2.4.7). The
         // underline marks the page without color.

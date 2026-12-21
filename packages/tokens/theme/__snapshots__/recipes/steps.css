@@ -91,6 +91,7 @@
 
 @layer recipes.slots > @layer variants
 .beckui--steps__root--orientation_horizontal {
+  contain-intrinsic-inline-size: var(--beckui--breakpoints-sm);
   flex-direction: row;
   container-type: inline-size;
   flex-wrap: wrap;

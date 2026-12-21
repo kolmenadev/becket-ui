@@ -51,7 +51,7 @@
 
 @layer recipes.slots > @layer base
 .beckui--pagination__link[aria-current="page"]:is(:hover, [data-hover]) {
-  background-color: color-mix(in oklch, var(--beckui--colors-indicator) 88%, var(--beckui--colors-text));
+  text-decoration: underline;
 }
 
 @layer recipes.slots > @layer base
