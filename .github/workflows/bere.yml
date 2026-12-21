@@ -434,7 +434,9 @@ jobs:
                               # commands, so no other tool that runs or fetches anything gets past the hook.
                               tools=["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
                               # Deny beats allow. Only scripts write these workspace files: the checkout's path, the
-                              # config, the state, what intake read and the verification outputs. No kernel views.
+                              # config, the state, what intake read, the verification outputs, and what `send` posts
+                              # from, which it checks only for shape (MAV-530). No kernel views. checks/ holds model
+                              # verdicts too once a pre-merge check is on; .bere.json turns none on.
                               disallowed_tools=[
                                   "WebFetch",
                                   "WebSearch",
@@ -457,6 +459,14 @@ jobs:
                                           "briefs/**",
                                           "verify/*/output-*",
                                           "verify/*/ran-*",
+                                          "triage.json",
+                                          "worklist.json",
+                                          "findings.json",
+                                          "filtered.json",
+                                          "checks.json",
+                                          "checks/**",
+                                          "enforcement.json",
+                                          "out/**",
                                       )
                                   ),
                                   "Read(//proc/**)",
