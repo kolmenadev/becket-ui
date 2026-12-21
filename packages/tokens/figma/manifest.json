@@ -1144,11 +1144,11 @@
     "artifact": "surfaceSubtle",
     "type": "color",
     "dark": "oklch(0.35 0.015 60)",
-    "light": "oklch(0.96 0.012 78)",
+    "light": "oklch(99% 0 0)",
     "source": {
       "base": "{colors.neutral.800}",
       "_dark": "{colors.neutral.800}",
-      "_light": "{colors.neutral.50}"
+      "_light": "{colors.white}"
     }
   },
   {
