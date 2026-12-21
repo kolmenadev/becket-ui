@@ -3346,6 +3346,36 @@ class Sending(unittest.TestCase):
         self.assertIn("follow-up: thread T1 is not one of Bere's threads", r.stderr)
         self.assertEqual(calls, [])
 
+    def test_a_reaction_with_no_comment_id_to_go_on_is_refused(self):
+        # A thread whose first comment came back with no id matches an action with none: the reaction still needs one.
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {},
+            threads=[
+                {
+                    "id": "T1",
+                    "isResolved": False,
+                    "isOutdated": False,
+                    "path": "x.ts",
+                    "line": 1,
+                    "originalLine": 1,
+                    "comments": {
+                        "nodes": [
+                            {
+                                "body": "x\n<!-- bere:finding:abcdef -->",
+                                "author": {"login": "mkolmena", "__typename": "User"},
+                            }
+                        ]
+                    },
+                    "latest": {"pageInfo": {"hasPreviousPage": False}, "nodes": []},
+                }
+            ],
+            followup=[{"thread_id": "T1", "comment_id": None, "reaction": "+1", "resolve": False, "settle_id": 0}],
+            base_cfg={"post_as": ["mkolmena"]},
+        )
+        self.assertIn("follow-up: comment None is not a reply on thread T1", r.stderr)
+        self.assertEqual(calls, [])
+
     def test_unreadable_comments_stop_send_before_its_first_write(self):
         # Without Bere's published record no thread is known to be unanswered, and the walkthrough could replace a
         # newer record unseen: nothing is sent, so a rerun finds nothing half sent.

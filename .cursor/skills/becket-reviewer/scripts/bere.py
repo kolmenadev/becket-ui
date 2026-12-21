@@ -7800,9 +7800,12 @@ def cmd_send(args):
                 "eyes",
             ):
                 refused.append(f"follow-up: {x['reaction']!r} on thread {x['thread_id']} is not a GitHub reaction")
-            elif x.get("reaction") and x.get("reaction_to") not in (replies.get(x["thread_id"]) or []) + [
-                own.get(x["thread_id"])
-            ]:
+            # A target that isn't a comment id is refused: a thread whose first comment came back with no id can't
+            # vouch for one.
+            elif x.get("reaction") and (
+                type(x.get("reaction_to")) is not int
+                or x["reaction_to"] not in (replies.get(x["thread_id"]) or []) + [own.get(x["thread_id"])]
+            ):
                 refused.append(f"follow-up: comment {x.get('reaction_to')} is not a reply on thread {x['thread_id']}")
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
