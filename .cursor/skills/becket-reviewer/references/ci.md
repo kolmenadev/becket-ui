@@ -1223,7 +1223,8 @@ jobs:
   settles only on Bere's own verdict (`addressed` or `justified`, recorded in the walkthrough's hidden state), or
   when an owner, member or collaborator other than the author resolves it. A reaction lifts nothing unless the CI
   bot left it (MAV-524), and a thread whose replies can't be read to the start keeps blocking and
-  fails `bere` (MAV-523).
+  fails `bere` (MAV-523) until an owner, member or collaborator other than the author resolves it: that resolve is
+  a person's decision, and Bere's record never settles such a thread.
 - Resolving a thread starts no workflow run, so a block from that thread stays until Bere runs again. After
   someone other than the author resolves the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the
   keyed run follows it, and doesn't show on the PR itself), or run Bere locally:

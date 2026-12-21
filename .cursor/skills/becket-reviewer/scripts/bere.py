@@ -5618,7 +5618,9 @@ def do_followup(ws, *, answered=(), unread=(), moved=()):
             st["replied"] = r is not None
         elif not a.get("body"):
             st["replied"] = True  # a reaction alone: there is no reply to send
-        if a.get("reaction") and st.get("replied") and not st.get("reacted"):
+        # A retry after a failed reaction waits for a complete read too: the author may have written on the unread
+        # page.
+        if a.get("reaction") and st.get("replied") and not st.get("reacted") and a["thread_id"] not in unread:
             st["reacted"] = (
                 gh_api(
                     "POST",
@@ -5792,7 +5794,37 @@ def s_19_3(ws):
                     )
                 )
         if live:
-            do_followup(ws)
+            # The author may have written while the verdicts were weighed: the direct post checks the threads as they
+            # stand, as send does. A thread missing from the list, or a list that can't be read, waits.
+            # style-check keep: read three times below
+            now = (
+                fetch_threads(
+                    ws.pr["repo"],
+                    ws.pr["number"],
+                    logins=set(ws.cfg.get("post_as") or []) | set(ws.cfg.get("ci_post_as") or []),
+                    pr_author=ws.pr.get("author", ""),
+                    trusted=set(fu.get("trusted_associations") or []),
+                    # The record intake read: this run's own verdicts aren't published yet.
+                    settled={
+                        k: v
+                        for k, v in (
+                            (ws.state.get("prior") or {}).get("settled")
+                            if isinstance((ws.state.get("prior") or {}).get("settled"), dict)
+                            else {}
+                        ).items()
+                        if type(v) is int
+                    },
+                )
+                or []
+            )
+            # style-check keep: read once per action in the set below; built once instead of a scan of every thread
+            newest = {t["thread_id"]: (t.get("reply_ids") or [0])[-1] or 0 for t in now}
+            do_followup(
+                ws,
+                answered={t["thread_id"] for t in now if t["answered"] or not t["history_read"]},
+                unread={t["thread_id"] for t in now if not t["history_read"]},
+                moved={a["thread_id"] for a in acts if newest.get(a["thread_id"]) != a["settle_id"]},
+            )
     if not res.get("open"):
         return "no earlier comment to follow up"
     return (
@@ -7672,6 +7704,10 @@ def cmd_send(args):
                     published = json.loads(base64.b64decode(m.group(1)).decode("utf-8"))
                 except Exception:
                     published = {}
+        # This workspace's own record, published by an earlier send, says nothing about another run: settle by the
+        # record it replaced, so a reply that failed after it was published is retried.
+        if published == read_json(ws.f("last-run.json"), {}):
+            published = ws.state.get("prior") or {}
         live = (
             fetch_threads(
                 pr["repo"],
@@ -7718,6 +7754,10 @@ def cmd_send(args):
                 refused.append(f"follow-up: comment {x.get('reaction_to')} is not a reply on thread {x['thread_id']}")
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
+            elif type(x.get("settle_id")) is not int:
+                # Staged by a Bere older than 0.39.0, with no record of the reply its verdict weighed: whether the
+                # author wrote since can't be told, so a fresh review decides.
+                refused.append(f"follow-up: thread {x['thread_id']} was staged by an older Bere; review the PR again")
     if refused:
         sys.exit(
             "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing else was sent.\n  "
@@ -7775,9 +7815,7 @@ def cmd_send(args):
             ws,
             answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]},
             unread={t["thread_id"] for t in live if not t["history_read"]},
-            moved={
-                a["thread_id"] for a in acts if ((replies[a["thread_id"]] or [0])[-1] or 0) != a.get("settle_id", 0)
-            },
+            moved={a["thread_id"] for a in acts if ((replies[a["thread_id"]] or [0])[-1] or 0) != a["settle_id"]},
         )
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "
