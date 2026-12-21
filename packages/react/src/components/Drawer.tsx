@@ -256,7 +256,22 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
       };
       const mutations = new MutationObserver(remeasure);
       mutations.observe(body, {
-        attributes: true,
+        // Only what can change layout or whether a control is reachable: a controlled input rewrites value on every
+        // key, and a combobox moves aria-activedescendant on every arrow.
+        attributeFilter: [
+          'class',
+          'contenteditable',
+          'disabled',
+          'height',
+          'hidden',
+          'href',
+          'inert',
+          'open',
+          'style',
+          'tabindex',
+          'type',
+          'width',
+        ],
         characterData: true,
         childList: true,
         subtree: true,
