@@ -93,6 +93,15 @@ updates:
           - '@types/react'
           - '@types/react-dom'
 
+  # MAV-565. The ruff that CI's `check` job installs: the pin moves with its hashes.
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+
   # Dependabot keeps the SHA pins and moves their version comments with them.
   - package-ecosystem: github-actions
     directory: /
