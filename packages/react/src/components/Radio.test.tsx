@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assertNoAxeViolations } from '@becket-ui/a11y';
 
-import { Field, FieldError } from './Field';
+import { Field, FieldError, FieldHelper } from './Field';
 import { Radio, RadioGroup } from './Radio';
 
 describe('Radio', () => {
@@ -122,6 +122,28 @@ describe('Radio', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('gives its own messages their own ids next to a FieldHelper and a FieldError', () => {
+    render(
+      <Field invalid>
+        <RadioGroup legend="Plan" helperText="You can change it later." errorText="Pick a plan.">
+          <Radio value="free" label="Free" />
+        </RadioGroup>
+        <FieldHelper>Billed monthly.</FieldHelper>
+        <FieldError>Your trial has ended.</FieldError>
+      </Field>,
+    );
+    const ids =
+      screen.getByRole('group', { name: 'Plan' }).getAttribute('aria-describedby')?.split(' ') ??
+      [];
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      'Your trial has ended.',
+      'Billed monthly.',
+      'You can change it later.',
+      'Pick a plan.',
+    ]);
+    expect(ids.every((id) => document.querySelectorAll(`[id="${id}"]`).length === 1)).toBe(true);
   });
 
   it('is skipped by tab and a click does not change the selection when disabled', async () => {

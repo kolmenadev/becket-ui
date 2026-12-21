@@ -74,14 +74,16 @@ export const RadioGroup = forwardRef<HTMLFieldSetElement, RadioGroupProps>(
     const field = useOptionalField();
     const name = nameProp ?? autoID;
     // false, true and '' render nothing (a `condition && 'message'` value), so they count as no
-    // message, as in FieldMessages. Inside a Field the Field's ids: its missing-message warning
-    // looks for them, and mergeIDs below then describes a FieldError's error once.
+    // message, as in FieldMessages. Inside a Field the Field's ids, which its missing-message warning
+    // looks for, unless the Field already describes with one: then its FieldHelper or FieldError
+    // holds that id, and a second element can't share it.
     const [helperID, errorID] = [
-      { text: helperText, id: field?.helperId ?? `${autoID}-helper` },
-      { text: errorText, id: field?.errorId ?? `${autoID}-error` },
-    ].map(({ text, id }) =>
-      text == null || typeof text === 'boolean' || text === '' ? undefined : id,
-    );
+      { text: helperText, fieldID: field?.helperId, ownID: `${autoID}-helper` },
+      { text: errorText, fieldID: field?.errorId, ownID: `${autoID}-error` },
+    ].map(({ text, fieldID, ownID }) => {
+      if (text == null || typeof text === 'boolean' || text === '') return undefined;
+      return fieldID == null || field?.describedBy?.split(' ').includes(fieldID) ? ownID : fieldID;
+    });
     const invalid = (invalidProp ?? field?.invalid ?? false) || errorID != null;
     // A Field's lg has no radio step, so it maps to md.
     const size = sizeProp ?? (field?.size === 'lg' ? 'md' : field?.size) ?? 'md';
