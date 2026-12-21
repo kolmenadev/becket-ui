@@ -2206,6 +2206,16 @@ class MoreChecks(unittest.TestCase):
                                 "briefs/**",
                                 "verify/*/output-*",
                                 "verify/*/ran-*",
+                                # What `send` posts from (MAV-530): an edit here would post a verdict the scripts
+                                # didn't reach.
+                                "triage.json",
+                                "worklist.json",
+                                "findings.json",
+                                "filtered.json",
+                                "checks.json",
+                                "checks/**",
+                                "enforcement.json",
+                                "out/**",
                             )
                         ]
                         + ["Read(//proc/**)", "Read(//sys/**)", "Read(//dev/**)"],
