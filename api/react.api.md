@@ -207,7 +207,7 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 export type ButtonSize = 'sm' | 'md';
 
 // @public (undocumented)
-export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral' | 'danger';
 
 // @public
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -325,7 +325,7 @@ labels?: {
 suggestions?: string;
 results?: string;
 loading?: string;
-empty?: string;
+empty?: (query: string) => string;
 error?: string;
 count?: (count: number) => string;
 toggle?: string;
@@ -359,7 +359,7 @@ export type ComboboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'va
         suggestions?: string;
         results?: string;
         loading?: string;
-        empty?: string;
+        empty?: (query: string) => string;
         error?: string;
         count?: (count: number) => string;
         toggle?: string;
@@ -565,12 +565,14 @@ files?: File[];
 defaultFiles?: File[];
 onFilesChange?: (files: File[]) => void;
 onFilesReject?: (rejections: FileRejection[]) => void;
-buttonLabel?: ReactNode;
-dropLabel?: ReactNode;
-listLabel?: string;
-removeLabel?: (file: File) => string;
-formatError?: (code: FileUploadErrorCode, file: File) => string;
-formatSize?: (bytes: number) => string;
+labels?: {
+button?: ReactNode;
+drop?: ReactNode;
+list?: string;
+remove?: (file: File) => string;
+error?: (code: FileUploadErrorCode, file: File) => string;
+size?: (bytes: number) => string;
+};
 } & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
@@ -587,12 +589,14 @@ export type FileUploadProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | '
     defaultFiles?: File[];
     onFilesChange?: (files: File[]) => void;
     onFilesReject?: (rejections: FileRejection[]) => void;
-    buttonLabel?: ReactNode;
-    dropLabel?: ReactNode;
-    listLabel?: string;
-    removeLabel?: (file: File) => string;
-    formatError?: (code: FileUploadErrorCode, file: File) => string;
-    formatSize?: (bytes: number) => string;
+    labels?: {
+        button?: ReactNode;
+        drop?: ReactNode;
+        list?: string;
+        remove?: (file: File) => string;
+        error?: (code: FileUploadErrorCode, file: File) => string;
+        size?: (bytes: number) => string;
+    };
 };
 
 // @public
@@ -634,7 +638,7 @@ export type GapValue = ResponsiveValue<SpacingScale>;
 export type GlyphProps = Omit<IconProps, 'children'>;
 
 // @public (undocumented)
-type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'text'>;
+type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'secondaryHover' | 'text'>;
 
 // @public
 export const Grid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {

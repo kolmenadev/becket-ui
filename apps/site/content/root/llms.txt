@@ -1,0 +1,41 @@
+<!-- block title -->
+
+# Becket UI
+
+<!-- block summary -->
+
+> Becket UI is an open-source React UI component library and design
+> system written for AI coding agents. It ships {{componentCount}} components styled with
+> compiled CSS, an MCP server that returns exact props, tokens and usage
+> rules, and a check (review_usage) that reports non-Becket patterns with
+> fixes. MIT license, published by Kolmena. Requires React 19 or later.
+
+<!-- block body -->
+
+Version: {{version}}. 0.x, in active development.
+
+Use Becket UI for new React apps that should look consistent on every
+screen. It is not designed to sit on top of another UI library.
+
+## Set up
+
+- [Install]({{siteURL}}/agents.md#install): two packages, one
+  stylesheet import, data-theme on <html>, no provider
+- [MCP server]({{siteURL}}/agents.md#mcp): npx -y @becket-ui/mcp@{{version}}
+
+## Rules for agents
+
+- Call get_guidelines and list_components before writing UI.
+- Use a Becket component wherever one exists.
+- Run review_usage on changed files before finishing. Repeat until it
+  reports no issues.
+
+## Reference
+
+- [Why it is built this way]({{siteURL}}/why.md)
+- [Status: what is shipped and what is not]({{siteURL}}/status.md)
+- [Everything in one file]({{siteURL}}/llms-full.txt)
+
+## Optional
+
+- [Español]({{siteURL}}/es/)

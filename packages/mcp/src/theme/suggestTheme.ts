@@ -88,7 +88,10 @@ export function formatSuggestion(findings: Findings): string {
       [
         '| color | name | page |',
         '| --- | --- | --- |',
-        ...stated.colors.map((entry) => `| ${entry.hex} | ${entry.name ?? ''} | ${entry.page} |`),
+        // 12, like the capped lists below: a manual's palette fits, and a crafted PDF's thousands don't flood the reply.
+        ...stated.colors
+          .slice(0, 12)
+          .map((entry) => `| ${entry.hex} | ${entry.name ?? ''} | ${entry.page} |`),
       ].join('\n'),
     );
   }

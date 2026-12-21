@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 import { webdriverio } from '@vitest/browser-webdriverio';
+import { build } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 // Same pinned build as vitest.visual.config.ts, driven through WebdriverIO (no Playwright,
@@ -71,6 +72,25 @@ export default defineConfig({
               features: [{ name: 'forced-colors', value }],
             });
           }
+        },
+        // A consumer's `vite build` with default settings, which rewrites `:dir()` to a list of `:lang()`.
+        buildTokenCSS: async () => {
+          const result = await build({
+            configFile: false,
+            logLevel: 'error',
+            build: {
+              write: false,
+              rollupOptions: {
+                input: fileURLToPath(new URL('../tokens/index.css', import.meta.url)),
+              },
+            },
+          });
+          // Without `watch` and with one output, build() returns that output; the type covers the rest.
+          if (Array.isArray(result) || !('output' in result))
+            throw new Error('Expected one output.');
+          const css = result.output.find((file) => file.fileName.endsWith('.css'));
+          if (css?.type !== 'asset') throw new Error('Expected a CSS file.');
+          return css.source.toString();
         },
       },
       instances: [

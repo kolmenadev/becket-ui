@@ -2,7 +2,7 @@
   "name": "becket-ui",
   "private": true,
   "version": "1.0.0",
-  "packageManager": "pnpm@12.4.1",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=22.12.0",
     "pnpm": ">=12.4.1"
@@ -13,7 +13,7 @@
     "lint": "turbo run lint",
     "lint:style": "node .cursor/skills/becket-guides/scripts/style-check.mjs",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:pins && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:snippet && pnpm test:package-readmes && pnpm test:design-md && pnpm test:codemods && pnpm test:migration && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config && pnpm test:metrics",
+    "test": "turbo run test && pnpm test:prepare && pnpm test:token-snapshots && pnpm test:publish-check && pnpm test:example-themes && pnpm test:story-tags && pnpm test:pins && pnpm test:exotic-subdeps && pnpm test:style-check && pnpm test:api-report && pnpm test:api-freeze-list && pnpm test:wcag-claims && pnpm test:snippet && pnpm test:package-readmes && pnpm test:design-md && pnpm test:codemods && pnpm test:migration && pnpm test:conventions && pnpm test:size-budget && pnpm test:eslint-config && pnpm test:metrics && pnpm test:ci-tests && pnpm test:site",
     "test:prepare": "node --test scripts/prepare.test.mjs",
     "test:token-snapshots": "node --test packages/tokens/theme/snapshots.test.mjs",
     "test:style-check": "node --test \".cursor/skills/becket-guides/tests/*.test.mjs\"",
@@ -26,6 +26,7 @@
     "test:design-md": "node --test scripts/design-md.test.mjs",
     "test:codemods": "node --test \"scripts/codemods/*.test.mjs\"",
     "test:migration": "node --test scripts/check-migration.test.mjs",
+    "test:ci-tests": "node --test scripts/check-ci-tests.test.mjs",
     "test:conventions": "node --test scripts/check-conventions.test.mjs",
     "test:metrics": "node --test scripts/metrics/snapshot.test.mjs",
     "pack:check": "node scripts/pack-check.mjs",
@@ -37,11 +38,18 @@
     "test:example-themes": "node --test scripts/check-example-themes.test.mjs",
     "test:story-tags": "node --test scripts/check-story-tags.test.mjs",
     "test:pins": "node --test scripts/check-pins.test.mjs",
+    "test:exotic-subdeps": "node --test scripts/exotic-subdeps.test.mjs",
     "test:publish-check": "node --test scripts/check-publishable.test.mjs",
     "example:prepare": "node scripts/prepare-next-example.mjs",
     "example:dev": "pnpm example:prepare && npm --prefix apps/next-example run dev",
     "example:build": "pnpm example:prepare && npm --prefix apps/next-example run build",
-    "prepare": "node scripts/prepare.mjs"
+    "site:prepare": "npm --prefix apps/site ci --ignore-scripts",
+    "site:dev": "pnpm site:prepare && npm --prefix apps/site run dev",
+    "site:build": "pnpm site:prepare && npm --prefix apps/site run build",
+    "site:check": "tsc --noEmit -p apps/site && node scripts/assert-site.mjs",
+    "test:site": "pnpm site:prepare && node --test \"apps/site/scripts/*.test.mjs\"",
+    "prepare": "node scripts/prepare.mjs",
+    "test:types-compat": "node --test scripts/types-compat.test.mjs"
   },
   "workspaces": [
     "apps/docs",
@@ -49,16 +57,18 @@
   ],
   "devDependencies": {
     "@becket-ui/eslint-parser": "workspace:*",
-    "@changesets/cli": "3.1.0",
-    "@microsoft/api-extractor": "7.60.2",
+    "@changesets/cli": "3.2.0",
+    "@microsoft/api-extractor": "7.61.0",
     "@typescript/typescript6": "6.0.2",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-hooks": "7.1.1",
     "jscodeshift": "17.4.0",
     "prettier": "3.10.2",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
+    "typescript-5.0": "npm:typescript@5.0.4",
+    "typescript-5.9": "npm:typescript@5.9.3",
     "yaml": "2.9.1"
   }
 }

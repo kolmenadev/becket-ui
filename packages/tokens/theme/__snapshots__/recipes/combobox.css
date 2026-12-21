@@ -5,11 +5,6 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--combobox__control input {
-  padding-inline-end: var(--beckui--spacing-8);
-}
-
-@layer recipes.slots > @layer base
 .beckui--combobox__toggle {
   border: none;
   background: transparent;

@@ -1,0 +1,8 @@
+[
+  { "id": "home", "en": "/", "es": "/es/" },
+  { "id": "start", "en": "/start", "es": "/es/empieza" },
+  { "id": "agents", "en": "/agents", "es": "/es/agentes" },
+  { "id": "why", "en": "/why", "es": "/es/por-que" },
+  { "id": "status", "en": "/status", "es": "/es/estado" },
+  { "id": "brand", "en": "/brand", "es": "/es/marca" }
+]
