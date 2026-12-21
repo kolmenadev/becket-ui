@@ -97,7 +97,7 @@ export function useNativeDialog(
               (candidate) =>
                 !candidate.matches('[tabindex^="-"]') &&
                 !candidate.closest(
-                  '[data-becket-dialog-footer], [data-becket-dialog-close], [aria-live], [hidden], [inert]',
+                  '[data-becket-dialog-footer], [data-becket-dialog-close], [aria-live]:not([aria-live="off"]), [hidden], [inert]',
                 ) && candidate.checkVisibility?.({ visibilityProperty: true }) !== false,
             ))) ??
         el
