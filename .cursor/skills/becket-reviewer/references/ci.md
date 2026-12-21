@@ -719,7 +719,9 @@ jobs:
                               # commands, so no other tool that runs or fetches anything gets past the hook.
                               tools=["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
                               # Deny beats allow. Only scripts write these workspace files: the checkout's path, the
-                              # config, the state, what intake read and the verification outputs. No kernel views.
+                              # config, the state, what intake read, the verification outputs, and what `send` posts
+                              # from, which it checks only for shape (MAV-530). No kernel views. checks/ holds model
+                              # verdicts too once a pre-merge check is on; .bere.json turns none on.
                               disallowed_tools=[
                                   "WebFetch",
                                   "WebSearch",
@@ -742,6 +744,14 @@ jobs:
                                           "briefs/**",
                                           "verify/*/output-*",
                                           "verify/*/ran-*",
+                                          "triage.json",
+                                          "worklist.json",
+                                          "findings.json",
+                                          "filtered.json",
+                                          "checks.json",
+                                          "checks/**",
+                                          "enforcement.json",
+                                          "out/**",
                                       )
                                   ),
                                   "Read(//proc/**)",
@@ -933,7 +943,11 @@ Check before relying on it:
     arbitrary code.
   - `disallowed_tools` holds deny rules, which beat allow rules: WebFetch and WebSearch, `Read` of `/proc`,
     `/sys` and `/dev`, and `Edit` of the workspace files only scripts write (`pr.json`, `config.json`,
-    `state.json`, what intake read, the briefs and the verification outputs).
+    `state.json`, what intake read, the briefs and the verification outputs). That includes everything `send`
+    posts from (MAV-530): `send` checks each write's shape only, so an edited `out/review-event.json` or status
+    would post as staged. `triage.json`, `worklist.json`, `findings.json`, `filtered.json`, `checks.json`,
+    `checks/`, `enforcement.json` and `out/` are denied. `checks/` also holds model verdicts once a pre-merge
+    check is on (17.2, 17.4); turning one on means narrowing that rule to `checks/becket-*.json`.
 - The workspace can't move Bere's checkout. Prepare Bere sets `BERE_REPO_DIR` to the PR's checkout, and Bere
   refuses a workspace whose `pr.json` names another one, and an intake pointed elsewhere. Bere's read-only runner
   refuses a checkout root of `/` or under `/proc`, `/sys`, `/dev` or `$RUNNER_TEMP`, and any path argument that
@@ -1030,9 +1044,8 @@ the first problem in the status and every one in the job's log. It passes when a
   URL, git, file or workspace link, no dist-tag and no number. Every other key stays: `scripts`, the `pnpm` field and its
   overrides and `allowBuilds` among them. `pnpm-workspace.yaml` is not on the list, so its `overrides` and
   `allowBuilds` can't move either.
-- In `pnpm-lock.yaml`, read whole at the merge base and the head, only `importers`, `packages` and `snapshots`
-  change, and every new or changed package resolves by integrity alone, which pnpm writes only for the default
-  registry, registry.npmjs.org (the repository has no `.npmrc`). In those `package-lock.json` files, only
+- `pnpm-lock.yaml`, read whole at the merge base and the head, passes [the lockfile gate](#the-lockfile-gate), where
+  only `importers`, `packages` and `snapshots` may change: a Dependabot PR moves no source of the rest. In those `package-lock.json` files, only
   `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
   `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
 - Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
@@ -1063,6 +1076,49 @@ What it doesn't cover: people with write access can push to a `dependabot/` bran
 status from a workflow on a branch of their own, so the check guards against a bump that does more than a bump, not
 against them. Major bumps of packages that only the lockfile lists (a security update of a transitive dependency)
 get no label.
+
+### The lockfile gate
+
+The model never reads `pnpm-lock.yaml` (`references/becket.md` section 6), so a script does (MAV-546). On every PR
+whose `pnpm-lock.yaml` differs from its merge base with the default branch, `lockfile_gate` in `bere.py` compares the
+two, and the `bere` status fails with the first problem when the change holds one of these:
+
+- A package that isn't `name@version` with a sha512 integrity and nothing else as its resolution: a tarball URL, a git
+  repository, a `file:` or a directory. pnpm writes the integrity alone only for the default registry.
+- Another integrity for a version that was already there, or a `name`, `version` or `patched` field on an entry.
+- A dependency that takes an alias, a link or anything but a plain version, unless the base already has that name
+  with that target. So `string-width-cjs` can move to a newer `string-width`, and nothing else can become an alias.
+- A changed section other than `importers`, `packages` and `snapshots`, unless its source in the PR says the same:
+  `overrides` equal to those of `pnpm-workspace.yaml` and `package.json`, the changed `settings` equal to
+  `pnpm-workspace.yaml`'s, and `lockfileVersion` only with another `packageManager`. Any other section fails.
+- A lockfile that can't be read, or YAML that pnpm wouldn't write (anchors, repeated keys, comments, double quotes).
+
+The result is a row of the pre-merge checks, with the `name@version` pairs the PR adds and removes. When the lockfile is
+all there is to review, the status and the comment give the gate's result instead of "Review skipped", and the next push
+replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. With
+`commit_status` on, `send` reads the lockfiles again with its own token, and a failed gate sends `failure` even when
+`send` refuses the workspace's other writes, since the model could have edited the first result, left it out, marked it
+as sent or staged a write to be refused. `send` posts a failed gate before it reads any write the workspace stages.
+Two workspace checks come before the gate: a review that isn't finished, and a PR marked as Bere reviewing its own
+change, stop `send` with nothing sent. On a new head that leaves `bere` missing, so the merge stays blocked; a rerun on
+a head that already has a passing `bere` leaves that status as it was. No config turns the gate off, but with
+`commit_status` off `send` doesn't read the lockfiles again: the gate blocks a merge only through the staged "Changes
+requested" review, which needs `request_changes_workflow` on and a reviewed PR; otherwise it is a row of the pre-merge
+checks.
+
+A failure because a lockfile could not be read, such as during a GitHub outage, can need a new push to clear: once the
+walkthrough holds a review of that head, a rerun finds no new commits and posts no passing status.
+
+An alias or a workspace link the PR means to add fails too, and nobody can merge past a failed `bere`: `main`'s
+ruleset has no bypass list. If a maintainer has read the lockfile change and wants it:
+
+1. The maintainer dismisses Bere's "Changes requested" review on the PR, if there is one: it blocks the merge too.
+2. A repository admin takes `bere` off the ruleset's required checks, merges that PR and puts `bere` back right away.
+   Until it's back, every other PR can merge without Bere.
+
+What it doesn't cover: whether a package or version from npm is the right one. A PR can still add one, and it is in the
+list; a dependency that moves to another version already in the lockfile isn't. A registry set in `.npmrc` or
+`pnpm-workspace.yaml` is the review's to catch, since the lockfile doesn't show it.
 
 ### The CodeRabbit retry
 
