@@ -457,6 +457,10 @@
     ]
   },
   "table": {
+    "align": [
+      "end",
+      "start"
+    ],
     "defaultVariants": {
       "size": "md"
     },
