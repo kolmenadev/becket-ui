@@ -66,13 +66,17 @@ describe('Steps', () => {
   });
 
   it.each([
-    { width: 1024, layout: 'side by side', isStacked: false },
-    { width: 320, layout: 'stacked', isStacked: true },
+    { width: 1024, layout: 'side by side', isStacked: false, isFullWidth: false },
+    { width: 320, layout: 'stacked', isStacked: true, isFullWidth: false },
+    { width: 1024, layout: 'side by side', isStacked: false, isFullWidth: true },
+    { width: 320, layout: 'stacked', isStacked: true, isFullWidth: true },
   ])(
-    'keeps its steps whole inside a Card that sizes to its content, $layout at $width px',
-    async ({ width, isStacked }) => {
+    'keeps its steps whole inside a Card, fullWidth $isFullWidth, $layout at $width px',
+    async ({ width, isStacked, isFullWidth }) => {
       await page.viewport(width, 768);
-      render(<Card>{createElement(composeStories(stories).Horizontal)}</Card>);
+      render(
+        <Card fullWidth={isFullWidth}>{createElement(composeStories(stories).Horizontal)}</Card>,
+      );
 
       const list = page.getByRole('list').element();
       expect(list.clientWidth).toBeGreaterThan(0);
