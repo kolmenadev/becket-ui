@@ -26,9 +26,21 @@ Planned. The findings will be published here; they are not published yet.
 
 ## Client JavaScript by component
 
-| JavaScript in the browser                                  | Components                         |
-| ---------------------------------------------------------- | ---------------------------------- |
-| None                                                       | {{componentsWithoutClientJSNames}} |
-| Optional: works in full without it                         | {{componentsOptionalJSNames}}      |
-| Enhanced: usable without it, and it adds keyboard behavior | {{componentsEnhancedJSNames}}      |
-| Required                                                   | {{componentsRequiredJSNames}}      |
+{{componentsUsableWithoutJSCount}} of {{componentCount}} components work without JavaScript in the
+browser. {{componentsWithoutClientJSCount}} of them ship none at all.
+
+### {{componentsWithoutClientJSCount}} ship none
+
+{{componentsWithoutClientJSNames}}
+
+### {{componentsOptionalJSCount}} work in full without it
+
+{{componentsOptionalJSNames}}
+
+### {{componentsEnhancedJSCount}} are usable without it, and it adds keyboard behavior
+
+{{componentsEnhancedJSNames}}
+
+### {{componentsRequiredJSCount}} need it
+
+{{componentsRequiredJSNames}}

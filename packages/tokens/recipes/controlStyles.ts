@@ -34,6 +34,10 @@ export const controlChrome = {
   transition: 'border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease',
   _motionReduce: { transition: 'border-color 0.15s ease' },
   _placeholder: { color: 'muted' },
+  // `[readonly]`, not `_readOnly`: `:read-only` also matches every select and every disabled input.
+  // The fill is `background`, because `surfaceSubtle` equals `surface` in dark. The text keeps
+  // `text`, unlike disabled: a read-only value still has to be read.
+  '&[readonly]': { backgroundColor: 'background', borderColor: 'border' },
   // Forced colors repaint the border in one system color, so only the outline tells the focused
   // field apart.
   _focusVisible: {
