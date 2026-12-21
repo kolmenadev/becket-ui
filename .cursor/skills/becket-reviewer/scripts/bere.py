@@ -5111,9 +5111,11 @@ def s_18_22(ws, phase):
                     payload={"body": body},
                     why="say why the review was skipped",
                 )
-            # An earlier skip or gate result is replaced, so it never contradicts the status. A comment with the state
-            # block holds a review, which stays, since the next run reads that state (MAV-546).
-            elif not RE_STATE.search(read_text(ws.f("context", "walkthrough-body.md"))):
+            # An earlier skip or gate result is replaced, so it never contradicts the status. A comment with a state
+            # block anywhere holds a review, which stays, since the next run reads that state (MAV-546). Not RE_STATE,
+            # which takes only the block at the end: a review edited after it would be overwritten and its state lost,
+            # while a stale skip result left in place costs only its text (MAV-525).
+            elif "<!-- bere:state:" not in read_text(ws.f("context", "walkthrough-body.md")):
                 emit(
                     ws,
                     "walkthrough",

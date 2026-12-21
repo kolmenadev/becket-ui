@@ -6674,6 +6674,8 @@ class LockfileGate(unittest.TestCase):
         for walkthrough, method in (
             ("<!-- bere:walkthrough -->\n> **Lockfile gate passed.** Added: `a@1.0.0`.", "PATCH"),
             ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->", None),
+            # A review whose state block no longer ends the comment, after an edit, still stays.
+            ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->\nEdited after.", None),
         ):
             ws = Markers().review(
                 "mkolmena",
