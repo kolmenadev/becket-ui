@@ -973,8 +973,11 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted, settled):
                         # (MAV-522).
                         "resolved": bool(t.get("isResolved"))
                         and (
-                            # -1 matches no comment, so a thread with no record is never settled by one.
-                            settled.get(t["id"], -1) == (others[-1].get("databaseId") if others else 0)
+                            # -1 matches no comment, so a thread with no record is never settled by one. Nor is a
+                            # thread whose replies weren't read to the start: the author's last word can sit on the
+                            # unread page, behind newer comments that don't count (MAV-523).
+                            not more.get("hasPreviousPage")
+                            and settled.get(t["id"], -1) == (others[-1].get("databaseId") if others else 0)
                             or bool(pr_author)
                             and (t.get("resolvedBy") or {}).get("login") not in (None, "", pr_author)
                         ),
@@ -5594,8 +5597,9 @@ def do_followup(ws, *, answered=()):
         ):
             continue  # already done by an earlier send
         if not st.get("replied") and a["thread_id"] in answered:
-            # Another run answered this thread after this review's intake: a second reply would repeat it.
-            print(f"NOTE    thread {a['thread_id']} was answered since intake, so it gets no second reply")
+            # Another run answered this thread after this review's intake, or may have where its replies couldn't be
+            # read: a second reply would repeat it.
+            print(f"NOTE    thread {a['thread_id']} may have been answered since intake, so it gets no second reply")
             continue
         if not st.get("replied") and a.get("body"):
             r = gh_api(
@@ -7719,7 +7723,9 @@ def cmd_send(args):
             print("sent    {}  {} {}".format(name, request["method"], request["path"]))
             sent += 1
     if acts:
-        ok, bad = do_followup(ws, answered={t["thread_id"] for t in live if t["answered"]})
+        # A thread whose replies can't be read to the start now counts as unanswered, even when another run's reply
+        # since intake is in sight: it gets no reply either, since a duplicate is worse than none (MAV-523).
+        ok, bad = do_followup(ws, answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]})
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "
             f"comments answered{' and resolved' if (ws.cfg.get('follow_up') or {}).get('resolve', False) else ''}"

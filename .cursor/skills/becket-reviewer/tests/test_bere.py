@@ -1647,6 +1647,29 @@ class Markers(unittest.TestCase):
             [False, False],
             "a record that isn't a comment id settles nothing",
         )
+        # MAV-523: a record from before the author ever replied matches no reply, so an author's reply on a page that
+        # couldn't be read, behind newer comments that don't count, would pass for no reply at all.
+        for earlier, settles in (([], True), ("fails", False)):
+            ws = self.review(
+                "mkolmena",
+                dict(state, settled={"T0": 0, "T2": 0}),
+                latest=[
+                    {
+                        "databaseId": 40,
+                        "body": "+1",
+                        "authorAssociation": "NONE",
+                        "author": {"login": "stranger", "__typename": "User"},
+                    }
+                ],
+                earlier=earlier,
+                pr_author="mkolmena",
+                resolved_by="mkolmena",
+            )[1]
+            self.assertEqual(
+                [t["resolved"] for t in json.loads((ws / "context/review-threads.json").read_text())],
+                [settles] * 2,
+                "read to the start" if settles else "the author's last word may be on the unread page",
+            )
 
     def test_a_thread_whose_replies_can_t_be_read_to_the_start_is_not_answered(self):
         # MAV-523: a history read only in part counted as answered, so Bere dismissed its block and passed.
@@ -2748,44 +2771,47 @@ class Sending(unittest.TestCase):
         self.assertEqual(calls, [], "refused before the first write")
 
     def test_a_thread_answered_after_intake_gets_no_second_reply(self):
-        threads = [
-            {
-                "id": "T1",
-                "isResolved": False,
-                "isOutdated": False,
-                "path": "x.ts",
-                "line": 1,
-                "originalLine": 1,
-                "comments": {
-                    "nodes": [
-                        {
-                            "databaseId": 11,
-                            "body": "x\n<!-- bere:finding:abcdef -->",
-                            "author": {"login": "mkolmena", "__typename": "User"},
-                        }
-                    ]
-                },
-                "latest": {
-                    "pageInfo": {"hasPreviousPage": False},
-                    "nodes": [
-                        {
-                            "body": "Addressed.\n\n<!-- bere:followup -->",
-                            "author": {"login": "github-actions", "__typename": "Bot"},
-                        }
-                    ],
-                },
-            }
-        ]
-        r, calls = send_case(
-            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
-            {},
-            threads=threads,
-            followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
-            base_cfg={"post_as": ["mkolmena"]},
-        )
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("answered since intake", r.stdout)
-        self.assertEqual(calls, [])
+        # Unread: an older page fails at send time, and the other run's reply in sight must still stop a second one.
+        for unread in (False, True):
+            with self.subTest(unread=unread):
+                threads = [
+                    {
+                        "id": "T1",
+                        "isResolved": False,
+                        "isOutdated": False,
+                        "path": "x.ts",
+                        "line": 1,
+                        "originalLine": 1,
+                        "comments": {
+                            "nodes": [
+                                {
+                                    "databaseId": 11,
+                                    "body": "x\n<!-- bere:finding:abcdef -->",
+                                    "author": {"login": "mkolmena", "__typename": "User"},
+                                }
+                            ]
+                        },
+                        "latest": {
+                            "pageInfo": {"hasPreviousPage": unread, "startCursor": "c1"},
+                            "nodes": [
+                                {
+                                    "body": "Addressed.\n\n<!-- bere:followup -->",
+                                    "author": {"login": "github-actions", "__typename": "Bot"},
+                                }
+                            ],
+                        },
+                    }
+                ]
+                r, calls = send_case(
+                    Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                    {},
+                    threads=threads,
+                    followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False}],
+                    base_cfg={"post_as": ["mkolmena"]},
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("answered since intake", r.stdout)
+                self.assertEqual(calls, [])
 
     def test_follow_up_answers_a_thread_any_bere_login_started(self):
         threads = [
