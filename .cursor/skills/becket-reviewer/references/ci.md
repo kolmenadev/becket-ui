@@ -1081,12 +1081,16 @@ two, and the `bere` status fails with the first problem when the change holds on
 
 The result is a row of the pre-merge checks, with the `name@version` pairs the PR adds and removes. When the lockfile is
 all there is to review, the status and the comment give the gate's result instead of "Review skipped", and the next push
-replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. `send`
-reads the lockfiles again with its own token, and a failed gate sends `failure` whatever the workspace holds, even when
+replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. With
+`commit_status` on, `send` reads the lockfiles again with its own token, and a failed gate sends `failure` even when
 `send` refuses the workspace's other writes, since the model could have edited the first result, left it out, marked it
 as sent or staged a write to be refused. `send` posts a failed gate before it reads any write the workspace stages.
-No config turns the gate off, but with `commit_status` off it blocks a merge only through a "Changes requested" review,
-which needs `request_changes_workflow` on and a reviewed PR; otherwise it is a row of the pre-merge checks.
+Two workspace checks come before the gate: a review that isn't finished, and a PR marked as Bere reviewing its own
+change, stop `send` with nothing sent. On a new head that leaves `bere` missing, so the merge stays blocked; a rerun on
+a head that already has a passing `bere` leaves that status as it was. No config turns the gate off, but with
+`commit_status` off `send` doesn't read the lockfiles again: the gate blocks a merge only through the staged "Changes
+requested" review, which needs `request_changes_workflow` on and a reviewed PR; otherwise it is a row of the pre-merge
+checks.
 
 A failure because a lockfile could not be read, such as during a GitHub outage, can need a new push to clear: once the
 walkthrough holds a review of that head, a rerun finds no new commits and posts no passing status.
