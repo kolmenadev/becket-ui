@@ -7724,17 +7724,6 @@ def cmd_send(args):
             refused.append(f"{name}: {why}")
         calls.append((name, r, request))
     acts = (read_json(out / "followup.json", {}) or {}).get("actions") or []
-    # Bere's record as published now, read as intake reads it: another run may have settled a thread since intake,
-    # and its reaction alone no longer says so (MAV-524). Without it no thread is known to be unanswered, so the
-    # follow-ups wait for a later send; the review and the status don't depend on it and still go out.
-    # style-check keep: read once; None (unreadable) and [] (no comment) mean different things
-    comments = gh_api("GET", issue + "/comments", ok_fail=True, paginate=True) if acts else []
-    if comments is None:
-        print(
-            "HELD    follow-up: the pull request's comments couldn't be read, so no thread's follow-up can be checked"
-        )
-        failed += len(acts)
-        acts = []
     if acts:
         # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
         # config says so.
@@ -7742,6 +7731,17 @@ def cmd_send(args):
         # An unreadable thread list leaves no thread to answer, so every follow-up is refused below.
         # style-check keep: read on every pass of the comment loop below, built once
         logins = set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
+        # Bere's record as published now, read as intake reads it: another run may have settled a thread since
+        # intake, and its reaction alone no longer says so (MAV-524). Without it no thread is known to be unanswered,
+        # and the walkthrough this send publishes could replace a newer record unseen, so send stops before its
+        # first write and a rerun finds nothing half sent.
+        # style-check keep: read once; None (unreadable) and [] (no comment) mean different things
+        comments = gh_api("GET", issue + "/comments", ok_fail=True, paginate=True)
+        if comments is None:
+            sys.exit(
+                "Could not read the pull request's comments, so a thread's follow-up can't be checked. "
+                "Nothing else was sent."
+            )
         published = {}
         for c in comments:
             m = (
@@ -7874,7 +7874,7 @@ def cmd_send(args):
             ws,
             answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]},
             unread={t["thread_id"] for t in live if not t["history_read"]},
-            moved={a["thread_id"] for a in acts if ((replies[a["thread_id"]] or [0])[-1] or 0) != a["settle_id"]},
+            moved={a["thread_id"] for a in acts if ((replies.get(a["thread_id"]) or [0])[-1] or 0) != a["settle_id"]},
         )
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "

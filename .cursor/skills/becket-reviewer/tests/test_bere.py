@@ -3346,16 +3346,17 @@ class Sending(unittest.TestCase):
         self.assertIn("follow-up: thread T1 is not one of Bere's threads", r.stderr)
         self.assertEqual(calls, [])
 
-    def test_unreadable_comments_hold_the_follow_ups_and_send_the_rest(self):
+    def test_unreadable_comments_stop_send_before_its_first_write(self):
+        # Without Bere's published record no thread is known to be unanswered, and the walkthrough could replace a
+        # newer record unseen: nothing is sent, so a rerun finds nothing half sent.
         r, calls = send_case(
             Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
             GOOD_WRITES,
             followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False, "settle_id": 0}],
             comments={"repos/kolmenadev/becket-ui/issues/7/comments": "fails"},
         )
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("HELD    follow-up", r.stdout)
-        self.assertEqual([c[:2] for c in calls], [[j["method"], j["path"]] for j in GOOD_WRITES.values()])
+        self.assertIn("Could not read the pull request's comments", r.stderr)
+        self.assertEqual(calls, [])
 
     def test_a_failed_walkthrough_holds_the_status_for_a_later_send(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
