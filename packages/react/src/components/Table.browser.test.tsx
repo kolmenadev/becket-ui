@@ -60,6 +60,33 @@ describe('Table', () => {
     },
   );
 
+  it('keeps the text color on the row headers of a table nested in a column header', () => {
+    render(
+      <>
+        <Table>
+          <Thead>
+            <Tr>
+              <Th>
+                <Table>
+                  <Tbody>
+                    <Tr>
+                      <Th scope="row">Nested</Th>
+                    </Tr>
+                  </Tbody>
+                </Table>
+              </Th>
+            </Tr>
+          </Thead>
+        </Table>
+        <span style={{ color: 'var(--beckui--colors-text)' }}>text</span>
+      </>,
+    );
+
+    expect(getComputedStyle(page.getByText('Nested').element()).color).toBe(
+      getComputedStyle(page.getByText('text', { exact: true }).element()).color,
+    );
+  });
+
   it.each(['ltr', 'rtl'])(
     'lines up a numeric column and its header on the trailing edge (%s)',
     (dir) => {

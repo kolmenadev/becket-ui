@@ -37,8 +37,9 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       // In a collapsed table a row's border wins over its group's, so the rule under the header is
       // the last header row's.
       '& > tr:last-child': { borderColor: 'borderControl' },
-      // Here, not on the th slot: a row header in the body or the footer keeps the text color.
-      '& th': { color: 'muted' },
+      // Here, not on the th slot: a row header in the body or the footer keeps the text color. Only
+      // the header rows' own cells, so a table nested in a header cell keeps its row headers too.
+      '& > tr > th': { color: 'muted' },
     },
     tbody: {},
     tfoot: {

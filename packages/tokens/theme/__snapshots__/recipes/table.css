@@ -45,7 +45,7 @@
 }
 
 @layer recipes.slots > @layer base
-.beckui--table__thead th {
+.beckui--table__thead > tr > th {
   color: var(--beckui--colors-muted);
 }
 
