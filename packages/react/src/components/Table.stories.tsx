@@ -25,7 +25,8 @@ const meta: Meta<typeof Table> = {
   parameters: {
     docs: {
       description: {
-        component: 'RTL: inside `dir="rtl"` headers and captions align to the start, on the right.',
+        component:
+          'RTL: inside `dir="rtl"` headers and captions align to the start, on the right, and `align="end"` cells sit on the left.',
       },
     },
     controls: { include: ['size'] },
@@ -43,19 +44,19 @@ export const Default: Story = {
         <Tr>
           <Th>Name</Th>
           <Th>Status</Th>
-          <Th>Count</Th>
+          <Th align="end">Count</Th>
         </Tr>
       </Thead>
       <Tbody>
         <Tr>
           <Td>Alpha</Td>
           <Td>Open</Td>
-          <Td>40</Td>
+          <Td align="end">40</Td>
         </Tr>
         <Tr>
           <Td>Beta</Td>
           <Td>Closed</Td>
-          <Td>12</Td>
+          <Td align="end">12</Td>
         </Tr>
       </Tbody>
       <Tfoot>
@@ -63,7 +64,7 @@ export const Default: Story = {
           <Th scope="row" colSpan={2}>
             Total
           </Th>
-          <Td>52</Td>
+          <Td align="end">52</Td>
         </Tr>
       </Tfoot>
     </Table>
