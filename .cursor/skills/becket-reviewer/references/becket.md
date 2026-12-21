@@ -144,6 +144,7 @@ A High risk, a major finding verification couldn't settle, a reply on a blocking
 Lock files, binaries and images, `dist/`, `styled-system/`, `__markup__/` snapshots, visual snapshot folders,
 `CHANGELOG.md` files (Changesets writes them), the checker's pinned `repo-report.txt`, `.design-sync/`,
 `.ds-sync/`, `.turbo/` and `*.tsbuildinfo`. Their source is what gets reviewed.
+`pnpm-lock.yaml` still goes through a script on every PR that changes it: `references/ci.md`, "The lockfile gate".
 
 ## 7. Becket-specific defaults
 
