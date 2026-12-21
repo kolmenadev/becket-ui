@@ -106,12 +106,15 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
       // style-check keep: one query, read for each modal below.
       const open = [...container.ownerDocument.querySelectorAll('dialog:modal')];
       // The open modals shown in this batch, in the order they were shown, so one closed and shown
-      // again goes back on top. A modal open before the observer started has no record.
+      // again goes back on top. A modal open before the observer started has no record, and `open`
+      // set again on an open modal has one with an old value: neither moves in the browser's order.
       // style-check keep: read twice to build the stack.
       const shown = records
         .map(
           (record) =>
-            record.attributeName === 'open' && open.find((each) => each === record.target),
+            record.attributeName === 'open' &&
+            record.oldValue === null &&
+            open.find((each) => each === record.target),
         )
         .filter((each, index, all): each is Element => !!each && all.lastIndexOf(each) === index);
       stack = [
@@ -125,20 +128,29 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
       // At home the region has the theme around the provider. A provider inside the top modal is
       // already reachable there.
       const target = !modal || modal.contains(resting) ? resting : modal;
-      // Appending a node where it already is would be a mutation too, and call this again.
-      if (container.parentNode === target) return;
-      target.append(container);
-      // At home the region has the theme around the provider; in a modal under another theme it
-      // keeps the provider's.
+      // Appending a node where it already is would be a mutation too, and call this again. A modal
+      // opened from a toast loses its modal state when the region moves, and stays open but
+      // modeless: the region waits where it is until that modal closes.
+      if (container.parentNode !== target && !container.querySelector('dialog:modal')) {
+        target.append(container);
+        rerender();
+      }
+      // At home the region has the theme around the provider; in a modal it keeps the provider's,
+      // or the default dark when nothing around the provider sets one. Synced on every call, since
+      // the theme around the provider can change while the region is away.
       // style-check keep: read once, to test and to set.
       const theme =
-        target === resting ? null : resting.closest('[data-theme]')?.getAttribute('data-theme');
+        container.parentNode === resting
+          ? null
+          : (resting.closest('[data-theme]')?.getAttribute('data-theme') ?? 'dark');
+      // Setting the same value would be a mutation too, and call this again.
+      if (container.getAttribute('data-theme') === theme) return;
       if (theme) container.setAttribute('data-theme', theme);
       else container.removeAttribute('data-theme');
-      rerender();
     };
     follow();
     // `open` changes when a dialog opens or closes, and a removed dialog fires no event at all.
+    // `data-theme` can change around the provider while the region is in a modal.
     // The callback runs before the task ends, so a dialog closed right after a toast shows (Save,
     // then close) hands the list back home in the same task. It only runs one query, so a
     // busy page pays one per batch of mutations.
@@ -146,7 +158,8 @@ export function ToastProvider({ children, duration = 5000, labels }: ToastProvid
     observer.observe(container.ownerDocument.documentElement, {
       subtree: true,
       childList: true,
-      attributeFilter: ['open'],
+      attributeFilter: ['open', 'data-theme'],
+      attributeOldValue: true,
     });
     return () => {
       observer.disconnect();

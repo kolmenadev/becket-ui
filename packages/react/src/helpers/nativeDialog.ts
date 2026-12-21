@@ -96,9 +96,10 @@ export function useNativeDialog(
               // checkVisibility skips display:none, visibility:hidden and a closed <details>; jsdom lacks it, so there a candidate counts as visible.
               (candidate) =>
                 !candidate.matches('[tabindex^="-"]') &&
-                !candidate.closest(
-                  '[data-becket-dialog-footer], [data-becket-dialog-close], [aria-live]:not([aria-live="off"]), [hidden], [inert]',
-                ) && candidate.checkVisibility?.({ visibilityProperty: true }) !== false,
+                !candidate.closest('[data-becket-dialog-footer], [data-becket-dialog-close], [hidden], [inert]') &&
+                // Only a live region inside this dialog: a modal opened from a toast sits inside the toasts' list.
+                !el.contains(candidate.closest('[aria-live]:not([aria-live="off"])')) &&
+                candidate.checkVisibility?.({ visibilityProperty: true }) !== false,
             ))) ??
         el
       ).focus();

@@ -281,7 +281,61 @@ describe.each([
     expect(toast).toEqual(dark);
   });
 
-  it('opens a modal from inside a toast, and leaves the region where it is', async () => {
+  it('follows a theme change around the provider while a modal under another theme is open', async () => {
+    render(
+      <div data-testid="scope" data-theme="dark">
+        <Alert role="none" data-testid="scoped" title="Scoped" />
+        <ToastProvider>
+          <div data-theme="light">
+            <Modal defaultOpen title="Edit">
+              <ArchiveButton />
+            </Modal>
+          </div>
+        </ToastProvider>
+      </div>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+
+    page.getByTestId('scope').element().setAttribute('data-theme', 'light');
+
+    await expect
+      .poll(() =>
+        [
+          page.getByTestId('scoped').element(),
+          page.getByText('Item archived').element().closest('li')?.lastElementChild,
+        ].map((alert) => alert && getComputedStyle(alert).backgroundColor),
+      )
+      .toSatisfy(([scoped, toast]) => scoped === toast);
+  });
+
+  it('keeps the default dark theme in a modal under a light theme', async () => {
+    render(
+      <>
+        <Alert role="none" data-testid="default" title="Default" />
+        <ToastProvider>
+          <div data-theme="light">
+            <Modal defaultOpen title="Edit">
+              <ArchiveButton />
+            </Modal>
+          </div>
+        </ToastProvider>
+      </>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+
+    const [fallback, toast] = [
+      page.getByTestId('default').element(),
+      page.getByText('Item archived').element().closest('li')?.lastElementChild,
+    ].map((alert) => {
+      if (!alert) throw new Error('The toast has no Alert to read colors from.');
+      return [getComputedStyle(alert).backgroundColor, getComputedStyle(alert).color];
+    });
+    expect(toast).toEqual(fallback);
+  });
+
+  it('opens a modal from inside a toast that starts on its field, keeps the region where it is, and stays modal under another modal', async () => {
     // style-check keep: useToast needs the provider above it, so it runs in a child component.
     function DetailsButton() {
       // style-check keep: a hook, so it can't be called inside the click handler.
@@ -306,12 +360,24 @@ describe.each([
     render(
       <ToastProvider>
         <DetailsButton />
+        <dialog>Other</dialog>
       </ToastProvider>,
     );
     await userEvent.click(page.getByRole('button', { name: 'Upload' }));
 
-    await expect.element(page.getByRole('button', { name: 'Got it' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Got it' })).toHaveFocus();
     expect(page.getByText('Upload failed').element().closest('dialog')).toBe(null);
+
+    const other = [...document.querySelectorAll('dialog')].find(
+      (dialog) => dialog.textContent === 'Other',
+    );
+    other?.showModal();
+    // The observer runs before the next task; a timeout leaves it time to have run.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    other?.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(page.getByRole('dialog', { name: 'Details' }).element().matches(':modal')).toBe(true);
   });
 
   it('leaves a modal that outlives the provider, and comes back with it', async () => {
@@ -394,6 +460,29 @@ describe('Toast with native modals', () => {
     edit.close();
     edit.showModal();
     await expect.poll(() => edit.contains(toast)).toBe(true);
+  });
+
+  it('stays on top when a modal below has its open attribute set again', async () => {
+    render(
+      <ToastProvider>
+        <ArchiveButton />
+        <dialog>Edit</dialog>
+        <dialog>Confirm</dialog>
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Archive' }));
+    await expect.element(page.getByText('Item archived')).toBeVisible();
+    const [edit, confirm] = document.querySelectorAll('dialog');
+    const toast = page.getByText('Item archived').element();
+    edit.showModal();
+    confirm.showModal();
+    await expect.poll(() => confirm.contains(toast)).toBe(true);
+
+    edit.setAttribute('open', '');
+    // The observer runs before the next task; a timeout leaves it time to have run.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(confirm.contains(toast)).toBe(true);
   });
 
   it('dismisses on time after the modal holding the focused toast is removed outside React', async () => {
