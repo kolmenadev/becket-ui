@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
 import { assertNoAxeViolations } from '@becket-ui/a11y';
@@ -8,7 +8,7 @@ import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
-import { Drawer, DrawerDescription } from './Drawer';
+import { Drawer, DrawerBody, DrawerDescription, DrawerHeader, DrawerTitle } from './Drawer';
 import { VStack } from './Stack';
 
 afterEach(async () => {
@@ -456,6 +456,43 @@ describe('Drawer', () => {
     act(() => window.dispatchEvent(new Event('test-advance')));
     await expect.element(page.getByRole('checkbox', { name: 'Agree' })).toBeInTheDocument();
     await expect.element(page.getByRole('region', { name: 'Terms' })).not.toBeInTheDocument();
+  });
+
+  it('measures again when an image loads inside a child of fixed height', async () => {
+    onTestFinished(() => page.viewport(1024, 768));
+    render(
+      <Drawer titleFromChild defaultOpen>
+        <DrawerHeader>
+          <DrawerTitle>Route</DrawerTitle>
+        </DrawerHeader>
+        {/* A scrollbar that takes room resizes the body when it overflows; the overlay ones of macOS and phones don't. */}
+        <DrawerBody style={{ scrollbarWidth: 'none' }}>
+          <div style={{ height: '2rem' }}>
+            {/* A narrower viewport picks the tall source: a load with no DOM change and no element resized. */}
+            <picture>
+              <source
+                media="(max-width: 900px)"
+                srcSet={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="3000"/>')}`}
+              />
+              <img
+                alt="Map"
+                src={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')}`}
+              />
+            </picture>
+          </div>
+        </DrawerBody>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('img', { name: 'Map' })).toBeVisible();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector('[role="region"]')).toBeNull();
+
+    await page.viewport(800, 768);
+
+    await expect
+      .element(page.getByRole('region', { name: 'Route' }))
+      .toHaveAttribute('tabindex', '0');
   });
 
   it('sits the footer at the end of the panel under short content', async () => {

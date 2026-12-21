@@ -249,20 +249,26 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
       );
       // The body keeps its height while its content grows, so the content is observed too. A child can add or hide
       // content without this component rendering; starting over observes the new elements and always reports once.
-      const mutations = new MutationObserver(() => {
+      // style-check keep: used three times, and removeEventListener needs the same function that was added.
+      const remeasure = () => {
         resizes.disconnect();
         for (const element of [body, ...body.children]) resizes.observe(element);
-      });
+      };
+      const mutations = new MutationObserver(remeasure);
       mutations.observe(body, {
         attributes: true,
         characterData: true,
         childList: true,
         subtree: true,
       });
-      for (const element of [body, ...body.children]) resizes.observe(element);
+      // An image that loads inside a child of fixed height overflows it with nothing observed changing size, under
+      // the overlay scrollbars of macOS and phones. load doesn't bubble, so it's caught on the way down.
+      body.addEventListener('load', remeasure, true);
+      remeasure();
       return () => {
         mutations.disconnect();
         resizes.disconnect();
+        body.removeEventListener('load', remeasure, true);
       };
     }, []);
     return (
