@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.36.6"
+VERSION = "0.38.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -1477,6 +1477,7 @@ def cmd_intake(args):
                 )
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
+        pr["lockfile"] = lockfile_gate(repo, pr["head_sha"])
 
     cfg, untrusted = harden_config(
         cfg,
@@ -1842,6 +1843,8 @@ def cmd_intake(args):
                 "intake again."
             ).format(pr["checkout_note"])
         )
+    if pr.get("lockfile"):
+        print("        {}\n        {}".format(pr["lockfile"]["status"], pr["lockfile"]["text"]))
     if pr.get("skip_reason"):
         print("        SKIP: " + pr["skip_reason"])
     if pr.get("mode") == "followup":
@@ -4031,6 +4034,20 @@ def s_17_5(ws):
                 "resolution": j.get("resolution", ""),
             }
         )
+    # No mode turns it off or down.
+    if gate := ws.pr.get("lockfile"):
+        res.append(
+            {
+                "name": "Lockfile",
+                "mode": "error",
+                "kind": "becket",
+                "verdict": "fail" if gate["problems"] else "pass",
+                "explanation": gate["text"],
+                "resolution": "Run `pnpm install` on main's lockfile and commit what it writes."
+                if gate["problems"]
+                else "",
+            }
+        )
     write_json(ws.f("checks.json"), res)
     c = {v: sum(1 for r in res if r["verdict"] == v) for v in ("pass", "fail", "inconclusive")}
     return f"{c['pass']:d} passed, {c['fail']:d} failed, {c['inconclusive']:d} inconclusive"
@@ -5061,22 +5078,33 @@ def s_18_22(ws, phase):
         if not why:
             return "no skip rule applies"
         ws.state["skip"] = why
-        body = f"{MARK_WALK}\n{WALK_HEADER}\n\n> **Review skipped:** {why}.\n"
+        # With nothing to review but a lockfile that changed, the gate's result is the review (MAV-546).
+        gate = pr.get("lockfile") if why == NOTHING_TO_REVIEW else None
+        body = f"{MARK_WALK}\n{WALK_HEADER}\n\n> " + (
+            f"**{gate['status'].partition('.')[0]}.** {gate['text']}\n" if gate else f"**Review skipped:** {why}.\n"
+        )
         write_text(ws.f("out", "skip.md"), body)
-        if (
-            cfg.get("review_status")
-            and pr.get("number")
-            and not pr.get("walkthrough_comment_id")
-            and "no new commits" not in why
-        ):
-            emit(
-                ws,
-                "skip-comment",
-                method="POST",
-                path=repo_api_path(ws, "/issues/{}/comments".format(pr["number"])),
-                payload={"body": body},
-                why="say why the review was skipped",
-            )
+        if cfg.get("review_status") and pr.get("number") and "no new commits" not in why:
+            if not pr.get("walkthrough_comment_id"):
+                emit(
+                    ws,
+                    "skip-comment",
+                    method="POST",
+                    path=repo_api_path(ws, "/issues/{}/comments".format(pr["number"])),
+                    payload={"body": body},
+                    why="say why the review was skipped",
+                )
+            # An earlier skip or gate result is replaced, so it never contradicts the status. A comment with the state
+            # block holds a review, which stays, since the next run reads that state (MAV-546).
+            elif not RE_STATE.search(read_text(ws.f("context", "walkthrough-body.md"))):
+                emit(
+                    ws,
+                    "walkthrough",
+                    method="PATCH",
+                    path=repo_api_path(ws, "/issues/comments/{}".format(pr["walkthrough_comment_id"])),
+                    payload={"body": body},
+                    why="replace the result of an earlier skipped run",
+                )
         # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
         # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing.
         if why == NOTHING_TO_REVIEW and cfg.get("commit_status") and pr.get("head_sha"):
@@ -5085,8 +5113,12 @@ def s_18_22(ws, phase):
                 "status-final",
                 method="POST",
                 path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
-                payload={"state": "success", "context": cfg["status_context"], "description": "Review skipped: " + why},
-                why="commit status: success (nothing to review)",
+                payload={
+                    "state": "failure" if gate and gate["problems"] else "success",
+                    "context": cfg["status_context"],
+                    "description": gate["status"][:140] if gate else "Review skipped: " + why,
+                },
+                why="commit status: the lockfile gate" if gate else "commit status: success (nothing to review)",
             )
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
@@ -6469,6 +6501,9 @@ def s_18_21(ws):
         state, desc = "failure", "The review could not be posted"
     elif ws.state.get("aborted"):
         state, desc = "success", "Review aborted: " + ws.state["aborted"][:80]
+    # Whatever else the review says, a failed gate fails the status, and a passed one is named in it.
+    if gate := ws.pr.get("lockfile"):
+        state, desc = ("failure", gate["status"]) if gate["problems"] else (state, f"{desc}. {gate['status']}")
     emit(
         ws,
         "status-final",
@@ -7367,6 +7402,23 @@ def cmd_send(args):
         shapes["apply-labels"] = ("POST", issue + "/labels", {"labels"})
     if cfg.get("auto_assign_reviewers"):
         shapes["request-reviewers"] = ("POST", pull + "/requested_reviewers", {"reviewers"})
+    # Read again, with this job's own token, before any write the workspace stages is read: the model could have
+    # edited the status, left it out, marked it as sent, or staged a write that is refused or can't be read (MAV-546).
+    # A failed gate is sent first, so nothing the workspace holds keeps it from the required status.
+    gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
+    sent = already = failed = 0
+    if gate:
+        print(f"{gate['status']}\n  {gate['text']}")
+    if gate and gate["problems"]:
+        resp = gh_api(
+            "POST",
+            shapes["status-final"][1],
+            payload={"state": "failure", "context": cfg["status_context"], "description": gate["status"][:140]},
+            ok_fail=True,
+        )
+        print(("sent   " if resp is not None else "FAILED ") + " status-final: the failed lockfile gate")
+        sent += resp is not None
+        failed += resp is None
     calls, refused = [], []
     for name in (
         "skip-comment",
@@ -7450,7 +7502,8 @@ def cmd_send(args):
                 or (rv.get("user") or {}).get("login")
                 not in set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
                 or rv.get("state") != "CHANGES_REQUESTED"
-                or (payload or {}).get("event") != "DISMISS"
+                or not isinstance(payload, dict)
+                or payload.get("event") != "DISMISS"
             ):
                 why = "only Bere's own changes-requested review on this PR may be dismissed"
         if not why and not method:
@@ -7555,10 +7608,12 @@ def cmd_send(args):
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
     if refused:
         sys.exit(
-            "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing was sent.\n  "
+            "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing else was sent.\n  "
             + "\n  ".join(refused)
         )
-    sent = already = failed = 0
+    if gate and gate["problems"]:
+        # Sent above: the workspace's own status must not follow it.
+        calls = [call for call in calls if call[0] != "status-final"]
     label_failed = False
     for name, r, request in calls:
         if request is None:
@@ -8693,6 +8748,324 @@ def cmd_coderabbit_retry(args):
     print(f"Asked again on #{n:d} at {head[:10]}.")
 
 
+# The YAML pnpm writes, and nothing else: PyYAML isn't always there, and it would hide what a lockfile must not hold.
+# Every line has to be a two-space-indented `key: value`, `key:` or `- value`, so an anchor, an alias, a tag, a comment,
+# a repeated key, a merge key, a value over several lines or any other spelling of the same data is an error, never a
+# second reading that differs from pnpm's. Scalars stay strings. Returns one dict per document.
+def parse_pnpm_yaml(text, *, comments=False):
+    # Main's lockfile is 0.3 MB. The cap keeps a PR from making this slow.
+    # Bytes, not characters: a notice in a script of three bytes a character would pass at a third of its size.
+    if len(text.encode()) > 5_000_000:
+        raise ValueError("it is over 5 MB")
+
+    def scalar(raw, at, *, stop=""):
+        if quoted := re.fullmatch(r"'((?:[^']|'')*)'", raw):
+            return quoted[1].replace("''", "'")
+        if (
+            not raw
+            or raw != raw.strip()
+            or raw[0] in "&*!|>'\"%@`#,[]{}"
+            or re.match(r"[-?:](?: |$)", raw)
+            or raw in ("~", "null", "Null", "NULL", "<<")
+            or raw.endswith(":")
+            or any(mark in raw for mark in (": ", " #", *stop))
+        ):
+            raise ValueError(f"line {at:d} isn't in the form pnpm writes")
+        return raw
+
+    # style-check keep: one use, but inlined it would sit four levels deep in block
+    def flow(raw, at):
+        # `{a: b, c: d}` or `[a, b]`, one level deep. A quoted part may hold a comma, so this is no plain split.
+        parts = re.findall(r"(?:^|, )((?:'(?:[^']|'')*'|[^',])+)", raw[1:-1])
+        if raw[0] + raw[-1] not in ("{}", "[]") or ", ".join(parts) != raw[1:-1]:
+            raise ValueError(f"line {at:d} isn't in the form pnpm writes")
+        if raw[0] == "[":
+            return [scalar(part, at, stop=",[]{}") for part in parts]
+        pairs = [part.partition(": ") for part in parts]
+        out = {scalar(key, at, stop=",[]{}:"): scalar(value, at, stop=",[]{}") for key, _, value in pairs}
+        if len(out) != len(pairs):
+            raise ValueError(f"line {at:d} repeats a key")
+        return out
+
+    def block(lines, i, depth):
+        # pnpm nests six deep. The cap keeps the recursion small.
+        if depth > 12:
+            raise ValueError(f"line {lines[i][0]:d} is nested too deep")
+        node = [] if re.match(r"- ", lines[i][2]) else {}
+        while i < len(lines) and lines[i][1] >= depth * 2:
+            at, indent, body = lines[i]
+            i += 1
+            if indent != depth * 2 or body.startswith("- ") != isinstance(node, list):
+                raise ValueError(f"line {at:d} isn't in the form pnpm writes")
+            if isinstance(node, list):
+                node.append(scalar(body[2:], at))
+                continue
+            pair = re.match(r"('(?:[^']|'')*'|[^'].*?):(?: (.*))?$", body)
+            if not pair:
+                raise ValueError(f"line {at:d} isn't in the form pnpm writes")
+            key, value = scalar(pair[1], at), pair[2]
+            if key in node:
+                raise ValueError(f"line {at:d} repeats the key {key}")
+            if value is None:
+                if i == len(lines) or lines[i][1] <= indent:
+                    raise ValueError(f"line {at:d} has no value")
+                node[key], i = block(lines, i, depth + 1)
+            elif key == "deprecated" and re.fullmatch(r"[|>][-+]?", value):
+                # A maintainer's notice over several lines: the one text in a lockfile that has line breaks.
+                # pnpm indents it by two, and YAML takes the first line's indent for all of them, so a line further
+                # left is malformed.
+                node[key] = ""
+                if i == len(lines) or lines[i][1] != indent + 2:
+                    raise ValueError(f"line {at:d} isn't in the form pnpm writes")
+                while i < len(lines) and lines[i][1] > indent:
+                    if lines[i][1] < indent + 2:
+                        raise ValueError(f"line {lines[i][0]:d} isn't in the form pnpm writes")
+                    i += 1
+            else:
+                node[key] = flow(value, at) if value[:1] in ("{", "[") else scalar(value, at)
+        return node, i
+
+    docs = [[]]
+    for at, line in enumerate(text.split("\n"), start=1):
+        # The longest line of main's lockfile is under 1,000 characters, and the patterns above are quadratic at worst.
+        if len(line) > 10_000:
+            raise ValueError(f"line {at:d} is too long")
+        # Control characters, a byte-order mark and Unicode's own line breaks read differently from parser to parser.
+        if re.search(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ufeff]", line):
+            raise ValueError(f"line {at:d} holds a control character")
+        if line == "---":
+            docs.append([])
+        elif line.strip(" ") and not (comments and line.lstrip(" ").startswith("#")):
+            docs[-1].append((at, len(line) - len(line.lstrip(" ")), line.lstrip(" ")))
+    # `---` opens the first document too, so nothing comes before it.
+    docs = docs if docs[0] else docs[1:]
+    if not docs or not all(docs) or any(doc[0][1] or doc[0][2].startswith("- ") for doc in docs):
+        raise ValueError("it has an empty document, or one that isn't a mapping")
+    return [block(doc, 0, 0)[0] for doc in docs]
+
+
+# What a lockfile change may not do without a person (MAV-546), from both texts alone. `sources` gives the texts a
+# changed section is checked against: the PR's pnpm-workspace.yaml and its package.json before and after. Without
+# them (a Dependabot PR, which moves neither) every such section has to stay.
+# Two callers: lockfile_gate, and cmd_dependabot, which reads the files itself.
+def lockfile_changes(before, after, *, sources=None):
+    path = "pnpm-lock.yaml"
+    problems, added, removed = [], set(), set()
+    # An npm name that can't climb out of node_modules, and one exact version. ASCII, so no look-alike passes.
+    name = r"(?:@[A-Za-z0-9_~-][A-Za-z0-9._~-]*/)?[A-Za-z0-9_~-][A-Za-z0-9._~-]*"
+    version = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+    # The peers pnpm resolved a package with. They choose between entries that are each checked themselves.
+    peers = r"(?:\(\S+\))?"
+
+    def plain(text):
+        # Entry names come from the PR and end in a comment and a status: no markdown, markup or mention gets there.
+        return re.sub(r"[^A-Za-z0-9 @./+:()=~^*_-]", "", str(text))[:160]
+
+    # style-check keep: used twice, for what the base already has and for what the head has, which must read alike
+    def edges(doc):
+        # Every (where, dependency, value, target) of the graph. The target is None for a plain version, and otherwise
+        # says what the dependency really is, so an alias keeps its target when only its version moves, and a link
+        # when another package of the workspace takes it too.
+        for where, entry in (doc.get("importers") or {}).items():
+            for group in (
+                "dependencies",
+                "devDependencies",
+                "optionalDependencies",
+                "configDependencies",
+                "packageManagerDependencies",
+            ):
+                for dep, pin in (entry.get(group) or {}).items():
+                    yield (where, dep, pin["version"], target(pin["version"], where))
+                    if not re.fullmatch(r"(?:workspace:)?[A-Za-z0-9 .+^~<>=|*-]+", pin["specifier"]):
+                        yield (where, dep, pin["specifier"], target(pin["specifier"], where))
+                    # The workspace's own package taken from npm, or another version than the exact one asked for.
+                    if (pin["specifier"].startswith("workspace:") and not pin["version"].startswith("link:")) or (
+                        re.fullmatch(version, pin["specifier"]) and pin["version"].partition("(")[0] != pin["specifier"]
+                    ):
+                        yield (where, dep, pin["version"], (pin["specifier"], pin["version"]))
+        for where, entry in (doc.get("snapshots") or {}).items():
+            for group in ("dependencies", "optionalDependencies"):
+                for dep, value in (entry.get(group) or {}).items():
+                    # A link of a snapshot starts at no importer, so it never matches one of theirs.
+                    yield (where, dep, value, target(value, None))
+
+    def target(value, importer):
+        if re.fullmatch(version + peers, value):
+            return None
+        if alias := re.fullmatch(rf"(?:npm:)?({name})@{version}{peers}", value):
+            return ("alias", alias[1])
+        if value.startswith("link:") and importer is not None:
+            return ("link", os.path.normpath(os.path.join(importer, value[len("link:") :])))
+        return ("value", value)
+
+    try:
+        old_docs, new_docs = parse_pnpm_yaml(before), parse_pnpm_yaml(after)
+        if len(new_docs) > 2:
+            raise ValueError("it has more than pnpm's two documents")
+        # style-check keep: built once, not for every edge of the loop below
+        known = {(dep, to) for doc in old_docs for _, dep, _, to in edges(doc) if to}
+        # The last document is the workspace's. The one before it, when there is one, pins pnpm itself.
+        for old, new in zip([{}, *old_docs][-2:], [{}, *new_docs][-2:]):
+            for section in sorted((set(old) | set(new)) - {"importers", "packages", "snapshots"}):
+                was, now = old.get(section), new.get(section)
+                if was == now:
+                    continue
+                if section == "overrides" and sources:
+                    matches = (now or {}) == {
+                        **((json.loads(sources["manifest"]).get("pnpm") or {}).get("overrides") or {}),
+                        **(parse_pnpm_yaml(sources["workspace"], comments=True)[0].get("overrides") or {}),
+                    }
+                elif section == "settings" and sources:
+                    # style-check keep: parsed once, not for every setting below
+                    workspace = parse_pnpm_yaml(sources["workspace"], comments=True)[0]
+                    matches = all(
+                        (now or {}).get(key) == workspace.get(key)
+                        for key in set(was or {}) | set(now or {})
+                        if (was or {}).get(key) != (now or {}).get(key)
+                    )
+                else:
+                    matches = (
+                        section == "lockfileVersion"
+                        and sources
+                        and json.loads(sources["manifest"]).get("packageManager")
+                        != json.loads(sources["old_manifest"]).get("packageManager")
+                    )
+                if not matches:
+                    problems.append(
+                        f"{path} changes its `{plain(section)}`"
+                        + (" and the PR doesn't change its source to match" if sources else "")
+                    )
+            was, now = old.get("packages") or {}, new.get("packages") or {}
+            added |= set(now) - set(was)
+            removed |= set(was) - set(now)
+            for key, entry in now.items():
+                if entry == was.get(key):
+                    continue
+                # pnpm writes the integrity alone for a package of the default registry, registry.npmjs.org. Any other
+                # source adds a tarball URL, a git repository or a directory.
+                if (
+                    not re.fullmatch(f"{name}@{version}", key)
+                    or list(entry["resolution"]) != ["integrity"]
+                    or not re.fullmatch(r"sha512-[A-Za-z0-9+/]+=*", entry["resolution"]["integrity"])
+                ):
+                    problems.append(f"{path}: {plain(key)} comes from somewhere other than npm")
+                elif key in was and was[key]["resolution"] != entry["resolution"]:
+                    problems.append(f"{path}: {plain(key)} changes its integrity but not its version")
+                # `name` and `version` make pnpm read an entry as another package than its key says.
+                elif extra := set(entry) - {
+                    "resolution",
+                    "engines",
+                    "cpu",
+                    "os",
+                    "libc",
+                    "hasBin",
+                    "deprecated",
+                    "bundledDependencies",
+                    "peerDependencies",
+                    "peerDependenciesMeta",
+                }:
+                    problems.append(f"{path}: {plain(key)} sets {plain(' and '.join(sorted(extra)))}")
+            for key, entry in (new.get("snapshots") or {}).items():
+                if entry == (old.get("snapshots") or {}).get(key):
+                    continue
+                if not re.fullmatch(f"{name}@{version}{peers}", key) or key.partition("(")[0] not in now:
+                    problems.append(f"{path}: {plain(key)} is installed but is no package from npm")
+                if extra := set(entry) - {
+                    "dependencies",
+                    "optionalDependencies",
+                    "transitivePeerDependencies",
+                    "optional",
+                }:
+                    problems.append(f"{path}: {plain(key)} sets {plain(' and '.join(sorted(extra)))}")
+            for where, entry in (new.get("importers") or {}).items():
+                for key in sorted(entry):
+                    if (
+                        not re.fullmatch(r"(?:(?:dev|optional|config|packageManager)D|d)ependencies", key)
+                        and (old.get("importers") or {}).get(where, {}).get(key) != entry[key]
+                    ):
+                        problems.append(f"{path}: {plain(where)} changes its {plain(key)}")
+            for where, dep, value, to in edges(new):
+                if not re.fullmatch(name, dep):
+                    problems.append(f"{path}: {plain(where)} depends on {plain(dep)}, which is no package name")
+                elif to and (dep, to) not in known:
+                    problems.append(f"{path}: {plain(where)} gets {plain(dep)} from {plain(value)}")
+    # A section, an entry or a value of another type than pnpm writes ends in one of these.
+    except (ValueError, TypeError, AttributeError, KeyError) as error:
+        problems.append(f"{path} could not be read ({plain(error)})")
+    return {
+        # An alias is in the specifier and in the version of the same dependency: said once each, in order.
+        "problems": list(dict.fromkeys(problems)),
+        "added": sorted(map(plain, added)),
+        "removed": sorted(map(plain, removed)),
+    }
+
+
+# The gate of every Bere run on a PR (MAV-546): None when the PR leaves pnpm-lock.yaml as it is. It compares with the
+# default branch and not with the PR's base, because a status belongs to the commit: a PR onto another branch that
+# already holds a bad lockfile would pass, and the same commit could then go to main.
+# Two callers: cmd_intake, for the review, and cmd_send, because the model can edit the workspace in between.
+def lockfile_gate(repo, head):
+    base = (
+        (gh_api("GET", f"repos/{repo}/compare/HEAD...{head}", ok_fail=True) or {}).get("merge_base_commit") or {}
+    ).get("sha")
+    try:
+        texts = [
+            gh(
+                ["api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}?ref={ref}"],
+                ok_fail=True,
+            )
+            for path, ref in (
+                ("pnpm-lock.yaml", base),
+                ("pnpm-lock.yaml", head),
+                ("pnpm-workspace.yaml", head),
+                ("package.json", head),
+                ("package.json", base),
+            )
+            if base
+        ] or [None, None]
+    except UnicodeDecodeError:
+        # No lockfile pnpm wrote: unread, so it fails below instead of ending the run with no status.
+        texts = [None, None]
+    if texts[0] is None or texts[1] is None:
+        gate = {
+            "problems": [
+                "pnpm-lock.yaml could not be read at "
+                + (head if texts[0] is not None else base or "the merge base with main")
+            ],
+            "added": [],
+            "removed": [],
+        }
+    elif texts[0] == texts[1]:
+        return None
+    else:
+        gate = lockfile_changes(
+            texts[0],
+            texts[1],
+            sources={"workspace": texts[2] or "", "manifest": texts[3] or "", "old_manifest": texts[4] or ""},
+        )
+    # One line for the status, and the whole result for the walkthrough and the log.
+    return dict(
+        gate,
+        status=f"Lockfile gate failed. {gate['problems'][0]}"
+        if gate["problems"]
+        else f"Lockfile gate passed. pnpm-lock.yaml: {len(gate['added']):d} added, {len(gate['removed']):d} removed",
+        text=". ".join(
+            [
+                "; ".join(gate["problems"][:20]) or "Every new entry comes from npm, with no new alias or link",
+                # A comment holds 65,536 characters; the run's log has every pair.
+                *(
+                    f"{word}: "
+                    + ", ".join(f"`{pair}`" for pair in gate[word.lower()][:150])
+                    + (f" and {len(gate[word.lower()]) - 150:d} more" if len(gate[word.lower()]) > 150 else "")
+                    for word in ("Added", "Removed")
+                    if gate[word.lower()]
+                ),
+            ]
+        )
+        + ".",
+    )
+
+
 def cmd_dependabot(args):
     cfg = load_config(None, args.repo_dir)
     ok, _, why = poster(cfg)
@@ -8838,50 +9211,12 @@ def cmd_dependabot(args):
                     if entry.get("hasInstallScript") and not was.get("hasInstallScript"):
                         problems.append(f"{path}: {key} brings an install script")
             else:
-                # No YAML parser in the standard library, and pnpm's layout is fixed: documents split by `---`,
-                # top-level sections, and in each an entry per two-space key with the deeper lines under it.
-                old, new = {}, {}
-                for text, entries in ((before, old), (after, new)):
-                    doc, section, key = 0, "", ""
-                    for line in text.split("\n"):
-                        if line == "---":
-                            doc += 1
-                            continue
-                        if line and not line[0].isspace():
-                            section, key = line.split(":")[0], line
-                        elif re.match(r"  \S", line):
-                            key = line
-                        if line.strip():
-                            entries.setdefault((doc, section, key), []).append(line)
-                # Only the dependency graph moves: settings, overrides, patchedDependencies and the rest stay.
-                problems += [
-                    f"{path} changes its `{name}`"
-                    for name in sorted(
-                        {
-                            entry[1]
-                            for entry in set(old) | set(new)
-                            if entry[1] not in ("importers", "packages", "snapshots")
-                            and old.get(entry) != new.get(entry)
-                        }
-                    )
-                ]
-                # pnpm writes only the integrity of a package from the default registry, registry.npmjs.org (the
-                # repository has no .npmrc, and a PR that adds one fails above). Any other source adds a tarball URL,
-                # a git repository or a directory.
-                problems += [
-                    f"{path}: {entry[2].strip().rstrip(':')} comes from somewhere other than npm"
-                    for entry, lines in new.items()
-                    if entry[1] == "packages"
-                    and entry[2].startswith("  ")
-                    and lines != old.get(entry)
-                    and not any(
-                        re.fullmatch(
-                            r"    resolution: \{integrity: sha512-[\w+/]+=*(?:, tarball: https://registry\.npmjs\.org/\S+)?\}",
-                            line,
-                        )
-                        for line in lines
-                    )
-                ]
+                # The same gate as any other PR's, with no source a section could have changed with.
+                # style-check keep: one comparison for the problems and the pairs
+                gate = lockfile_changes(before, after)
+                problems += gate["problems"]
+                for word in ("added", "removed"):
+                    print(f"  {path} {word}: {', '.join(gate[word]) or 'nothing'}")
         except (ValueError, TypeError, AttributeError) as error:
             problems.append(f"{path} could not be read ({error})")
     # A person can push to Dependabot's branch too, and only Dependabot's own commits, signed by GitHub, pass without a

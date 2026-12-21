@@ -17,7 +17,8 @@ Give step 18 one clean list of verdicts. A check with no usable result is inconc
 1. Read the result file of every scheduled check.
 2. Accept only the verdicts `pass`, `fail` and `inconclusive`.
 3. A missing or malformed result becomes `inconclusive` with the explanation that the check was not evaluated.
-4. Write `checks.json`: name, mode, kind, verdict, explanation and resolution for each.
+4. When the PR changes `pnpm-lock.yaml`, add the lockfile gate's result as a check in `error` mode (`references/ci.md`, "The lockfile gate").
+5. Write `checks.json`: name, mode, kind, verdict, explanation and resolution for each.
 
 ## 3. How to run it
 
