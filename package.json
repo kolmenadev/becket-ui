@@ -57,10 +57,10 @@
   ],
   "devDependencies": {
     "@becket-ui/eslint-parser": "workspace:*",
-    "@changesets/cli": "3.1.0",
-    "@microsoft/api-extractor": "7.60.2",
+    "@changesets/cli": "3.2.0",
+    "@microsoft/api-extractor": "7.61.0",
     "@typescript/typescript6": "6.0.2",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-hooks": "7.1.1",
     "jscodeshift": "17.4.0",

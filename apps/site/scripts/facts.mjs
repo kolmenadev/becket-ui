@@ -96,6 +96,8 @@ export async function collectFacts() {
       componentCount: components.length,
       componentsWithoutClientJSCount: withoutClientJS.length,
       componentsWithoutClientJS: withoutClientJS,
+      // All but the last tier: becket.mdc's "Runtime tiers" calls the first three usable without JS.
+      componentsUsableWithoutJSCount: components.length - withClientJS[2].length,
       mcpToolCount: results.tools.tools.length,
       mcpTools: results.tools.tools.map(({ name }) => name),
     },
@@ -105,16 +107,24 @@ export async function collectFacts() {
         // A bare tag such as <html> in a description would be read as markup and vanish from the page.
         .map(({ name, description }) => `- \`${name}\`: ${description.replace(/<[^>]+>/g, '`$&`')}`)
         .join('\n'),
-      componentsWithoutClientJSNames: withoutClientJS.join(', '),
-      componentsOptionalJSNames: withClientJS[0].join(', '),
-      componentsEnhancedJSNames: withClientJS[1].join(', '),
-      componentsRequiredJSNames: withClientJS[2].join(', '),
+      componentsOptionalJSCount: withClientJS[0].length,
+      componentsEnhancedJSCount: withClientJS[1].length,
+      componentsRequiredJSCount: withClientJS[2].length,
+      ...Object.fromEntries(
+        Object.entries({
+          componentsWithoutClientJSNames: withoutClientJS,
+          componentsOptionalJSNames: withClientJS[0],
+          componentsEnhancedJSNames: withClientJS[1],
+          componentsRequiredJSNames: withClientJS[2],
+        }).map(([key, names]) => [key, names.map((name) => `\`${name}\``).join(' ')]),
+      ),
       mcpClaudeCode: setups[0],
       mcpClaudeCodeWindows: setups[1],
       mcpCursor: setups[2],
       mcpVSCode: setups[3],
       mcpPinning: connect.match(/^The version is pinned[\s\S]*?(?=\n\n)/m)?.[0],
       reviewIssues: reviews[0],
+      reviewIssueCount: Number.parseInt(reviews[0], 10),
       reviewClean: reviews[1],
       accessibilityStatement: readme.match(/Becket UI is designed toward WCAG.*?verified\./)?.[0],
       rtlStatement: readme.match(

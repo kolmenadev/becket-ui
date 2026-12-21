@@ -2,14 +2,16 @@ import { Button, Card, CardBody, Heading, Stack, TextField } from '@becket-ui/re
 
 export function InviteCard() {
   return (
-    <Card>
+    <Card fullWidth>
       <CardBody>
         <Stack as="form" gap="md">
           <Heading as="h2" size="md">
             Invite your team
           </Heading>
-          <TextField label="Email" type="email" name="email" />
-          <Button type="submit">Send invite</Button>
+          <TextField label="Email" type="email" name="email" fullWidth />
+          <Button type="submit" variant="primary">
+            Send invite
+          </Button>
         </Stack>
       </CardBody>
     </Card>
