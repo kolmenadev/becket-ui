@@ -1536,15 +1536,6 @@ def cmd_intake(args):
             for k, r in last.items()
             if r.get("state") == "CHANGES_REQUESTED" and cfg.get("request_changes_workflow")
         ]
-        # A block lifted by hand (a dismissal, a resolve) leaves the failed status on the head, and a rerun with no new
-        # commit and nothing else to follow up would skip and keep it. A status that can't be read may be failed too.
-        if cfg.get("commit_status") and pr.get("head_sha"):
-            combined = gh_api("GET", "repos/{}/commits/{}/status".format(pr["repo"], pr["head_sha"]), ok_fail=True)
-            pr["status_failed"] = not isinstance(combined, dict) or any(
-                s.get("context") == cfg.get("status_context") and s.get("state") in ("failure", "error")
-                for s in combined.get("statuses") or []
-                if isinstance(s, dict)
-            )
     # prior state: the hidden state block of our walkthrough comment, else the last run in this workspace
     prior, walk_id, ticks, walk_body, changed = {}, None, [], "", None
     pr["second_opinion_asked"] = []
@@ -1692,13 +1683,14 @@ def cmd_intake(args):
         (pr.get("skip_reason") == NOTHING_TO_REVIEW and incremental and waiting)
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
         # An open thread whose replies couldn't be read to the start too: a skip would pass it unweighed (MAV-523).
-        # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left, and a
-        # status it failed.
+        # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left. A failed
+        # status alone doesn't follow up: it may come from a pre-merge check or a review that wasn't posted, which only
+        # a full review weighs again.
         or (
             (pr.get("skip_reason") == NOTHING_TO_REVIEW or (pr.get("skip_reason") or "").startswith("no new commits"))
             and (standing or any(not t["resolved"] and not t.get("history_read", True) for t in review_threads))
         )
-        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or pr.get("status_failed")))
+        or ((pr.get("skip_reason") or "").startswith("no new commits") and replied)
     ):
         # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
@@ -7844,11 +7836,11 @@ def cmd_send(args):
         # Sent above: the workspace's own status must not follow it.
         calls = [call for call in calls if call[0] != "status-final"]
     # The author wrote after the reply a verdict weighed, or a thread's replies can't be read to the start: nothing
-    # weighed what is there now, so the thread waits for the next review, and a pass staged on that verdict waits too
-    # (MAV-523, MAV-524).
-    # style-check keep: read by the status hold and by the follow-up below
+    # weighed what is there now, so the thread waits for the next review, and a pass or a dismissal staged on that
+    # verdict waits too (MAV-523, MAV-524).
+    # style-check keep: read by the hold and by the follow-up below
     moved = {a["thread_id"] for a in acts if ((replies.get(a["thread_id"]) or [0])[-1] or 0) != a["settle_id"]}
-    # style-check keep: read by the status hold and by the follow-up below
+    # style-check keep: read by the hold and by the follow-up below
     unread = {t["thread_id"] for t in live if not t["history_read"]} if acts else set()
     label_failed = walk_failed = False
     for name, r, request in calls:
@@ -7869,11 +7861,9 @@ def cmd_send(args):
             failed += 1
             continue
         if (
-            name == "status-final"
-            and request["payload"].get("state") == "success"
-            and any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts)
-        ):
-            print("HELD    status-final: a thread changed since intake, so its verdict no longer stands; review again")
+            name.startswith("dismissal-") or (name == "status-final" and request["payload"].get("state") == "success")
+        ) and any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts):
+            print(f"HELD    {name}: a thread changed since intake, so its verdict no longer stands; review again")
             failed += 1
             continue
         resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)

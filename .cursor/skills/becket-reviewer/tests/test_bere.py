@@ -446,10 +446,6 @@ elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/com
     name = "issue-comments.json" if "/issues/" in a[3] else "review-comments.json"
     for c in json.loads((d / name).read_text()) if (d / name).exists() else []:
         print(json.dumps(c))
-elif a[:3] == ["api", "-X", "GET"] and a[3].endswith("/status"):
-    if not (d / "status.json").exists():
-        sys.exit(1)
-    print((d / "status.json").read_text())
 elif a[:3] == ["api", "-X", "GET"] and "/compare/HEAD..." in a[3]:
     print(json.dumps({{"merge_base_commit": {{"sha": "base"}}}}))
 elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
@@ -1007,7 +1003,6 @@ class Markers(unittest.TestCase):
         earlier_more=False,
         fork=False,
         lockfiles=None,
-        status=(),
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1105,8 +1100,6 @@ class Markers(unittest.TestCase):
         (tmp / "gh/reactions.json").write_text(json.dumps(reactions or {}))
         if reviews == "fails":
             (tmp / "gh/reviews-fail").write_text("")
-        if status != "fails":
-            (tmp / "gh/status.json").write_text(json.dumps({"statuses": list(status)}))
         (tmp / "gh/threads.json").write_text(
             json.dumps(
                 [
@@ -1516,16 +1509,14 @@ class Markers(unittest.TestCase):
         out = self.review("mkolmena", {}, path="pnpm-lock.yaml")[0]
         self.assertNotIn("FOLLOW-UP ONLY", out, "every reply read: nothing to review")
 
-    def test_a_rerun_with_no_new_commit_rechecks_unread_threads_and_a_failed_status(self):
+    def test_a_rerun_with_no_new_commit_rechecks_unread_threads(self):
         same = {"head_sha": "this PR's head"}
         self.assertIn("FOLLOW-UP ONLY", self.review("mkolmena", same, earlier="fails")[0], "unread replies")
-        out = self.review("mkolmena", same, status=[{"context": "bere", "state": "failure"}])[0]
-        self.assertIn("FOLLOW-UP ONLY", out, "a block lifted by hand clears the failed status")
-        self.assertIn("FOLLOW-UP ONLY", self.review("mkolmena", same, status="fails")[0], "an unread status")
-        out = self.review("mkolmena", same, status=[{"context": "bere", "state": "success"}])[0]
+        # A failed `bere` may come from a pre-merge check or a review that wasn't posted, which a follow-up doesn't
+        # weigh: the rerun skips and posts no status, so the failure stands until a full review.
+        out = self.review("mkolmena", same)[0]
         self.assertIn("no new commits", out)
-        out = self.review("mkolmena", same, status=[{"context": "other", "state": "failure"}])[0]
-        self.assertIn("no new commits", out, "another check's failure")
+        self.assertNotIn("FOLLOW-UP ONLY", out)
 
     def test_a_failed_reviews_read_is_not_an_empty_list(self):
         ws = self.review("mkolmena", {}, reviews="fails", cfg={"request_changes_workflow": True})[1]
@@ -3084,6 +3075,70 @@ class Sending(unittest.TestCase):
                 self.assertEqual("HELD    status-final" in r.stdout, held, r.stdout + r.stderr)
                 self.assertEqual(r.returncode, 1 if held else 0, r.stdout + r.stderr)
                 self.assertEqual("repos/kolmenadev/becket-ui/statuses/" + "a" * 40 in [c[1] for c in calls], not held)
+
+    def test_a_dismissal_staged_on_a_verdict_that_no_longer_stands_is_held(self):
+        # Intake lifted Bere's block on the verdict on 21; the author wrote 22 since, or the older replies can't be
+        # read now: the block stays until the next review weighs what is there.
+        for newest, unread, held in ((21, False, False), (22, False, True), (21, True, True)):
+            with self.subTest(newest=newest, unread=unread):
+                r, calls = send_case(
+                    Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                    {
+                        "dismissal-55": {
+                            "method": "PUT",
+                            "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                            "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                        }
+                    },
+                    comments={
+                        "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                            "id": 55,
+                            "user": {"login": "mkolmena"},
+                            "state": "CHANGES_REQUESTED",
+                        }
+                    },
+                    threads=[
+                        {
+                            "id": "T1",
+                            "isResolved": False,
+                            "isOutdated": False,
+                            "path": "x.ts",
+                            "line": 1,
+                            "originalLine": 1,
+                            "comments": {
+                                "nodes": [
+                                    {
+                                        "databaseId": 11,
+                                        "body": "x\n<!-- bere:finding:abcdef -->",
+                                        "author": {"login": "mkolmena", "__typename": "User"},
+                                    }
+                                ]
+                            },
+                            "latest": {
+                                "pageInfo": {"hasPreviousPage": unread, "startCursor": "c1"},
+                                "nodes": [
+                                    {"databaseId": n, "body": "Fixed.", "author": {"login": "dev"}}
+                                    for n in range(21, newest + 1)
+                                ],
+                            },
+                        }
+                    ],
+                    followup=[
+                        {
+                            "thread_id": "T1",
+                            "comment_id": 11,
+                            "reaction": "rocket",
+                            "reaction_to": 21,
+                            "resolve": False,
+                            "settle_id": 21,
+                        }
+                    ],
+                    base_cfg={"post_as": ["mkolmena"], "request_changes_workflow": True},
+                )
+                self.assertEqual("HELD    dismissal-55" in r.stdout, held, r.stdout + r.stderr)
+                self.assertEqual(
+                    "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in [c[1] for c in calls], not held
+                )
 
     def test_send_refuses_a_follow_up_staged_by_an_older_bere(self):
         # No settle_id: whether the author wrote since can't be told, so nothing is sent and a fresh review decides.
