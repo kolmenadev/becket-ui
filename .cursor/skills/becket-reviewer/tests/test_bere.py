@@ -1503,6 +1503,12 @@ class Markers(unittest.TestCase):
         out = self.review("mkolmena", {}, cfg=on, path="pnpm-lock.yaml")[0]
         self.assertNotIn("FOLLOW-UP ONLY", out, "no block stands: nothing to review")
 
+    def test_an_open_thread_with_unread_replies_keeps_a_run_with_nothing_to_review_from_posting_success(self):
+        out = self.review("mkolmena", {}, earlier="fails", path="pnpm-lock.yaml")[0]
+        self.assertIn("FOLLOW-UP ONLY", out, "the thread goes to the gate, which fails on what it can't read")
+        out = self.review("mkolmena", {}, path="pnpm-lock.yaml")[0]
+        self.assertNotIn("FOLLOW-UP ONLY", out, "every reply read: nothing to review")
+
     def test_a_failed_reviews_read_is_not_an_empty_list(self):
         ws = self.review("mkolmena", {}, reviews="fails", cfg={"request_changes_workflow": True})[1]
         self.assertFalse(json.loads((ws / "pr.json").read_text())["reviews_complete"])
@@ -2944,7 +2950,7 @@ class Sending(unittest.TestCase):
     def test_a_retry_resends_a_reply_its_own_published_record_settled(self):
         # The first send published the walkthrough, whose record settles reply 21, and then the reply failed. That
         # record is this workspace's own, so the retry still owes the reply; another run's record answers the thread.
-        record = {"v": 1, "settled": {"T1": 21}, "at": "2026-12-21T13:00:00"}
+        record = {"v": 1, "settled": {"T1": 21}, "at": "2026-12-21T13:00:00", "run": "4f1c"}
         for own, replies in ((True, True), (False, False)):
             with self.subTest(own=own):
                 r, calls = send_case(
@@ -2991,7 +2997,8 @@ class Sending(unittest.TestCase):
                         }
                     },
                     base_cfg={"post_as": ["mkolmena"]},
-                    files={"last-run.json": record if own else dict(record, at="2026-12-21T12:00:00")},
+                    # Another workspace's record can match to the second: only the run id tells them apart.
+                    files={"last-run.json": record if own else dict(record, run="9a07")},
                 )
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.assertEqual(
@@ -3338,6 +3345,25 @@ class Sending(unittest.TestCase):
         )
         self.assertIn("follow-up: thread T1 is not one of Bere's threads", r.stderr)
         self.assertEqual(calls, [])
+
+    def test_unreadable_comments_hold_the_follow_ups_and_send_the_rest(self):
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            GOOD_WRITES,
+            followup=[{"thread_id": "T1", "comment_id": 11, "body": "Addressed.", "resolve": False, "settle_id": 0}],
+            comments={"repos/kolmenadev/becket-ui/issues/7/comments": "fails"},
+        )
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("HELD    follow-up", r.stdout)
+        self.assertEqual([c[:2] for c in calls], [[j["method"], j["path"]] for j in GOOD_WRITES.values()])
+
+    def test_a_failed_walkthrough_holds_the_status_for_a_later_send(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
+        r, calls = send_case(tmp, GOOD_WRITES, failing=["issues/7/comments"])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("HELD    status-final", r.stdout)
+        self.assertEqual([c[1] for c in calls], ["repos/kolmenadev/becket-ui/pulls/7/reviews"])
+        self.assertFalse((tmp / "ws/out/status-final.response.json").exists(), "a later send retries it")
 
     def test_a_reaction_alone_is_sent_without_a_reply(self):
         threads = [
@@ -6770,60 +6796,122 @@ snapshots:
 
 
 class FollowUpDirectPost(unittest.TestCase):
+    def direct(self, *, newest, comments=(), prior=None):
+        # `next --post` sends the follow-up at step 19.3 itself; the author's newest reply is `newest`.
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bere)
+        ws_dir = Path(tempfile.mkdtemp(prefix="bere-direct-", dir=ROOT.name))
+        (ws_dir / "followup").mkdir()
+        (ws_dir / "out").mkdir()
+        (ws_dir / "config.json").write_text(
+            json.dumps({"post_as": ["mkolmena"], "follow_up": {"resolve": True, "thanks": False}})
+        )
+        (ws_dir / "pr.json").write_text(json.dumps({"repo": "kolmenadev/becket-ui", "number": 7}))
+        (ws_dir / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "post": True, "prior": prior or {}}))
+        (ws_dir / "followup/candidates.json").write_text(
+            json.dumps(
+                {
+                    "open": 1,
+                    "candidates": [
+                        {
+                            "id": "T01",
+                            "thread_id": "T1",
+                            "comment_id": 11,
+                            "path": "x.ts",
+                            "title": "t",
+                            "reply_id": 21,
+                            "settle_id": 21,
+                        }
+                    ],
+                }
+            )
+        )
+        (ws_dir / "followup/verdicts-1.json").write_text(
+            json.dumps({"threads": [{"id": "T01", "verdict": "justified", "confidence": "certain"}]})
+        )
+        calls, settled = [], []
+        bere._CHECKED_POSTER.append("mkolmena")
+        bere.fetch_threads = lambda *a, seen=settled, **k: (
+            seen.append(k["settled"])
+            or [{"thread_id": "T1", "answered": False, "history_read": True, "reply_ids": list(range(21, newest + 1))}]
+        )
+        bere.gh_api = lambda method, path, calls=calls, **k: (
+            (None if comments is None else list(comments)) if method == "GET" else calls.append([method, path]) or {}
+        )
+        bere.gh = lambda args, calls=calls, **k: calls.append(["resolve"]) or '{"data": {}}'
+        ws = bere.Workspace(ws_dir)
+        ws.posting = lambda: True
+        bere.s_19_3(ws)
+        return calls, settled, json.loads((ws_dir / "followup/summary.json").read_text())
+
     def test_the_direct_post_skips_a_thread_the_author_answered_since_intake(self):
-        # `next --post` sends the follow-up at step 19.3 itself. A reply 22 written while the verdicts were weighed
-        # gets no reaction and no resolve, as with send.
+        # A reply 22 written while the verdicts were weighed gets no reaction and no resolve, as with send, and the
+        # verdict nobody gave on it is unclear: the hidden state doesn't settle the thread, and its block stands.
         for newest, sent in ((21, True), (22, False)):
             with self.subTest(newest=newest):
-                spec = importlib.util.spec_from_file_location("bere", BERE)
-                bere = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(bere)
-                ws_dir = Path(tempfile.mkdtemp(prefix="bere-direct-", dir=ROOT.name))
-                (ws_dir / "followup").mkdir()
-                (ws_dir / "out").mkdir()
-                (ws_dir / "config.json").write_text(json.dumps({"follow_up": {"resolve": True, "thanks": False}}))
-                (ws_dir / "pr.json").write_text(json.dumps({"repo": "kolmenadev/becket-ui", "number": 7}))
-                (ws_dir / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "post": True, "prior": {}}))
-                (ws_dir / "followup/candidates.json").write_text(
-                    json.dumps(
-                        {
-                            "open": 1,
-                            "candidates": [
-                                {
-                                    "id": "T01",
-                                    "thread_id": "T1",
-                                    "comment_id": 11,
-                                    "path": "x.ts",
-                                    "title": "t",
-                                    "reply_id": 21,
-                                    "settle_id": 21,
-                                }
-                            ],
-                        }
-                    )
-                )
-                (ws_dir / "followup/verdicts-1.json").write_text(
-                    json.dumps({"threads": [{"id": "T01", "verdict": "justified", "confidence": "certain"}]})
-                )
-                calls = []
-                bere._CHECKED_POSTER.append("mkolmena")
-                bere.fetch_threads = lambda *a, newest=newest, **k: [
-                    {
-                        "thread_id": "T1",
-                        "answered": False,
-                        "history_read": True,
-                        "reply_ids": list(range(21, newest + 1)),
-                    }
-                ]
-                bere.gh_api = lambda method, path, calls=calls, **k: calls.append([method, path]) or {}
-                bere.gh = lambda args, calls=calls, **k: calls.append(["resolve"]) or '{"data": {}}'
-                ws = bere.Workspace(ws_dir)
-                ws.posting = lambda: True
-                bere.s_19_3(ws)
+                calls, _settled, summary = self.direct(newest=newest)
                 self.assertEqual(
                     calls,
                     [["POST", "repos/kolmenadev/becket-ui/pulls/comments/21/reactions"], ["resolve"]] * sent,
                 )
+                self.assertEqual(
+                    (summary["threads"][0]["verdict"], summary["justified"], summary["unclear"]),
+                    ("justified", 1, 0) if sent else ("unclear", 0, 1),
+                )
+
+    def test_the_direct_post_settles_by_bere_s_latest_published_record(self):
+        record = {"v": 1, "settled": {"T9": 5}}
+        walkthrough = {
+            "user": {"login": "mkolmena"},
+            "body": "<!-- bere:walkthrough -->\n\n<!-- bere:state:"
+            + base64.b64encode(json.dumps(record).encode()).decode()
+            + " -->",
+        }
+        intake = {"settled": {"T8": 3}}
+        self.assertEqual(self.direct(newest=21, comments=[walkthrough], prior=intake)[1], [{"T9": 5}])
+        self.assertEqual(self.direct(newest=21, prior=intake)[1], [{"T8": 3}], "no record since: intake's stands")
+        calls, settled, summary = self.direct(newest=21, comments=None, prior=intake)
+        self.assertEqual((calls, settled), ([], []), "unreadable comments leave no thread to check")
+        self.assertEqual(summary["threads"][0]["verdict"], "unclear")
+
+
+class FinalStatus(unittest.TestCase):
+    def test_each_record_names_its_own_run(self):
+        # Two workspaces can write the same record in the same second: send tells its own by the run id.
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bere)
+        runs = []
+        for _ in range(2):
+            ws_dir = Path(tempfile.mkdtemp(prefix="bere-record-", dir=ROOT.name))
+            (ws_dir / "out").mkdir()
+            (ws_dir / "config.json").write_text("{}")
+            (ws_dir / "pr.json").write_text(json.dumps({"repo": "kolmenadev/becket-ui", "number": 7, "head_sha": "a"}))
+            (ws_dir / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "prior": {}}))
+            bere.s_18_11(bere.Workspace(ws_dir))
+            runs.append(json.loads((ws_dir / "last-run.json").read_text()).get("run"))
+        self.assertTrue(all(runs), runs)
+        self.assertNotEqual(runs[0], runs[1])
+
+    def test_a_walkthrough_that_failed_fails_the_status(self):
+        for error, state in ((False, "success"), (True, "failure")):
+            with self.subTest(error=error):
+                spec = importlib.util.spec_from_file_location("bere", BERE)
+                bere = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(bere)
+                ws_dir = Path(tempfile.mkdtemp(prefix="bere-status-", dir=ROOT.name))
+                (ws_dir / "out").mkdir()
+                (ws_dir / "config.json").write_text(json.dumps({"commit_status": True, "status_context": "bere"}))
+                (ws_dir / "pr.json").write_text(
+                    json.dumps({"repo": "kolmenadev/becket-ui", "number": 7, "head_sha": "a" * 40})
+                )
+                (ws_dir / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}}))
+                (ws_dir / "out/walkthrough.response.json").write_text(
+                    json.dumps({"error": "the call failed"} if error else {"id": 9})
+                )
+                bere.s_18_21(bere.Workspace(ws_dir))
+                self.assertEqual(json.loads((ws_dir / "out/status-final.json").read_text())["payload"]["state"], state)
 
 
 class LockfileGate(unittest.TestCase):

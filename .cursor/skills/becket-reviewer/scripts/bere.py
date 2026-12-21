@@ -1681,7 +1681,15 @@ def cmd_intake(args):
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
-        (pr.get("skip_reason") == NOTHING_TO_REVIEW and ((incremental and waiting) or standing))
+        # An open thread whose replies couldn't be read to the start too: a skip would pass it unweighed (MAV-523).
+        (
+            pr.get("skip_reason") == NOTHING_TO_REVIEW
+            and (
+                (incremental and waiting)
+                or standing
+                or any(not t["resolved"] and not t.get("history_read", True) for t in review_threads)
+            )
+        )
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
         or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
     ):
@@ -5453,6 +5461,9 @@ def s_18_11(ws):
         "fingerprints": prints,
         "settled": settled,
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        # Tells this run's record from another workspace's with the same contents: send settles by the record its
+        # own replaced only when the published one is this run's.
+        "run": os.urandom(8).hex(),
     }
     write_text(
         ws.f("out", "walkthrough-state.md"),
@@ -5763,18 +5774,6 @@ def s_19_3(ws):
                 # With no reply from the author, the reaction goes on Bere's own comment.
                 | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
             )
-    write_json(
-        ws.f("followup", "summary.json"),
-        {
-            "open_before": res.get("open", 0),
-            "addressed": n["addressed"],
-            "justified": n["justified"],
-            "not_addressed": n["not_addressed"],
-            "unclear": n["unclear"],
-            "unchanged": len(res.get("unchanged", [])),
-            "threads": res.get("candidates", []),
-        },
-    )
     write_json(ws.f("followup", "lessons.json"), lessons)
     write_json(ws.f("out", "followup.json"), {"actions": acts})
     live = ws.posting() and not ws.state.get("aborted")
@@ -5796,35 +5795,81 @@ def s_19_3(ws):
         if live:
             # The author may have written while the verdicts were weighed: the direct post checks the threads as they
             # stand, as send does. A thread missing from the list, or a list that can't be read, waits.
+            # style-check keep: read on every pass of the comment loop below, built once
+            logins = set(ws.cfg.get("post_as") or []) | set(ws.cfg.get("ci_post_as") or [])
+            # Bere's record as published now, read as send reads it: another run may have settled a thread since
+            # intake (MAV-524). This run's own record isn't published until 18.7. Unreadable comments leave no thread
+            # to check, so every action waits.
+            # style-check keep: read once; None (unreadable) and [] (no comment) mean different things
+            comments = gh_api(
+                "GET",
+                "repos/{}/issues/{}/comments".format(ws.pr["repo"], ws.pr["number"]),
+                ok_fail=True,
+                paginate=True,
+            )
+            published = ws.state.get("prior") or {}
+            for x in comments or []:
+                m = (
+                    RE_STATE.search(x.get("body") or "")
+                    if (x.get("user") or {}).get("login") in logins and MARK_WALK in (x.get("body") or "")
+                    else None
+                )
+                if m:
+                    try:
+                        published = json.loads(base64.b64decode(m.group(1)).decode("utf-8"))
+                    except Exception:
+                        published = {}
             # style-check keep: read three times below
             now = (
                 fetch_threads(
                     ws.pr["repo"],
                     ws.pr["number"],
-                    logins=set(ws.cfg.get("post_as") or []) | set(ws.cfg.get("ci_post_as") or []),
+                    logins=logins,
                     pr_author=ws.pr.get("author", ""),
                     trusted=set(fu.get("trusted_associations") or []),
-                    # The record intake read: this run's own verdicts aren't published yet.
                     settled={
                         k: v
                         for k, v in (
-                            (ws.state.get("prior") or {}).get("settled")
-                            if isinstance((ws.state.get("prior") or {}).get("settled"), dict)
+                            published["settled"]
+                            if isinstance(published, dict) and isinstance(published.get("settled"), dict)
                             else {}
                         ).items()
                         if type(v) is int
                     },
                 )
-                or []
-            )
+                if comments is not None
+                else None
+            ) or []
             # style-check keep: read once per action in the set below; built once instead of a scan of every thread
             newest = {t["thread_id"]: (t.get("reply_ids") or [0])[-1] or 0 for t in now}
+            # style-check keep: read by do_followup and on every pass of the candidate loop below
+            moved = {a["thread_id"] for a in acts if newest.get(a["thread_id"]) != a["settle_id"]}
             do_followup(
                 ws,
                 answered={t["thread_id"] for t in now if t["answered"] or not t["history_read"]},
                 unread={t["thread_id"] for t in now if not t["history_read"]},
-                moved={a["thread_id"] for a in acts if newest.get(a["thread_id"]) != a["settle_id"]},
+                moved=moved,
             )
+            # Nobody weighed the author's newer reply on a thread that waits: the hidden state and the merge gate read
+            # it as unclear, so its block stands until the next review instead of passing on the older verdict.
+            for c in res.get("candidates", []):
+                if c["thread_id"] in moved and c["verdict"] in ("addressed", "justified"):
+                    n[c["verdict"]] -= 1
+                    n["unclear"] += 1
+                    c["verdict"] = "unclear"
+    # Written after the direct post, which can turn a verdict into unclear.
+    write_json(
+        ws.f("followup", "summary.json"),
+        {
+            "open_before": res.get("open", 0),
+            "addressed": n["addressed"],
+            "justified": n["justified"],
+            "not_addressed": n["not_addressed"],
+            "unclear": n["unclear"],
+            "unchanged": len(res.get("unchanged", [])),
+            "threads": res.get("candidates", []),
+        },
+    )
     if not res.get("open"):
         return "no earlier comment to follow up"
     return (
@@ -6611,6 +6656,10 @@ def s_18_21(ws):
         state, desc = "failure", "The review could not be posted"
     elif ws.state.get("aborted"):
         state, desc = "success", "Review aborted: " + ws.state["aborted"][:80]
+    elif "error" in (read_json(ws.f("out", "walkthrough.response.json"), {}) or {}):
+        # The walkthrough carries the record that lets the next run see what this one settled: without it a pass on
+        # this run's verdicts would be undone by the next run.
+        state, desc = "failure", "The walkthrough could not be posted, so this review isn't recorded: run Bere again"
     # Whatever else the review says, a failed gate fails the status, and a passed one is named in it.
     if gate := ws.pr.get("lockfile"):
         state, desc = ("failure", gate["status"]) if gate["problems"] else (state, f"{desc}. {gate['status']}")
@@ -7675,6 +7724,17 @@ def cmd_send(args):
             refused.append(f"{name}: {why}")
         calls.append((name, r, request))
     acts = (read_json(out / "followup.json", {}) or {}).get("actions") or []
+    # Bere's record as published now, read as intake reads it: another run may have settled a thread since intake,
+    # and its reaction alone no longer says so (MAV-524). Without it no thread is known to be unanswered, so the
+    # follow-ups wait for a later send; the review and the status don't depend on it and still go out.
+    # style-check keep: read once; None (unreadable) and [] (no comment) mean different things
+    comments = gh_api("GET", issue + "/comments", ok_fail=True, paginate=True) if acts else []
+    if comments is None:
+        print(
+            "HELD    follow-up: the pull request's comments couldn't be read, so no thread's follow-up can be checked"
+        )
+        failed += len(acts)
+        acts = []
     if acts:
         # Only Bere's own threads on this PR, each answered at its first comment, resolved only when the trusted
         # config says so.
@@ -7682,16 +7742,6 @@ def cmd_send(args):
         # An unreadable thread list leaves no thread to answer, so every follow-up is refused below.
         # style-check keep: read on every pass of the comment loop below, built once
         logins = set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
-        # Bere's record as published now, read as intake reads it: another run may have settled a thread since
-        # intake, and its reaction alone no longer says so (MAV-524). Without it no thread is known to be unanswered,
-        # so send stops before its first write and a rerun finds nothing half sent.
-        # style-check keep: read once; None (unreadable) and [] (no comment) mean different things
-        comments = gh_api("GET", issue + "/comments", ok_fail=True, paginate=True)
-        if comments is None:
-            sys.exit(
-                "Could not read the pull request's comments, so a thread's follow-up can't be checked. "
-                "Nothing else was sent."
-            )
         published = {}
         for c in comments:
             m = (
@@ -7766,7 +7816,7 @@ def cmd_send(args):
     if gate and gate["problems"]:
         # Sent above: the workspace's own status must not follow it.
         calls = [call for call in calls if call[0] != "status-final"]
-    label_failed = False
+    label_failed = walk_failed = False
     for name, r, request in calls:
         if request is None:
             already += 1
@@ -7776,8 +7826,17 @@ def cmd_send(args):
             print("HELD    second-opinion: the label call failed, so the ask isn't marked as made")
             failed += 1
             continue
+        # The walkthrough carries the record that lets the next run see what this one settled: a status passed on
+        # this run's verdicts waits for it, and a later send retries both.
+        if name == "status-final" and walk_failed:
+            print(
+                "HELD    status-final: the walkthrough failed, so this run's verdicts aren't recorded for the next run"
+            )
+            failed += 1
+            continue
         resp = gh_api(request["method"], request["path"], payload=request["payload"], ok_fail=True)
         label_failed = label_failed or (name == "second-opinion-label" and resp is None)
+        walk_failed = walk_failed or (name == "walkthrough" and resp is None)
         if resp is None and name == "review" and request["payload"].get("comments"):
             ok = bad = 0  # the single review call was rejected: post the comments one by one (step 18.19)
             for c in request["payload"]["comments"]:
