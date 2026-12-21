@@ -1,6 +1,7 @@
 // A preset is a list of rule ids; each builds on the one before (spec: Becket CLI, "Shape").
 const codingStyle = [
   'hasty-abstraction',
+  'static-rows',
   'cast-reason',
   'as-const-reason',
   'no-mutation',

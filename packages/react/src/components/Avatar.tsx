@@ -9,9 +9,9 @@ import { mergeClassName } from '../helpers/mergeClassName';
 export type AvatarProps = Omit<ComponentPropsWithoutRef<'span'>, 'children'> & {
   /** The person's name: the accessible name and the source of the initials. */
   name: string;
-  /** Photo URL. Without it, or if it fails to load, the initials show. */
+  /** Photo URL. Without it, or if it fails to load, the initials show (a person glyph at `sm`). */
   src?: string;
-  /** Fibonacci steps: 20, 32, 52 or 84px. Default `md`. `sm` shows no initials; use `md` or larger where identity matters. */
+  /** Fibonacci steps: 20, 32, 52 or 84px. Default `md`. `sm` shows a person glyph instead of initials; use `md` or larger where identity matters. */
   size?: 'sm' | 'md' | 'lg' | 'xl';
 };
 
@@ -30,17 +30,30 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(
           // The wrapper carries the name; the image itself is decorative.
           <img src={src} alt="" className={styles.image} onError={() => setFailedSrc(src ?? null)} />
         ) : (
-          <span aria-hidden="true" className={styles.initials}>
-            {/* The first and last word's first letters; a single word gives one. */}
-            {name
-              .trim()
-              .split(/\s+/)
-              .filter(Boolean)
-              .filter((_, index, words) => index === 0 || index === words.length - 1)
-              .map((word) => word[0])
-              .join('')
-              .toUpperCase()}
-          </span>
+          <>
+            {/* The recipe shows the glyph at sm only, where it stands in for the initials. */}
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              focusable="false"
+              className={styles.glyph}
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21a8 8 0 0 1 16 0z" />
+            </svg>
+            <span aria-hidden="true" className={styles.initials}>
+              {/* The first and last word's first letters; a single word gives one. */}
+              {name
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .filter((_, index, words) => index === 0 || index === words.length - 1)
+                .map((word) => word[0])
+                .join('')
+                .toUpperCase()}
+            </span>
+          </>
         )}
       </span>
     );

@@ -33,7 +33,13 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     thead: {
       borderBottomWidth: '1px',
       borderBottomStyle: 'solid',
-      borderColor: 'border',
+      borderColor: 'borderControl',
+      // In a collapsed table a row's border wins over its group's, so the rule under the header is
+      // the last header row's.
+      '& > tr:last-child': { borderColor: 'borderControl' },
+      // Here, not on the th slot: a row header in the body or the footer keeps the text color. Only
+      // the header rows' own cells, so a table nested in a header cell keeps its row headers too.
+      '& > tr > th': { color: 'muted' },
     },
     tbody: {},
     tfoot: {
@@ -58,6 +64,15 @@ export const table: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     },
   },
   variants: {
+    align: {
+      // No default variant: a cell without `align` inherits it, so a row or a wrapper can align its
+      // cells. The th slot already starts in the base.
+      start: { td: { textAlign: 'start' } },
+      end: {
+        th: { textAlign: 'end' },
+        td: { textAlign: 'end' },
+      },
+    },
     size: {
       sm: {
         root: { fontSize: 'xs' },
