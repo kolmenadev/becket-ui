@@ -458,6 +458,26 @@ describe('Drawer', () => {
     await expect.element(page.getByRole('region', { name: 'Terms' })).not.toBeInTheDocument();
   });
 
+  it('makes a long body a tab stop when an attribute of its own hides its only control', async () => {
+    render(
+      <Drawer defaultOpen title="Terms">
+        <style>{'button[data-hidden="true"] { visibility: hidden; }'}</style>
+        <p style={{ height: '200vh' }}>Clause 1</p>
+        <Button>More</Button>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('button', { name: 'More' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector('[role="region"]')).toBeNull();
+
+    page.getByRole('button', { name: 'More' }).element().setAttribute('data-hidden', 'true');
+
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
   it('measures again when an image loads inside a child of fixed height', async () => {
     onTestFinished(() => page.viewport(1024, 768));
     render(

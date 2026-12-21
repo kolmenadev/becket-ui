@@ -254,24 +254,15 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
         resizes.disconnect();
         for (const element of [body, ...body.children]) resizes.observe(element);
       };
-      const mutations = new MutationObserver(remeasure);
+      const mutations = new MutationObserver((records) => {
+        // A controlled input rewrites value on every key, and a combobox moves aria-activedescendant on every arrow.
+        // Any other attribute can hide a control through the consumer's CSS ([data-hidden] { visibility: hidden }),
+        // which keeps its size, so no resize reports it.
+        if (records.every((record) => ['value', 'aria-activedescendant'].includes(record.attributeName ?? ''))) return;
+        remeasure();
+      });
       mutations.observe(body, {
-        // Only what can change layout or whether a control is reachable: a controlled input rewrites value on every
-        // key, and a combobox moves aria-activedescendant on every arrow.
-        attributeFilter: [
-          'class',
-          'contenteditable',
-          'disabled',
-          'height',
-          'hidden',
-          'href',
-          'inert',
-          'open',
-          'style',
-          'tabindex',
-          'type',
-          'width',
-        ],
+        attributes: true,
         characterData: true,
         childList: true,
         subtree: true,
