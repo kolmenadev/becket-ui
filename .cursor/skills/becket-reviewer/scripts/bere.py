@@ -5582,7 +5582,7 @@ def s_18_15(ws):
 
 # Safe to run twice: a reply or a resolve that went through is recorded and never sent again.
 # style-check keep: two callers (19.3, send); inlined, send would pass 130 lines
-def do_followup(ws, *, answered=(), unread=()):
+def do_followup(ws, *, answered=(), unread=(), moved=()):
     acts = (read_json(ws.f("out", "followup.json"), {}) or {}).get("actions", [])
     if acts:
         require_poster(ws)
@@ -5596,6 +5596,13 @@ def do_followup(ws, *, answered=(), unread=()):
             and (st.get("reacted") or not a.get("reaction"))
         ):
             continue  # already done by an earlier send
+        if a["thread_id"] in moved:
+            # The author wrote again after the reply this verdict weighed: neither a reply nor a resolve may answer
+            # what nobody assessed, so the thread waits for the next review.
+            print(
+                f"NOTE    the author replied on thread {a['thread_id']} since intake, so it waits for the next review"
+            )
+            continue
         if not st.get("replied") and a["thread_id"] in answered:
             # Another run answered this thread after this review's intake, or may have where its replies couldn't be
             # read: a second reply would repeat it.
@@ -5744,6 +5751,8 @@ def s_19_3(ws):
                     # Resolved only when Bere confirms with nothing left to say and the author replied: a fix pushed
                     # with no word, or a thread still carrying a reply of Bere's, stays open.
                     "resolve": resolves and not body,
+                    # The author's newest reply this verdict weighed: send acts only while it is still the newest.
+                    "settle_id": c.get("settle_id") or 0,
                 }
                 # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
                 # is weighed.
@@ -7642,12 +7651,17 @@ def cmd_send(args):
         # style-check keep: read on every pass of the comment loop below, built once
         logins = set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or [])
         # Bere's record as published now, read as intake reads it: another run may have settled a thread since
-        # intake, and its reaction alone no longer says so (MAV-524). Comments that can't be read leave no thread
-        # known to be unanswered, so none gets a reply.
-        # style-check keep: read once; None (unreadable) and [] (no comment) mean different things below
+        # intake, and its reaction alone no longer says so (MAV-524). Without it no thread is known to be unanswered,
+        # so send stops before its first write and a rerun finds nothing half sent.
+        # style-check keep: read once; None (unreadable) and [] (no comment) mean different things
         comments = gh_api("GET", issue + "/comments", ok_fail=True, paginate=True)
+        if comments is None:
+            sys.exit(
+                "Could not read the pull request's comments, so a thread's follow-up can't be checked. "
+                "Nothing else was sent."
+            )
         published = {}
-        for c in comments or []:
+        for c in comments:
             m = (
                 RE_STATE.search(c.get("body") or "")
                 if (c.get("user") or {}).get("login") in logins and MARK_WALK in (c.get("body") or "")
@@ -7759,8 +7773,11 @@ def cmd_send(args):
         # (MAV-523).
         ok, bad = do_followup(
             ws,
-            answered={t["thread_id"] for t in live if comments is None or t["answered"] or not t["history_read"]},
+            answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]},
             unread={t["thread_id"] for t in live if not t["history_read"]},
+            moved={
+                a["thread_id"] for a in acts if ((replies[a["thread_id"]] or [0])[-1] or 0) != a.get("settle_id", 0)
+            },
         )
         print(
             f"{'sent   ' if not bad else 'FAILED '} follow-up: {ok:d} earlier "

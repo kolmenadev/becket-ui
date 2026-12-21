@@ -2820,7 +2820,7 @@ class Sending(unittest.TestCase):
     def test_send_reads_bere_s_record_as_published_now(self):
         # Another run settled the author's reply 21 since intake, with no marked reply: no stale reply. A record for
         # an older reply, or in a comment from a login that isn't Bere's, settles nothing, and comments that can't be
-        # read leave no thread known to be unanswered.
+        # read stop send before it writes anything.
         for login, settled, replies in (
             ("mkolmena", 21, False),
             ("mkolmena", 20, True),
@@ -2854,7 +2854,15 @@ class Sending(unittest.TestCase):
                             },
                         }
                     ],
-                    followup=[{"thread_id": "T1", "comment_id": 11, "body": "Still applies.", "resolve": False}],
+                    followup=[
+                        {
+                            "thread_id": "T1",
+                            "comment_id": 11,
+                            "body": "Still applies.",
+                            "resolve": False,
+                            "settle_id": 21,
+                        }
+                    ],
                     comments={
                         "repos/kolmenadev/becket-ui/issues/7/comments": {
                             "user": {"login": login},
@@ -2867,12 +2875,66 @@ class Sending(unittest.TestCase):
                     },
                     base_cfg={"post_as": ["mkolmena"]},
                 )
-                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(r.returncode, 0 if login else 1, r.stdout + r.stderr)
                 self.assertEqual(
                     calls,
                     [["POST", "repos/kolmenadev/becket-ui/pulls/7/comments/11/replies", {"body": "Still applies."}]]
                     * replies,
                 )
+
+    def test_a_thread_the_author_answered_since_intake_waits_for_the_next_review(self):
+        # The verdict weighed reply 21 and stages a reaction and a resolve. A reply 22 the author wrote since gets
+        # neither: no one assessed it, and a resolve by another login would settle the thread.
+        for newest, sent in ((21, True), (22, False)):
+            with self.subTest(newest=newest):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name))
+                r, calls = send_case(
+                    tmp,
+                    {},
+                    threads=[
+                        {
+                            "id": "T1",
+                            "isResolved": False,
+                            "isOutdated": False,
+                            "path": "x.ts",
+                            "line": 1,
+                            "originalLine": 1,
+                            "comments": {
+                                "nodes": [
+                                    {
+                                        "databaseId": 11,
+                                        "body": "x\n<!-- bere:finding:abcdef -->",
+                                        "author": {"login": "github-actions", "__typename": "Bot"},
+                                    }
+                                ]
+                            },
+                            "latest": {
+                                "pageInfo": {"hasPreviousPage": False},
+                                "nodes": [
+                                    {"databaseId": n, "body": "Invalid.", "author": {"login": "dev"}}
+                                    for n in range(21, newest + 1)
+                                ],
+                            },
+                        }
+                    ],
+                    followup=[
+                        {
+                            "thread_id": "T1",
+                            "comment_id": 11,
+                            "resolve": True,
+                            "reaction": "+1",
+                            "reaction_to": 21,
+                            "settle_id": 21,
+                        }
+                    ],
+                    base_cfg={"follow_up": {"enabled": True, "resolve": True, "batch": 8}},
+                )
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(
+                    calls,
+                    [["POST", "repos/kolmenadev/becket-ui/pulls/comments/21/reactions", {"content": "+1"}]] * sent,
+                )
+                self.assertEqual((tmp / "resolves").exists(), sent)
 
     def test_a_resolve_retry_leaves_a_thread_with_unread_replies_open(self):
         # An earlier send replied but couldn't resolve. With an older page unread, the author may have written since.
@@ -3072,7 +3134,14 @@ class Sending(unittest.TestCase):
                 },
             }
         ]
-        act = {"thread_id": "T1", "comment_id": 11, "body": "🐝 🫰 Fixed.", "resolve": False, "reaction": "rocket"}
+        act = {
+            "thread_id": "T1",
+            "comment_id": 11,
+            "body": "🐝 🫰 Fixed.",
+            "resolve": False,
+            "reaction": "rocket",
+            "settle_id": 31,
+        }
         for bad, why in (
             (dict(act, reaction_to=99), "not a reply on thread T1"),
             (dict(act, reaction_to=31, reaction="bee"), "not a GitHub reaction"),
@@ -3139,6 +3208,7 @@ class Sending(unittest.TestCase):
                     "resolve": False,
                     "reaction": "rocket",
                     "reaction_to": 31,
+                    "settle_id": 31,
                 }
             ],
             base_cfg={"post_as": ["mkolmena"]},
@@ -4219,7 +4289,15 @@ class FollowUp(unittest.TestCase):
 
     def test_bere_resolves_a_confirmed_thread_only_when_the_author_replied_and_nothing_is_left(self):
         def candidate(i, reply_id):
-            return {"id": i, "thread_id": "P" + i, "comment_id": 10, "path": "x.ts", "title": "t", "reply_id": reply_id}
+            return {
+                "id": i,
+                "thread_id": "P" + i,
+                "comment_id": 10,
+                "path": "x.ts",
+                "title": "t",
+                "reply_id": reply_id,
+                "settle_id": reply_id or 0,
+            }
 
         ws = followup_ws(
             candidates=[candidate("T01", 31), candidate("T02", 32), candidate("T03", None), candidate("T04", 34)]
@@ -4246,6 +4324,10 @@ class FollowUp(unittest.TestCase):
             {t: a["resolve"] for t, a in acts.items()},
             {"PT01": True, "PT02": False, "PT03": False, "PT04": False, "PT05": False},
             "unclear never resolves, and with nobody's reply to answer it gets no action",
+        )
+        # send acts on a thread only while the reply its verdict weighed is still the author's newest
+        self.assertEqual(
+            {t: a["settle_id"] for t, a in acts.items()}, {"PT01": 31, "PT02": 32, "PT03": 0, "PT04": 34, "PT05": 35}
         )
         self.assertEqual(
             acts["PT05"]["body"],
