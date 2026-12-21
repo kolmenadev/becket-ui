@@ -82,6 +82,7 @@ jobs:
       - run: pnpm test:conventions
       - run: pnpm test:pins
       - run: pnpm test:exotic-subdeps
+      - run: pnpm test:release-tags
       - run: pnpm test:size-budget
       - run: pnpm test:ci-tests
       - run: pnpm test:codemods
