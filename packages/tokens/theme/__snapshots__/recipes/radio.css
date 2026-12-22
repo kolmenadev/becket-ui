@@ -14,9 +14,6 @@
 .beckui--radio__legend {
   padding: var(--beckui--spacing-0);
   font-family: var(--beckui--fonts-sans);
-  font-weight: var(--beckui--font-weights-medium);
-  line-height: var(--beckui--line-heights-tight);
-  color: var(--beckui--colors-text);
   margin-bottom: var(--beckui--spacing-1);
 }
 
@@ -100,7 +97,7 @@
   align-items: center;
   font-family: var(--beckui--fonts-sans);
   font-weight: var(--beckui--font-weights-medium);
-  line-height: 1;
+  line-height: var(--beckui--line-heights-tight);
 }
 
 @layer recipes.slots > @layer base
@@ -117,21 +114,16 @@
   align-items: center;
   justify-content: center;
   background-color: Highlight;
-  color: HighlightText;
   background-image: none;
 }
 
 @layer recipes.slots > @layer base > @media (forced-colors: active)
 .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-  content: "●";
-  color: currentColor;
-  font-size: var(--beckui--font-sizes-xs);
-  line-height: 1;
-}
-
-@layer recipes.slots > @layer variants
-.beckui--radio__legend--size_sm {
-  font-size: var(--beckui--font-sizes-sm);
+  border-radius: var(--beckui--radii-full);
+  content: "";
+  background-color: HighlightText;
+  width: 50%;
+  height: 50%;
 }
 
 @layer recipes.slots > @layer variants
@@ -149,11 +141,6 @@
 @layer recipes.slots > @layer variants
 .beckui--radio__description--size_sm {
   font-size: var(--beckui--font-sizes-xs);
-}
-
-@layer recipes.slots > @layer variants
-.beckui--radio__legend--size_md {
-  font-size: var(--beckui--font-sizes-md);
 }
 
 @layer recipes.slots > @layer variants
