@@ -79,7 +79,10 @@ step from the recipe to the Claude Design re-sync, in order.
   CodeRabbit can report a pass or skip while a thread is still waiting on you.
 - Before you merge a pull request from a fork, open the details of each required check: `bere` must
   come from a run of the Bere workflow, and `check` from `ci.yml` as it is on `main`. A fork's pull
-  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name.
+  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name. `bere`
+  fails on such a change until a maintainer has read it, added the label `bere-workflow-ok` and run
+  Bere again; each new push needs the label again
+  ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "The workflow gate").
 
 ## Develop
 
