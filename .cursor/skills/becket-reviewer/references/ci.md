@@ -1036,7 +1036,8 @@ the first problem in the status and every one in the job's log. It passes when a
 - The PR, read from the API rather than the event, was opened by `dependabot[bot]` from a `dependabot/` branch of
   this repository. Any other PR on such a branch gets nothing from this path: no status, no write.
 - Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`, the
-  `package-lock.json` of `apps/next-example` or `apps/site`, or a `.github/workflows/*.yml`.
+  `package-lock.json` of `apps/next-example` or `apps/site`, a `.github/workflows/*.yml`, or
+  `.github/ruff-requirements.txt`.
 - In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
   and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
 - In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
@@ -1048,6 +1049,10 @@ the first problem in the status and every one in the job's log. It passes when a
   only `importers`, `packages` and `snapshots` may change: a Dependabot PR moves no source of the rest. In those `package-lock.json` files, only
   `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
   `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
+- `.github/ruff-requirements.txt`, read whole on both sides, is still its comment, one `ruff==x.y.z` and that pin's
+  `--hash=sha256:` lines, and only the version and the hashes moved, to a newer version. PyPI
+  (`https://pypi.org/pypi/ruff/<version>/json`) lists every hash for that exact version and has yanked none of its
+  files. An answer that doesn't arrive or can't be read fails the check: re-run the job to ask again.
 - Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
   verified), with one parent. A person's push to the branch, or the "Update branch" button's merge commit, fails it;
   comment `@dependabot rebase` to start over.
