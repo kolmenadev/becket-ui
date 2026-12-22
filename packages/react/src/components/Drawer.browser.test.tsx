@@ -478,6 +478,26 @@ describe('Drawer', () => {
       .toHaveAttribute('tabindex', '0');
   });
 
+  it('makes a long body a tab stop when an attribute on its drawer hides its only control', async () => {
+    render(
+      <Drawer defaultOpen title="Terms">
+        <style>{'dialog[data-compact="true"] button { visibility: hidden; }'}</style>
+        <p style={{ height: '200vh' }}>Clause 1</p>
+        <Button>More</Button>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('button', { name: 'More' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector('[role="region"]')).toBeNull();
+
+    page.getByRole('dialog').element().setAttribute('data-compact', 'true');
+
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
   it('measures again when an image loads inside a child of fixed height', async () => {
     onTestFinished(() => page.viewport(1024, 768));
     render(
@@ -524,10 +544,13 @@ describe('Drawer', () => {
 
     // The panel fills the viewport's height, so the footer sits within its md padding of the
     // viewport's bottom, not right under the text.
-    expect(
+    // style-check keep: read once, and tested against both bounds.
+    const distance =
       window.innerHeight -
-        page.getByRole('button', { name: 'Done' }).element().getBoundingClientRect().bottom,
-    ).toBeLessThan(24);
+      page.getByRole('button', { name: 'Done' }).element().getBoundingClientRect().bottom;
+    // A footer pushed below the viewport would leave a negative distance.
+    expect(distance).toBeGreaterThanOrEqual(0);
+    expect(distance).toBeLessThan(24);
   });
 
   it('sits a start drawer on the right edge under dir="rtl"', async () => {

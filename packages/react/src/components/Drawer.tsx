@@ -261,7 +261,9 @@ export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'d
         if (records.every((record) => ['value', 'aria-activedescendant'].includes(record.attributeName ?? ''))) return;
         remeasure();
       });
-      mutations.observe(body, {
+      // The attribute that hides a control can sit on the dialog around the body too. Ancestors outside the dialog
+      // stay unobserved: watching the whole page would measure again on every change anywhere in the app.
+      mutations.observe(body.closest('dialog') ?? body, {
         attributes: true,
         characterData: true,
         childList: true,
