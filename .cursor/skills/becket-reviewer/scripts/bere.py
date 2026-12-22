@@ -1550,18 +1550,24 @@ def cmd_intake(args):
                     prior = {}
             # Only the boxes in Bere's own block, which step 18.7 puts last, right above its footer and the state.
             # The whole run from the block's heading to the end has a fixed shape, so text copied from the PR above
-            # it can't add a box (MAV-525). Anchored at the end, the block matches once at most.
-            ticks = re.findall(
-                r"- \[x\] <!-- bere:action:([a-z_]+) -->",
-                "".join(
-                    re.findall(
-                        r"## Finishing touches\r?\n\r?\nTick a box, then run the review again\.\r?\n\r?\n"
-                        r"((?:- \[[ x]\] <!-- bere:action:[a-z_]+ -->[^\r\n]*\r?\n)+)\r?\n"
-                        r"<sub>[^\r\n]*</sub>\r?\n\r?\n<!-- bere:state:[A-Za-z0-9+/=]+ -->\s*\Z",
-                        body,
-                    )
-                ),
-            )
+            # it can't add a box (MAV-525). Anchored at the end, the block matches once at most. With an action
+            # switched off, Bere writes no block, and copied text could end in one above the footer: only the actions
+            # step 18.10 offers count.
+            ticks = [
+                t
+                for t in re.findall(
+                    r"- \[x\] <!-- bere:action:([a-z_]+) -->",
+                    "".join(
+                        re.findall(
+                            r"## Finishing touches\r?\n\r?\nTick a box, then run the review again\.\r?\n\r?\n"
+                            r"((?:- \[[ x]\] <!-- bere:action:[a-z_]+ -->[^\r\n]*\r?\n)+)\r?\n"
+                            r"<sub>[^\r\n]*</sub>\r?\n\r?\n<!-- bere:state:[A-Za-z0-9+/=]+ -->\s*\Z",
+                            body,
+                        )
+                    ),
+                )
+                if ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
+            ]
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -5115,7 +5121,9 @@ def s_18_22(ws, phase):
             # block anywhere holds a review, which stays, since the next run reads that state (MAV-546). Not RE_STATE,
             # which takes only the block at the end: a review edited after it would be overwritten and its state lost,
             # while a stale skip result left in place costs only its text (MAV-525).
-            elif "<!-- bere:state:" not in read_text(ws.f("context", "walkthrough-body.md")):
+            elif not re.search(
+                r"<!-- bere:state:[A-Za-z0-9+/=]+ -->", read_text(ws.f("context", "walkthrough-body.md"))
+            ):
                 emit(
                     ws,
                     "walkthrough",

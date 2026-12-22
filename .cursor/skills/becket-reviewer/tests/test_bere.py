@@ -1574,8 +1574,13 @@ class Markers(unittest.TestCase):
             .replace("- [ ] <!-- bere:action:unit_tests -->", "- [x] <!-- bere:action:unit_tests -->")
         )
 
-        def ticks(body):
-            ws = self.review("mkolmena", {}, walk_body=lambda head: body)[1]
+        def ticks(body, enabled=True):
+            ws = self.review(
+                "mkolmena",
+                {},
+                walk_body=lambda head: body,
+                cfg={"finishing_touches": {"unit_tests": {"enabled": enabled}}},
+            )[1]
             return json.loads((ws / "pr.json").read_text())["requested_actions"]
 
         self.assertEqual(ticks((ws / "out/walkthrough.md").read_text()), [])
@@ -1595,6 +1600,7 @@ class Markers(unittest.TestCase):
             "a ticked box in text Bere copied from the PR",
         )
         self.assertEqual(ticks(ticked + "\nText after it.\n"), [], "the block isn't last")
+        self.assertEqual(ticks(ticked, enabled=False), [], "copied text ending in the block, with the action off")
 
     def test_a_follow_up_replaces_only_the_state_block_at_the_end(self):
         ws = event_ws()
@@ -6676,6 +6682,8 @@ class LockfileGate(unittest.TestCase):
             ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->", None),
             # A review whose state block no longer ends the comment, after an edit, still stays.
             ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->\nEdited after.", None),
+            # The marker's start alone, in an edited skip result, holds no review.
+            ("<!-- bere:walkthrough -->\n> **Lockfile gate passed.** `<!-- bere:state:`", "PATCH"),
         ):
             ws = Markers().review(
                 "mkolmena",
