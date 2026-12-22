@@ -1148,7 +1148,8 @@ whatever their author typed:
 
 Anything the gate can't read fails it: the PR, either tree, a tree GitHub cut short, the PR's events, the activity log,
 or the permission of who added the label. Like the lockfile gate, no config turns it off, `send` reads it again with its
-own token before any other write, and a failure is posted even when `send` refuses the rest.
+own token before any other write, and a failure is posted even when `send` refuses the rest. With `commit_status` off
+no status is set, so it blocks a merge only through a "Changes requested" review, as described there.
 
 What it doesn't cover: what the changed workflow does, which is the maintainer's to read, and a fork PR that makes
 `check` pass through the scripts `ci.yml` runs, such as those in `package.json`, which the review reads.
