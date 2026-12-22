@@ -43,3 +43,4 @@ jobs:
         with:
           name: visual-diffs
           path: packages/react/.vitest/attachments/
+# Throwaway line: runs this workflow on webdriverio 9.33.1 (MAV-417). Never merged.
