@@ -4051,7 +4051,15 @@ class RequestChanges(unittest.TestCase):
         # A reply on an unrelated thread starts a follow-up, which runs only the checks done by script (MAV-523).
         cfg = {"commit_status": True, "status_context": "bere", "fail_status_on_error_checks": True, "post": False}
         full = followup_ws(cfg=cfg)
-        (full / "enforcement.json").write_text(json.dumps({"error_failures": ["PR title", "Bere version"]}))
+        # The custom check shares the scripted one's name: its failure stands when the scripted check passes.
+        (full / "enforcement.json").write_text(
+            json.dumps(
+                {
+                    "error_failures": ["PR title", "Bere version", "Bere version"],
+                    "error_checks": [["built-in", "PR title"], ["becket", "Bere version"], ["custom", "Bere version"]],
+                }
+            )
+        )
         run("run", "18.11", "--ws", str(full))
         for rcw, mode in ((False, "followup"), (True, "followup"), (True, None)):
             with self.subTest(request_changes_workflow=rcw, mode=mode):
@@ -4062,7 +4070,7 @@ class RequestChanges(unittest.TestCase):
                     json.dumps({"steps": {}, "tasks": {}, "prior": json.loads((full / "last-run.json").read_text())})
                 )
                 (ws / "checks.json").write_text(
-                    json.dumps([{"name": "Bere version", "mode": "error", "verdict": "pass"}])
+                    json.dumps([{"name": "Bere version", "mode": "error", "kind": "becket", "verdict": "pass"}])
                 )
                 (ws / "context/bere-blocks.json").write_text(json.dumps([{"id": 55, "login": "github-actions[bot]"}]))
                 for step in ("17.6", "18.17", "18.11", "18.21"):
@@ -4073,14 +4081,18 @@ class RequestChanges(unittest.TestCase):
                     continue
                 self.assertEqual(
                     json.loads((ws / "enforcement.json").read_text())["error_failures"],
-                    ["PR title"],
-                    "the Bere version check ran again and passed",
+                    ["PR title", "Bere version"],
+                    "the scripted Bere version check ran again and passed; the custom one didn't run",
                 )
                 self.assertEqual(
-                    (status["state"], status["description"]), ("failure", "Pre-merge check failed: PR title")
+                    (status["state"], status["description"]),
+                    ("failure", "Pre-merge check failed: PR title, Bere version"),
                 )
                 self.assertEqual(list((ws / "out").glob("dismissal-*")), [])
-                self.assertEqual(json.loads((ws / "last-run.json").read_text())["failed_checks"], ["PR title"])
+                self.assertEqual(
+                    json.loads((ws / "last-run.json").read_text())["failed_checks"],
+                    [["built-in", "PR title"], ["custom", "Bere version"]],
+                )
 
     def test_a_follow_up_keeps_a_blocking_finding_whose_comment_never_posted(self):
         cfg = {"request_changes_workflow": True, "commit_status": True, "status_context": "bere", "post": False}

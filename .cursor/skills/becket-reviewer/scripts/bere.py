@@ -4118,21 +4118,21 @@ def s_17_5(ws):
 
 def s_17_6(ws):
     res = read_json(ws.f("checks.json"), [])
-    errs = [r["name"] for r in res if r["verdict"] == "fail" and r["mode"] == "error"] + [
+    failed = [[r.get("kind"), r["name"]] for r in res if r["verdict"] == "fail" and r["mode"] == "error"] + [
         # A follow-up runs only the checks done by script: one it doesn't run keeps the failure the last run recorded,
-        # so its status can't pass over it (MAV-523).
-        name
-        for name in (
-            (ws.state.get("prior") or {}).get("failed_checks") or [] if ws.pr.get("mode") == "followup" else []
-        )
-        if all(r["name"] != name for r in res)
+        # so its status can't pass over it (MAV-523). Kind and name, as a custom check may share a scripted one's name.
+        x
+        for x in ((ws.state.get("prior") or {}).get("failed_checks") or [] if ws.pr.get("mode") == "followup" else [])
+        if isinstance(x, list) and len(x) == 2 and all([r.get("kind"), r["name"]] != x for r in res)
     ]
+    errs = [name for _kind, name in failed]
     warns = [r["name"] for r in res if r["verdict"] == "fail" and r["mode"] == "warning"]
     rcw = bool(ws.cfg.get("request_changes_workflow"))
     write_json(
         ws.f("enforcement.json"),
         {
             "error_failures": errs,
+            "error_checks": failed,
             "warning_failures": warns,
             "blocking": bool(errs) and rcw,
             "note": "" if rcw or not errs else "error-mode failures do not block: request_changes_workflow is off",
@@ -5497,7 +5497,7 @@ def s_18_11(ws):
         "settled": settled,
         # What a follow-up can't weigh again, since it runs no model check and reviews no code: the failed error-mode
         # checks, and the findings meant to go inline, so a follow-up can tell one whose comment never posted (MAV-523).
-        "failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_failures") or [],
+        "failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_checks") or [],
         "inline": prior.get("inline") or []
         if ws.pr.get("mode") == "followup"
         else [
