@@ -240,6 +240,19 @@ describe('Dialog', () => {
     });
   });
 
+  it('starts on a field inside a live region that is off', async () => {
+    render(
+      <Dialog open title="Rename" footer={<Button>Save</Button>}>
+        <div aria-live="off">
+          <input aria-label="Name" />
+        </div>
+      </Dialog>,
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    });
+  });
+
   it('skips controls inside a disabled fieldset', async () => {
     render(
       <Dialog open title="Rename" footer={<Button>Save</Button>}>
