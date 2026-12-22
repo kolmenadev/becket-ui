@@ -2179,6 +2179,8 @@ def s_13_2(ws, phase):
             rem = [t for h in hunks[f["fid"]] for k, t in h["old"] if k == "-"]
             add = [t for h in hunks[f["fid"]] for _n, k, t in h["new"] if k == "+"]
             path, mark = f["path"].lower(), None
+            # style-check keep: read in both comprehensions below; inlined, every line would test the path again
+            keeps_indent = path.endswith((".py", ".pyi", ".yml", ".yaml", ".mk", "makefile"))
             if path.endswith((".py", ".sh", ".rb", ".yml", ".yaml", ".toml", ".pl")):
                 mark = "#"
             if path.endswith(
@@ -2206,11 +2208,20 @@ def s_13_2(ws, phase):
                 mark = "//"
             if not rem and not add:
                 why = "Rename only, no content change."
-            elif [re.sub(r"\s+", "", x) for x in rem if x.strip()] == [
-                re.sub(r"\s+", "", x) for x in add if x.strip()
+            elif any(
+                re.search(r"`|\"\"\"|'''|<<[-~]? *['\"]?[A-Za-z_]|[:-] *[|>][-+\d]* *$", t)
+                for h in hunks[f["fid"]]
+                for t in [t for _k, t in h["old"]] + [t for _n, _k, t in h["new"]]
+            ):
+                # A multi-line string (template literal, triple quotes, heredoc, YAML block) may hold the change, and
+                # there whitespace and comment marks are text. With no lexer, an opener anywhere in the hunk is enough.
+                continue
+            elif [x.rstrip() if keeps_indent else x.strip() for x in rem if x.strip()] == [
+                x.rstrip() if keeps_indent else x.strip() for x in add if x.strip()
             ] and not re.search("[\r\u2028\u2029]", "".join(rem + add)):
-                # A line break the diff keeps inside a line, such as a lone carriage return, is not formatting: swapped
-                # for a space, it joins two lines of code or changes a template literal's value.
+                # Only indentation and line ends: a space inside a line can be inside a string, and in Python, YAML and
+                # Makefiles indentation is code. A line break the diff keeps inside a line, such as a lone carriage
+                # return, joins two lines of code when swapped for a space.
                 why = "Whitespace or formatting only, no change to the code itself."
             elif mark and only_comments(hunks[f["fid"]], mark):
                 why = "Comments only, no change to executable code."

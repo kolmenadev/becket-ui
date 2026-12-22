@@ -4860,6 +4860,37 @@ class CommentRule(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
 
+    def test_whitespace_the_rule_cannot_judge_is_reviewed(self):
+        for name, path, lines in (
+            ("a space removed inside a string", "scripts/prepare.mjs", ['-log("hello world");', '+log("helloworld");']),
+            ("spaces added around an operator", "scripts/prepare.mjs", ["-a = b+c;", "+a = b + c;"]),
+            ("a Python line moved out of its block", "scripts/prepare.py", [" if a:", "-    b()", "+b()"]),
+            ("a YAML key moved to another level", "config/site.yml", [" a:", "-  b: 1", "+b: 1"]),
+            ("a Makefile recipe line", "Makefile", [" all:", "-\tbuild", "+    build"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+
+    def test_a_change_a_multi_line_string_may_hold_is_reviewed(self):
+        for name, path, lines in (
+            ("a // line in a template literal", "scripts/prepare.mjs", [" const s = `", "-// old", "+// new", " `;"]),
+            ("indentation in a template literal", "scripts/prepare.mjs", [" const s = `", "-  a", "+    a", " `;"]),
+            ("a # line in triple quotes", "scripts/prepare.py", [' s = """', "-# old", "+# new", ' """']),
+            ("a # line in a heredoc", "tools/run.sh", [" cat << EOF", "-# old", "+# new", " EOF"]),
+            ("a # line in a YAML block", "config/site.yml", [" run: |", "-  # old", "+  # new"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+
+    def test_indentation_and_line_ends_are_approved_by_rule(self):
+        for name, path, lines in (
+            ("JavaScript indentation", "scripts/prepare.mjs", [" if (a) {", "-b();", "+  b();", " }"]),
+            ("trailing spaces in Python", "scripts/prepare.py", ["-a()  ", "+a()", " b()"]),
+            ("a blank line added", "scripts/prepare.mjs", [" a();", "+", " b();"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("APPROVED", "rule"))
+
     def test_a_line_break_swapped_for_a_space_is_reviewed(self):
         for name, lines in {
             "a carriage return": ["-const s = `a b`;", "+const s = `a\rb`;"],
