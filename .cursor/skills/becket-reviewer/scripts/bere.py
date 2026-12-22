@@ -880,7 +880,7 @@ def require_poster(ws):
     return login
 
 
-# style-check keep: two callers (cmd_intake, cmd_send), each past 250 lines with this inlined
+# style-check keep: four callers (cmd_intake, cmd_send, steps 19.3 and 18.21), most past 250 lines with this inlined
 def fetch_threads(repo, number, *, logins, pr_author, trusted, settled):
     o, r = repo.split("/", 1)
     out, cur = [], None
@@ -964,6 +964,14 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted, settled):
                         or x.get("authorAssociation") in trusted
                     )
                 ]
+                # Bere's record says this run's verdict fixed or justified the author's last word. -1 matches no
+                # comment, so a thread with no record is never credited by one. Nor is a thread whose replies weren't
+                # read to the start: the author's last word can sit on the unread page, behind newer comments that
+                # don't count (MAV-523).
+                # style-check keep: read three times below
+                credited = not more.get("hasPreviousPage") and settled.get(t["id"], -1) == (
+                    others[-1].get("databaseId") if others else 0
+                )
                 out.append(
                     {
                         "thread_id": t["id"],
@@ -975,14 +983,11 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted, settled):
                         # (MAV-522).
                         "resolved": bool(t.get("isResolved"))
                         and (
-                            # -1 matches no comment, so a thread with no record is never settled by one. Nor is a
-                            # thread whose replies weren't read to the start: the author's last word can sit on the
-                            # unread page, behind newer comments that don't count (MAV-523).
-                            not more.get("hasPreviousPage")
-                            and settled.get(t["id"], -1) == (others[-1].get("databaseId") if others else 0)
+                            credited
                             or bool(pr_author)
                             and (t.get("resolvedBy") or {}).get("login") not in (None, "", pr_author)
                         ),
+                        "credited": credited,
                         "resolved_by": ((t.get("resolvedBy") or {}).get("login") or "")
                         if t.get("isResolved")
                         else None,
@@ -1016,7 +1021,7 @@ def fetch_threads(repo, number, *, logins, pr_author, trusted, settled):
                                 default=-1,
                             )
                             > max((k for k, x in enumerate(replies) if x in others), default=-1)
-                            or settled.get(t["id"], -1) == (others[-1].get("databaseId") if others else 0)
+                            or credited
                             or not t.get("isResolved")
                             and any(
                                 (r.get("user") or {}).get("type") == "Bot"
@@ -1601,6 +1606,10 @@ def cmd_intake(args):
         # couldn't be read can't (MAV-523).
         pr["threads_complete"] = review_threads is not None and all(t["history_read"] for t in review_threads)
         review_threads = review_threads or []
+        # A thread Bere's record credited counts as answered with no follow-up action, so nothing else checks it again
+        # before Bere passes or lifts its block: send and step 18.21 hold both unless the author's newest reply is
+        # still the one it was credited for and the replies still read to the start.
+        pr["credited"] = {t["thread_id"]: (t["reply_ids"] or [0])[-1] for t in review_threads if t["credited"]}
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -6450,22 +6459,23 @@ def s_18_17(ws):
         },
     )
     # A plain comment doesn't replace a "changes requested", so once nothing blocks Bere dismisses its own, one per
-    # login, rather than approving with comments still open.
+    # login, rather than approving with comments still open. Only staged here: step 18.21 sends it, after the
+    # walkthrough that records the verdicts it rests on, as send does.
     if rcw and not blocking and not enf.get("blocking") and not unread:
         for r in standing:
-            emit(
-                ws,
-                f"dismissal-{r['id']}",
-                method="PUT",
-                path=repo_api_path(ws, "/pulls/{}/reviews/{}/dismissals".format(pr.get("number"), r["id"])),
-                payload={
-                    "message": f"🐝 Nothing at {at} or above is left open, so this no longer blocks.",
-                    "event": "DISMISS",
+            write_json(
+                ws.f("out", f"dismissal-{r['id']}.json"),
+                {
+                    "method": "PUT",
+                    "path": repo_api_path(ws, "/pulls/{}/reviews/{}/dismissals".format(pr.get("number"), r["id"])),
+                    "payload": {
+                        "message": f"🐝 Nothing at {at} or above is left open, so this no longer blocks.",
+                        "event": "DISMISS",
+                    },
                 },
-                why=f"lift the changes-requested review {r['login']} left",
             )
         if standing:
-            why += f"; {len(standing):d} earlier changes-requested reviews are dismissed"
+            why += f"; {len(standing):d} earlier changes-requested reviews are dismissed at step 18.21"
     return f"{event} — {why}"
 
 
@@ -6720,8 +6730,41 @@ def s_18_20(ws):
 
 
 def s_18_21(ws):
+    # Posting directly, a thread Bere's record credited at intake is read again, as send does: one whose replies no
+    # longer read to the start, or that the author wrote on since, was weighed by nobody (MAV-522, MAV-523).
+    # style-check keep: one read of the threads, for the dismissals and the status below
+    stale = (
+        ws.posting()
+        and not ws.state.get("aborted")
+        and bool(ws.pr.get("credited"))
+        and not ws.pr["credited"].items()
+        <= {
+            (t["thread_id"], (t.get("reply_ids") or [0])[-1] or 0)
+            for t in fetch_threads(
+                ws.pr["repo"],
+                ws.pr["number"],
+                logins=set(ws.cfg.get("post_as") or []) | set(ws.cfg.get("ci_post_as") or []),
+                pr_author=ws.pr.get("author", ""),
+                trusted=set((ws.cfg.get("follow_up") or {}).get("trusted_associations") or []),
+                # Only the reply ids and whether they read to the start count here, not what settles a thread.
+                settled={},
+            )
+            or []
+            if t["history_read"]
+        }
+    )
+    held = []
+    # Step 18.17 staged these. A dismissal lifts a block on this run's verdicts: it waits for the walkthrough that
+    # records them, and for every credited thread to stand as credited. Held, a later run lifts the block.
+    for p in sorted(ws.f("out").glob("dismissal-*.json")):
+        if p.stem.endswith(".response"):
+            continue
+        if stale or "error" in (read_json(ws.f("out", "walkthrough.response.json"), {}) or {}):
+            held.append(p.stem)
+            continue
+        emit(ws, p.stem, **read_json(p), why="lift Bere's changes-requested review, once the walkthrough is out")
     if not ws.cfg.get("commit_status") or not ws.pr.get("head_sha"):
-        return "commit status is switched off or no head SHA is known"
+        return "commit status is switched off or no head SHA is known" + ("; held: " + ", ".join(held) if held else "")
     flt, enf = read_json(ws.f("filtered.json"), {}), read_json(ws.f("enforcement.json"), {})
     state, desc = "success", f"Review completed: {flt.get('actionable', 0):d} actionable comments"
     ev = read_json(ws.f("out", "review-event.json"), {}) or {}
@@ -6744,6 +6787,8 @@ def s_18_21(ws):
         # The walkthrough carries the record that lets the next run see what this one settled: without it a pass on
         # this run's verdicts would be undone by the next run.
         state, desc = "failure", "The walkthrough could not be posted, so this review isn't recorded: run Bere again"
+    elif stale:
+        state, desc = "failure", "A thread changed since Bere read it, so its verdict no longer stands: run Bere again"
     # Whatever else the review says, a failed gate fails the status, and a passed one is named in it.
     if gate := ws.pr.get("lockfile"):
         state, desc = ("failure", gate["status"]) if gate["problems"] else (state, f"{desc}. {gate['status']}")
@@ -6755,7 +6800,7 @@ def s_18_21(ws):
         payload={"state": state, "context": ws.cfg["status_context"], "description": desc[:140]},
         why="commit status: " + state,
     )
-    return f"final status {state} ({desc}); {mode_word(ws)}"
+    return f"final status {state} ({desc}); {mode_word(ws)}" + ("; held: " + ", ".join(held) if held else "")
 
 
 def s_18_23(ws):
@@ -7912,6 +7957,26 @@ def cmd_send(args):
     moved = {a["thread_id"] for a in acts if ((replies.get(a["thread_id"]) or [0])[-1] or 0) != a["settle_id"]}
     # style-check keep: read by the hold and by the follow-up below
     unread = {t["thread_id"] for t in live if not t["history_read"]} if acts else set()
+    # A thread Bere's record credited at intake has no action above, so its threads are read here when no action read
+    # them. A pass or a dismissal resting on that credit waits unless each such thread still reads to the start and
+    # the author's newest reply is still the one it was credited for (MAV-522, MAV-523).
+    if pr.get("credited") and not acts:
+        live = (
+            fetch_threads(
+                pr["repo"],
+                pr["number"],
+                logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
+                pr_author=pr.get("author", ""),
+                trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
+                # Only the reply ids and whether they read to the start count here, not what settles a thread.
+                settled={},
+            )
+            or []
+        )
+    # style-check keep: read on every pass of the loop below; the set is built once
+    stale = bool(pr.get("credited")) and not pr["credited"].items() <= {
+        (t["thread_id"], (t.get("reply_ids") or [0])[-1] or 0) for t in live if t["history_read"]
+    }
     label_failed = walk_failed = False
     for name, r, request in calls:
         if request is None:
@@ -7933,7 +7998,7 @@ def cmd_send(args):
             continue
         if (
             name.startswith("dismissal-") or (name == "status-final" and request["payload"].get("state") == "success")
-        ) and any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts):
+        ) and (stale or any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts)):
             print(f"HELD    {name}: a thread changed since intake, so its verdict no longer stands; review again")
             failed += 1
             continue

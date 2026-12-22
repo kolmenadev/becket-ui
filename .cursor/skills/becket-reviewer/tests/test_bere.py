@@ -1768,6 +1768,10 @@ class Markers(unittest.TestCase):
         fixed = {"databaseId": 31, "body": "Fixed it.", "author": {"login": "mkolmena", "__typename": "User"}}
         self.assertEqual(threads([fixed], resolved_by="mkolmena"), [(True, True), (False, False)])
         self.assertEqual(threads([fixed]), [(False, True), (False, False)], "answered though open on GitHub")
+        ws = self.review("mkolmena", state, latest=[fixed], pr_author="mkolmena")[1]
+        self.assertEqual(
+            json.loads((ws / "pr.json").read_text())["credited"], {"T0": 31}, "send and step 18.21 read it again"
+        )
         self.assertEqual(
             threads(
                 [fixed, {"databaseId": 32, "body": "And now?", "author": {"login": "mkolmena", "__typename": "User"}}],
@@ -3264,6 +3268,79 @@ class Sending(unittest.TestCase):
                 self.assertEqual("HELD    dismissal-55" in r.stdout, held, r.stdout + r.stderr)
                 self.assertEqual(
                     "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in [c[1] for c in calls], not held
+                )
+
+    def test_a_pass_or_dismissal_on_a_thread_bere_s_record_credited_waits_while_the_thread_changed(self):
+        # Intake counted T1 answered by Bere's record for reply 21, so no action names it. The author wrote 22 since,
+        # or the older replies can't be read now: the pass and the lifted block wait for the next review.
+        for newest, unread, held in ((21, False, False), (22, False, True), (21, True, True)):
+            with self.subTest(newest=newest, unread=unread):
+                r, calls = send_case(
+                    Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                    {
+                        "dismissal-55": {
+                            "method": "PUT",
+                            "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                            "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                        },
+                        "status-final": GOOD_WRITES["status-final"],
+                    },
+                    comments={
+                        "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                            "id": 55,
+                            "user": {"login": "mkolmena"},
+                            "state": "CHANGES_REQUESTED",
+                        }
+                    },
+                    threads=[
+                        {
+                            "id": "T1",
+                            "isResolved": False,
+                            "isOutdated": False,
+                            "path": "x.ts",
+                            "line": 1,
+                            "originalLine": 1,
+                            "comments": {
+                                "nodes": [
+                                    {
+                                        "databaseId": 11,
+                                        "body": "x\n<!-- bere:finding:abcdef -->",
+                                        "author": {"login": "mkolmena", "__typename": "User"},
+                                    }
+                                ]
+                            },
+                            "latest": {
+                                "pageInfo": {"hasPreviousPage": unread, "startCursor": "c1"},
+                                "nodes": [
+                                    {"databaseId": n, "body": "Fixed.", "author": {"login": "dev"}}
+                                    for n in range(21, newest + 1)
+                                ],
+                            },
+                        }
+                    ],
+                    base_cfg={"post_as": ["mkolmena"], "request_changes_workflow": True, "commit_status": True},
+                    files={
+                        "pr.json": {
+                            "repo": "kolmenadev/becket-ui",
+                            "number": 7,
+                            "head_sha": "a" * 40,
+                            "author": "dev",
+                            "credited": {"T1": 21},
+                        }
+                    },
+                )
+                self.assertEqual("HELD    dismissal-55" in r.stdout, held, r.stdout + r.stderr)
+                self.assertEqual("HELD    status-final" in r.stdout, held, r.stdout + r.stderr)
+                self.assertEqual(r.returncode, 1 if held else 0, r.stdout + r.stderr)
+                self.assertEqual(
+                    [
+                        path in [c[1] for c in calls]
+                        for path in (
+                            "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                            "repos/kolmenadev/becket-ui/statuses/" + "a" * 40,
+                        )
+                    ],
+                    [not held] * 2,
                 )
 
     def test_send_refuses_a_follow_up_staged_by_an_older_bere(self):
@@ -7307,6 +7384,71 @@ class FollowUpDirectPost(unittest.TestCase):
         calls, settled, summary = self.direct(newest=21, comments=None, prior=intake)
         self.assertEqual((calls, settled), ([], []), "unreadable comments leave no thread to check")
         self.assertEqual(summary["threads"][0]["verdict"], "unclear")
+
+    def gate(self, *, newest=21, history_read=True, walkthrough_fails=False):
+        # `next --post` runs 18.17, the walkthrough and 18.21 itself. Intake credited T1 by Bere's record for reply 21,
+        # and nothing else blocks, so Bere's changes-requested review 55 is due to be lifted.
+        ws_dir = event_ws(standing=[{"id": 55, "login": "mkolmena"}], cfg={"post_as": ["mkolmena"]})
+        (ws_dir / "pr.json").write_text(
+            json.dumps(dict(json.loads((ws_dir / "pr.json").read_text()), credited={"T1": 21}))
+        )
+        (ws_dir / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "post": True}))
+        (ws_dir / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bere)
+        calls = []
+        bere._CHECKED_POSTER.append("mkolmena")
+        bere.fetch_threads = lambda *a, **k: [
+            {
+                "thread_id": "T1",
+                "answered": False,
+                "history_read": history_read,
+                "reply_ids": list(range(21, newest + 1)),
+            }
+        ]
+        bere.gh_api = lambda method, path, calls=calls, **k: (
+            calls.append([method, path])
+            or (None if walkthrough_fails and path == "repos/kolmenadev/becket-ui/issues/7/comments" else {})
+        )
+        ws = bere.Workspace(ws_dir)
+        ws.posting = lambda: True
+        for step in ("18.17", "18.7:state", "18.21"):
+            bere.SCRIPTS[step](ws)
+        return (
+            [c[1] for c in calls if c[0] != "GET"],
+            json.loads((ws_dir / "out/status-final.json").read_text())["payload"]["state"],
+        )
+
+    def test_the_direct_post_lifts_a_block_only_after_its_walkthrough_is_out(self):
+        # The walkthrough records the verdicts the dismissal rests on: it goes first, and a failed one holds the
+        # dismissal and the pass, as send does.
+        paths, state = self.gate()
+        self.assertEqual(
+            (
+                paths.index("repos/kolmenadev/becket-ui/issues/7/comments")
+                < paths.index("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals"),
+                state,
+            ),
+            (True, "success"),
+            paths,
+        )
+        paths, state = self.gate(walkthrough_fails=True)
+        self.assertEqual(
+            ("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in paths, state), (False, "failure"), paths
+        )
+
+    def test_the_direct_post_holds_a_pass_and_a_dismissal_on_a_credited_thread_that_changed(self):
+        # The author wrote 22 since intake credited T1 for 21, or its replies no longer read to the start: nobody
+        # weighed what is there now, so the block stays and the status fails.
+        for newest, history_read in ((22, True), (21, False)):
+            with self.subTest(newest=newest, history_read=history_read):
+                paths, state = self.gate(newest=newest, history_read=history_read)
+                self.assertEqual(
+                    ("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in paths, state),
+                    (False, "failure"),
+                    paths,
+                )
 
 
 class FinalStatus(unittest.TestCase):
