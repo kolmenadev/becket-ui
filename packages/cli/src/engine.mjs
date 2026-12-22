@@ -58,8 +58,6 @@ export function check({ repo, mode, base, paths = [], config }) {
     ).split('\u0000'))
       if (file && existsSync(join(repo, file))) scope.set(file, null);
   } else {
-    // style-check keep: both diffs below have to cover the same change; written twice, they could drift apart.
-    const range = { staged: ['--cached'], head: ['HEAD'], base: [`${base}...HEAD`] }[mode];
     // A binary file's diff has no lines, so without this its code would pass unread. --numstat counts
     // one as `-`, and -z leaves its name unquoted. --no-renames: a renamed file is a new one here.
     for (const [, file] of git(
@@ -68,7 +66,7 @@ export function check({ repo, mode, base, paths = [], config }) {
       '-z',
       '--no-renames',
       '--diff-filter=AM',
-      ...range,
+      ...{ staged: ['--cached'], head: ['HEAD'], base: [`${base}...HEAD`] }[mode],
     ).matchAll(/(?<=^|\0)-\t-\t([^\0]+\.(?:[jt]sx?|mjs|cjs))\0/g))
       findings.push({
         file,
@@ -86,7 +84,7 @@ export function check({ repo, mode, base, paths = [], config }) {
       'diff',
       '-U0',
       '--diff-filter=AM',
-      ...range,
+      ...{ staged: ['--cached'], head: ['HEAD'], base: [`${base}...HEAD`] }[mode],
     ).split('\n')) {
       if (line.startsWith('+++ ')) {
         lines = new Set();
