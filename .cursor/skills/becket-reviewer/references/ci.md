@@ -191,8 +191,10 @@ jobs:
 
   # main requires the `bere` status, and review skips bot PRs, so the Changesets "Version Packages" PR would never
   # get one and could never merge. It passes without a review only while it holds nothing but what Changesets
-  # writes: removed changesets, changelogs, and package.json lines that set a version. Commit authors are not
-  # checked, since anyone can write them. The bot's pushes start this run only once a maintainer approves it.
+  # writes: removed changesets, changelogs, and package.json lines that set a version. In pre mode (MAV-508) a
+  # changeset moves unchanged into .changeset/pre/ instead, and pre.json may change in its `changesets` list. Commit
+  # authors are not checked, since anyone can write them. The bot's pushes start this run only once a maintainer
+  # approves it.
   release:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -212,10 +214,20 @@ jobs:
         run: |
           # Every read below must see HEAD_SHA, the commit the status goes on: a push mid-run fails it.
           [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "::error::The PR moved past $HEAD_SHA."; exit 1; }
-          # A package.json line passes only as one half of a bump: each key added is a key removed. A missing
-          # patch (too large to show) counts as a change, so it fails.
+          # A package.json line passes only as one half of a bump: each key added is a key removed. A pre.json line
+          # passes only as a bare string, the `changesets` key or a closing bracket, with each `changesets` key added
+          # a key removed: `changesets` stays pre.json's only list, so a bare string can only be one of its entries.
+          # A missing patch (too large to show) counts as a change, so it fails.
           others=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | select((
               (.status == "removed" and (.filename | test("^\\.changeset/[^/]+\\.md$"))) or
+              (.status == "renamed" and .changes == 0 and (.filename | test("^\\.changeset/pre/[^/]+\\.md$"))
+                and (.previous_filename | test("^\\.changeset/[^/]+\\.md$"))
+                and (.previous_filename | ltrimstr(".changeset/")) == (.filename | ltrimstr(".changeset/pre/"))) or
+              (.status == "modified" and .filename == ".changeset/pre.json" and
+                ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))] as $lines
+                  | ($lines | all(test("^[-+] *(\"[A-Za-z0-9._-]+\",?|\"changesets\": \\[(\\],?)?|\\],?)$")))
+                    and ([$lines[] | select(test("^\\+ *\"changesets\""))] | length)
+                      == ([$lines[] | select(test("^- *\"changesets\""))] | length))) or
               (.status == "modified" and (.filename | test("^packages/[^/]+/CHANGELOG\\.md$"))) or
               (.status == "modified" and (.filename | test("^packages/[^/]+/package\\.json$")) and
                 ([(.patch // "+no patch") | splits("\n") | select(test("^[-+]"))] as $lines
@@ -707,7 +719,9 @@ jobs:
                               # commands, so no other tool that runs or fetches anything gets past the hook.
                               tools=["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill", "TodoWrite"],
                               # Deny beats allow. Only scripts write these workspace files: the checkout's path, the
-                              # config, the state, what intake read and the verification outputs. No kernel views.
+                              # config, the state, what intake read, the verification outputs, and what `send` posts
+                              # from, which it checks only for shape (MAV-530). No kernel views. checks/ holds model
+                              # verdicts too once a pre-merge check is on; .bere.json turns none on.
                               disallowed_tools=[
                                   "WebFetch",
                                   "WebSearch",
@@ -730,6 +744,14 @@ jobs:
                                           "briefs/**",
                                           "verify/*/output-*",
                                           "verify/*/ran-*",
+                                          "triage.json",
+                                          "worklist.json",
+                                          "findings.json",
+                                          "filtered.json",
+                                          "checks.json",
+                                          "checks/**",
+                                          "enforcement.json",
+                                          "out/**",
                                       )
                                   ),
                                   "Read(//proc/**)",
@@ -921,7 +943,11 @@ Check before relying on it:
     arbitrary code.
   - `disallowed_tools` holds deny rules, which beat allow rules: WebFetch and WebSearch, `Read` of `/proc`,
     `/sys` and `/dev`, and `Edit` of the workspace files only scripts write (`pr.json`, `config.json`,
-    `state.json`, what intake read, the briefs and the verification outputs).
+    `state.json`, what intake read, the briefs and the verification outputs). That includes everything `send`
+    posts from (MAV-530): `send` checks each write's shape only, so an edited `out/review-event.json` or status
+    would post as staged. `triage.json`, `worklist.json`, `findings.json`, `filtered.json`, `checks.json`,
+    `checks/`, `enforcement.json` and `out/` are denied. `checks/` also holds model verdicts once a pre-merge
+    check is on (17.2, 17.4); turning one on means narrowing that rule to `checks/becket-*.json`.
 - The workspace can't move Bere's checkout. Prepare Bere sets `BERE_REPO_DIR` to the PR's checkout, and Bere
   refuses a workspace whose `pr.json` names another one, and an intake pointed elsewhere. Bere's read-only runner
   refuses a checkout root of `/` or under `/proc`, `/sys`, `/dev` or `$RUNNER_TEMP`, and any path argument that
@@ -1009,8 +1035,9 @@ the first problem in the status and every one in the job's log. It passes when a
 
 - The PR, read from the API rather than the event, was opened by `dependabot[bot]` from a `dependabot/` branch of
   this repository. Any other PR on such a branch gets nothing from this path: no status, no write.
-- Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`,
-  `apps/next-example/package-lock.json` or a `.github/workflows/*.yml`.
+- Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`, the
+  `package-lock.json` of `apps/next-example` or `apps/site`, a `.github/workflows/*.yml`, or
+  `.github/ruff-requirements.txt`.
 - In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
   and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
 - In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
@@ -1018,11 +1045,14 @@ the first problem in the status and every one in the job's log. It passes when a
   URL, git, file or workspace link, no dist-tag and no number. Every other key stays: `scripts`, the `pnpm` field and its
   overrides and `allowBuilds` among them. `pnpm-workspace.yaml` is not on the list, so its `overrides` and
   `allowBuilds` can't move either.
-- In `pnpm-lock.yaml`, read whole at the merge base and the head, only `importers`, `packages` and `snapshots`
-  change, and every new or changed package resolves by integrity alone, which pnpm writes only for the default
-  registry, registry.npmjs.org (the repository has no `.npmrc`). In the example's `package-lock.json`, only
+- `pnpm-lock.yaml`, read whole at the merge base and the head, passes [the lockfile gate](#the-lockfile-gate), where
+  only `importers`, `packages` and `snapshots` may change: a Dependabot PR moves no source of the rest. In those `package-lock.json` files, only
   `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
   `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
+- `.github/ruff-requirements.txt`, read whole on both sides, is still its comment, one `ruff==x.y.z` and that pin's
+  `--hash=sha256:` lines, and only the version and the hashes moved, to a newer version. PyPI
+  (`https://pypi.org/pypi/ruff/<version>/json`) lists every hash for that exact version and has yanked none of its
+  files. An answer that doesn't arrive or can't be read fails the check: re-run the job to ask again.
 - Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
   verified), with one parent. A person's push to the branch, or the "Update branch" button's merge commit, fails it;
   comment `@dependabot rebase` to start over.
@@ -1051,6 +1081,49 @@ What it doesn't cover: people with write access can push to a `dependabot/` bran
 status from a workflow on a branch of their own, so the check guards against a bump that does more than a bump, not
 against them. Major bumps of packages that only the lockfile lists (a security update of a transitive dependency)
 get no label.
+
+### The lockfile gate
+
+The model never reads `pnpm-lock.yaml` (`references/becket.md` section 6), so a script does (MAV-546). On every PR
+whose `pnpm-lock.yaml` differs from its merge base with the default branch, `lockfile_gate` in `bere.py` compares the
+two, and the `bere` status fails with the first problem when the change holds one of these:
+
+- A package that isn't `name@version` with a sha512 integrity and nothing else as its resolution: a tarball URL, a git
+  repository, a `file:` or a directory. pnpm writes the integrity alone only for the default registry.
+- Another integrity for a version that was already there, or a `name`, `version` or `patched` field on an entry.
+- A dependency that takes an alias, a link or anything but a plain version, unless the base already has that name
+  with that target. So `string-width-cjs` can move to a newer `string-width`, and nothing else can become an alias.
+- A changed section other than `importers`, `packages` and `snapshots`, unless its source in the PR says the same:
+  `overrides` equal to those of `pnpm-workspace.yaml` and `package.json`, the changed `settings` equal to
+  `pnpm-workspace.yaml`'s, and `lockfileVersion` only with another `packageManager`. Any other section fails.
+- A lockfile that can't be read, or YAML that pnpm wouldn't write (anchors, repeated keys, comments, double quotes).
+
+The result is a row of the pre-merge checks, with the `name@version` pairs the PR adds and removes. When the lockfile is
+all there is to review, the status and the comment give the gate's result instead of "Review skipped", and the next push
+replaces that comment. A walkthrough that holds a review stays, so there only the status has the new result. With
+`commit_status` on, `send` reads the lockfiles again with its own token, and a failed gate sends `failure` even when
+`send` refuses the workspace's other writes, since the model could have edited the first result, left it out, marked it
+as sent or staged a write to be refused. `send` posts a failed gate before it reads any write the workspace stages.
+Two workspace checks come before the gate: a review that isn't finished, and a PR marked as Bere reviewing its own
+change, stop `send` with nothing sent. On a new head that leaves `bere` missing, so the merge stays blocked; a rerun on
+a head that already has a passing `bere` leaves that status as it was. No config turns the gate off, but with
+`commit_status` off `send` doesn't read the lockfiles again: the gate blocks a merge only through the staged "Changes
+requested" review, which needs `request_changes_workflow` on and a reviewed PR; otherwise it is a row of the pre-merge
+checks.
+
+A failure because a lockfile could not be read, such as during a GitHub outage, can need a new push to clear: once the
+walkthrough holds a review of that head, a rerun finds no new commits and posts no passing status.
+
+An alias or a workspace link the PR means to add fails too, and nobody can merge past a failed `bere`: `main`'s
+ruleset has no bypass list. If a maintainer has read the lockfile change and wants it:
+
+1. The maintainer dismisses Bere's "Changes requested" review on the PR, if there is one: it blocks the merge too.
+2. A repository admin takes `bere` off the ruleset's required checks, merges that PR and puts `bere` back right away.
+   Until it's back, every other PR can merge without Bere.
+
+What it doesn't cover: whether a package or version from npm is the right one. A PR can still add one, and it is in the
+list; a dependency that moves to another version already in the lockfile isn't. A registry set in `.npmrc` or
+`pnpm-workspace.yaml` is the review's to catch, since the lockfile doesn't show it.
 
 ### The CodeRabbit retry
 
@@ -1168,11 +1241,15 @@ jobs:
   runs the checker (step 20.1 reports "not run"; CI's own style check still runs on the PR). It posts the review
   and the `bere` status like an automatic run. A fork's new commits need a new read and a new manual run.
 - To review a fork locally instead, run Bere from a copy of main, not from the
-  fork's checkout (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
-  `--repo-dir` pointing at the fork's checkout). Bere then takes its config and the guides from the base commit
-  and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
-  `node_modules`. Don't `pnpm install` a fork you don't trust; without it the guides check reports "not run"
-  (the dependencies are not installed by pnpm).
+  fork's code (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
+  `--repo-dir` pointing at the separate clone below). Bere then takes its config and the guides from the base
+  commit and skips the guides check when the fork changes the checker or its dependencies, or tracks files under
+  `node_modules`. For a pull request whose author is not an OWNER, MEMBER or COLLABORATOR of the repo: read it
+  with `gh pr diff`, or in a separate clone (never the main checkout or one of its worktrees) with
+  `git -c core.hooksPath=/dev/null` on every command; fetch it, compare its head SHA with the pull request's,
+  then check it out. Run no `pnpm` command and no repo script there, and no commit, push or agent session with
+  project hooks. If its dependencies are really needed, use a disposable machine with no credentials. The guides
+  check then reports "not run" (the dependencies are not installed by pnpm), and on such a PR it stays "not run".
 
 ## 4. Keeping Bere's own tests in CI
 

@@ -634,6 +634,17 @@ Each comment is built in this order:
 5. A collapsed prompt for coding agents, titled "Prompt for Coding Agents" or "Prompt to fix issue". `[docs]`
 6. Hidden markers that identify the comment as CodeRabbit's. `[output]`
 
+Bere escapes what it copies (MAV-526). In every comment, review, reply and description it writes, text from the PR or a
+model goes through `escape_markup`, and code it fences itself through `fenced`:
+
+- In prose, `<` becomes `&lt;`, which GitHub shows as `<`. No tag or HTML comment in that text takes effect.
+- In a code span or a fence, GitHub shows `&lt;` as it is, so `<Button>` stays `<Button>`. Only a `<` that starts a Bere
+  marker changes there, because the next run looks for markers in the raw text, where code is no different.
+- Where the two could disagree about what is code, all of that text counts as prose: a code span over two lines, a fence
+  inside a list or a quote, a backtick in a link's address. Some code then shows `&lt;`.
+- A `suggestion` keeps its code exactly, since one click commits it. Code that holds a Bere marker is a `diff` block
+  instead. A fence is longer than any run of backticks inside it.
+
 Illustrative skeleton (invented content; the exact wording on a live PR differs):
 
 ````markdown
@@ -727,7 +738,7 @@ The commit status moves to success when the review is complete. With `reviews.fa
 #### 18.22 Skipped and aborted runs `[docs]` `[output]`
 
 - When a review is skipped, `reviews.review_status` makes it post the reason, for example a draft, a base branch that is not reviewed, or a rate limit.
-- A skip for "no reviewable files after the filters" (for example after the base branch was merged into the PR) also sets the required `bere` status to `success` with "Review skipped: <reason>" when `commit_status` is on, so the check appears on the head commit (MAV-338). A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
+- A skip for "no reviewable files after the filters" (for example after the base branch was merged into the PR) also sets the required `bere` status to `success` with "Review skipped: <reason>" when `commit_status` is on, so the check appears on the head commit (MAV-338). When the PR changes `pnpm-lock.yaml`, the status and the comment give the lockfile gate's result instead (MAV-546). A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
 - With `reviews.abort_on_close: true` (the default) a review in progress is aborted when the PR is closed or merged, so nothing more is posted.
 
 #### 18.23 Other surfaces `[docs]`

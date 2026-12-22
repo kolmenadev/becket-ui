@@ -41,7 +41,8 @@ export const field: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       md: {
         label: { fontSize: 'sm' },
         helper: { fontSize: 'xs' },
-        error: { fontSize: 'xs' },
+        // A step above the helper: the error is the message the user has to act on.
+        error: { fontSize: 'sm' },
       },
       lg: {
         label: { fontSize: 'md' },

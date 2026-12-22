@@ -1,8 +1,8 @@
 // How the checker picks what to check and when it blocks, today (MAV-170): diff scopes, the keep
-// marker, the two commit gates, the Claude Code hook's checkout resolution and hand-off, and
-// GitHub annotations.
+// marker, the two commit gates, the Claude Code hook's checkout resolution and its limit to its own
+// checkout, and GitHub annotations.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -15,6 +15,17 @@ after(() => repos.forEach(removeRepo));
 const repoWith = (files, prefix) => {
   const repo = makeRepo(files, prefix);
   repos.push(repo);
+  return repo;
+};
+const entry = '.cursor/skills/becket-guides/scripts/style-check.mjs';
+// The hook checks only commits in the checkout it runs from (MAV-517), so a hook test commits into
+// a repo that holds its own copy of the checker, the entry script and the engine it imports.
+const checkoutWith = (files, prefix) => {
+  const repo = repoWith(files, prefix);
+  cpSync(join(root, 'packages/cli/src'), join(repo, 'packages/cli/src'), { recursive: true });
+  write(repo, { [entry]: readFileSync(checker, 'utf8') });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'checker');
   return repo;
 };
 
@@ -120,6 +131,93 @@ describe('scope', () => {
   });
 });
 
+describe('a file git shows as binary', () => {
+  it('--base reports a changed source file with a NUL byte in a comment, and exits 1', () => {
+    const repo = repoWith({ 'src/a.ts': clean });
+    git(repo, 'checkout', '-q', '-b', 'feature');
+    write(repo, { 'src/a.ts': `// \0\n${twoGets}` });
+    git(repo, 'commit', '-qam', 'add a NUL byte');
+    const { status, findings } = check({ repo, args: ['--base', 'main'] });
+    assert.equal(status, 1);
+    assert.equal(findings.length, 1);
+    assert.match(findings[0], /^src\/a\.ts:1 {2}\[must\] git shows this file as binary/);
+  });
+
+  it('--base reports nothing for a changed image', () => {
+    const repo = repoWith({ 'logo.png': '\0' });
+    git(repo, 'checkout', '-q', '-b', 'feature');
+    write(repo, { 'logo.png': '\0\0', 'new.png': '\0', 'src/a.ts': clean });
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'change the images');
+    const { status, output } = check({ repo, args: ['--base', 'main'] });
+    assert.equal(output, '');
+    assert.equal(status, 0);
+  });
+
+  it('--staged reports every source extension, a renamed file and an odd name, beside the other findings', () => {
+    const repo = repoWith({ 'src/old.ts': clean.repeat(20) });
+    git(repo, 'mv', 'src/old.ts', 'src/renamed.ts');
+    write(repo, {
+      ...Object.fromEntries(
+        ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs'].map((extension) => [`src/a.${extension}`, '\0']),
+      ),
+      'dist/built.js': '\0',
+      'notes.md': '\0',
+      'src/a and b/é.ts': '\0',
+      'src/get.ts': twoGets,
+      'src/renamed.ts': `${clean.repeat(20)}// \0\n`,
+    });
+    git(repo, 'add', '-A');
+    assert.deepEqual(
+      check({ repo, args: ['--staged'] })
+        .findings.map((line) => line.split('  ')[0])
+        .toSorted(),
+      [
+        'dist/built.js:1',
+        'src/a and b/é.ts:1',
+        'src/a.cjs:1',
+        'src/a.js:1',
+        'src/a.jsx:1',
+        'src/a.mjs:1',
+        'src/a.ts:1',
+        'src/a.tsx:1',
+        'src/get.ts:1',
+        'src/get.ts:4',
+        'src/renamed.ts:1',
+      ],
+    );
+  });
+
+  it('reports a file marked by .gitattributes, and a keep marker does not excuse it', () => {
+    const repo = repoWith();
+    write(repo, {
+      '.gitattributes': '*.ts -diff\n',
+      'src/a.ts': `// style-check keep: a reason\n${clean}`,
+    });
+    git(repo, 'add', '-A');
+    const { status, findings, kept } = check({ repo, args: ['--staged'] });
+    assert.equal(status, 1);
+    assert.deepEqual(
+      findings.map((line) => line.split('  ')[0]),
+      ['src/a.ts:1'],
+    );
+    assert.deepEqual(kept, []);
+  });
+
+  it('--hook blocks a commit -a that adds one', () => {
+    const repo = checkoutWith({ 'src/a.ts': clean });
+    write(repo, { 'src/a.ts': `// \0\n${clean}` });
+    const { status, output } = check({
+      repo,
+      args: ['--hook'],
+      input: JSON.stringify({ cwd: repo, tool_input: { command: 'git commit -am x' } }),
+      script: join(repo, entry),
+    });
+    assert.equal(status, 2);
+    assert.match(output, /^src\/a\.ts:1 /m);
+  });
+});
+
 describe('keep marker', () => {
   it('keeps a finding with a reason on a CRLF line, lists it, and exits 0', () => {
     const { status, findings, kept } = check({
@@ -182,23 +280,30 @@ describe('commit gates', () => {
   });
 
   it('--hook and --once share one record, so a commit the hook let through passes the git hook', () => {
-    const repo = repoWith({ 'src/a.ts': clean });
+    const repo = checkoutWith({ 'src/a.ts': clean });
     write(repo, { 'src/b.ts': twoGets });
     git(repo, 'add', 'src/b.ts');
     const event = JSON.stringify({ cwd: repo, tool_input: { command: 'git commit -m x' } });
-    assert.equal(check({ repo, args: ['--hook'], input: event }).status, 2);
-    assert.equal(check({ repo, args: ['--hook'], input: event }).status, 0);
+    assert.equal(
+      check({ repo, args: ['--hook'], input: event, script: join(repo, entry) }).status,
+      2,
+    );
+    assert.equal(
+      check({ repo, args: ['--hook'], input: event, script: join(repo, entry) }).status,
+      0,
+    );
     assert.equal(check({ repo, args: ['--staged', '--once'] }).status, 0);
   });
 
   it('--hook checks the working tree for commit -a', () => {
-    const repo = repoWith({ 'src/a.ts': clean });
+    const repo = checkoutWith({ 'src/a.ts': clean });
     write(repo, { 'src/a.ts': `${clean}export function getA() {\n  return 1;\n}\n` });
     assert.equal(
       check({
         repo,
         args: ['--hook'],
         input: JSON.stringify({ cwd: repo, tool_input: { command: 'git commit -am x' } }),
+        script: join(repo, entry),
       }).status,
       2,
     );
@@ -209,17 +314,30 @@ describe('hook checkout', () => {
   // A staged finding in `target`, and none where the event's cwd points, so a block proves the
   // hook resolved `target`.
   const staged = (prefix) => {
-    const target = repoWith({ 'src/a.ts': clean }, prefix);
+    const target = checkoutWith({ 'src/a.ts': clean }, prefix);
     write(target, { 'src/b.ts': twoGets });
     git(target, 'add', 'src/b.ts');
     return target;
   };
-  const hook = ({ cwd, command, target }) =>
+  // `checkout` is the one the hook runs from; `cwd` and the command say where the commit is.
+  const hook = ({ cwd, command, checkout }) =>
     check({
-      repo: target,
+      repo: cwd,
       args: ['--hook'],
       input: JSON.stringify({ cwd, tool_input: { command } }),
+      script: join(checkout, entry),
     });
+  // An outside PR's checkout: a staged finding, and a tracked TypeScript that leaves a marker if
+  // anything loads it.
+  const outsidePR = () => {
+    const pr = repoWith({ 'src/a.ts': clean }, 'style-check-pr-');
+    write(pr, {
+      'src/b.ts': twoGets,
+      'node_modules/typescript/index.js': `require('node:fs').writeFileSync(${JSON.stringify(join(pr, 'ran'))}, 'typescript');\n`,
+    });
+    git(pr, 'add', 'src/b.ts', 'node_modules/typescript/index.js');
+    return pr;
+  };
 
   it('follows an unquoted relative cd path', () => {
     const target = staged();
@@ -227,7 +345,7 @@ describe('hook checkout', () => {
       hook({
         cwd: repoWith(),
         command: `cd ${join('..', basename(target))} && git commit -m x`,
-        target,
+        checkout: target,
       }).status,
       2,
     );
@@ -236,7 +354,8 @@ describe('hook checkout', () => {
   it('follows a quoted cd path with a space', () => {
     const target = staged('style check ');
     assert.equal(
-      hook({ cwd: repoWith(), command: `cd "${target}" && git commit -m x`, target }).status,
+      hook({ cwd: repoWith(), command: `cd "${target}" && git commit -m x`, checkout: target })
+        .status,
       2,
     );
   });
@@ -244,7 +363,7 @@ describe('hook checkout', () => {
   it('follows a quoted -C path with a space', () => {
     const target = staged('style check ');
     assert.equal(
-      hook({ cwd: repoWith(), command: `git -C "${target}" commit -m x`, target }).status,
+      hook({ cwd: repoWith(), command: `git -C "${target}" commit -m x`, checkout: target }).status,
       2,
     );
   });
@@ -255,7 +374,7 @@ describe('hook checkout', () => {
       hook({
         cwd: repoWith(),
         command: `cd "${dirname(target)}" && git -C ${basename(target)} commit -m x`,
-        target,
+        checkout: target,
       }).status,
       2,
     );
@@ -266,44 +385,68 @@ describe('hook checkout', () => {
     const result = hook({
       cwd: repoWith(),
       command: `cd "${target}" && git commit -m "Document git -C /tmp and cd /tmp && make"`,
-      target,
+      checkout: target,
     });
     assert.equal(result.status, 2);
     assert.doesNotMatch(result.output, /fatal/);
   });
 
-  it("hands off to the committing checkout's own checker", () => {
+  it('blocks a finding in its own checkout', () => {
     const target = staged();
-    // The checkout's own copy is the entry script and the engine it imports.
-    cpSync(join(root, 'packages/cli/src'), join(target, 'packages/cli/src'), { recursive: true });
-    const [shebang, ...rest] = readFileSync(join(root, 'packages/cli/src/cli.mjs'), 'utf8').split(
-      /\r?\n/,
-    );
-    write(target, {
-      '.cursor/skills/becket-guides/scripts/style-check.mjs': readFileSync(checker, 'utf8'),
-      'packages/cli/src/cli.mjs': [shebang, 'console.error("target copy ran");', ...rest].join(
-        '\n',
-      ),
-    });
-    const result = hook({ cwd: target, command: 'git commit -m x', target });
-    assert.equal(result.output.match(/target copy ran/g)?.length, 1);
-    assert.equal(result.status, 2);
-  });
-
-  it('checks the target itself when the entry script sits outside any checkout', () => {
-    const target = staged();
-    // An installed bin outside a git work tree, such as a global npm install.
-    const outside = mkdtempSync(join(tmpdir(), 'style-check-bin-'));
-    cpSync(join(root, 'packages/cli/src'), outside, { recursive: true });
-    const result = check({
-      repo: target,
-      args: ['--hook'],
-      input: JSON.stringify({ cwd: target, tool_input: { command: 'git commit -m x' } }),
-      script: join(outside, 'cli.mjs'),
-    });
-    rmSync(outside, { recursive: true, force: true });
+    const result = hook({ cwd: target, command: 'git commit -m x', checkout: target });
     assert.equal(result.status, 2);
     assert.match(result.output, /Commit blocked once/);
+  });
+
+  it("skips a commit in another checkout without running that checkout's checker", () => {
+    const pr = outsidePR();
+    write(pr, {
+      [entry]: `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(join(pr, 'ran'))}, 'checker');\n`,
+    });
+    // A staged finding here too, so a commit resolved to this checkout would block instead.
+    const checkout = staged();
+    for (const command of [
+      `git -C "${pr}" commit -m wip`,
+      `cd "${pr}" && echo 'see: git commit --help'`,
+    ]) {
+      const result = hook({ cwd: checkout, command, checkout });
+      assert.equal(result.status, 0);
+      assert.equal(result.output, 'style check skipped: commit in another checkout\n');
+      assert.equal(existsSync(join(pr, 'ran')), false, command);
+    }
+  });
+
+  it("skips a commit in another checkout without loading that checkout's TypeScript", () => {
+    const pr = outsidePR();
+    const checkout = checkoutWith();
+    const result = hook({ cwd: checkout, command: `cd "${pr}" && git commit -m wip`, checkout });
+    assert.equal(result.status, 0);
+    assert.match(result.output, /style check skipped: commit in another checkout/);
+    assert.equal(existsSync(join(pr, 'ran')), false);
+  });
+
+  it('skips every commit when the entry script sits outside any checkout', () => {
+    const pr = outsidePR();
+    // An installed bin outside a git work tree, such as a global npm install, has no checkout.
+    const outside = mkdtempSync(join(tmpdir(), 'style-check-bin-'));
+    cpSync(join(root, 'packages/cli/src'), outside, { recursive: true });
+    for (const command of [
+      'git commit -m x',
+      // Neither target is in a work tree either: a variable the hook can't expand, and a plain folder.
+      'git -C "$DIR" commit -m x',
+      `cd "${outside}" && git commit -m x`,
+    ]) {
+      const result = check({
+        repo: pr,
+        args: ['--hook'],
+        input: JSON.stringify({ cwd: pr, tool_input: { command } }),
+        script: join(outside, 'cli.mjs'),
+      });
+      assert.equal(result.output, 'style check skipped: commit in another checkout\n', command);
+      assert.equal(result.status, 0, command);
+    }
+    rmSync(outside, { recursive: true, force: true });
+    assert.equal(existsSync(join(pr, 'ran')), false);
   });
 });
 

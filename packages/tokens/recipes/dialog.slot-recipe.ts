@@ -1,6 +1,6 @@
 import { defineSlotRecipe } from '@pandacss/dev';
 
-import { focusRing, focusRingVisible } from './controlStyles';
+import { focusRing, focusRingVisible, forcedColorsEdge } from './controlStyles';
 
 export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
   className: 'dialog',
@@ -25,6 +25,10 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       backgroundColor: 'surface',
       color: 'text',
       boxShadow: 'overlay',
+      // Focus lands on the panel when no field sits outside the footer. The ring goes inside it,
+      // where nothing clips it: a Drawer meets the viewport edge. Same 2px gap as the tabs.
+      ...focusRing,
+      _focusVisible: { ...focusRingVisible, outlineOffset: '-4px' },
       '&::backdrop': {
         backgroundColor: 'backdrop',
       },
@@ -47,6 +51,8 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontFamily: 'sans',
       fontSize: 'md',
       lineHeight: 'normal',
+      // Avoids a one-word last line in a narrow panel; browsers without it wrap as usual.
+      textWrap: 'pretty',
     },
     footer: {
       display: 'flex',
@@ -75,6 +81,7 @@ export const dialog: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       _hover: { color: 'text' },
       ...focusRing,
       _focusVisible: focusRingVisible,
+      ...forcedColorsEdge,
     },
   },
 });

@@ -12,6 +12,12 @@ export const focusRing = {
 
 export const focusRingVisible = { outlineWidth: '2px', outlineOffset: '2px' };
 
+// Forced colors drop fills and box-shadows, so a button without a border shows as plain text or a
+// bare glyph (WCAG 1.4.11). A border only there keeps the normal-colors size.
+export const forcedColorsEdge = {
+  _highContrast: { borderWidth: '1px', borderStyle: 'solid', borderColor: 'ButtonText' },
+};
+
 /** Shared chrome for native text input, select, and textarea. */
 export const controlChrome = {
   width: '100%',
@@ -28,6 +34,10 @@ export const controlChrome = {
   transition: 'border-color 0.15s ease, outline-width 0.15s ease, outline-offset 0.15s ease',
   _motionReduce: { transition: 'border-color 0.15s ease' },
   _placeholder: { color: 'muted' },
+  // `[readonly]`, not `_readOnly`: `:read-only` also matches every select and every disabled input.
+  // The fill is `background`, because `surfaceSubtle` equals `surface` in dark. The text keeps
+  // `text`, unlike disabled: a read-only value still has to be read.
+  '&[readonly]': { backgroundColor: 'background', borderColor: 'border' },
   // Forced colors repaint the border in one system color, so only the outline tells the focused
   // field apart.
   _focusVisible: {
@@ -41,14 +51,13 @@ export const controlChrome = {
 };
 
 // Checkbox and Radio, each in both themes. The fill and image that mark them checked are dropped or
-// repainted in forced colors; Highlight stays, and each control adds its glyph as a shape.
+// repainted in forced colors; Highlight stays, and each control centres its mark, a non-text shape.
 export const checkedHighContrast = {
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
   backgroundColor: 'Highlight',
   borderColor: 'Highlight',
-  color: 'HighlightText',
   backgroundImage: 'none',
 };
 

@@ -1,0 +1,114 @@
+[
+  {
+    "filename": ".changeset/pre.json",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 4,
+    "changes": 4,
+    "patch": "@@ -1,4 +0,0 @@\n-{\n-  \"mode\": \"exit\",\n-  \"tag\": \"rc\"\n-}"
+  },
+  {
+    "filename": ".changeset/pre/claude-md-snippet-mcp.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 8,
+    "changes": 8,
+    "patch": "@@ -1,8 +0,0 @@\n----\n-\"@becket-ui/mcp\": patch\n----\n-\n-Components: none. `review_usage` treats a line with `TODO (\u2026)` and any reference, such as\n-`TODO (GH-12)`, as an acknowledged gap; it used to need a Becket ticket ID (`TODO (MAV-106)`, which\n-still counts). A bare `TODO` is still flagged. The README gives the same `CLAUDE.md` block as the\n-guide."
+  },
+  {
+    "filename": ".changeset/pre/claude-md-snippet-react.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 8,
+    "changes": 8,
+    "patch": "@@ -1,8 +0,0 @@\n----\n-\"@becket-ui/react\": patch\n----\n-\n-Components: none. The shipped guide, `guides/building-with-becket.md`, now opens with the block to\n-paste into an app's `CLAUDE.md`: follow the guide, call the becket-ui MCP's `get_guidelines` before\n-writing UI and `review_usage` before finishing. Its `TODO` examples take any ticket or issue\n-reference instead of Becket's own ticket IDs."
+  },
+  {
+    "filename": ".changeset/pre/mcp-registry-name.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 7,
+    "changes": 7,
+    "patch": "@@ -1,7 +0,0 @@\n----\n-\"@becket-ui/mcp\": patch\n----\n-\n-Components: none. `package.json` now carries `\"mcpName\": \"io.github.kolmenadev/becket-ui\"`, the\n-name the official MCP Registry checks to confirm that the `io.github.kolmenadev/becket-ui` listing\n-and `@becket-ui/mcp` on npm belong to the same publisher. Nothing changes in the server itself."
+  },
+  {
+    "filename": ".changeset/pre/one-point-oh.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 5,
+    "changes": 5,
+    "patch": "@@ -1,5 +0,0 @@\n----\n-\"@becket-ui/react\": major\n----\n-\n-Becket UI 1.0."
+  },
+  {
+    "filename": ".changeset/pre/rule-kinds-mcp.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 9,
+    "changes": 9,
+    "patch": "@@ -1,9 +0,0 @@\n----\n-\"@becket-ui/mcp\": minor\n----\n-\n-Components: none. `get_guidelines` takes an optional `kind`: `\"becket\"` returns only the rules about\n-using Becket, `\"house-style\"` only the code style Becket UI's own code follows, and `\"all\"` (the\n-default) returns the whole guide as before. A filtered answer says which kind it holds.\n-`review_usage` findings carry `ruleID`, the `kind:id` of the guide rule each check enforces, and the\n-text prints it at the end of each finding, such as `[becket:use-becket-component]`."
+  },
+  {
+    "filename": ".changeset/pre/rule-kinds-react.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 9,
+    "changes": 9,
+    "patch": "@@ -1,9 +0,0 @@\n----\n-\"@becket-ui/react\": patch\n----\n-\n-Components: none. Each rule in the shipped guide, `guides/building-with-becket.md`, ends with a\n-hidden tag, `<!-- rule becket:<id> -->` or `<!-- rule house-style:<id> -->`. House-style rules link\n-to their section of `docs/CODING-STYLE.md` and are about code style, not Becket, so an app with its\n-own style guide can follow that instead. Section 5, \"Prefer inversion of control\", is house style at\n-prefer strength. The \"Before you finish\" checklist has one rule per item."
+  },
+  {
+    "filename": ".changeset/pre/tokens-figma-dtcg-sets.md",
+    "status": "removed",
+    "additions": 0,
+    "deletions": 5,
+    "changes": 5,
+    "patch": "@@ -1,5 +0,0 @@\n----\n-\"@becket-ui/tokens\": minor\n----\n-\n-Components: none. `@becket-ui/tokens/figma/*` is a new export: `manifest.json` maps every token between its Panda path, CSS variable and Figma name, and the DTCG sets beside it (`primitives.json`, `semantic.dark.json`, `semantic.light.json`, `breakpoints.json`, `styles.json`, `$themes.json`, `$metadata.json`) load into Tokens Studio with Dark and Light modes. In `manifest.json`, colors are now written the way `index.css` declares them, so the backdrop keeps its alpha (`oklch(0 0 0 / 0.55)`) and `secondary` reads `oklch(0.70 0.13 125)`. `becketPublicColorKeys` lists the same keys as before, in the preset's order, so `defineBecketTheme` writes the same declarations in that order."
+  },
+  {
+    "filename": "packages/mcp/CHANGELOG.md",
+    "status": "modified",
+    "additions": 22,
+    "deletions": 0,
+    "changes": 22,
+    "patch": "@@ -1,5 +1,27 @@\n # @becket-ui/mcp\n \n+## 1.0.0\n+\n+### Minor Changes\n+\n+- 43736b4: Components: none. `get_guidelines` takes an optional `kind`: `\"becket\"` returns only the\n+  rules about using Becket, `\"house-style\"` only the code style Becket UI's own code follows, and\n+  `\"all\"` (the default) returns the whole guide as before. A filtered answer says which kind it\n+  holds. `review_usage` findings carry `ruleID`, the `kind:id` of the guide rule each check\n+  enforces, and the text prints it at the end of each finding, such as\n+  `[becket:use-becket-component]`.\n+\n+### Patch Changes\n+\n+- 17ff5b1: Components: none. `review_usage` treats a line with `TODO (\u2026)` and any reference, such as\n+  `TODO (GH-12)`, as an acknowledged gap; it used to need a Becket ticket ID (`TODO (MAV-106)`,\n+  which still counts). A bare `TODO` is still flagged. The README gives the same `CLAUDE.md` block\n+  as the guide.\n+- a9b665a: Components: none. `package.json` now carries\n+  `\"mcpName\": \"io.github.kolmenadev/becket-ui\"`, the name the official MCP Registry checks to\n+  confirm that the `io.github.kolmenadev/becket-ui` listing and `@becket-ui/mcp` on npm belong to\n+  the same publisher. Nothing changes in the server itself.\n+\n ## 1.0.0-rc.0\n \n ### Minor Changes"
+  },
+  {
+    "filename": "packages/mcp/package.json",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1,
+    "changes": 2,
+    "patch": "@@ -1,6 +1,6 @@\n {\n   \"name\": \"@becket-ui/mcp\",\n-  \"version\": \"1.0.0-rc.0\",\n+  \"version\": \"1.0.0\",\n   \"mcpName\": \"io.github.kolmenadev/becket-ui\",\n   \"description\": \"MCP server that teaches coding agents to build UIs with Becket UI: components, props, examples, tokens and a usage review.\",\n   \"type\": \"module\","
+  },
+  {
+    "filename": "packages/react/CHANGELOG.md",
+    "status": "modified",
+    "additions": 20,
+    "deletions": 0,
+    "changes": 20,
+    "patch": "@@ -1,5 +1,25 @@\n # @becket-ui/react\n \n+## 1.0.0\n+\n+### Major Changes\n+\n+- 1664f64: Becket UI 1.0.\n+\n+### Patch Changes\n+\n+- 17ff5b1: Components: none. The shipped guide, `guides/building-with-becket.md`, now opens with the\n+  block to paste into an app's `CLAUDE.md`: follow the guide, call the becket-ui MCP's\n+  `get_guidelines` before writing UI and `review_usage` before finishing. Its `TODO` examples take\n+  any ticket or issue reference instead of Becket's own ticket IDs.\n+- 43736b4: Components: none. Each rule in the shipped guide, `guides/building-with-becket.md`, ends\n+  with a hidden tag, `<!-- rule becket:<id> -->` or `<!-- rule house-style:<id> -->`. House-style\n+  rules link to their section of `docs/CODING-STYLE.md` and are about code style, not Becket, so an\n+  app with its own style guide can follow that instead. Section 5, \"Prefer inversion of control\", is\n+  house style at prefer strength. The \"Before you finish\" checklist has one rule per item.\n+- Updated dependencies [0ad0fd5]\n+  - @becket-ui/tokens@1.0.0\n+\n ## 1.0.0-rc.0\n \n ### Major Changes"
+  },
+  {
+    "filename": "packages/react/package.json",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 2,
+    "changes": 4,
+    "patch": "@@ -1,6 +1,6 @@\n {\n   \"name\": \"@becket-ui/react\",\n-  \"version\": \"1.0.0-rc.0\",\n+  \"version\": \"1.0.0\",\n   \"description\": \"React components with compiled CSS\",\n   \"type\": \"module\",\n   \"license\": \"MIT\",\n@@ -61,7 +61,7 @@\n     \"lint\": \"eslint src\"\n   },\n   \"peerDependencies\": {\n-    \"@becket-ui/tokens\": \"^1.0.0-rc.0\",\n+    \"@becket-ui/tokens\": \"^1.0.0\",\n     \"react\": \"^19.0.0\",\n     \"react-dom\": \"^19.0.0\"\n   },"
+  },
+  {
+    "filename": "packages/tokens/CHANGELOG.md",
+    "status": "modified",
+    "additions": 13,
+    "deletions": 0,
+    "changes": 13,
+    "patch": "@@ -1,5 +1,18 @@\n # @becket-ui/tokens\n \n+## 1.0.0\n+\n+### Minor Changes\n+\n+- 0ad0fd5: Components: none. `@becket-ui/tokens/figma/*` is a new export: `manifest.json` maps every\n+  token between its Panda path, CSS variable and Figma name, and the DTCG sets beside it\n+  (`primitives.json`, `semantic.dark.json`, `semantic.light.json`, `breakpoints.json`,\n+  `styles.json`, `$themes.json`, `$metadata.json`) load into Tokens Studio with Dark and Light\n+  modes. In `manifest.json`, colors are now written the way `index.css` declares them, so the\n+  backdrop keeps its alpha (`oklch(0 0 0 / 0.55)`) and `secondary` reads `oklch(0.70 0.13 125)`.\n+  `becketPublicColorKeys` lists the same keys as before, in the preset's order, so\n+  `defineBecketTheme` writes the same declarations in that order.\n+\n ## 1.0.0-rc.0\n \n ### Minor Changes"
+  },
+  {
+    "filename": "packages/tokens/package.json",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1,
+    "changes": 2,
+    "patch": "@@ -1,6 +1,6 @@\n {\n   \"name\": \"@becket-ui/tokens\",\n-  \"version\": \"1.0.0-rc.0\",\n+  \"version\": \"1.0.0\",\n   \"description\": \"Becket design tokens, Panda recipes, and prebuilt CSS\",\n   \"type\": \"module\",\n   \"license\": \"MIT\","
+  }
+]

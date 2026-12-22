@@ -88,7 +88,7 @@ export const semanticColors = {
     value: {
       base: '{colors.neutral.800}',
       _dark: '{colors.neutral.800}',
-      _light: '{colors.neutral.50}',
+      _light: '{colors.white}',
     },
   },
   // Dark is a step above `surface`, so a hovered item on a menu or popover still shows.
@@ -327,7 +327,7 @@ export const fontSizes = {
   'text-2xl': { value: '2em' },
 };
 
-// Badge's uppercase label.
+// Badge's label.
 export const letterSpacings = {
   wide: { value: '0.025em' },
 };
@@ -373,6 +373,9 @@ export const gradients = {
   },
   secondary: {
     value: 'linear-gradient(to right, {colors.primary}, {colors.secondary})',
+  },
+  secondaryHover: {
+    value: 'linear-gradient(to right, {colors.primaryHover}, {colors.secondaryHover})',
   },
   neutral: {
     value: 'linear-gradient(to right, {colors.neutral.100}, {colors.neutral.200})',

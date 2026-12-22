@@ -46,6 +46,8 @@ jobs:
       - run: pnpm publish:check
       - run: node scripts/check-example-themes.mjs
       - run: node scripts/check-story-tags.mjs
+      # A root test:* script runs here only when a step names it.
+      - run: node scripts/check-ci-tests.mjs
       - run: pnpm build
       - run: pnpm --filter @becket-ui/design-system test
       # Off until MAV-237 commits .design-sync/sync-state.json; that file turns it on.
@@ -65,8 +67,13 @@ jobs:
       - run: pnpm --filter @becket-ui/mcp test
       - run: pnpm test:style-check
       - run: python3 -I .cursor/skills/becket-reviewer/tests/test_bere.py
-      - run: pipx run ruff==0.17.6 format --check
-      - run: pipx run ruff==0.17.6 check
+      # A venv, since the runner's Python refuses a plain pip install. A package that matches no hash fails here, and
+      # with wheels only, pip never falls back to building the sdist instead.
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/pip" install --require-hashes --only-binary :all: -r .github/ruff-requirements.txt
+      - run: '"$RUNNER_TEMP/ruff/bin/ruff" format --check'
+      - run: '"$RUNNER_TEMP/ruff/bin/ruff" check'
       - run: pnpm test:api-report
       - run: pnpm test:api-freeze-list
       - run: pnpm test:wcag-claims
@@ -74,7 +81,19 @@ jobs:
       - run: pnpm test:design-md
       - run: pnpm test:conventions
       - run: pnpm test:pins
+      - run: pnpm test:exotic-subdeps
+      - run: pnpm test:release-tags
       - run: pnpm test:size-budget
+      - run: pnpm test:ci-tests
+      - run: pnpm test:job-timeouts
+      - run: pnpm test:codemods
+      - run: pnpm test:eslint-config
+      - run: pnpm test:example-themes
+      - run: pnpm test:metrics
+      - run: pnpm test:migration
+      - run: pnpm test:publish-check
+      - run: pnpm test:snippet
+      - run: pnpm test:story-tags
       - run: pnpm pack:check
       - run: pnpm size:check
       - run: pnpm --filter docs build-storybook
@@ -118,6 +137,24 @@ jobs:
         env:
           BECKET_PROBE_REACT: ${{ matrix.react }}
 
+  # Its own job, not a step of `check`: it takes minutes, and `check` is already the longest job (MAV-506).
+  types-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:types-compat
+
   safari:
     needs: check
     # The arm64 pool (macos-latest) left this job unacquired twice for lack of capacity; the Intel pool is separate.
@@ -153,6 +190,7 @@ jobs:
   a11y-browser:
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Non-blocking until the job becomes a required status check at the 0.12 gate (roadmap R9).
     # check excludes the story test so it runs once, here.
     continue-on-error: true
@@ -175,3 +213,23 @@ jobs:
         with:
           name: axe-results
           path: packages/react/axe-results/
+
+  site:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:site
+      - run: pnpm site:build
+      - run: pnpm site:check

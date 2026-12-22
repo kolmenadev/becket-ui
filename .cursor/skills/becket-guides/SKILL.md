@@ -66,6 +66,10 @@ message — guide § rule`. Levels:
 - `prefer`: the default. Fix it unless there's a reason, and write the reason down.
 - `review`: look at it. It may be fine (an effect that really does sync with the outside world).
 
+**Files git shows as binary**: in a diff mode, a changed `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` or
+`.cjs` file whose diff git shows as binary is a `must` that can't be kept. Its code can't be reviewed.
+A NUL byte causes it, or a `binary` or `-diff` attribute in `.gitattributes`.
+
 Also run the repo's own checks for the area: `pnpm -F @becket-ui/tokens test` for recipes and
 tokens (it enforces the scale), `tsc --noEmit` for the package, and Prettier `--check` on files that
 were already formatted at the base.
@@ -149,16 +153,19 @@ kept name with a written reason never deadlocks. Wire it in `.claude/settings.lo
   "command": "node \"$CLAUDE_PROJECT_DIR/.cursor/skills/becket-guides/scripts/style-check.mjs\" --hook" }] }] } }
 ```
 
-The hook runs the copy of the checker inside the checkout being committed, even when the session
-started in another one (a worktree). A branch that changes the rules is checked by its own rules,
-like the git hook does.
+The hook checks only commits in its own checkout, the one the script sits in. A commit into another
+checkout (`git -C <path> commit`, `cd <path> && git commit`, another worktree included) prints
+`style check skipped: commit in another checkout` and passes, without loading anything from there:
+that checkout's checker, or the TypeScript it holds, is its code, an outside PR's included
+(MAV-517). CI checks those commits.
 
 When it blocks, fix the findings, or mark a finding the guide allows you to keep with a
 `// style-check keep: <reason>` line (step 6). Never commit again just to get past it.
 
-The same gate runs for every contributor as a git hook: `.githooks/pre-commit` calls
-`--staged --once`, and `pnpm install` sets `core.hooksPath` to `.githooks`. Both gates share one
-record of the findings they've seen, so a commit that passed one passes the other. CI runs
+There is no git hook for this gate: a hook that ships in the repo runs from whatever branch is
+checked out, an outside PR's included (MAV-516). `pnpm install` removes the
+`core.hooksPath=.githooks` that earlier versions set. `--staged --once` runs the gate by hand and
+shares the Claude Code hook's record of the findings it has seen. CI runs
 `pnpm lint:style --base origin/<base>` on pull requests in warn mode.
 
 ## 8. Changing the checker

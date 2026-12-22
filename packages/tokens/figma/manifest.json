@@ -230,6 +230,16 @@
     "source": "linear-gradient(to right, {colors.primary}, {colors.secondary})"
   },
   {
+    "panda": "gradients.secondaryHover",
+    "css": "--beckui--gradients-secondary-hover",
+    "figma": "gradients/secondaryHover",
+    "artifact": null,
+    "type": "gradient",
+    "dark": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.736 0.1144 125))",
+    "light": "linear-gradient(to right, oklch(0.78 0.132 78), oklch(0.736 0.1144 125))",
+    "source": "linear-gradient(to right, {colors.primaryHover}, {colors.secondaryHover})"
+  },
+  {
     "panda": "gradients.neutral",
     "css": "--beckui--gradients-neutral",
     "figma": "gradients/neutral",
@@ -1134,11 +1144,11 @@
     "artifact": "surfaceSubtle",
     "type": "color",
     "dark": "oklch(0.35 0.015 60)",
-    "light": "oklch(0.96 0.012 78)",
+    "light": "oklch(99% 0 0)",
     "source": {
       "base": "{colors.neutral.800}",
       "_dark": "{colors.neutral.800}",
-      "_light": "{colors.neutral.50}"
+      "_light": "{colors.white}"
     }
   },
   {

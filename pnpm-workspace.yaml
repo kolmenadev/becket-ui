@@ -7,9 +7,6 @@ packages:
 # of a frozen install, before any dependency script runs. Exclusions are exact versions.
 trustPolicy: no-downgrade
 trustPolicyExclude:
-  # TODO (MAV-417): webdriverio 9.32 takes this exact version. 9.33 moves to one with provenance,
-  # but declares Node 22.23.4, above our 22.12.0 floor.
-  - '@wdio/repl@9.16.2'
   # TODO (MAV-419): every @types/node 20 and 22 takes undici-types ~6.21.0, and no later 6.21.x
   # exists.
   - undici-types@6.21.0
@@ -38,3 +35,8 @@ overrides:
   # the MCP stdio test) depend on cross-spawn 7.1.1 or newer
   # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f)
   cross-spawn: 7.1.2
+  # MAV-569, remove when webdriverio takes @puppeteer/browsers 3 or newer, which drops proxy-agent, whose get-uri
+  # asks for basic-ftp 5 (GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr)
+  basic-ftp: 6.2.6
+  # MAV-569, review by 2027-03-01: extract-zip 2.0.1 has two high advisories and no patched version to override to
+  # (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3). It goes when webdriverio or @puppeteer/browsers drops it.

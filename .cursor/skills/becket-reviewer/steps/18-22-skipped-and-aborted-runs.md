@@ -6,7 +6,7 @@
 | Runs as | A script. No model tokens. |
 | Stage | open, then post |
 | Reads | `pr.json` (skip reason), `review_status`, `abort_on_close` |
-| Writes | `out/skip.md`, and `out/status-final.json` when there was nothing to review |
+| Writes | `out/skip.md`, `out/skip-comment.json` or `out/walkthrough.json`, and `out/status-final.json` when there was nothing to review |
 
 ## 1. Mission
 
@@ -15,7 +15,9 @@ Never leave the author guessing. A review that does not run says why.
 ## 2. What the script does
 
 1. At the start: when intake found a reason to skip, stop the review and, with `review_status` on, post the reason. Reasons: a draft, an ignored title keyword, an ignored author, a missing enabling label, a base branch that is not reviewed, `@bere ignore` in the description, too many files, no reviewable files, or no new commits since the last review.
-2. `bere` is a required check, so a skip that is not an opt-out must still put it on the head commit. When the only reason is "no reviewable files after the filters" (for example after a merge of the base branch), and `commit_status` is on, set `bere` to `success` with "Review skipped: <reason>". When one of the PR's files couldn't be read (`not_reviewed` in `pr.json`), set it to `failure` with "Not reviewed: <files>" instead, and name each file in the skip comment. A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
+2. `bere` is a required check, so a skip that is not an opt-out must still put it on the head commit. When the only reason is "no reviewable files after the filters" (for example after a merge of the base branch), and `commit_status` is on, set `bere` to `success` with "Review skipped: <reason>". When one of the PR's files couldn't be read (`not_reviewed` in `pr.json`), set it to `failure` with "Not reviewed: <files>" instead, whatever the lockfile gate says, and name each file in the comment. A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
+   When the PR changes `pnpm-lock.yaml`, the status and the comment give the lockfile gate's result instead of "Review skipped", and a failed gate sets `failure` (`references/ci.md`, "The lockfile gate").
+   When the comment of an earlier skip is already there, it is edited to the new result. A walkthrough that holds a review, a complete state block anywhere in it, is left as it is: only intake requires the block at the very end (MAV-525).
    When a `CHANGES_REQUESTED` review of Bere's still stands (`request_changes_workflow` on), the skip does not post `success` at once: the run stays on the follow-up path, so the block is re-checked first. An unread file on a PR that already has a walkthrough takes that path too: the follow-up run names the file there and fails the status.
 3. Before posting: with `abort_on_close` on, check that the pull request is still open. If it was closed or merged, post nothing more.
 
@@ -29,7 +31,7 @@ python3 -I scripts/bere.py run --ws <workspace> 18.22 --phase abort
 ## 4. Done when
 
 - [ ] A skipped review states its reason.
-- [ ] A skip for "no reviewable files" leaves `bere` at `success`, or at `failure` when a file couldn't be read, so the required check appears.
+- [ ] A skip for "no reviewable files" leaves `bere` at `success`, or at the lockfile gate's result, or at `failure` when a file couldn't be read, so the required check appears.
 - [ ] Nothing is posted to a closed pull request.
 
 ## 5. Never

@@ -17,6 +17,7 @@ jobs:
   select-mode:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       mode: ${{ steps.select-mode.outputs.mode }}
       publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
@@ -32,7 +33,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: a poisoned store could change the publish plan `pack` follows (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - id: select-mode
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
 
@@ -40,6 +41,7 @@ jobs:
     if: needs.select-mode.outputs.mode == 'version'
     needs: select-mode
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
@@ -53,7 +55,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job holds a token that pushes the Version Packages PR (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           script: pnpm exec changeset version
@@ -77,7 +79,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job builds the tarballs `publish` ships (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - run: pnpm build
       # This job doesn't wait for ci.yml on the same push, so it checks the tarballs itself.
       - run: pnpm pack:check
@@ -111,10 +113,25 @@ jobs:
       # Trusted publishing needs npm >= 11.5.1. Node 22 does not ship that.
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      # The publish plan `pack` wrote, beside the tarballs: the tags below are the ones the publish step creates.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          path: ${{ runner.temp }}/pack
+          merge-multiple: true
+      # The tag ruleset blocks moving and deleting a tag, not creating one, and the action only warns when a tag
+      # exists before attaching the GitHub Release to it (MAV-549). So no planned tag may exist before the publish
+      # (a re-run may find its first attempt's, on this commit), and each must point at this commit after it.
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --absent
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --at "$GITHUB_SHA"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   canary-pack:
     if: github.event_name == 'workflow_dispatch'
@@ -127,10 +144,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A canary ships only a commit that CI passed: a dispatch can name any ref.
-      - run: >-
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check&filter=latest"
-          --jq '.check_runs[0].conclusion' | grep -x success
+      # A canary ships only a commit that CI passed: a dispatch can name any ref. `types-compat` is its own job,
+      # so `check` says nothing about the older TypeScript versions the README promises (MAV-575).
+      - run: |
+          for name in check types-compat; do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name&filter=latest" \
+              --jq '.check_runs[0].conclusion' | grep -x success ||
+              { echo "::error::$name has not passed on $GITHUB_SHA, so there is no canary."; exit 1; }
+          done
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -139,7 +160,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job builds the tarballs `canary-publish` ships (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       # Versions like 0.12.0-canary-abc1234, in the working tree only: nothing is committed or tagged.
       - run: pnpm exec changeset version --snapshot canary
       - run: pnpm build

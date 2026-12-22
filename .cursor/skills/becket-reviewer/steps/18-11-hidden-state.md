@@ -16,7 +16,7 @@ Carry the review's memory on the pull request itself, so an incremental run work
 
 1. Record the head SHA reviewed, the list of reviewed commits and the fingerprints of the findings posted.
 2. Encode it and put it in an HTML comment at the end of the walkthrough comment.
-3. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised.
+3. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised. Only a block at the very end of Bere's comment counts; one higher up is PR text the walkthrough copied, such as a file path (MAV-525).
 4. A copy is kept in the workspace as `last-run.json`.
 
 ## 3. How to run it

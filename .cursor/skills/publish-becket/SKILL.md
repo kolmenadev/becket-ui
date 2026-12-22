@@ -54,11 +54,13 @@ Do this only when `.github/workflows/publish.yml` is missing and the user asked 
 npm can only set up a trusted publisher on a package that already exists, so a new package (as `@becket-ui/mcp` was at 0.4.0) needs one manual publish. This is the only time to `npm publish` from a laptop.
 
 1. In the PR that makes it public: remove `"private": true`, add it to `PUBLISHABLE` in `scripts/check-publishable.mjs` and to the `fixed` group in `.changeset/config.json`, and set its `version` to the group's current version (the one exception to "do not edit `version` fields").
-2. Before merging, the npm owner publishes it once from that branch: `pnpm install --frozen-lockfile && pnpm build && pnpm pack:check`, then `cd packages/<name> && pnpm publish --access public --no-git-checks`.
+2. Before merging, the npm owner publishes it once from that branch, and only if every commit on it is a maintainer's: read `git log origin/main..HEAD` and know each commit as yours or another maintainer's, not just by its author line, which anyone can set. This step runs the branch's code with your npm login, SSH key and `gh` session present, and publishes the branch's build. Then: `pnpm install --frozen-lockfile && pnpm build && pnpm pack:check`, then `cd packages/<name> && pnpm publish --access public --no-git-checks`.
 3. Merge. The Publish workflow finds that version already on npm and publishes nothing.
 4. Just before you merge the next Version Packages PR, add its trusted publisher on npm exactly as in "One-time setup".
 
 Merging before the manual publish in step 2 makes the Publish workflow try to publish the new package without a trusted publisher, and it fails.
+
+A new package from an outside contribution never goes through step 2 on its branch. Merge it with `"private": true` kept, so the Publish workflow skips it. Then do steps 1 to 4 in your own PR from `main`: it makes the package public, and step 2 runs on that branch.
 
 ```yaml
 name: Publish
@@ -80,6 +82,7 @@ jobs:
   select-mode:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       mode: ${{ steps.select-mode.outputs.mode }}
       publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
@@ -95,7 +98,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: a poisoned store could change the publish plan `pack` follows (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - id: select-mode
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
 
@@ -103,6 +106,7 @@ jobs:
     if: needs.select-mode.outputs.mode == 'version'
     needs: select-mode
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
@@ -116,7 +120,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job holds a token that pushes the Version Packages PR (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           script: pnpm exec changeset version
@@ -140,7 +144,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job builds the tarballs `publish` ships (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - run: pnpm build
       # This job doesn't wait for ci.yml on the same push, so it checks the tarballs itself.
       - run: pnpm pack:check
@@ -174,10 +178,25 @@ jobs:
       # Trusted publishing needs npm >= 11.5.1. Node 22 does not ship that.
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      # The publish plan `pack` wrote, beside the tarballs: the tags below are the ones the publish step creates.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          path: ${{ runner.temp }}/pack
+          merge-multiple: true
+      # The tag ruleset blocks moving and deleting a tag, not creating one, and the action only warns when a tag
+      # exists before attaching the GitHub Release to it (MAV-549). So no planned tag may exist before the publish
+      # (a re-run may find its first attempt's, on this commit), and each must point at this commit after it.
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --absent
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+      - run: node scripts/release-tags.mjs --plan "$RUNNER_TEMP/pack/publish-plan.json" --at "$GITHUB_SHA"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   canary-pack:
     if: github.event_name == 'workflow_dispatch'
@@ -190,10 +209,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A canary ships only a commit that CI passed: a dispatch can name any ref.
-      - run: >-
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check&filter=latest"
-          --jq '.check_runs[0].conclusion' | grep -x success
+      # A canary ships only a commit that CI passed: a dispatch can name any ref. `types-compat` is its own job,
+      # so `check` says nothing about the older TypeScript versions the README promises (MAV-575).
+      - run: |
+          for name in check types-compat; do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=$name&filter=latest" \
+              --jq '.check_runs[0].conclusion' | grep -x success ||
+              { echo "::error::$name has not passed on $GITHUB_SHA, so there is no canary."; exit 1; }
+          done
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -202,7 +225,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job builds the tarballs `canary-publish` ships (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       # Versions like 0.12.0-canary-abc1234, in the working tree only: nothing is committed or tagged.
       - run: pnpm exec changeset version --snapshot canary
       - run: pnpm build
@@ -267,15 +290,16 @@ Use npm trusted publishing. Do not add `NPM_TOKEN` or `NODE_AUTH_TOKEN`. Do not 
 
 After the workflow file is on `main` and the human steps above are done (whenever a trusted publisher has to be created outside the auth-failure recoveries below, create it just before the merge in step 2 below, as in One-time setup step 2's npm item):
 
-1. The changeset file is on `main`.
+1. The changeset file is on `main`, and the npm CLI that publishes is current. Nothing updates its pin on its own (no lockfile or Dependabot entry covers it), so compare `grep -n 'npm@' .github/workflows/publish.yml` with `npm view npm version`. If the pin is behind, open a PR before releasing that moves both `npm install -g npm@<version> --ignore-scripts` lines in `publish.yml`, the one in the `publish` job and the one in `canary-publish`, keeping `--ignore-scripts`, and the same two lines in the workflow copy in this file.
 2. The workflow opens or updates a **Version Packages** pull request. It bumps both versions, writes the changelogs, and deletes the changeset file. Before anyone merges it, ask the user to open Settings → Trusted Publisher on npm for each published package: you can't see npm from the repo. If one has a blank environment, or a package has none that matches One-time setup step 2's npm item exactly (workflow `publish.yml`, environment `npm-publish`, **Allow npm publish** on, not expired), don't merge yet: do the upgrade path under "One-time setup" first (for a new package, its step 4 instead). Then a person merges that PR.
 3. That merge runs `pack`, and then the `publish` job waits for review. Open the Publish run, click **Review deployments**, tick `npm-publish` and click **Approve and deploy**. Nothing is published before that. If a trusted publisher was just created, approve promptly: its 2-day clock keeps running while the job waits. Expect `@becket-ui/tokens@<version>`, `@becket-ui/react@<version>` and `@becket-ui/mcp@<version>` on npm and as GitHub Releases.
 4. Confirm with `npm view @becket-ui/react version`, `npm view @becket-ui/tokens version`, `npm view @becket-ui/mcp version`, and `gh release list --repo kolmenadev/becket-ui`.
 5. The MCP Registry listing is the user's step, with their own login: run `node packages/mcp/scripts/server-json.mjs <a folder outside the repo>/server.json`, then `mcp-publisher publish` in that folder. The repo's `packages/mcp/server.json` has no version; the script adds the one in `packages/mcp/package.json`, so the Version Packages PR never needs a `server.json` edit.
+6. Once npm has the release, open a normal PR that moves the `@becket-ui/mcp@<version>` pins in `packages/mcp/README.md` to it. The Version Packages PR can't carry them: its gate accepts no README line.
 
 If publish fails on auth, the trusted publisher is missing, the workflow filename on npm or in the repo is not `publish.yml`, the `publish` job in the repo doesn't name `environment: npm-publish`, the trusted publisher's environment does not read `npm-publish`, or it expired before its first publish. If the workflow file in the repo was renamed, or the job's `environment:` was changed or removed, rename it back to `publish.yml` or restore `environment: npm-publish` and merge that, which starts a new Publish run. If the package isn't on npm at all (a new package merged before its manual publish), npm can't take a trusted publisher for it: publish that version once from `main` as in "Add a new published package" step 2, then re-run the failed Publish run. For every other cause, create the missing trusted publisher, or delete the wrong or expired one and create it again, as in One-time setup step 2's npm item (npm can't edit one), then re-run the failed Publish run. If none of those is the cause and it fails on OIDC on the first release after the environment was set, delete each package's trusted publisher, create it again with no environment, and re-run the failed Publish run right away, so they publish before they expire. Then investigate. As soon as the cause is fixed, delete those three trusted publishers: while the environment is blank, npm accepts a publish from any job of the workflow. Create them again with `npm-publish` just before the next release, as in One-time setup step 2. Never republish a version number. Do not `npm publish` from a laptop, except for a new package's first version (above).
 
-If publish fails with `409 Conflict ... Cannot publish over previously staged version`, a push landed within minutes of a release and npm hadn't shown the new version yet. Check `npm view <package> versions`. If the version is there, re-run the failed Publish run; it publishes nothing and passes.
+If publish fails because a planned tag already exists on the last release's commit, or with `409 Conflict ... Cannot publish over previously staged version`, a push landed within minutes of a release and npm hadn't shown the new version yet. Check `npm view <package> versions`. If the version is there, choose **Re-run all jobs** on the failed Publish run: it plans again, publishes nothing and passes. **Re-run failed jobs** keeps the old plan, so it stops at the same tag. If the tag is on any other commit, nobody should publish until you know who created it.
 
 ## Publish a canary
 
@@ -284,7 +308,7 @@ A canary lets a first-party app try what's on `main` before it ships, a breaking
 It uses the release's trusted publishers and approval, so the checks under "Cut a release" step 2 apply. Dispatch it only when `.changeset/` holds a pending changeset: with none, `canary-pack` stops at `changeset version --snapshot` ("No unreleased changesets found") and nothing is published.
 
 1. Actions → Publish → **Run workflow**, on `main`. The `npm-publish` Environment deploys only from `main`, so a run from another branch packs and then can't publish.
-2. `canary-pack` fails unless CI's `check` run on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
+2. `canary-pack` fails unless CI's `check` and `types-compat` runs on that commit passed. It writes the snapshot versions in the runner's working tree only, then builds, runs `pnpm pack:check` and packs the three packages. Nothing is committed or tagged, and no GitHub Release is made.
 3. `canary-publish` waits for review: approve `npm-publish` as in "Cut a release" step 3. It publishes tokens, then react, then mcp with `npm publish --tag canary`, skipping any of the three npm already has.
 4. Confirm with `npm view @becket-ui/react dist-tags` (and the same for tokens and mcp), then tell the app to install `@becket-ui/react@canary` and `@becket-ui/tokens@canary` together.
 

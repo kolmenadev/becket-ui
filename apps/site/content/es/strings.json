@@ -1,0 +1,46 @@
+{
+  "language": "Español",
+  "skipToContent": "Ir al contenido",
+  "navigation": "Principal",
+  "nav": {
+    "home": "Becket UI",
+    "start": "Empieza",
+    "agents": "Para agentes",
+    "why": "Por qué",
+    "status": "Estado",
+    "brand": "Marca"
+  },
+  "viewMarkdown": "Ver como Markdown",
+  "lastUpdated": "Última actualización:",
+  "clientJS": "JavaScript que carga esta página: {{clientJSKilobytes}} KB, sin comprimir.",
+  "builtWith": "Hecho con Becket UI {{version}}. {{componentsUsableWithoutJSCount}} de sus {{componentCount}} componentes funcionan sin JavaScript; {{componentsWithoutClientJSCount}} no envían nada.",
+  "footer": {
+    "site": "Sitio",
+    "project": "Proyecto",
+    "github": "GitHub",
+    "npm": "npm",
+    "license": "Licencia MIT",
+    "owner": "© 2026 Kolmena de Software. Becket UI™."
+  },
+  "status": {
+    "claim": "Afirmación, con enlace a su evidencia",
+    "state": "Estado",
+    "updated": "Revisado",
+    "evidence": "Evidencia"
+  },
+  "review": {
+    "before": "Antes de la revisión",
+    "after": "Después de la revisión",
+    "issues": "{{reviewIssueCount}} problemas",
+    "clean": "Sin problemas",
+    "output": "Lo que dice review_usage"
+  },
+  "prompt": {
+    "label": "Prompt para tu agente",
+    "copy": "Copia el prompt",
+    "copied": "Prompt copiado.",
+    "copyFailed": "El navegador bloqueó la copia. Selecciona el texto y cópialo."
+  },
+  "theme": "Tema claro",
+  "showcase": "Todo lo que ves aquí son componentes de Becket UI. Cambia el tema arriba y te siguen."
+}

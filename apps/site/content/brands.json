@@ -1,0 +1,5 @@
+[
+  { "id": "harbor", "colors": ["#0a3d91", "#f5a623"] },
+  { "id": "orchard", "colors": ["#1f7a4d", "#e4572e"] },
+  { "id": "berry", "colors": ["#a3195b", "#2f6fdb"] }
+]

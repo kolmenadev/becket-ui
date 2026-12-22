@@ -46,10 +46,13 @@ test('every focus-visible rule that widens the outline gives it the 2px gap', ()
   assert.ok(widening.length >= 18, `${widening.length} focus rules widen the outline`);
   for (const [, selector, declarations] of widening) {
     // The tab's gap is inside it: the scrolling tab list clips anything outside a tab, so the ring
-    // sits its own 2px plus the 2px gap in from the edge.
+    // sits its own 2px plus the 2px gap in from the edge. The Dialog and Drawer panels do the same,
+    // because the viewport edge clips a Drawer's outside.
     assert.match(
       declarations,
-      /^\.beckui--tabs__tab:/.test(selector.trim()) ? /outline-offset: -4px;/ : /outline-offset: 2px;/,
+      /^\.beckui--(tabs__tab|dialog__root|drawer__root):/.test(selector.trim())
+        ? /outline-offset: -4px;/
+        : /outline-offset: 2px;/,
       selector.trim(),
     );
   }
