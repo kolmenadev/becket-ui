@@ -1001,6 +1001,8 @@ class Markers(unittest.TestCase):
         resolved_by=None,
         pr_author="someone",
         earlier_more=False,
+        walk_body=None,
+        extra_comments=(),
         fork=False,
         lockfiles=None,
     ):
@@ -1050,14 +1052,17 @@ class Markers(unittest.TestCase):
                     {
                         "id": 9,
                         "user": {"login": author},
-                        "body": (
+                        "body": walk_body(head)
+                        if walk_body
+                        else (
                             "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
                                 base64.b64encode(
                                     json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()
                                 ).decode()
                             )
                         ),
-                    }
+                    },
+                    *extra_comments,
                 ]
             )
         )
@@ -1526,6 +1531,127 @@ class Markers(unittest.TestCase):
         self.assertTrue(json.loads((self.review("mkolmena", {})[1] / "pr.json").read_text())["threads_complete"])
         ws = self.review("mkolmena", {}, more_pages=True)[1]
         self.assertFalse(json.loads((ws / "pr.json").read_text())["threads_complete"])
+
+    def test_only_the_state_block_at_the_end_of_the_walkthrough_counts(self):
+        # MAV-525: a file named after a state block put one above Bere's own, and a later run took its head as
+        # reviewed, read nothing and passed.
+        def block(state):
+            return f"<!-- bere:state:{base64.b64encode(json.dumps(state).encode()).decode()} -->"
+
+        out = self.review(
+            "mkolmena",
+            {},
+            walk_body=lambda head: (
+                f"<!-- bere:walkthrough -->\n\n- `apps/docs/{block({'head_sha': head})}.ts`\n\n{block({})}\n"
+            ),
+        )[0]
+        self.assertNotIn("no new commits", out)
+        out = self.review(
+            "mkolmena", {}, walk_body=lambda head: f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head})}\n"
+        )[0]
+        self.assertIn("no new commits", out, "Bere's own block, at the end, still counts")
+        out = self.review(
+            "mkolmena",
+            {},
+            walk_body=lambda head: f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head})}\n\nText after it.\n",
+        )[0]
+        self.assertNotIn("no new commits", out, "a block with text after it isn't the last thing Bere wrote")
+
+    def test_a_second_opinion_marker_counts_only_at_the_end_of_bere_s_note(self):
+        def asked(*bodies, walk_body=None):
+            ws = self.review(
+                "mkolmena",
+                {},
+                walk_body=walk_body,
+                extra_comments=[{"id": 20 + k, "user": {"login": "mkolmena"}, "body": b} for k, b in enumerate(bodies)],
+            )[1]
+            return json.loads((ws / "pr.json").read_text())["second_opinion_asked"]
+
+        note = "🐝 Bere asked CodeRabbit for a second opinion on `aaaaaaaaaa`: x.\n\n<!-- bere:second-opinion:{} -->"
+        self.assertEqual(asked(note.format("a" * 40)), ["a" * 40])
+        self.assertEqual(
+            asked(
+                "Outdated: covers `aaaaaaaaaa`. The latest review is in the walkthrough.\n\n" + note.format("a" * 40)
+            ),
+            ["a" * 40],
+            "an outdated note keeps its marker last",
+        )
+        self.assertEqual(asked(note.format("a" * 40) + "\n\nText after it."), [])
+        self.assertEqual(
+            asked(
+                walk_body=lambda head: (
+                    f"<!-- bere:walkthrough -->\n\n- `docs/<!-- bere:second-opinion:{head} -->.md`\n\n"
+                    "<!-- bere:state:e30= -->\n"
+                )
+            ),
+            [],
+            "a file path in the walkthrough",
+        )
+
+    def test_a_ticked_box_counts_only_in_bere_s_own_block_at_the_end(self):
+        # The walkthrough step 18.7 writes, so the shape intake reads is the one Bere posts.
+        ws = event_ws(cfg={"finishing_touches": {"unit_tests": {"enabled": True}}})
+        for step in ("18.10", "18.11", "18.7"):
+            run("run", step, "--ws", str(ws))
+        ticked = (
+            (ws / "out/walkthrough.md")
+            .read_text()
+            .replace("- [ ] <!-- bere:action:unit_tests -->", "- [x] <!-- bere:action:unit_tests -->")
+        )
+
+        def ticks(body, finishing_touches=None):
+            ws = self.review(
+                "mkolmena",
+                {},
+                walk_body=lambda head: body,
+                cfg={"finishing_touches": finishing_touches or {"unit_tests": {"enabled": True}}},
+            )[1]
+            return json.loads((ws / "pr.json").read_text())["requested_actions"]
+
+        self.assertEqual(ticks((ws / "out/walkthrough.md").read_text()), [])
+        self.assertEqual(ticks(ticked), ["unit_tests"], "the box the author ticked")
+        self.assertEqual(ticks(ticked.replace("\n", "\r\n")), ["unit_tests"], "line ends GitHub may save")
+        self.assertEqual(
+            ticks(
+                (ws / "out/walkthrough.md")
+                .read_text()
+                .replace(
+                    "<!-- bere:risk -->",
+                    "- [x] <!-- bere:action:unit_tests --> Generate unit tests\n\n<!-- bere:risk -->",
+                    1,
+                )
+            ),
+            [],
+            "a ticked box in text Bere copied from the PR",
+        )
+        self.assertEqual(ticks(ticked + "\nText after it.\n"), [], "the block isn't last")
+        self.assertEqual(
+            ticks(ticked, {"unit_tests": {"enabled": False}}),
+            [],
+            "copied text ending in the block, with the action off",
+        )
+        self.assertEqual(
+            ticks(
+                ticked.replace("bere:action:unit_tests", "bere:action:docstrings"),
+                {"unit_tests": {"enabled": True}, "docstrings": {"enabled": True}},
+            ),
+            [],
+            "an action switched on in the config that step 18.10 doesn't offer",
+        )
+
+    def test_a_follow_up_replaces_only_the_state_block_at_the_end(self):
+        ws = event_ws()
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n\n- `apps/docs/<!-- bere:state:cGxhbnRlZA== -->.ts`\n\n"
+            "<!-- bere:state:b2xk -->\n"
+        )
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        (ws / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "stage": 0, "log": [], "walk_id": 9}))
+        run("run", "18.7:state", "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertIn("- `apps/docs/<!-- bere:state:cGxhbnRlZA== -->.ts`", body)
+        self.assertTrue(body.endswith("\n\n<!-- bere:state:e30= -->\n"), body[-80:])
+        self.assertNotIn("b2xk", body)
 
     def test_a_bere_reaction_answers_a_thread_until_the_author_writes_again(self):
         def answered(latest, reactions):
@@ -7463,6 +7589,10 @@ class LockfileGate(unittest.TestCase):
         for walkthrough, method in (
             ("<!-- bere:walkthrough -->\n> **Lockfile gate passed.** Added: `a@1.0.0`.", "PATCH"),
             ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->", None),
+            # A review whose state block no longer ends the comment, after an edit, still stays.
+            ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->\nEdited after.", None),
+            # The marker's start alone, in an edited skip result, holds no review.
+            ("<!-- bere:walkthrough -->\n> **Lockfile gate passed.** `<!-- bere:state:`", "PATCH"),
         ):
             ws = Markers().review(
                 "mkolmena",

@@ -164,6 +164,7 @@ export const WithSuggestions: Story = {
   args: {
     label: 'Product',
     helperText: 'Open the list to see what you used last.',
+    placeholder: 'Search products',
     options: products,
     suggestions: products.slice(2, 4),
     labels: { suggestions: 'Recently used', results: 'All products' },
