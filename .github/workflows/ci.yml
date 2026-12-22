@@ -85,6 +85,7 @@ jobs:
       - run: pnpm test:release-tags
       - run: pnpm test:size-budget
       - run: pnpm test:ci-tests
+      - run: pnpm test:job-timeouts
       - run: pnpm test:codemods
       - run: pnpm test:eslint-config
       - run: pnpm test:example-themes
@@ -189,6 +190,7 @@ jobs:
   a11y-browser:
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Non-blocking until the job becomes a required status check at the 0.12 gate (roadmap R9).
     # check excludes the story test so it runs once, here.
     continue-on-error: true
