@@ -7888,12 +7888,13 @@ def cmd_send(args):
             print("HELD    second-opinion: the label call failed, so the ask isn't marked as made")
             failed += 1
             continue
-        # The walkthrough carries the record that lets the next run see what this one settled: a status passed on
-        # this run's verdicts waits for it, and a later send retries both.
-        if name == "status-final" and walk_failed:
-            print(
-                "HELD    status-final: the walkthrough failed, so this run's verdicts aren't recorded for the next run"
-            )
+        # The walkthrough carries the record that lets the next run see what this one settled: a pass or a lifted
+        # block resting on this run's verdicts waits for it, and a later send retries both. A failure rests on no
+        # verdict, so it goes out: held, it would leave an earlier pass on the head.
+        if walk_failed and (
+            name.startswith("dismissal-") or (name == "status-final" and request["payload"].get("state") == "success")
+        ):
+            print(f"HELD    {name}: the walkthrough failed, so this run's verdicts aren't recorded for the next run")
             failed += 1
             continue
         if (

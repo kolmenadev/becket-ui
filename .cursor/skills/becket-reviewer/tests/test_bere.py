@@ -3655,6 +3655,48 @@ class Sending(unittest.TestCase):
         self.assertEqual([c[1] for c in calls], ["repos/kolmenadev/becket-ui/pulls/7/reviews"])
         self.assertFalse((tmp / "ws/out/status-final.response.json").exists(), "a later send retries it")
 
+    def test_a_failed_walkthrough_still_sends_a_failure_and_holds_a_dismissal(self):
+        # A failure rests on no verdict: held, it would leave an earlier pass on the head. A dismissal lifts a block on
+        # this run's verdicts, which only the walkthrough records.
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            dict(
+                GOOD_WRITES,
+                **{
+                    "status-final": dict(
+                        GOOD_WRITES["status-final"], payload={"state": "failure", "context": "bere", "description": "d"}
+                    )
+                },
+            ),
+            failing=["issues/7/comments"],
+        )
+        self.assertNotIn("HELD    status-final", r.stdout)
+        self.assertIn("repos/kolmenadev/becket-ui/statuses/" + "a" * 40, [c[1] for c in calls], r.stdout + r.stderr)
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            dict(
+                GOOD_WRITES,
+                **{
+                    "dismissal-55": {
+                        "method": "PUT",
+                        "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                        "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                    }
+                },
+            ),
+            comments={
+                "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                    "id": 55,
+                    "user": {"login": "github-actions[bot]"},
+                    "state": "CHANGES_REQUESTED",
+                }
+            },
+            base_cfg={"request_changes_workflow": True},
+            failing=["issues/7/comments"],
+        )
+        self.assertIn("HELD    dismissal-55: the walkthrough failed", r.stdout, r.stdout + r.stderr)
+        self.assertNotIn("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals", [c[1] for c in calls])
+
     def test_a_reaction_alone_is_sent_without_a_reply(self):
         threads = [
             {
