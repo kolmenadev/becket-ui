@@ -1552,7 +1552,8 @@ def cmd_intake(args):
             # The whole run from the block's heading to the end has a fixed shape, so text copied from the PR above
             # it can't add a box (MAV-525). Anchored at the end, the block matches once at most. With an action
             # switched off, Bere writes no block, and copied text could end in one above the footer: only the actions
-            # step 18.10 offers count.
+            # step 18.10 offers count, which is unit_tests alone, and only while the config switches it on. A new action
+            # goes in both places.
             ticks = [
                 t
                 for t in re.findall(
@@ -1566,7 +1567,7 @@ def cmd_intake(args):
                         )
                     ),
                 )
-                if ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
+                if t == "unit_tests" and ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
             ]
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state

@@ -1574,12 +1574,12 @@ class Markers(unittest.TestCase):
             .replace("- [ ] <!-- bere:action:unit_tests -->", "- [x] <!-- bere:action:unit_tests -->")
         )
 
-        def ticks(body, enabled=True):
+        def ticks(body, finishing_touches=None):
             ws = self.review(
                 "mkolmena",
                 {},
                 walk_body=lambda head: body,
-                cfg={"finishing_touches": {"unit_tests": {"enabled": enabled}}},
+                cfg={"finishing_touches": finishing_touches or {"unit_tests": {"enabled": True}}},
             )[1]
             return json.loads((ws / "pr.json").read_text())["requested_actions"]
 
@@ -1600,7 +1600,19 @@ class Markers(unittest.TestCase):
             "a ticked box in text Bere copied from the PR",
         )
         self.assertEqual(ticks(ticked + "\nText after it.\n"), [], "the block isn't last")
-        self.assertEqual(ticks(ticked, enabled=False), [], "copied text ending in the block, with the action off")
+        self.assertEqual(
+            ticks(ticked, {"unit_tests": {"enabled": False}}),
+            [],
+            "copied text ending in the block, with the action off",
+        )
+        self.assertEqual(
+            ticks(
+                ticked.replace("bere:action:unit_tests", "bere:action:docstrings"),
+                {"unit_tests": {"enabled": True}, "docstrings": {"enabled": True}},
+            ),
+            [],
+            "an action switched on in the config that step 18.10 doesn't offer",
+        )
 
     def test_a_follow_up_replaces_only_the_state_block_at_the_end(self):
         ws = event_ws()
