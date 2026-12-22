@@ -2211,19 +2211,22 @@ def s_13_2(ws, phase):
             if not rem and not add:
                 why = "Rename only, no content change."
             elif any(
-                re.search(r"`|\"\"\"|'''|<<[-~]?[ \t]*['\"]?[A-Za-z_]|[:-][ \t]*[|>][-+\d]*(?:[ \t]+#.*)?[ \t]*$", t)
+                re.search(r"`|\"\"\"|'''|<<[-~]?[ \t]*[\\'\"]?\w|[:-][ \t]*[|>][-+\d]*(?:[ \t]+#.*)?[ \t]*$", t)
                 for h in hunks[f["fid"]]
                 for t in [t for _k, t in h["old"]] + [t for _n, _k, t in h["new"]]
             ):
                 # A multi-line string (template literal, triple quotes, heredoc, YAML block) may hold the change, and
                 # there whitespace and comment marks are text. With no lexer, an opener anywhere in the hunk is enough.
                 continue
-            elif [x.rstrip() if keeps_indent else x.strip() for x in rem if x.strip()] == [
-                x.rstrip() if keeps_indent else x.strip() for x in add if x.strip()
-            ] and not re.search("[\r\u2028\u2029]", "".join(rem + add)):
+            elif all(
+                [x.rstrip() if keeps_indent else x.strip() for _k, x in h["old"] if x.strip()]
+                == [x.rstrip() if keeps_indent else x.strip() for _n, _k, x in h["new"] if x.strip()]
+                for h in hunks[f["fid"]]
+            ) and not re.search("[\r\u2028\u2029]", "".join(rem + add)):
                 # Only indentation and line ends: a space inside a line can be inside a string, and in Python, YAML and
                 # Makefiles indentation is code. A line break the diff keeps inside a line, such as a lone carriage
-                # return, joins two lines of code when swapped for a space.
+                # return, joins two lines of code when swapped for a space. Each hunk is compared whole, context
+                # included, so a statement moved within a hunk or to another one, which runs in another order, differs.
                 why = "Whitespace or formatting only, no change to the code itself."
             elif mark and only_comments(hunks[f["fid"]], mark):
                 why = "Comments only, no change to executable code."

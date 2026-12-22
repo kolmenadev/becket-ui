@@ -4870,6 +4870,13 @@ class CommentRule(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+        # A statement that moves keeps its text, but runs in another order.
+        for name, hunks in (
+            ("within a hunk", [["-const a = f();", " use(a);", "+const a = f();"]]),
+            ("to another hunk", [["-const a = f();", " use(a);"], [" b();", "+const a = f();"]]),
+        ):
+            with self.subTest(f"a statement moved {name}"):
+                self.assertEqual(self.triage(hunks, "scripts/prepare.mjs"), ("NEEDS_REVIEW", "model"))
 
     def test_a_change_a_multi_line_string_may_hold_is_reviewed(self):
         for name, path, lines in (
@@ -4880,6 +4887,8 @@ class CommentRule(unittest.TestCase):
             ("a # line in a YAML block", "config/site.yml", [" run: |", "-  # old", "+  # new"]),
             ("a YAML block header with a comment", "config/site.yml", [" text: | # c", "-  # old", "+  # new"]),
             ("a tab before a heredoc's delimiter", "tools/run.sh", [" cat <<\tEOF", "-# old", "+# new", " EOF"]),
+            ("a backslash before a heredoc's delimiter", "tools/run.sh", [" cat <<\\EOF", "-# old", "+# new", " EOF"]),
+            ("a heredoc delimiter that is a digit", "tools/run.sh", [" cat <<'1'", "-# old", "+# new", " 1"]),
         ):
             with self.subTest(name):
                 self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
