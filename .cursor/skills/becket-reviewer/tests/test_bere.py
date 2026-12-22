@@ -4840,6 +4840,34 @@ class CommentRule(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.triage(hunks), ("NEEDS_REVIEW", "model"))
 
+    def test_lines_a_block_comment_may_not_cover_are_reviewed(self):
+        for name, path, lines in (
+            (
+                "code after a /* inside a template literal",
+                "scripts/prepare.mjs",
+                [" const banner = `", " /* banner", " `;", "-const limit = 10;", "+const limit = 20;", " run(limit);"],
+            ),
+            ("a block line with no star", "scripts/prepare.mjs", ["+/* one", "+two */", " a();"]),
+            ("a nested opener inside a block", "src/main.rs", [" /*", "- * note", "+ * note /*", " */", " run();"]),
+            ("a nested opener on the opening line", "src/main.rs", ["+/* a /* b */", " run();", " */"]),
+            ("// in plain CSS", "styles/site.css", ["+// .x", " .y { color: red; }"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+
+    def test_a_re_review_keeps_the_line_numbers_after_a_lone_carriage_return(self):
+        repo, base, _diff = git_repo(
+            Path(tempfile.mkdtemp(prefix="bere-cr-", dir=ROOT.name)),
+            {"a.mjs": "1\n2\n3\n4\n"},
+            {"a.mjs": "1\nx\r y\nz\n4\n"},
+        )
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bere)
+        self.assertEqual(
+            bere.changed_since(base, {"head_sha": "HEAD"}, repo_dir=str(repo), paths=["a.mjs"]), {"a.mjs": {2, 3}}
+        )
+
     def test_code_after_a_lone_carriage_return_survives_the_diff_github_sends(self):
         _out, ws = Markers().review("mkolmena", {}, head_files={"scripts/prepare.mjs": "// note\rrun();\n"})
         fids = {f["path"]: f["fid"] for f in json.loads((ws / "files.json").read_text())}
@@ -4854,7 +4882,6 @@ class CommentRule(unittest.TestCase):
         for name, path, lines in (
             ("// lines", "scripts/prepare.mjs", [" a();", "-// old", "+// new", "+", "+  // more", " b();"]),
             ("a whole JSDoc block", "scripts/prepare.mjs", ["+/**", "+ * Note.", "+ *", "+ */", " a();"]),
-            ("a block with no stars", "scripts/prepare.mjs", ["+/* one", "+two */", " a();"]),
             ("a one-line block", "scripts/prepare.mjs", ["-/* old */", "+/* new */", " a();"]),
             ("a line inside a block the hunk shows", "scripts/prepare.mjs", [" /**", "- * old", "+ * new", "  */"]),
             ("Windows line ends", "scripts/prepare.mjs", ["+// note\r", " a();\r"]),

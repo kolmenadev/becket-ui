@@ -1380,10 +1380,14 @@ def changed_since(last, pr, *, repo_dir, paths):
             ["git", "-C", repo_dir, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", last, head, "--"]
             + (paths if len(paths) <= 400 else []),
             capture_output=True,
-            text=True,
         )
         if r.returncode == 0:
-            hunks_by_path = {f["path"]: (None if f.get("binary") else f["hunks"]) for f in parse_diff(r.stdout)}
+            # Decoded as gh() and --diff are: text mode would split a line at a lone carriage return, shift the line
+            # numbers after it, and so match them against the wrong lines of the full diff.
+            hunks_by_path = {
+                f["path"]: (None if f.get("binary") else f["hunks"])
+                for f in parse_diff(r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+            }
     if hunks_by_path is None:
         cmpj = gh_api("GET", "repos/{}/compare/{}...{}".format(pr["repo"], last, head), ok_fail=True)
         if not cmpj or cmpj.get("files") is None:
@@ -2130,8 +2134,15 @@ def only_comments(hunks, mark):
                 text = line.strip()
                 if kind == " ":
                     seen.append(in_block)
+                if (in_block and "/*" in text) or (
+                    not in_block and mark == "//" and text.startswith("/*") and "/*" in text[2:]
+                ):
+                    # Rust, Swift and Kotlin nest block comments: a second "/*" keeps the block open past its "*/".
+                    return False
                 if in_block:
-                    is_comment = text.find("*/") in (-1, len(text) - 2)
+                    # Only a starred or blank line: a "/*" inside a multi-line string opens no comment, and code
+                    # after it would otherwise pass for one.
+                    is_comment = (not text or text.startswith("*")) and text.find("*/") in (-1, len(text) - 2)
                     in_block = "*/" not in text
                 elif mark == "//" and text.startswith("/*"):
                     # From 2: the "*/" of "/*/" is still the opening mark.
@@ -2183,8 +2194,8 @@ def s_13_2(ws, phase):
                     ".kt",
                     ".swift",
                     ".php",
+                    # Not .css: it has no "//" comment.
                     ".scss",
-                    ".css",
                 )
             ):
                 mark = "//"
