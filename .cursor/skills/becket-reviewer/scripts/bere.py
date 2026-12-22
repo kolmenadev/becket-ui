@@ -2129,7 +2129,7 @@ def only_comments(hunks, mark):
         # Whether each context line, and the end of the hunk, sits inside a block comment, on the old side and the new.
         inside = []
         for side in (h["old"], [(k, t) for _n, k, t in h["new"]]):
-            in_block, seen = False, []
+            in_block, seen, unclosed = False, [], False
             for kind, line in side:
                 text = line.strip()
                 if kind == " ":
@@ -2157,6 +2157,11 @@ def only_comments(hunks, mark):
                     is_comment = not text or (text.startswith(mark) and not re.search("[\r\u2028\u2029]", text))
                 if kind != " " and not is_comment:
                     return False
+                unclosed = in_block and (unclosed or kind != " ")
+            if unclosed:
+                # A changed line passes for a comment only in a block the hunk closes: a "/*" in a multi-line string
+                # opens a presumed block whose starred lines, such as "  * c;", can be code.
+                return False
             inside.append(seen + [in_block])
         # A comment mark added or removed around unchanged code turns that code off or on.
         if inside[0] != inside[1]:
@@ -2201,7 +2206,11 @@ def s_13_2(ws, phase):
                 mark = "//"
             if not rem and not add:
                 why = "Rename only, no content change."
-            elif [re.sub(r"\s+", "", x) for x in rem if x.strip()] == [re.sub(r"\s+", "", x) for x in add if x.strip()]:
+            elif [re.sub(r"\s+", "", x) for x in rem if x.strip()] == [
+                re.sub(r"\s+", "", x) for x in add if x.strip()
+            ] and not re.search("[\r\u2028\u2029]", "".join(rem + add)):
+                # A line break the diff keeps inside a line, such as a lone carriage return, is not formatting: swapped
+                # for a space, it joins two lines of code or changes a template literal's value.
                 why = "Whitespace or formatting only, no change to the code itself."
             elif mark and only_comments(hunks[f["fid"]], mark):
                 why = "Comments only, no change to executable code."

@@ -4851,9 +4851,22 @@ class CommentRule(unittest.TestCase):
             ("a nested opener inside a block", "src/main.rs", [" /*", "- * note", "+ * note /*", " */", " run();"]),
             ("a nested opener on the opening line", "src/main.rs", ["+/* a /* b */", " run();", " */"]),
             ("// in plain CSS", "styles/site.css", ["+// .x", " .y { color: red; }"]),
+            (
+                "a starred change in a block the hunk leaves open",
+                "scripts/prepare.mjs",
+                [" const banner = `", " /* banner", "-  * b;", "+  * c;"],
+            ),
         ):
             with self.subTest(name):
                 self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+
+    def test_a_line_break_swapped_for_a_space_is_reviewed(self):
+        for name, lines in {
+            "a carriage return": ["-const s = `a b`;", "+const s = `a\rb`;"],
+            "a line separator": ["-const s = `a\u2028b`;", "+const s = `a b`;"],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
 
     def test_a_re_review_keeps_the_line_numbers_after_a_lone_carriage_return(self):
         repo, base, _diff = git_repo(
