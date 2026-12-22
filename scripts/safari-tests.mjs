@@ -11,7 +11,7 @@ const commandLog = join(process.env.RUNNER_TEMP ?? tmpdir(), 'safari-webdriver.l
 let tests;
 let stopSignal;
 // The run below is outside the terminal's process group, so Ctrl+C and a cancelled job reach only this
-// script. vitest gets the signal from here, and closes its Safari session before it exits.
+// script. From here the signal goes on to vitest and safaridriver.
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     stopSignal = signal;
@@ -65,7 +65,7 @@ for (const isRetry of [false, true]) {
   }
   if (lostDriver && !hasEnded) {
     try {
-      // SIGKILL: on SIGTERM vitest asks the stuck safaridriver to end the session, and waits for it.
+      // SIGKILL, so nothing that is stuck as well can outlive it.
       process.kill(-tests.pid, 'SIGKILL');
     } catch {
       // The run ended by itself since the last look.

@@ -159,13 +159,13 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   test(`passes ${signal} on to the suite, waits for it to end, and starts no second run`, () => {
     const result = safariTests({
       runs: [
-        `process.on('${signal}', () => { console.log('closed Safari'); process.exit(130); });
+        `process.on('${signal}', () => { console.log('stopped'); process.exit(130); });
 process.kill(process.ppid, '${signal}');
 setTimeout(() => {}, 30000);`,
       ],
     });
     assert.equal(result.status, 130, result.stderr);
-    assert.match(result.stdout, /closed Safari/);
+    assert.match(result.stdout, /stopped/);
     assert.deepEqual(result.calls, [suite]);
   });
 }
