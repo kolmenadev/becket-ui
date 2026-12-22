@@ -1213,21 +1213,40 @@ def select_file(path, cfg, *, executable):
     # What can run or ship is reviewed wherever it sits: vitest runs a test in `__markup__/`, and the builds bundle
     # `vendor/` and `*.generated.ts` (MAV-533). Judged on the path, as risk_of leaves tests and stories out.
     exposed = executable or any(gmatch(p, path) for p in cfg.get("risk_paths") or [])
-    code = exposed or path.lower().endswith(
-        (
-            ".ts",
-            ".tsx",
-            ".mts",
-            ".cts",
-            ".js",
-            ".jsx",
-            ".mjs",
-            ".cjs",
-            ".py",
-            ".sh",
-            ".yml",
-            ".yaml",
-            ".json",
+    # A lock file is .yaml or .json too, but no model reads one, and a filter that leaves it out leaves out no code.
+    # style-check keep: read by the code test and the built-in filter; inlined, the glob list would be written twice
+    lock = not exposed and any(
+        gmatch(p, path)
+        for p in (
+            "**/package-lock.json",
+            "**/yarn.lock",
+            "**/pnpm-lock.yaml",
+            "**/Cargo.lock",
+            "**/poetry.lock",
+            "**/go.sum",
+            "**/Gemfile.lock",
+            "**/composer.lock",
+        )
+    )
+    code = (
+        exposed
+        or not lock
+        and path.lower().endswith(
+            (
+                ".ts",
+                ".tsx",
+                ".mts",
+                ".cts",
+                ".js",
+                ".jsx",
+                ".mjs",
+                ".cjs",
+                ".py",
+                ".sh",
+                ".yml",
+                ".yaml",
+                ".json",
+            )
         )
     )
     pats = cfg.get("path_filters") or []
@@ -1241,20 +1260,7 @@ def select_file(path, cfg, *, executable):
         return "not in the included paths" + (", a code file" if code else "")
     if inc:
         return None
-    # A lock file is .yaml or .json too, but no model reads one.
-    if not exposed and any(
-        gmatch(p, path)
-        for p in (
-            "**/package-lock.json",
-            "**/yarn.lock",
-            "**/pnpm-lock.yaml",
-            "**/Cargo.lock",
-            "**/poetry.lock",
-            "**/go.sum",
-            "**/Gemfile.lock",
-            "**/composer.lock",
-        )
-    ):
+    if lock:
         return "ignored by built-in filter (lock file)"
     if not code and any(
         gmatch(p, path)
@@ -5170,6 +5176,28 @@ def s_18_22(ws, phase):
                     payload={"body": body},
                     why="replace the result of an earlier skipped run",
                 )
+            elif why != NOTHING_TO_REVIEW:
+                # A skip that posts no status, such as `path_filters` leaving code unreviewed, has nowhere else to say
+                # why. The review stays, state block and all: the reason goes on top, replacing an earlier one.
+                emit(
+                    ws,
+                    "walkthrough",
+                    method="PATCH",
+                    path=repo_api_path(ws, "/issues/comments/{}".format(pr["walkthrough_comment_id"])),
+                    payload={
+                        "body": re.sub(
+                            r"<!-- bere:skip -->\n.*?<!-- bere:skip-end -->\n",
+                            "",
+                            read_text(ws.f("context", "walkthrough-body.md")),
+                            flags=re.S,
+                        ).replace(
+                            MARK_WALK + "\n",
+                            f"{MARK_WALK}\n<!-- bere:skip -->\n> **Review skipped:** {why}.\n<!-- bere:skip-end -->\n",
+                            1,
+                        )
+                    },
+                    why="say why the review was skipped, above the review the walkthrough keeps",
+                )
         # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
         # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing.
         if why == NOTHING_TO_REVIEW and cfg.get("commit_status") and pr.get("head_sha"):
@@ -6447,6 +6475,8 @@ def s_18_7_state(ws):
         nb = re.sub(r"<!-- bere:risk -->.*?<!-- bere:risk-end -->", lambda m: risk, nb, flags=re.S)
     elif risk:
         nb = nb.replace(MARK_WALK, f"{MARK_WALK}\n\n{risk}", 1)
+    # This run reviewed something, so an earlier skip's reason no longer holds.
+    nb = re.sub(r"<!-- bere:skip -->\n.*?<!-- bere:skip-end -->\n", "", nb, flags=re.S)
     # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
     if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
         nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
