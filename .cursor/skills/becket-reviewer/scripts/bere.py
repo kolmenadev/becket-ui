@@ -7860,7 +7860,7 @@ def cmd_send(args):
             elif x.get("resolve") and not resolve:
                 refused.append(f"follow-up: thread {x['thread_id']} may not be resolved: follow_up.resolve is off")
             elif type(x.get("settle_id")) is not int:
-                # Staged by a Bere older than 0.39.0, with no record of the reply its verdict weighed: whether the
+                # Staged by a Bere older than 0.40.0, with no record of the reply its verdict weighed: whether the
                 # author wrote since can't be told, so a fresh review decides.
                 refused.append(f"follow-up: thread {x['thread_id']} was staged by an older Bere; review the PR again")
     if refused:
