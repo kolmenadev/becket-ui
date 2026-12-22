@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.38.1"
+VERSION = "0.39.1"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -33,7 +33,9 @@ MARK_SUM_B = "<!-- bere:summary:end -->"
 MARK_FIND = "<!-- bere:finding:%s -->"
 MARK_VERSION = "<!-- bere:v:%s -->"  # which version of the reviewer wrote a comment
 RE_MARK_FIND = re.compile(r"<!-- bere:finding:([0-9a-f]{6,40}) -->")
-RE_STATE = re.compile(r"<!-- bere:state:([A-Za-z0-9+/=]+) -->")
+# Only the block at the very end of Bere's comment: the walkthrough copies PR text, such as file paths, above it, and
+# a block planted there must not pass for the state (MAV-525).
+RE_STATE = re.compile(r"<!-- bere:state:([A-Za-z0-9+/=]+) -->\s*\Z")
 WALK_HEADER = "## \U0001f41d Bere \u00b7 Becket UI review"
 
 SEVERITIES = ["critical", "major", "minor", "trivial", "info", "none"]
@@ -1531,7 +1533,9 @@ def cmd_intake(args):
         if (c.get("user") or {}).get("login") not in bere_logins:
             continue
         body = c.get("body", "") or ""
-        marked = re.findall(r"<!-- bere:second-opinion:([0-9a-f]{7,40}) -->", body)
+        # Bere's comments copy PR text, such as file paths, so a marker counts only where Bere puts it: at the very
+        # end of its second-opinion note, which nothing follows (MAV-525).
+        marked = re.findall(r"<!-- bere:second-opinion:([0-9a-f]{7,40}) -->\s*\Z", body)
         pr["second_opinion_asked"] += marked
         if marked:
             pr["second_opinion_at"] = max(pr["second_opinion_at"], c.get("created_at") or "")
@@ -1544,7 +1548,27 @@ def cmd_intake(args):
                     prior = json.loads(base64.b64decode(m.group(1)).decode("utf-8"))
                 except Exception:
                     prior = {}
-            ticks = re.findall(r"- \[x\] <!-- bere:action:([a-z_]+) -->", body)
+            # Only the boxes in Bere's own block, which step 18.7 puts last, right above its footer and the state.
+            # The whole run from the block's heading to the end has a fixed shape, so text copied from the PR above
+            # it can't add a box (MAV-525). Anchored at the end, the block matches once at most. With an action
+            # switched off, Bere writes no block, and copied text could end in one above the footer: only the actions
+            # step 18.10 offers count, which is unit_tests alone, and only while the config switches it on. A new action
+            # goes in both places.
+            ticks = [
+                t
+                for t in re.findall(
+                    r"- \[x\] <!-- bere:action:([a-z_]+) -->",
+                    "".join(
+                        re.findall(
+                            r"## Finishing touches\r?\n\r?\nTick a box, then run the review again\.\r?\n\r?\n"
+                            r"((?:- \[[ x]\] <!-- bere:action:[a-z_]+ -->[^\r\n]*\r?\n)+)\r?\n"
+                            r"<sub>[^\r\n]*</sub>\r?\n\r?\n<!-- bere:state:[A-Za-z0-9+/=]+ -->\s*\Z",
+                            body,
+                        )
+                    ),
+                )
+                if t == "unit_tests" and ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
+            ]
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -5094,9 +5118,13 @@ def s_18_22(ws, phase):
                     payload={"body": body},
                     why="say why the review was skipped",
                 )
-            # An earlier skip or gate result is replaced, so it never contradicts the status. A comment with the state
-            # block holds a review, which stays, since the next run reads that state (MAV-546).
-            elif not RE_STATE.search(read_text(ws.f("context", "walkthrough-body.md"))):
+            # An earlier skip or gate result is replaced, so it never contradicts the status. A comment with a state
+            # block anywhere holds a review, which stays, since the next run reads that state (MAV-546). Not RE_STATE,
+            # which takes only the block at the end: a review edited after it would be overwritten and its state lost,
+            # while a stale skip result left in place costs only its text (MAV-525).
+            elif not re.search(
+                r"<!-- bere:state:[A-Za-z0-9+/=]+ -->", read_text(ws.f("context", "walkthrough-body.md"))
+            ):
                 emit(
                     ws,
                     "walkthrough",
@@ -6305,7 +6333,7 @@ def s_18_18(ws):
 
 def s_18_7(ws):
     parts = [MARK_WALK, *filter(None, [read_text(ws.f("out", "merge-risk.md")).strip()])]
-    for n in ("walkthrough-sections.md", "walkthrough-checks.md", "walkthrough-actions.md"):
+    for n in ("walkthrough-sections.md", "walkthrough-checks.md"):
         t = read_text(ws.f("out", n)).strip()
         if t:
             parts.append(t)
@@ -6329,6 +6357,9 @@ def s_18_7(ws):
                 "; ".join("{} (`{}`)".format(b["title"], b["path"]) for b in ev["blocking"][:6]),
             )
         )
+    # Last before the footer and the state, after every line that copies PR text: intake reads ticked boxes only
+    # from here (MAV-525).
+    parts.extend(filter(None, [read_text(ws.f("out", "walkthrough-actions.md")).strip()]))
     parts.append(
         f"<sub>Bere {VERSION} \u00b7 becket-reviewer. Disagree with a comment? Reply on it, or add a line to "
         "`.cursor/skills/becket-reviewer/learnings.md` so the next review knows.</sub>"
@@ -6366,7 +6397,12 @@ def s_18_7_state(ws):
     wid = ws.state.get("walk_id") or ws.pr.get("walkthrough_comment_id")
     if not body or not wid or not new_state:
         return "no walkthrough comment to update"
-    nb = RE_STATE.sub(lambda m: new_state, body) if RE_STATE.search(body) else body.rstrip() + "\n\n" + new_state + "\n"
+    # Only the block at the end: a state block higher up is PR text the walkthrough copied (MAV-525).
+    nb = (
+        RE_STATE.sub(lambda m: new_state + "\n", body)
+        if RE_STATE.search(body)
+        else body.rstrip() + "\n\n" + new_state + "\n"
+    )
     # The merge risk is recomputed for this head: one left from an older commit would no longer be true.
     risk = read_text(ws.f("out", "merge-risk.md")).strip()
     # A walkthrough from before 0.4.0 has no risk markers: the risk goes in where 18.7 would have put it.

@@ -424,6 +424,29 @@ describe('Drawer', () => {
     });
   });
 
+  it('runs the cleanup a DrawerBody callback ref returns, once, on unmount', () => {
+    const cleanup = vi.fn();
+    const ref = vi.fn(() => cleanup);
+    const { rerender, unmount } = render(
+      <Drawer titleFromChild open>
+        <DrawerTitle>Terms</DrawerTitle>
+        <DrawerBody ref={ref}>Clause 1</DrawerBody>
+      </Drawer>,
+    );
+    rerender(
+      <Drawer titleFromChild open>
+        <DrawerTitle>Terms</DrawerTitle>
+        <DrawerBody ref={ref}>Clause 2</DrawerBody>
+      </Drawer>,
+    );
+    expect(ref.mock.calls).toEqual([[screen.getByText('Clause 2')]]);
+    expect(cleanup).not.toHaveBeenCalled();
+
+    unmount();
+    expect(ref).toHaveBeenCalledTimes(1);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
   describe('DrawerDescription', () => {
     it('describes the drawer instead of the body, so a form is not read as the description', async () => {
       const { container } = render(

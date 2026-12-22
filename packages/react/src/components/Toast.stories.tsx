@@ -35,7 +35,7 @@ function ToastButtons() {
         size="sm"
         onClick={() =>
           toast.show({
-            status: 'warning',
+            status: 'success',
             title: 'Item archived',
             action: (
               <Button size="sm" variant="neutral">
@@ -45,7 +45,7 @@ function ToastButtons() {
           })
         }
       >
-        Warning with action
+        Success with action
       </Button>
       <Button
         size="sm"
@@ -53,7 +53,12 @@ function ToastButtons() {
           toast.show({
             status: 'danger',
             title: 'Upload failed',
-            description: 'The document is larger than 10 MB.',
+            description: 'The connection dropped before the file finished.',
+            action: (
+              <Button size="sm" variant="neutral">
+                Retry
+              </Button>
+            ),
           })
         }
       >
@@ -101,7 +106,12 @@ function ShowOnMount() {
       id: 'failed',
       status: 'danger',
       title: 'Upload failed',
-      description: 'Try again.',
+      description: 'The connection dropped before the file finished.',
+      action: (
+        <Button size="sm" variant="neutral">
+          Retry
+        </Button>
+      ),
     });
   }, [toast]);
   return null;

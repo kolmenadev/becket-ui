@@ -70,6 +70,26 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     }
   });
 
+  it('rings a Dialog or Drawer panel that takes focus', async () => {
+    await commands.emulateForcedColors('active');
+    onTestFinished(() => commands.emulateForcedColors(''));
+    for (const Overlay of [Dialog, Drawer]) {
+      // A key press first, so the script focus on open counts as keyboard focus.
+      await userEvent.keyboard('{Shift}');
+      const { unmount } = render(
+        <Overlay defaultOpen title="Filters">
+          No field here, so the panel takes focus.
+        </Overlay>,
+      );
+      const panel = page.getByRole('dialog', { name: 'Filters' });
+      await expect.element(panel).toHaveFocus();
+      expect(getComputedStyle(panel.element()).outlineWidth).toBe('2px');
+      expect(getComputedStyle(panel.element()).outlineStyle).toBe('solid');
+      expect(getComputedStyle(panel.element()).outlineColor).not.toBe('rgba(0, 0, 0, 0)');
+      unmount();
+    }
+  });
+
   it('draws a border on primary, secondary and neutral buttons, with and without gradient', async () => {
     await commands.emulateForcedColors('active');
     onTestFinished(() => commands.emulateForcedColors(''));

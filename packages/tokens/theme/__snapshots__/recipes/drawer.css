@@ -3,11 +3,27 @@
   padding: var(--beckui--spacing-md);
   overflow: auto;
   border-width: 0;
+  flex-direction: column;
   background-color: var(--beckui--colors-surface);
   color: var(--beckui--colors-text);
   box-shadow: var(--beckui--shadows-overlay);
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   max-height: 100%;
   height: 100%;
+}
+
+@layer recipes.slots > @layer base
+.beckui--drawer__root[open] {
+  display: flex;
+}
+
+@layer recipes.slots > @layer base
+.beckui--drawer__root:is(:focus-visible, [data-focus-visible]) {
+  outline-width: 2px;
+  outline-offset: -4px;
 }
 
 @layer recipes.slots > @layer base
@@ -26,9 +42,24 @@
 
 @layer recipes.slots > @layer base
 .beckui--drawer__body {
+  padding: var(--beckui--spacing-xs);
+  margin: calc(var(--beckui--spacing-xs) * -1);
+  text-wrap: pretty;
+  flex: 1 1 0%;
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);
   line-height: var(--beckui--line-heights-normal);
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
+  overflow-y: auto;
+}
+
+@layer recipes.slots > @layer base
+.beckui--drawer__body:is(:focus-visible, [data-focus-visible]) {
+  outline-width: 2px;
+  outline-offset: 2px;
 }
 
 @layer recipes.slots > @layer base
