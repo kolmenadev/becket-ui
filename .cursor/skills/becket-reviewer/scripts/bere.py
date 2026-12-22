@@ -7,6 +7,7 @@ import base64
 import contextlib
 import fnmatch
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -17,12 +18,13 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import urllib.request
 import zlib
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.40.0"
+VERSION = "0.51.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -3839,6 +3841,56 @@ def s_16_5(ws):
     return f"{off:d} findings dropped as not on a changed line, {n:d} sit outside the diff and go to the review body"
 
 
+# Text from the PR or a model, as part of a comment (MAV-526). Given the finished Markdown of a part, before Bere's own
+# HTML goes around it: a path's backticks decide whether GitHub reads a tag in it. Prose shows `&lt;` as `<`. Code
+# shows it as `&lt;`, so there only the start of a Bere marker changes, which no text may hold wherever it stands:
+# Bere's own regexes don't know what is code. Where it isn't plain that GitHub reads the same code as this, all of it
+# counts as prose, which costs an `&lt;` in some code and never lets a tag through.
+def escape_markup(text):
+    parts = re.split(
+        # A fence and its lines, up to its closing one. One inside a list, a quote or an indent ends where that ends,
+        # so with one of those anywhere no fence counts.
+        r"(?!)"
+        if re.search(r"^[ \t>*+\d.)-]+(?:`{3}|~{3})", text, re.M)
+        else r"(^(?:(?P<ticks>`{3,})(?=[^`\n]*$)[^\n]*(?:\n(?!(?P=ticks)`*[ \t]*$)[^\n]*)*"
+        r"|(?P<tildes>~{3,})[^\n]*(?:\n(?!(?P=tildes)~*[ \t]*$)[^\n]*)*)(?:\n[^\n]*)?)",
+        text,
+        flags=re.M,
+    )
+    # A cell ends at its `|` even inside a code span.
+    has_table = re.search(r"^(?=[^\n]*-)(?=[^\n]*\|)[-:| \t]+$", text, re.M)
+    out = []
+    # re.split gives prose, then a fence and its two groups, then prose again.
+    for i in range(0, len(parts), 4):
+        for block in re.split(r"(\n[ \t]*\n)", parts[i]):
+            spans = r"\\[\\`]|(?P<run>`+)(?!`)(?P<code>.+?)(?<!`)(?P=run)(?!`)|`+"
+            # GitHub pairs backticks across the lines of a paragraph but not across those of a list, so a span over
+            # two lines leaves open which backticks after it pair up. So does one in an address or a link's title,
+            # which GitHub reads as part of the link.
+            unclear = any(
+                m["link"] or (m["code"] and ("\n" in m["code"] or (has_table and re.search(r"(?<!\\)\|", m["code"]))))
+                for m in re.finditer(
+                    r"(?P<link>\]\(\s*(?:[^\s`]*`|\S*\s+[\"'(])|(?:://|www\.)[^\s`]*`)|" + spans, block, re.S
+                )
+            )
+            out.append(
+                re.sub(
+                    r"\\[\\`]|\\?<" if unclear else spans + r"|\\?<",
+                    lambda m: "&lt;" if m[0] in ("<", "\\<") else m[0],
+                    block,
+                    flags=re.S,
+                )
+            )
+        out += parts[i + 1 : i + 2]
+    return re.sub(r"<(?=!--\s*bere:)", "&lt;", "".join(out), flags=re.I)
+
+
+# A fence longer than any run of backticks in the text, so nothing in it can close the fence and go on as Markdown.
+def fenced(info, text):
+    fence = "`" * max([3, *(len(run) + 1 for run in re.findall(r"`+", text))])
+    return "{}{}\n{}\n{}".format(fence, info, re.sub(r"<(?=!--\s*bere:)", "&lt;", text, flags=re.I), fence)
+
+
 def agent_prompt(f):
     base = f.get("agent") or ("{} {}".format(f["title"] + ".", " ".join(f["comment"].split())[:400]))
     return (
@@ -3853,11 +3905,18 @@ def s_16_6(ws):
         if f.get("dropped"):
             continue
         fx = f.get("fix")
-        if fx and fx.get("ok") and f.get("inline_ok"):
-            f["fix_block"] = "```suggestion\n{}\n```".format(fx["suggestion"])
+        # One click commits a suggestion, so it has to hold the exact code. Code with a Bere marker in it can't be
+        # posted as it is, and goes in as a diff.
+        if (
+            fx
+            and fx.get("ok")
+            and f.get("inline_ok")
+            and not re.search(r"<!--\s*bere:", fx["suggestion"], re.IGNORECASE)
+        ):
+            f["fix_block"] = fenced("suggestion", fx["suggestion"])
             s += 1
         elif fx:
-            f["fix_block"] = "```diff\n{}\n```".format("\n".join(fx["lines"]))
+            f["fix_block"] = fenced("diff", "\n".join(fx["lines"]))
             d += 1
         else:
             f["fix_block"] = ""
@@ -5168,7 +5227,9 @@ def s_18_22(ws, phase):
         # With nothing to review but a lockfile that changed, the gate's result is the review (MAV-546).
         gate = pr.get("lockfile") if why == NOTHING_TO_REVIEW else None
         body = f"{MARK_WALK}\n{WALK_HEADER}\n\n> " + (
-            f"**{gate['status'].partition('.')[0]}.** {gate['text']}\n" if gate else f"**Review skipped:** {why}.\n"
+            f"**{gate['status'].partition('.')[0]}.** {gate['text']}\n"
+            if gate
+            else f"**Review skipped:** {escape_markup(why)}.\n"
         )
         write_text(ws.f("out", "skip.md"), body)
         if cfg.get("review_status") and pr.get("number") and "no new commits" not in why:
@@ -5269,7 +5330,7 @@ def s_18_5(ws):
         write_text(ws.f("out", "summary-block.md"), "")
         return "the summary in the description is switched off"
     txt = read_text(ws.f("artefacts", "pr-summary.md")).strip()
-    write_text(ws.f("out", "summary-block.md"), ("## Summary\n\n" + txt + "\n") if txt else "")
+    write_text(ws.f("out", "summary-block.md"), ("## Summary\n\n" + escape_markup(txt) + "\n") if txt else "")
     return f"summary block of {words(txt)} words" + (
         ", also shown in the walkthrough" if ws.cfg.get("high_level_summary_in_walkthrough") else ""
     )
@@ -5375,25 +5436,25 @@ def guides_line(ws):
 
 def s_18_8(ws):
     cfg, art, out, on = ws.cfg, ws.f("artefacts"), [WALK_HEADER], []
-    walk = read_text(art / "walkthrough.md").strip() or read_text(ws.f("short-summary.md")).strip()
+    walk = escape_markup(read_text(art / "walkthrough.md").strip() or read_text(ws.f("short-summary.md")).strip())
     if cfg.get("collapse_walkthrough"):
         out.append(f"<details>\n<summary>Walkthrough</summary>\n\n{walk}\n\n</details>")
     else:
         out.append("## Walkthrough\n\n" + walk)
     on.append("walkthrough")
     if cfg.get("high_level_summary_in_walkthrough") and read_text(art / "pr-summary.md").strip():
-        out.append("## Summary\n\n" + read_text(art / "pr-summary.md").strip())
+        out.append("## Summary\n\n" + escape_markup(read_text(art / "pr-summary.md").strip()))
         on.append("summary")
     if cfg.get("changed_files_summary") and read_text(art / "changes-table.md").strip():
-        out.append("## Changes\n\n" + read_text(art / "changes-table.md").strip())
+        out.append("## Changes\n\n" + escape_markup(read_text(art / "changes-table.md").strip()))
         on.append("changes")
     dia = read_text(art / "diagrams.md").strip()
     if cfg.get("sequence_diagrams") and dia and dia != "NONE":
-        out.append("## Sequence diagram\n\n" + dia)
+        out.append("## Sequence diagram\n\n" + escape_markup(dia))
         on.append("diagram")
     gl = guides_line(ws)
     if gl:
-        out.append(f"## Becket guides check\n\n{gl}. Run `pnpm lint:style` locally for the full list.")
+        out.append(f"## Becket guides check\n\n{escape_markup(gl)}. Run `pnpm lint:style` locally for the full list.")
         on.append("guides")
     eff = read_json(art / "effort.json")
     if cfg.get("estimate_code_review_effort") and eff:
@@ -5403,11 +5464,11 @@ def s_18_8(ws):
         on.append("effort")
     ia = read_text(art / "issue-assessment.md").strip()
     if cfg.get("assess_linked_issues") and ia:
-        out.append("## Linked issue assessment\n\n" + ia)
+        out.append("## Linked issue assessment\n\n" + escape_markup(ia))
         on.append("linked issues")
     labels = read_json(art / "labels.json")
     if cfg.get("suggested_labels") and isinstance(labels, list) and labels:
-        out.append("## Suggested labels\n\n" + ", ".join(f"`{label}`" for label in labels))
+        out.append("## Suggested labels\n\n" + escape_markup(", ".join(f"`{label}`" for label in labels)))
         on.append("labels")
     revs = []
     if cfg.get("suggested_reviewers") and ws.pr.get("source") == "gh" and shutil.which("gh"):
@@ -5434,7 +5495,7 @@ def s_18_9(ws):
         return "no pre-merge check ran: no section"
 
     def cell(s):
-        return str(s).replace("|", "\\|").replace("\n", " ")
+        return escape_markup(str(s).replace("|", "\\|").replace("\n", " "))
 
     bad = [r for r in res if r["verdict"] != "pass"]
     good = [r for r in res if r["verdict"] == "pass"]
@@ -5574,23 +5635,20 @@ def s_18_14(ws):
             out += ["", "> " + f["note"]]
         if f.get("also_in"):
             out += ["", "The same issue also appears at: " + ", ".join(f"`{x}`" for x in f["also_in"][:8]) + "."]
+        out = [escape_markup("\n".join(out))]
         if f.get("analysis"):
             ch = ["<details>", "<summary>Analysis chain</summary>", ""]
             for i, a in enumerate(f["analysis"], 1):
                 ch += [
                     f"Script executed (round {i:d}):",
                     "",
-                    "```shell",
-                    a["script"],
-                    "```",
+                    fenced("shell", a["script"]),
                     "",
-                    "```text",
-                    a["output"],
-                    "```",
+                    fenced("text", a["output"]),
                     "",
                 ]
             if f.get("evidence"):
-                ch += ["Verdict: {}. {}".format(f.get("verified", ""), f["evidence"]), ""]
+                ch += [escape_markup("Verdict: {}. {}".format(f.get("verified", ""), f["evidence"])), ""]
             out += [""] + ch + ["</details>"]
         if f.get("fix_block"):
             out += ["", f["fix_block"]]
@@ -5599,7 +5657,7 @@ def s_18_14(ws):
             "<details>",
             "<summary>Prompt for coding agents</summary>",
             "",
-            f.get("agent_prompt") or agent_prompt(f),
+            escape_markup(f.get("agent_prompt") or agent_prompt(f)),
             "",
             "</details>",
             "",
@@ -5625,11 +5683,13 @@ def s_18_15(ws):
             f = fs[i]
             if full:
                 out.append(
-                    f"**`{f['path']}` lines {f['start']:d}-{f['end']:d} — {f['title']}** ({TYPE_LABEL[f['type']]}, "
-                    f"{f['severity']})\n\n{f['comment']}\n"
+                    escape_markup(
+                        f"**`{f['path']}` lines {f['start']:d}-{f['end']:d} — {f['title']}** "
+                        f"({TYPE_LABEL[f['type']]}, {f['severity']})\n\n{f['comment']}\n"
+                    )
                 )
             else:
-                out.append(f"- `{f['path']}:{f['start']:d}` {f['title']} ({f['severity']})")
+                out.append(escape_markup(f"- `{f['path']}:{f['start']:d}` {f['title']} ({f['severity']})"))
         out.append("\n</details>")
 
     block("Nitpick comments", flt.get("nitpicks", []))
@@ -5641,7 +5701,9 @@ def s_18_15(ws):
         out.append(
             "\n<details>\n<summary>Prompt for all review comments, for a coding agent</summary>\n\n"
             "Verify each finding against the current code and fix only those that are still valid.\n\n"
-            + "\n".join(f"{n:d}. {f.get('agent_prompt') or agent_prompt(f)}" for n, f in enumerate(todo, 1))
+            + "\n".join(
+                escape_markup(f"{n:d}. {f.get('agent_prompt') or agent_prompt(f)}") for n, f in enumerate(todo, 1)
+            )
             + "\n\n</details>"
         )
     write_text(ws.f("out", "review-body.md"), "\n".join(out) + "\n")
@@ -5830,7 +5892,11 @@ def s_19_3(ws):
                 }
                 # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
                 # is weighed.
-                | ({"body": f"{body}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"} if body else {})
+                | (
+                    {"body": f"{escape_markup(body)}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"}
+                    if body
+                    else {}
+                )
                 | ({"body": f"{nice}\n\n<!-- bere:followup -->"} if nice else {})
                 # With no reply from the author, the reaction goes on Bere's own comment.
                 | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
@@ -5990,9 +6056,6 @@ def s_18_16(ws):
         return "\n**{} ({})**\n\n{}\n".format(title, len(xs), "\n".join(f"- `{x}`" for x in xs[:60])) if xs else ""
 
     out = [
-        "<details>",
-        "<summary>Review details</summary>",
-        "",
         f"- Reviewer: Bere {VERSION} (becket-reviewer, from crkit 1.6.0)",
         ("- Becket guides check: " + guides_line(ws)) if guides_line(ws) else "",
         "- Configuration: {} · review profile: {} · routing profile: {} (size {})".format(
@@ -6018,9 +6081,13 @@ def s_18_16(ws):
         lst("Files approved at triage, not reviewed in depth", appr),
         lst("Files skipped as similar to previous changes", sim),
         lst("Files skipped because the diff is too large", big),
-        "</details>",
     ]
-    write_text(ws.f("out", "review-details.md"), re.sub(r"\n{3,}", "\n\n", "\n".join(out)) + "\n")
+    write_text(
+        ws.f("out", "review-details.md"),
+        "<details>\n<summary>Review details</summary>\n\n{}\n</details>\n".format(
+            escape_markup(re.sub(r"\n{3,}", "\n\n", "\n".join(out)))
+        ),
+    )
     return (
         f"audit section: {len(sel)} selected, {len(ign)} ignored, {len(appr)} approved at triage, {len(sim)} "
         f"similar, {len(big)} too large"
@@ -6371,14 +6438,16 @@ def s_18_17(ws):
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
-                "; ".join(
-                    [
-                        "{} (`{}`, {})".format(
-                            f"[{x['title']}]({x['url']})" if x["url"] else x["title"], x["path"], x["severity"]
-                        )
-                        for x in drivers
-                    ]
-                    + [f"the {e} check failed" for e in errs]
+                escape_markup(
+                    "; ".join(
+                        [
+                            "{} (`{}`, {})".format(
+                                f"[{x['title']}]({x['url']})" if x["url"] else x["title"], x["path"], x["severity"]
+                            )
+                            for x in drivers
+                        ]
+                        + [f"the {e} check failed" for e in errs]
+                    )
                 )
             )
             if drivers or errs
@@ -6390,16 +6459,18 @@ def s_18_17(ws):
                 if x.get("note")
             ),
             "\n\nOutside the diff, unrated: {}.".format(
-                "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
+                escape_markup("; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated))
             )
             if unrated
             else "",
             "\n\n🐝 Asked CodeRabbit for a second opinion by labelling the PR `{}`: {}.".format(
                 label,
-                "; ".join(
-                    "{} ({})".format(SECOND_OPINION_WHY[y["reason"]], y["why"])
-                    for y in yields
-                    if y["decision"] != "skip"
+                escape_markup(
+                    "; ".join(
+                        "{} ({})".format(SECOND_OPINION_WHY[y["reason"]], y["why"])
+                        for y in yields
+                        if y["decision"] != "skip"
+                    )
                 ),
             )
             if second
@@ -6408,7 +6479,7 @@ def s_18_17(ws):
             "".join(
                 "\n\n🐝 No second opinion for: {}. {}.{}".format(
                     SECOND_OPINION_WHY[y["reason"]],
-                    y["why"][0].upper() + y["why"][1:],
+                    escape_markup(y["why"][0].upper() + y["why"][1:]),
                     "".join(f"<!-- bere:second-opinion-skip:{y['reason']}:{c['group']} -->" for c in y["groups"]),
                 )
                 for y in yields
@@ -6555,7 +6626,7 @@ def s_18_7(ws):
             "<!-- bere:block -->\n🐝 **Blocks the merge until fixed or justified** ({} or above): {}\n"
             "<!-- bere:block-end -->".format(
                 ev.get("at"),
-                "; ".join("{} (`{}`)".format(b["title"], b["path"]) for b in ev["blocking"][:6]),
+                escape_markup("; ".join("{} (`{}`)".format(b["title"], b["path"]) for b in ev["blocking"][:6])),
             )
         )
     # Last before the footer and the state, after every line that copies PR text: intake reads ticked boxes only
@@ -9494,6 +9565,7 @@ def cmd_dependabot(args):
                     ("pnpm-lock", r"pnpm-lock\.yaml"),
                     ("npm-lock", r"apps/(?:next-example|site)/package-lock\.json"),
                     ("manifest", r"(?:[\w.-]+/)*package\.json"),
+                    ("ruff-pin", r"\.github/ruff-requirements\.txt"),
                 )
                 if re.fullmatch(pattern, path) and "node_modules/" not in path
             ),
@@ -9597,6 +9669,45 @@ def cmd_dependabot(args):
                     # `npm ci` runs a dependency's install script; npm has no allow list like pnpm's allowBuilds.
                     if entry.get("hasInstallScript") and not was.get("hasInstallScript"):
                         problems.append(f"{path}: {key} brings an install script")
+            elif kind == "ruff-pin":
+                # The whole file, so no second requirement, URL, index option or marker fits in. The version has no
+                # leading zero, which PyPI would read as another spelling of a version it has.
+                old, new = (
+                    re.fullmatch(
+                        r"((?:#[^\n]*\n)*)ruff==((?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2})"
+                        r"((?: \\\n {4}--hash=sha256:[0-9a-f]{64})+)\n",
+                        text,
+                    )
+                    for text in (before, after)
+                )
+                if not old or not new or old[1] != new[1]:
+                    problems.append(f"{path} changes more than the version and the sha256 hashes of its one ruff pin")
+                    continue
+                bumps.append(("ruff", old[2], new[2]))
+                if [int(n) for n in new[2].split(".")] <= [int(n) for n in old[2].split(".")]:
+                    problems.append(f"{path} moves ruff from {old[2]} to {new[2]}, which is no newer version")
+                    continue
+                hashes = re.findall(r"[0-9a-f]{64}", new[3])
+                if len(set(hashes)) != len(hashes):
+                    problems.append(f"{path} lists a hash twice")
+                # `pip install --require-hashes` takes any file that matches a line here, so each line has to be a file
+                # PyPI has for this version. An answer that can't be read vouches for none of them.
+                try:
+                    with urllib.request.urlopen(f"https://pypi.org/pypi/ruff/{new[2]}/json", timeout=30) as response:
+                        if response.status != 200:
+                            raise ValueError(f"HTTP status {response.status:d}")
+                        release = json.load(response)
+                    if (release["info"]["name"], release["info"]["version"]) != ("ruff", new[2]):
+                        raise ValueError("it describes another release")
+                    if any(f["yanked"] is not False for f in release["urls"]):
+                        problems.append(f"{path}: PyPI has yanked ruff {new[2]}")
+                    problems += [
+                        f"{path}: sha256:{digest[:12]}... is no file PyPI has for ruff {new[2]}"
+                        for digest in hashes
+                        if not any(f["digests"]["sha256"] == digest for f in release["urls"])
+                    ]
+                except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError) as error:
+                    problems.append(f"{path}: PyPI's answer for ruff {new[2]} could not be read ({error!r})")
             else:
                 # The same gate as any other PR's, with no source a section could have changed with.
                 # style-check keep: one comparison for the problems and the pairs
@@ -9638,7 +9749,7 @@ def cmd_dependabot(args):
     description = (
         f"Not a plain Dependabot bump: {problems[0]}"
         if problems
-        else "Dependabot bump of manifests, npm lockfile entries and action pins, so no review."
+        else "Dependabot bump of manifests, npm lockfile entries, action pins or the ruff pin, so no review."
         + (" Major: read the release notes." if majors else "")
     )
     print(f"#{args.pr:d} at {args.head_sha[:10]}: {'failure' if problems else 'success'}. {description}")
