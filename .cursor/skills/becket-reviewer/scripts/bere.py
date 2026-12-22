@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.49.0"
+VERSION = "0.49.1"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
@@ -1601,6 +1601,31 @@ def cmd_intake(args):
             )
         if pr["full_review_because"]:
             prior = {}
+    pr["merge_base"] = ""
+    if pr.get("source") == "gh":
+        # What the pull request does depends on the commit it is measured from: a rebase or a merge that keeps the old
+        # text of a line the base branch fixed reverts the fix, and no commit since the last review shows it (MAV-529).
+        r = subprocess.run(
+            ["git", "-C", repo_dir or ".", "merge-base", pr["base_sha"], pr["head_sha"]], capture_output=True, text=True
+        )
+        # No checkout, or one that doesn't hold both commits: GitHub's answer, or none.
+        pr["merge_base"] = (r.stdout.strip() if r.returncode == 0 else "") or (
+            (
+                gh_api(
+                    "GET",
+                    "repos/{}/compare/{}...{}".format(pr["repo"], pr["base_sha"], pr["head_sha"]),
+                    ok_fail=True,
+                )
+                or {}
+            ).get("merge_base_commit")
+            or {}
+        ).get("sha", "")
+        if prior and not prior.get("merge_base"):
+            pr["full_review_because"] = "the last review's state doesn't record the base it was measured from"
+        elif prior and not pr["merge_base"]:
+            pr["full_review_because"] = "the commit this pull request branches from couldn't be read"
+        elif prior and prior["merge_base"] != pr["merge_base"]:
+            pr["full_review_because"] = "the base moved since the last review, so the same lines can do something else"
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -1632,7 +1657,7 @@ def cmd_intake(args):
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
     incremental = False
     last = prior.get("head_sha")
-    if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full:
+    if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full and not pr["full_review_because"]:
         pr["skip_reason"] = "no new commits since the last review (use a full review to start over)"
     elif last and pr.get("source") == "gh" and cfg["auto_review"].get("auto_incremental_review") and not args.full:
         # What is reviewed is always the pull request's own diff. On a re-review it is narrowed to the hunks
@@ -1643,7 +1668,9 @@ def cmd_intake(args):
         r = subprocess.run(
             ["git", "-C", repo_dir or ".", "merge-base", "--is-ancestor", last, pr["head_sha"]], capture_output=True
         )
-        if r.returncode == 1 or (
+        if pr["full_review_because"]:
+            pass
+        elif r.returncode == 1 or (
             # Exit 1 is a no. Anything else (no checkout, a commit it doesn't hold) is no answer, so GitHub is asked.
             r.returncode != 0
             and (
@@ -5575,6 +5602,7 @@ def s_18_11(ws):
     st = {
         "v": 1,
         "head_sha": ws.pr.get("head_sha", ""),
+        "merge_base": ws.pr.get("merge_base", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),

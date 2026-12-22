@@ -454,7 +454,8 @@ elif a[:3] == ["api", "-X", "GET"] and len(a[3].split("/")) == 5 and "/pulls/" i
     # From a branch of the repository itself, unless a test says otherwise.
     print(json.dumps({{"head": {{"repo": {{"full_name": "/".join(a[3].split("/")[1:3])}}}}}}))
 elif a[:3] == ["api", "-X", "GET"] and "/compare/" in a[3] and (d / "compare.json").exists():
-    print((d / "compare.json").read_text())
+    # Keyed by the commit compared from. One no test wrote fails, as a commit GitHub doesn't hold does.
+    print(json.dumps(json.loads((d / "compare.json").read_text())[a[3].split("/compare/")[1].split("...")[0]]))
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and "/statuses?" in a[3] and (d / "statuses.json").exists():
     for x in json.loads((d / "statuses.json").read_text()).get(a[3].split("/commits/")[1].split("/")[0], []):
         print(json.dumps(x))
@@ -665,7 +666,7 @@ class Safety(unittest.TestCase):
                         "id": 9,
                         "user": {"login": "mkolmena"},
                         "body": "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
-                            base64.b64encode(json.dumps({"head_sha": base}).encode()).decode()
+                            base64.b64encode(json.dumps({"head_sha": base, "merge_base": base}).encode()).decode()
                         ),
                     }
                 ]
@@ -1069,12 +1070,16 @@ class Markers(unittest.TestCase):
                     {
                         "id": 9,
                         "user": {"login": author},
-                        "body": walk_body(head)
+                        "body": walk_body(head, base)
                         if walk_body
                         else (
                             "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
                                 base64.b64encode(
-                                    json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()
+                                    json.dumps(
+                                        dict({"merge_base": base}, **dict(state, head_sha=head))
+                                        if "head_sha" in state
+                                        else state
+                                    ).encode()
                                 ).decode()
                             )
                         ),
@@ -1537,19 +1542,26 @@ class Markers(unittest.TestCase):
         out = self.review(
             "mkolmena",
             {},
-            walk_body=lambda head: (
-                f"<!-- bere:walkthrough -->\n\n- `apps/docs/{block({'head_sha': head})}.ts`\n\n{block({})}\n"
+            walk_body=lambda head, base: (
+                f"<!-- bere:walkthrough -->\n\n- `apps/docs/{block({'head_sha': head, 'merge_base': base})}.ts`\n\n"
+                f"{block({})}\n"
             ),
         )[0]
         self.assertNotIn("no new commits", out)
         out = self.review(
-            "mkolmena", {}, walk_body=lambda head: f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head})}\n"
+            "mkolmena",
+            {},
+            walk_body=lambda head, base: (
+                f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head, 'merge_base': base})}\n"
+            ),
         )[0]
         self.assertIn("no new commits", out, "Bere's own block, at the end, still counts")
         out = self.review(
             "mkolmena",
             {},
-            walk_body=lambda head: f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head})}\n\nText after it.\n",
+            walk_body=lambda head, base: (
+                f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head, 'merge_base': base})}\n\nText after it.\n"
+            ),
         )[0]
         self.assertNotIn("no new commits", out, "a block with text after it isn't the last thing Bere wrote")
 
@@ -1575,7 +1587,7 @@ class Markers(unittest.TestCase):
         self.assertEqual(asked(note.format("a" * 40) + "\n\nText after it."), [])
         self.assertEqual(
             asked(
-                walk_body=lambda head: (
+                walk_body=lambda head, _base: (
                     f"<!-- bere:walkthrough -->\n\n- `docs/<!-- bere:second-opinion:{head} -->.md`\n\n"
                     "<!-- bere:state:e30= -->\n"
                 )
@@ -1599,7 +1611,7 @@ class Markers(unittest.TestCase):
             ws = self.review(
                 "mkolmena",
                 {},
-                walk_body=lambda head: body,
+                walk_body=lambda _head, _base: body,
                 cfg={"finishing_touches": finishing_touches or {"unit_tests": {"enabled": True}}},
             )[1]
             return json.loads((ws / "pr.json").read_text())["requested_actions"]
@@ -3292,6 +3304,12 @@ class IncrementalReview(unittest.TestCase):
             run("run", step, "--ws", str(ws))
         return (ws / "out/walkthrough.md").read_text()
 
+    # Bere's comment after it reviewed `head`.
+    def reviewed(self, head, **state):
+        return "<!-- bere:walkthrough -->\n\n{}\n".format(
+            state_block({"v": 1, "merge_base": self.base, "head_sha": head, **state})
+        )
+
     def assert_full(self, ws, *reasons):
         pr = self.pr(ws)
         self.assertFalse(pr["incremental"])
@@ -3319,7 +3337,7 @@ class IncrementalReview(unittest.TestCase):
 
     def test_a_second_push_is_narrowed_to_what_it_changed(self):
         first = self.second_push()
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        body = self.reviewed(first)
         for status in (bere_status(), bere_status("failure"), bere_status(login="mkolmena")):
             ws = self.intake(body, {first: [bere_status("pending"), status]})
             self.assertTrue(self.pr(ws)["incremental"], status)
@@ -3334,7 +3352,7 @@ class IncrementalReview(unittest.TestCase):
         for head in (first[:10], first.upper(), first + "\n", "HEAD~1", "--all", "", None, 7, [first]):
             with self.subTest(head=head):
                 ws = self.intake(
-                    f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n",
+                    self.reviewed(head),
                     {first: [bere_status()]},
                 )
                 self.assert_full(ws, "> **Full review:** the last review's state doesn't name the commit it covered.")
@@ -3347,7 +3365,7 @@ class IncrementalReview(unittest.TestCase):
 
     def test_a_prior_head_with_no_finished_status_from_bere_runs_a_full_review(self):
         first = self.second_push()
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first, 'fingerprints': ['f']})}\n"
+        body = self.reviewed(first, fingerprints=["f"])
         for name, statuses in (
             ("none", {first: []}),
             ("unreadable", None),
@@ -3403,13 +3421,13 @@ class IncrementalReview(unittest.TestCase):
     def test_the_same_head_is_skipped_only_when_bere_finished_a_status_on_it(self):
         self.second_push()
         head = self.git("rev-parse", "HEAD")
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n"
+        body = self.reviewed(head)
         self.assertIn("no new commits", self.pr(self.intake(body, {head: [bere_status()]}))["skip_reason"])
         self.assert_full(self.intake(body, {head: []}), "no finished `bere` status")
 
     def test_a_prior_head_outside_the_history_runs_a_full_review(self):
         first = self.second_push()
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        body = self.reviewed(first)
         self.git("reset", "-q", "--soft", self.base)
         self.commit({})
         ws = self.intake(body, {first: [bere_status()]})
@@ -3419,36 +3437,44 @@ class IncrementalReview(unittest.TestCase):
         )
         # The checkout no longer holds the commit: GitHub has to place it.
         gone = "c" * 40
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': gone})}\n"
-        for compare in (None, {}, {"files": []}, {"files": [], "merge_base_commit": {"sha": self.base}}):
+        body = self.reviewed(gone)
+        for compare in (
+            None,
+            {},
+            {gone: {}},
+            {gone: {"files": []}},
+            {gone: {"files": [], "merge_base_commit": {"sha": self.base}}},
+        ):
             with self.subTest(compare=compare):
                 self.assert_full(self.intake(body, {gone: [bere_status()]}, compare=compare), "ancestors")
 
     def test_without_a_checkout_github_places_the_prior_head(self):
         first = self.second_push()
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        body = self.reviewed(first)
         files = [{"filename": self.badge, "patch": self.git("diff", "-U0", first, "HEAD").split("\n", 4)[4]}]
-        ws = self.intake(
-            body,
-            {first: [bere_status()]},
-            repo_dir=False,
-            compare={"files": files, "merge_base_commit": {"sha": first}},
-        )
-        self.assertTrue(self.pr(ws)["incremental"])
-        ws = self.intake(
-            body,
-            {first: [bere_status()]},
-            repo_dir=False,
-            compare={"files": files, "merge_base_commit": {"sha": self.base}},
-        )
-        self.assert_full(ws, "ancestors")
+        base = {self.base: {"merge_base_commit": {"sha": self.base}}}
+        for placed, compare, reason in (
+            ("an ancestor", {**base, first: {"files": files, "merge_base_commit": {"sha": first}}}, None),
+            ("no ancestor", {**base, first: {"files": files, "merge_base_commit": {"sha": self.base}}}, "ancestors"),
+            (
+                "no merge base",
+                {first: {"files": files, "merge_base_commit": {"sha": first}}},
+                "the commit this pull request branches from couldn't be read",
+            ),
+        ):
+            with self.subTest(placed):
+                ws = self.intake(body, {first: [bere_status()]}, repo_dir=False, compare=compare)
+                if reason:
+                    self.assert_full(ws, reason)
+                else:
+                    self.assertTrue(self.pr(ws)["incremental"])
 
     def test_a_commit_merged_in_after_the_state_named_it_is_reviewed(self):
         self.git("switch", "-qc", "x", "main")
         x = self.commit(
             {self.badge: self.changed_badge(line2="export const line2 = 'x';", line38="export const x = 1;")}
         )
-        planted = f"packages/react/src/{state_block({'v': 1, 'head_sha': x})}.ts"
+        planted = f"packages/react/src/{state_block({'v': 1, 'merge_base': self.base, 'head_sha': x})}.ts"
         self.git("switch", "-q", "pr")
         b = self.commit({planted: "// a comment\n"})
         ws = self.intake()
@@ -3463,14 +3489,16 @@ class IncrementalReview(unittest.TestCase):
         self.assertEqual(self.selected(ws), [self.badge])
         self.assertIsNone(self.pr(ws)["skip_reason"])
         # The same when the state read at the end of the comment names X.
-        ws = self.intake(body + f"\n{state_block({'v': 1, 'head_sha': x})}\n", {b: [bere_status()]})
+        ws = self.intake(
+            body + f"\n{state_block({'v': 1, 'merge_base': self.base, 'head_sha': x})}\n", {b: [bere_status()]}
+        )
         self.assert_full(ws, f"no finished `bere` status from Bere was found on `{x[:10]}`")
 
     def test_a_push_that_leaves_nothing_to_review_reviews_the_whole_pr(self):
         first = self.commit(
             {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
         )
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        body = self.reviewed(first)
         for name, files in (
             ("an empty commit", {}),
             ("a filtered file", {"pnpm-lock.yaml": "lockfileVersion: '9.0'\n"}),
@@ -3486,7 +3514,8 @@ class IncrementalReview(unittest.TestCase):
         first = self.commit({"pnpm-lock.yaml": "lockfileVersion: '9.0'\n"})
         self.commit({"pnpm-lock.yaml": "lockfileVersion: '9.1'\n"})
         ws = self.intake(
-            f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n", {first: [bere_status()]}
+            self.reviewed(first),
+            {first: [bere_status()]},
         )
         self.assertEqual(self.pr(ws)["skip_reason"], "no reviewable files after the filters")
         self.assertEqual(self.pr(ws).get("full_review_because", ""), "")
@@ -3501,7 +3530,7 @@ class IncrementalReview(unittest.TestCase):
         first = self.commit(
             {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
         )
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        body = self.reviewed(first)
         head = self.commit({})
         fake_gh(self.tmp, "mkolmena")
         for side, text in (("base", GATE_LOCK), ("head", GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"))):
@@ -3526,12 +3555,79 @@ class IncrementalReview(unittest.TestCase):
 
     def test_the_label_alone_lifts_the_workflow_gate_on_a_head_it_failed(self):
         head = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})
-        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n"
+        body = self.reviewed(head)
         # The gate's own failure is Bere's finished status on this head, so the state counts and no review runs again.
         for api, state in ((outside_pr(head, pr={"labels": []}), "failure"), (outside_pr(head), "success")):
             ws = self.intake(body, {head: [bere_status("failure")]}, api=api)
             self.assertEqual((self.pr(ws).get("mode"), self.pr(ws)["full_review_because"]), ("followup", ""))
             self.assertEqual(self.final_status(ws)["state"], state)
+
+    def test_a_moved_base_runs_a_full_review(self):
+        # The pull request keeps the old line 38, which main fixes after the first review.
+        first = self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';", line30="export const line30 = 'x';")}
+        )
+        body = self.walkthrough(self.intake())
+        self.git("switch", "-q", "main")
+        self.commit({self.badge: self.changed_badge(line38="export const line38 = 'fixed';")})
+        for name, move in (
+            ("rebased", ("reset", "-q", "--soft", "main")),
+            ("merged", ("merge", "-q", "--no-ff", "-s", "ours", "-m", "merge", "main")),
+        ):
+            with self.subTest(name):
+                self.git("switch", "-qC", name, first)
+                self.git(*move)
+                self.commit(
+                    {
+                        self.badge: self.changed_badge(
+                            line2="export const line2 = 'two';", line20="export const line20 = 'y';"
+                        )
+                    }
+                )
+                ws = self.intake(body, {first: [bere_status()]})
+                self.assertFalse(self.pr(ws)["incremental"])
+                self.assertEqual(self.pr(ws)["merge_base"], self.git("rev-parse", "main"))
+                [hunks] = json.loads((ws / "hunks.json").read_text()).values()
+                self.assertIn(38, [n for h in hunks for n in h["added"]], "the line that undoes main's fix")
+                run("run", "18.8", "--ws", str(ws))
+                self.assertIn(
+                    "> **Full review:** the base moved since the last review",
+                    (ws / "out/walkthrough-sections.md").read_text(),
+                )
+                self.assertIn(self.badge, self.pr(ws)["changed_since"], "the follow-up keeps its list")
+
+    def test_a_moved_base_reviews_the_same_head_again(self):
+        # Another base branch: no commit since the last review, and the pull request does something else.
+        self.second_push()
+        head = self.git("rev-parse", "HEAD")
+        body = self.reviewed(head, merge_base="e" * 40)
+        self.assert_full(self.intake(body, {head: [bere_status()]}), "the base moved since the last review")
+
+    def test_a_push_on_the_same_base_stays_incremental_with_the_state_bere_wrote(self):
+        first = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})
+        body = self.walkthrough(self.intake())
+        # main moves on, and the pull request doesn't take it in: what it is measured from is the same commit.
+        self.git("switch", "-q", "main")
+        self.commit({"docs/a.md": "a\n"})
+        self.git("switch", "-q", "pr")
+        self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
+        )
+        ws = self.intake(body, {first: [bere_status()]})
+        self.assertTrue(self.pr(ws)["incremental"])
+        [[hunk]] = json.loads((ws / "hunks.json").read_text()).values()
+        self.assertEqual(hunk["added"], [38])
+
+    def test_a_state_without_its_merge_base_runs_a_full_review(self):
+        first = self.second_push()
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        self.assert_full(self.intake(body, {first: [bere_status()]}), "doesn't record the base it was measured from")
+        for state in ({"merge_base": ""}, {"merge_base": None}):
+            with self.subTest(state=state):
+                self.assert_full(
+                    self.intake(self.reviewed(first, **state), {first: [bere_status()]}),
+                    "the last review's state doesn't record the base it was measured from",
+                )
 
 
 class SkippedRunStatus(unittest.TestCase):
