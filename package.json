@@ -67,7 +67,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-hooks": "7.1.1",
-    "jscodeshift": "17.4.0",
+    "jscodeshift": "17.4.1",
     "prettier": "3.10.3",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
