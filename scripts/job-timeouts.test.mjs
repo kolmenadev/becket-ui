@@ -20,6 +20,12 @@ test('every workflow job sets timeout-minutes', (t) => {
     runs-on: ubuntu-latest
   empty:
     timeout-minutes:
+  zero:
+    timeout-minutes: 0
+  negative:
+    timeout-minutes: -1
+  word:
+    timeout-minutes: soon
   commented:
     # timeout-minutes: 5
     runs-on: ubuntu-latest
@@ -47,6 +53,9 @@ test('every workflow job sets timeout-minutes', (t) => {
       [
         'ci.yml: none',
         'ci.yml: empty',
+        'ci.yml: zero',
+        'ci.yml: negative',
+        'ci.yml: word',
         'ci.yml: commented',
         'ci.yml: step-only',
         'ci.yml: in-a-script',
@@ -64,7 +73,8 @@ test('every workflow job sets timeout-minutes', (t) => {
             // GitHub rejects timeout-minutes on a job that calls another workflow. One in this repo
             // is checked in its own file; one from outside can't be, so it's reported.
             .filter(
-              ([, job]) => !job['timeout-minutes'] && !job.uses?.startsWith('./.github/workflows/'),
+              ([, job]) =>
+                !(job['timeout-minutes'] > 0) && !job.uses?.startsWith('./.github/workflows/'),
             )
             .map(([name]) => `${file}: ${name}`),
         ),
