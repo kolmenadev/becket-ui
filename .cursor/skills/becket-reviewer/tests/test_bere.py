@@ -3249,6 +3249,28 @@ class UnreadFiles(unittest.TestCase):
                 self.assertEqual((status["state"], status["description"]), ("failure", f"Not reviewed: {name}"))
                 self.assertIn(f"`{name}`: git marks it as binary", (ws / "out/skip.md").read_text())
 
+    def test_an_unread_file_fails_a_skip_whatever_the_lockfile_gate_says(self):
+        for problems, gate in (
+            ([], "Lockfile gate passed"),
+            (["a@1.0.0 gets b from evil@1.0.0"], "Lockfile gate failed"),
+        ):
+            with self.subTest(gate):
+                ws, pr = self.intake(self.binary("src/x.ts"))
+                pr["lockfile"] = {
+                    "status": f"{gate}. pnpm-lock.yaml: 1 added",
+                    "text": "Added: `a@1.0.0`.",
+                    "problems": problems,
+                }
+                (ws / "pr.json").write_text(json.dumps(pr))
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                self.assertEqual(
+                    json.loads((ws / "out/status-final.json").read_text())["payload"],
+                    {"state": "failure", "context": "bere", "description": "Not reviewed: src/x.ts"},
+                )
+                skip = (ws / "out/skip.md").read_text()
+                self.assertIn(f"**{gate}.** Added: `a@1.0.0`.", skip)
+                self.assertIn("**Not reviewed, so the merge stays blocked:** `src/x.ts`: git marks it as binary", skip)
+
     def test_a_binary_asset_is_still_skipped(self):
         for diff in (
             self.binary("docs/logo.png"),
