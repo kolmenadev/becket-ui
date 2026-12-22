@@ -2143,10 +2143,18 @@
       background-color: var(--beckui--colors-surface);
       color: var(--beckui--colors-text);
       box-shadow: var(--beckui--shadows-overlay);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       height: fit-content;
       width: calc(100% - var(--beckui--spacing-8));
       max-width: var(--beckui--sizes-md);
       max-height: calc(100% - var(--beckui--spacing-8));
+    }
+    .beckui--dialog__root:is(:focus-visible, [data-focus-visible]) {
+      outline-width: 2px;
+      outline-offset: -4px;
     }
     .beckui--dialog__root::backdrop {
       background-color: var(--beckui--colors-backdrop);
@@ -2159,6 +2167,7 @@
       margin-bottom: var(--beckui--spacing-md);
     }
     .beckui--dialog__body {
+      text-wrap: pretty;
       font-family: var(--beckui--fonts-sans);
       font-size: var(--beckui--font-sizes-md);
       line-height: var(--beckui--line-heights-normal);
@@ -2210,11 +2219,23 @@
       padding: var(--beckui--spacing-md);
       overflow: auto;
       border-width: 0;
+      flex-direction: column;
       background-color: var(--beckui--colors-surface);
       color: var(--beckui--colors-text);
       box-shadow: var(--beckui--shadows-overlay);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
       max-height: 100%;
       height: 100%;
+    }
+    .beckui--drawer__root[open] {
+      display: flex;
+    }
+    .beckui--drawer__root:is(:focus-visible, [data-focus-visible]) {
+      outline-width: 2px;
+      outline-offset: -4px;
     }
     .beckui--drawer__root::backdrop {
       background-color: var(--beckui--colors-backdrop);
@@ -2227,9 +2248,22 @@
       margin-bottom: var(--beckui--spacing-md);
     }
     .beckui--drawer__body {
+      padding: var(--beckui--spacing-xs);
+      margin: calc(var(--beckui--spacing-xs) * -1);
+      text-wrap: pretty;
+      flex: 1 1 0%;
       font-family: var(--beckui--fonts-sans);
       font-size: var(--beckui--font-sizes-md);
       line-height: var(--beckui--line-heights-normal);
+      outline-style: solid;
+      outline-color: var(--beckui--colors-focus-ring);
+      outline-width: 0;
+      outline-offset: var(--beckui--spacing-0);
+      overflow-y: auto;
+    }
+    .beckui--drawer__body:is(:focus-visible, [data-focus-visible]) {
+      outline-width: 2px;
+      outline-offset: 2px;
     }
     .beckui--drawer__footer {
       gap: var(--beckui--spacing-sm);
@@ -2844,9 +2878,15 @@
       padding-top: var(--beckui--spacing-sm);
     }
     .beckui--table__thead {
-      border-color: var(--beckui--colors-border);
+      border-color: var(--beckui--colors-border-control);
       border-bottom-width: 1px;
       border-bottom-style: solid;
+    }
+    .beckui--table__thead > tr:last-child {
+      border-color: var(--beckui--colors-border-control);
+    }
+    .beckui--table__thead > tr > th {
+      color: var(--beckui--colors-muted);
     }
     .beckui--table__tfoot {
       border-color: var(--beckui--colors-border);
@@ -3312,6 +3352,12 @@
     }
     .beckui--switch__root--size_lg {
       --beckui-switch-height: var(--beckui--font-sizes-2xl);
+    }
+    .beckui--table__td--align_start {
+      text-align: start;
+    }
+    .beckui--table__th--align_end, .beckui--table__td--align_end {
+      text-align: end;
     }
     .beckui--table__root--size_sm {
       font-size: var(--beckui--font-sizes-xs);

@@ -224,8 +224,8 @@ token names you write (`bg="surface"`); a `-light` key is the same token's value
   and the hover fill on outline buttons, menu items and neutral fills.
 - **Ash** (`muted`): muted text such as descriptions, hints and placeholders.
 - **Control Edge** (`borderControl`): the border of anything you type into or tick (fields,
-  checkboxes, radios, the off switch track). It is darker than a divider so a control reads as a
-  control (3:1).
+  checkboxes, radios, the off switch track), and the rule under a table's header row. It is darker
+  than a divider so a control reads as a control (3:1).
 - **Backdrop** (`backdrop`): the scrim behind dialogs and drawers.
 
 ### Status

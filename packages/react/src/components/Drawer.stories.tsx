@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState, type ComponentType } from 'react';
 import { drawer as drawerRecipe } from '@becket-ui/tokens/recipes';
 import { Button } from './Button';
+import { Checkbox } from './Checkbox';
 import { CloseIcon } from './Glyphs';
+import { VStack } from './Stack';
 import { Text } from './Text';
 import { TextField } from './TextField';
 import {
@@ -127,6 +129,72 @@ export const WithDescription: Story = {
         >
           <DrawerDescription>Your name shows on comments and invites.</DrawerDescription>
           <TextField label="Display name" defaultValue="Ada" />
+        </Drawer>
+      </>
+    );
+  },
+};
+
+export const LongContent: Story = {
+  render: function LongDrawerDemo(args: DrawerProps) {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <Button variant="primary" onClick={() => setOpen(true)}>
+          Open drawer
+        </Button>
+        <Drawer
+          {...args}
+          open={open}
+          onOpenChange={setOpen}
+          title="Ships from"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => setOpen(false)}>
+                Apply
+              </Button>
+            </>
+          }
+        >
+          <VStack gap="sm">
+            {[
+              'Argentina',
+              'Australia',
+              'Austria',
+              'Belgium',
+              'Brazil',
+              'Canada',
+              'Chile',
+              'Colombia',
+              'Denmark',
+              'Finland',
+              'France',
+              'Germany',
+              'Greece',
+              'Iceland',
+              'India',
+              'Ireland',
+              'Italy',
+              'Japan',
+              'Kenya',
+              'Mexico',
+              'Netherlands',
+              'New Zealand',
+              'Norway',
+              'Peru',
+              'Poland',
+              'Portugal',
+              'South Korea',
+              'Spain',
+              'Sweden',
+              'Uruguay',
+            ].map((country) => (
+              <Checkbox key={country} label={country} />
+            ))}
+          </VStack>
         </Drawer>
       </>
     );
