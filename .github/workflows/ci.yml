@@ -30,6 +30,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: node -v
+      # Before the install, so nothing the PR installs runs ahead of it.
+      - run: node scripts/check-text-sources.mjs
       - run: pnpm install --frozen-lockfile
       # Only `dependencies`: that tree is what installs and runs with a package. An advisory with no
       # fix yet gets `--ignore GHSA-…` here, with a comment naming its MAV ticket and a review date.
@@ -87,6 +89,7 @@ jobs:
       - run: pnpm test:size-budget
       - run: pnpm test:ci-tests
       - run: pnpm test:job-timeouts
+      - run: pnpm test:text-sources
       - run: pnpm test:codemods
       - run: pnpm test:eslint-config
       - run: pnpm test:example-themes
