@@ -131,6 +131,93 @@ describe('scope', () => {
   });
 });
 
+describe('a file git shows as binary', () => {
+  it('--base reports a changed source file with a NUL byte in a comment, and exits 1', () => {
+    const repo = repoWith({ 'src/a.ts': clean });
+    git(repo, 'checkout', '-q', '-b', 'feature');
+    write(repo, { 'src/a.ts': `// \0\n${twoGets}` });
+    git(repo, 'commit', '-qam', 'add a NUL byte');
+    const { status, findings } = check({ repo, args: ['--base', 'main'] });
+    assert.equal(status, 1);
+    assert.equal(findings.length, 1);
+    assert.match(findings[0], /^src\/a\.ts:1 {2}\[must\] git shows this file as binary/);
+  });
+
+  it('--base reports nothing for a changed image', () => {
+    const repo = repoWith({ 'logo.png': '\0' });
+    git(repo, 'checkout', '-q', '-b', 'feature');
+    write(repo, { 'logo.png': '\0\0', 'new.png': '\0', 'src/a.ts': clean });
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'change the images');
+    const { status, output } = check({ repo, args: ['--base', 'main'] });
+    assert.equal(output, '');
+    assert.equal(status, 0);
+  });
+
+  it('--staged reports every source extension, a renamed file and an odd name, beside the other findings', () => {
+    const repo = repoWith({ 'src/old.ts': clean.repeat(20) });
+    git(repo, 'mv', 'src/old.ts', 'src/renamed.ts');
+    write(repo, {
+      ...Object.fromEntries(
+        ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs'].map((extension) => [`src/a.${extension}`, '\0']),
+      ),
+      'dist/built.js': '\0',
+      'notes.md': '\0',
+      'src/a and b/é.ts': '\0',
+      'src/get.ts': twoGets,
+      'src/renamed.ts': `${clean.repeat(20)}// \0\n`,
+    });
+    git(repo, 'add', '-A');
+    assert.deepEqual(
+      check({ repo, args: ['--staged'] })
+        .findings.map((line) => line.split('  ')[0])
+        .toSorted(),
+      [
+        'dist/built.js:1',
+        'src/a and b/é.ts:1',
+        'src/a.cjs:1',
+        'src/a.js:1',
+        'src/a.jsx:1',
+        'src/a.mjs:1',
+        'src/a.ts:1',
+        'src/a.tsx:1',
+        'src/get.ts:1',
+        'src/get.ts:4',
+        'src/renamed.ts:1',
+      ],
+    );
+  });
+
+  it('reports a file marked by .gitattributes, and a keep marker does not excuse it', () => {
+    const repo = repoWith();
+    write(repo, {
+      '.gitattributes': '*.ts -diff\n',
+      'src/a.ts': `// style-check keep: a reason\n${clean}`,
+    });
+    git(repo, 'add', '-A');
+    const { status, findings, kept } = check({ repo, args: ['--staged'] });
+    assert.equal(status, 1);
+    assert.deepEqual(
+      findings.map((line) => line.split('  ')[0]),
+      ['src/a.ts:1'],
+    );
+    assert.deepEqual(kept, []);
+  });
+
+  it('--hook blocks a commit -a that adds one', () => {
+    const repo = checkoutWith({ 'src/a.ts': clean });
+    write(repo, { 'src/a.ts': `// \0\n${clean}` });
+    const { status, output } = check({
+      repo,
+      args: ['--hook'],
+      input: JSON.stringify({ cwd: repo, tool_input: { command: 'git commit -am x' } }),
+      script: join(repo, entry),
+    });
+    assert.equal(status, 2);
+    assert.match(output, /^src\/a\.ts:1 /m);
+  });
+});
+
 describe('keep marker', () => {
   it('keeps a finding with a reason on a CRLF line, lists it, and exits 0', () => {
     const { status, findings, kept } = check({
