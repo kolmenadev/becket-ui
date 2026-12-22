@@ -184,7 +184,7 @@
     --beckui--colors-black: oklch(20% 0 0);
     --beckui--colors-white: oklch(99% 0 0);
     --beckui--fonts-sans: 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
-    --beckui--fonts-mono: 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace';
+    --beckui--fonts-mono: 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
     --beckui--font-sizes-base: 1rem;
     --beckui--font-sizes-xs: calc(var(--beckui--font-sizes-base) * 0.75);
     --beckui--font-sizes-sm: calc(var(--beckui--font-sizes-base) * 0.875);

@@ -755,9 +755,9 @@
     "figma": "fonts/mono",
     "artifact": null,
     "type": "fontFamily",
-    "dark": "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'",
-    "light": "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'",
-    "source": "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'"
+    "dark": "'JetBrains Mono', 'Menlo', 'Consolas', monospace",
+    "light": "'JetBrains Mono', 'Menlo', 'Consolas', monospace",
+    "source": "'JetBrains Mono', 'Menlo', 'Consolas', monospace"
   },
   {
     "panda": "fontSizes.base",

@@ -76,7 +76,7 @@ typography:
     fontWeight: 700
     lineHeight: 1.5
   code:
-    fontFamily: "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'"
+    fontFamily: "'JetBrains Mono', 'Menlo', 'Consolas', monospace"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5

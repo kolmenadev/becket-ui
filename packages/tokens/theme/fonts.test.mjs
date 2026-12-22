@@ -59,6 +59,12 @@ test("index.css sets the reset's body and mono font variables to the font tokens
   assert.match(root, /--global-font-mono: var\(--beckui--fonts-mono\);/);
 });
 
+test('the font tokens end in an unquoted generic family, so text without the named fonts keeps the right kind of font', () => {
+  // A quoted 'monospace' names a font called monospace, not the generic family.
+  assert.match(css, /--beckui--fonts-sans: [^;]*, sans-serif;/);
+  assert.match(css, /--beckui--fonts-mono: [^;]*, monospace;/);
+});
+
 test('index.css loads no font file, so an app that skips fonts.css downloads none', () => {
   assert.doesNotMatch(css, /@font-face|\.woff2?\b/);
 });
