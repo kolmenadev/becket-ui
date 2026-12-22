@@ -4878,6 +4878,8 @@ class CommentRule(unittest.TestCase):
             ("a # line in triple quotes", "scripts/prepare.py", [' s = """', "-# old", "+# new", ' """']),
             ("a # line in a heredoc", "tools/run.sh", [" cat << EOF", "-# old", "+# new", " EOF"]),
             ("a # line in a YAML block", "config/site.yml", [" run: |", "-  # old", "+  # new"]),
+            ("a YAML block header with a comment", "config/site.yml", [" text: | # c", "-  # old", "+  # new"]),
+            ("a tab before a heredoc's delimiter", "tools/run.sh", [" cat <<\tEOF", "-# old", "+# new", " EOF"]),
         ):
             with self.subTest(name):
                 self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))

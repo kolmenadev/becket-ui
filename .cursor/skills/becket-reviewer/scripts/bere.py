@@ -2209,7 +2209,7 @@ def s_13_2(ws, phase):
             if not rem and not add:
                 why = "Rename only, no content change."
             elif any(
-                re.search(r"`|\"\"\"|'''|<<[-~]? *['\"]?[A-Za-z_]|[:-] *[|>][-+\d]* *$", t)
+                re.search(r"`|\"\"\"|'''|<<[-~]?[ \t]*['\"]?[A-Za-z_]|[:-][ \t]*[|>][-+\d]*(?:[ \t]+#.*)?[ \t]*$", t)
                 for h in hunks[f["fid"]]
                 for t in [t for _k, t in h["old"]] + [t for _n, _k, t in h["new"]]
             ):
