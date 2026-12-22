@@ -168,10 +168,10 @@ describe.runIf(server.browser === 'chrome')('forced-colors: active', () => {
     onTestFinished(() => commands.emulateForcedColors(''));
     render(
       <>
-        <Alert onDismiss={() => {}} dismissLabel="Dismiss alert">
+        <Alert onDismiss={() => {}} labels={{ dismiss: 'Dismiss alert' }}>
           Saved.
         </Alert>
-        <ToastProvider dismissLabel="Dismiss toast">
+        <ToastProvider labels={{ dismiss: 'Dismiss toast' }}>
           <ShowToast />
         </ToastProvider>
       </>,
