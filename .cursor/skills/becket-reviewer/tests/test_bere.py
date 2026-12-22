@@ -4047,6 +4047,82 @@ class RequestChanges(unittest.TestCase):
         self.assertNotIn("Blocks the merge", body)
         self.assertIn("Text.", body)
 
+    def test_a_follow_up_keeps_a_failed_check_it_does_not_evaluate_again(self):
+        # A reply on an unrelated thread starts a follow-up, which runs only the checks done by script (MAV-523).
+        cfg = {"commit_status": True, "status_context": "bere", "fail_status_on_error_checks": True, "post": False}
+        full = followup_ws(cfg=cfg)
+        (full / "enforcement.json").write_text(json.dumps({"error_failures": ["PR title", "Bere version"]}))
+        run("run", "18.11", "--ws", str(full))
+        for rcw, mode in ((False, "followup"), (True, "followup"), (True, None)):
+            with self.subTest(request_changes_workflow=rcw, mode=mode):
+                ws = followup_ws(cfg=dict(cfg, request_changes_workflow=rcw))
+                pr = json.loads((ws / "pr.json").read_text())
+                (ws / "pr.json").write_text(json.dumps(dict(pr, mode=mode)))
+                (ws / "state.json").write_text(
+                    json.dumps({"steps": {}, "tasks": {}, "prior": json.loads((full / "last-run.json").read_text())})
+                )
+                (ws / "checks.json").write_text(
+                    json.dumps([{"name": "Bere version", "mode": "error", "verdict": "pass"}])
+                )
+                (ws / "context/bere-blocks.json").write_text(json.dumps([{"id": 55, "login": "github-actions[bot]"}]))
+                for step in ("17.6", "18.17", "18.11", "18.21"):
+                    run("run", step, "--ws", str(ws))
+                status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+                if mode is None:
+                    self.assertEqual(status["state"], "success", "a full review evaluated every check again")
+                    continue
+                self.assertEqual(
+                    json.loads((ws / "enforcement.json").read_text())["error_failures"],
+                    ["PR title"],
+                    "the Bere version check ran again and passed",
+                )
+                self.assertEqual(
+                    (status["state"], status["description"]), ("failure", "Pre-merge check failed: PR title")
+                )
+                self.assertEqual(list((ws / "out").glob("dismissal-*")), [])
+                self.assertEqual(json.loads((ws / "last-run.json").read_text())["failed_checks"], ["PR title"])
+
+    def test_a_follow_up_keeps_a_blocking_finding_whose_comment_never_posted(self):
+        cfg = {"request_changes_workflow": True, "commit_status": True, "status_context": "bere", "post": False}
+        full = followup_ws(cfg=cfg)
+        (full / "findings.json").write_text(
+            json.dumps(
+                [{"id": "F1", "fingerprint": "abc123", "severity": "major", "path": "x.ts", "title": "Loose check"}]
+            )
+        )
+        (full / "filtered.json").write_text(json.dumps({"inline": ["F1"]}))
+        run("run", "18.11", "--ws", str(full))
+        # The review and its fallback failed: the walkthrough recorded F1, but no comment of Bere's carries it. A reply
+        # on an unrelated minor thread starts the follow-up (MAV-523).
+        for comments, state in (([], "failure"), ([{"id": 21, "fingerprint": "abc123"}], "success")):
+            with self.subTest(posted=bool(comments)):
+                ws = followup_ws(
+                    threads=[dict(open_thread("Minor"), reply={"comment_id": 12, "body": "Invalid: unrelated."})],
+                    cfg=cfg,
+                )
+                pr = json.loads((ws / "pr.json").read_text())
+                (ws / "pr.json").write_text(json.dumps(dict(pr, mode="followup")))
+                (ws / "state.json").write_text(
+                    json.dumps({"steps": {}, "tasks": {}, "prior": json.loads((full / "last-run.json").read_text())})
+                )
+                (ws / "context/threads.json").write_text(json.dumps(comments))
+                for step in ("18.17", "18.11", "18.21"):
+                    run("run", step, "--ws", str(ws))
+                status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+                self.assertEqual(status["state"], state)
+                if comments:
+                    continue
+                self.assertIn("1 finding at major or above", status["description"])
+                self.assertEqual(
+                    [b["title"] for b in json.loads((ws / "out/review-event.json").read_text())["blocking"]],
+                    ["Loose check"],
+                )
+                self.assertEqual(
+                    [x["fingerprint"] for x in json.loads((ws / "last-run.json").read_text())["inline"]],
+                    ["abc123"],
+                    "the next follow-up still finds it",
+                )
+
     def test_the_walkthrough_names_what_blocks(self):
         ws = event_ws(findings=[{"id": "F1", "severity": "major", "title": "Loose check"}])
         run("run", "18.7", "--ws", str(ws))

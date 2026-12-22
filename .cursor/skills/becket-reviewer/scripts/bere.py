@@ -4118,7 +4118,15 @@ def s_17_5(ws):
 
 def s_17_6(ws):
     res = read_json(ws.f("checks.json"), [])
-    errs = [r["name"] for r in res if r["verdict"] == "fail" and r["mode"] == "error"]
+    errs = [r["name"] for r in res if r["verdict"] == "fail" and r["mode"] == "error"] + [
+        # A follow-up runs only the checks done by script: one it doesn't run keeps the failure the last run recorded,
+        # so its status can't pass over it (MAV-523).
+        name
+        for name in (
+            (ws.state.get("prior") or {}).get("failed_checks") or [] if ws.pr.get("mode") == "followup" else []
+        )
+        if all(r["name"] != name for r in res)
+    ]
     warns = [r["name"] for r in res if r["verdict"] == "fail" and r["mode"] == "warning"]
     rcw = bool(ws.cfg.get("request_changes_workflow"))
     write_json(
@@ -5487,6 +5495,23 @@ def s_18_11(ws):
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
         "settled": settled,
+        # What a follow-up can't weigh again, since it runs no model check and reviews no code: the failed error-mode
+        # checks, and the findings meant to go inline, so a follow-up can tell one whose comment never posted (MAV-523).
+        "failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_failures") or [],
+        "inline": prior.get("inline") or []
+        if ws.pr.get("mode") == "followup"
+        else [
+            {
+                "fingerprint": f["fingerprint"],
+                "title": f.get("title", ""),
+                "path": f.get("path", ""),
+                "severity": f["severity"],
+                "security": f.get("type") == "security",
+                "risk": bool(f.get("risk_file")),
+            }
+            for f in fs
+            if f["id"] in flt.get("inline", []) and f.get("source") != "guides" and f.get("severity") in SEVERITIES
+        ],
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         # Tells this run's record from another workspace's with the same contents: send settles by the record its
         # own replaced only when the published one is this run's.
@@ -6054,6 +6079,15 @@ def s_18_17(ws):
         if not t["resolved"] and not t.get("answered") and t.get("thread_id") not in done
         for m in [re.search(r"_([^_]+)_ \| _([A-Za-z]+)_", t.get("body") or "")]
         if m and m.group(2).lower() in SEVERITIES
+    ]
+    # A finding the last review recorded that no comment of Bere's carries: its review and the fallback failed. A
+    # follow-up reviews no code, so it stays open as found (MAV-523).
+    # style-check keep: built once, not for every recorded finding below
+    published = {c.get("fingerprint") for c in read_json(ws.f("context", "threads.json"), [])}
+    open_items += [
+        dict(x, url="", blocks=True)
+        for x in ((ws.state.get("prior") or {}).get("inline") or [] if pr.get("mode") == "followup" else [])
+        if isinstance(x, dict) and x.get("severity") in SEVERITIES and x.get("fingerprint") not in published
     ]
     # Whatever rates the merge risk High blocks at any threshold: a security finding, or a major one in a risk file.
     blocking = [
