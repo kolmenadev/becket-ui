@@ -16,6 +16,7 @@ reason.
 - [Coding](#coding)
   - [Avoid hasty abstraction](#avoid-hasty-abstraction)
   - [Prefer inline logic and styling over abstraction](#prefer-inline-logic-and-styling-over-abstraction)
+  - [Prefer to write static rows out](#prefer-to-write-static-rows-out)
   - [Logical properties](#logical-properties)
   - [Prefer inversion of control](#prefer-inversion-of-control)
   - [Prefer to reduce nesting](#prefer-to-reduce-nesting)
@@ -175,6 +176,33 @@ function UserList({ users }: { users: User[] }) {
 Inline does not mean literal. Values come from the design system's tokens (`gap="lg"`,
 `color="muted"`), never raw pixels or hex codes. If the design system can't express something yet,
 an inline `style` with token variables is fine. Add a comment that names the gap.
+
+## Prefer to write static rows out
+
+Rows you write by hand are markup. Write each one out, and extract a component at the third copy
+([Avoid hasty abstraction](#avoid-hasty-abstraction)). **Avoid** an array of objects that exists only
+to be looped over in JSX: the reader matches keys to markup, and each row's state and handlers get
+looked up by id instead of passed as props.
+
+```tsx
+// Avoid: an array to hold three rows, then a loop to unpack them
+const plans = [
+  { id: "free", name: "Free", seats: 3 },
+  { id: "team", name: "Team", seats: 20 },
+  { id: "business", name: "Business", seats: 100 },
+];
+{plans.map((plan) => (
+  <PlanRow key={plan.id} name={plan.name} seats={plan.seats} />
+))}
+
+// Prefer
+<PlanRow name="Free" seats={3} />
+<PlanRow name="Team" seats={20} />
+<PlanRow name="Business" seats={100} />
+```
+
+A loop is right when the rows come from props, state, a hook or an API, or when several places use
+the list. Looping over plain values (`sizes.map(…)`) is fine too.
 
 ## Logical properties
 
@@ -835,9 +863,10 @@ def fetch_threads(repo, number):
 ## Must pass ruff format and ruff check
 
 `ruff.toml` at the repo root sets the format and the lint rules, and CI runs both on
-`.cursor/skills/**/*.py`. Run them before you commit, with the version `.github/workflows/ci.yml`
-pins: `pipx run ruff==<version> format` and `pipx run ruff==<version> check`. ruff can't tell that a
-docstring shouldn't exist, so reviewers check that rule.
+`.cursor/skills/**/*.py`. Run them before you commit, with the version
+`.github/ruff-requirements.txt` pins: `pipx run ruff==<version> format` and
+`pipx run ruff==<version> check`. ruff can't tell that a docstring shouldn't exist, so reviewers
+check that rule.
 
 **Why?** A formatter ends layout debates, and the linter catches unused names, ambiguous names
 (`l`, `O`) and bugs a reviewer would miss.

@@ -22,9 +22,8 @@ export const combobox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     control: {
       position: 'relative',
       width: '100%',
-      // Beats the field's own inline padding so typed text never runs under the toggle.
-      '& input': { paddingInlineEnd: '8' },
     },
+    // text-field.recipe.ts reserves this inset and width at the end of the input.
     toggle: {
       position: 'absolute',
       insetBlock: '0',

@@ -57,7 +57,8 @@ export const Default: Story = {
           }
         >
           <Text>
-            Native dialog. Escape and backdrop click close it. Focus moves to Cancel, not Close.
+            Native dialog. Escape and backdrop click close it. Focus starts on the dialog itself,
+            because it holds no field outside the footer.
           </Text>
         </Dialog>
       </>
@@ -92,7 +93,7 @@ export const Alert: Story = {
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" onClick={() => setOpen(false)}>
+              <Button variant="danger" onClick={() => setOpen(false)}>
                 Delete
               </Button>
             </>

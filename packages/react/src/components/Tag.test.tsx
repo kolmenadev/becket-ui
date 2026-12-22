@@ -20,9 +20,11 @@ describe('Tag', () => {
       Failed: 'danger',
       Draft: 'info',
     })) {
-      const chip = screen.getByText(text);
-      expect(chip.style.getPropertyValue('--beckui-label-bg')).toBe(`var(--beckui--colors-${status})`);
-      expect(chip.style.getPropertyValue('--beckui-label-color')).toBe(
+      const chip = screen.getByText(text).parentElement;
+      expect(chip?.style.getPropertyValue('--beckui-label-bg')).toBe(
+        `var(--beckui--colors-${status})`,
+      );
+      expect(chip?.style.getPropertyValue('--beckui-label-color')).toBe(
         'var(--beckui--colors-background)',
       );
     }
@@ -35,7 +37,7 @@ describe('Tag', () => {
         Failed
       </Tag>,
     );
-    const style = screen.getByText('Failed').getAttribute('style') ?? '';
+    const style = screen.getByText('Failed').parentElement?.getAttribute('style') ?? '';
     expect(style).toContain('--beckui--colors-danger');
     expect(style).not.toMatch(/primary|secondary|tertiary|gradients/);
   });
@@ -47,12 +49,23 @@ describe('Tag', () => {
         <Tag customColors={{ border: 'var(--beckui--colors-text)' }}>Custom</Tag>
       </>,
     );
-    expect(screen.getByText('Draft').style.getPropertyValue('--beckui-label-border')).toBe(
-      'var(--beckui--colors-border-control)',
-    );
-    expect(screen.getByText('Custom').style.getPropertyValue('--beckui-label-border')).toBe(
-      'var(--beckui--colors-text)',
-    );
+    expect(
+      screen.getByText('Draft').parentElement?.style.getPropertyValue('--beckui-label-border'),
+    ).toBe('var(--beckui--colors-border-control)');
+    expect(
+      screen.getByText('Custom').parentElement?.style.getPropertyValue('--beckui-label-border'),
+    ).toBe('var(--beckui--colors-text)');
+  });
+
+  it('renders dangerouslySetInnerHTML as its text', () => {
+    render(<Tag data-testid="chip" dangerouslySetInnerHTML={{ __html: 'Beta <em>2</em>' }} />);
+    expect(screen.getByTestId('chip').textContent).toBe('Beta 2');
+    expect(screen.getByText('2').tagName).toBe('EM');
+  });
+
+  it('renders as an element that takes no children', () => {
+    render(<Tag as="input" aria-label="Plan" />);
+    expect(screen.getByRole('textbox', { name: 'Plan' }).className).toContain('tag');
   });
 
   it('lets customColors override a status visual', () => {
@@ -61,9 +74,8 @@ describe('Tag', () => {
         Active
       </Tag>,
     );
-    expect(screen.getByText('Active').style.getPropertyValue('--beckui-label-color')).toBe(
-      'var(--beckui--colors-text)',
-    );
+    expect(
+      screen.getByText('Active').parentElement?.style.getPropertyValue('--beckui-label-color'),
+    ).toBe('var(--beckui--colors-text)');
   });
-
 });
