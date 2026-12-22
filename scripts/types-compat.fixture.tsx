@@ -29,3 +29,5 @@ export const invalidCard = <Card variant="loud" />;
 // The same for a recipe from the tokens package.
 // @ts-expect-error
 export const invalidButton = recipes.button({ variant: 'loud' });
+// Throwaway: a deliberate type error, so types-compat fails for the MAV-575 canary test. Never merged.
+export const failsOnPurpose: number = 'not a number';
