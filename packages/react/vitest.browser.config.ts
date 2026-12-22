@@ -152,7 +152,12 @@ export default defineConfig({
                   'src/**/reduced-motion.browser.test.tsx',
                   'src/stories.a11y.browser.test.tsx',
                 ],
-                provider: webdriverio({ capabilities: { browserName: 'safari' } }),
+                provider: webdriverio({
+                  capabilities: { browserName: 'safari' },
+                  // Now and then safaridriver stops answering early in a session. The default waits
+                  // 2 minutes, 4 times, for each command (MAV-576).
+                  connectionRetryTimeout: 60_000,
+                }),
               },
             ]
           : []),

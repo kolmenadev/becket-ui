@@ -54,6 +54,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:browser": "vitest run -c vitest.browser.config.ts",
+    "test:safari": "node ../../scripts/safari-tests.mjs",
     "test:visual": "vitest run -c vitest.visual.config.ts",
     "test:visual:update": "vitest run -c vitest.visual.config.ts --update",
     "storybook": "storybook dev -p 6006 -c ../../apps/docs/.storybook",
