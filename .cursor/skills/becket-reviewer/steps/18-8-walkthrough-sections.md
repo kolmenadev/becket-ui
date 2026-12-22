@@ -21,7 +21,8 @@ Show the reader what the team chose to see, and nothing they switched off.
 5. Estimated review effort: `estimate_code_review_effort`.
 6. Linked issue assessment: `assess_linked_issues`, when step 17.2 wrote the table.
 7. Suggested labels: `suggested_labels`.
-8. Suggested reviewers: `suggested_reviewers`, taken from recent authors of the changed files through the GitHub CLI.
+8. Every section that holds the PR's or a model's text goes through `escape_markup` (`references/pipeline-reference.md`, section 18.14).
+9. Suggested reviewers: `suggested_reviewers`, taken from recent authors of the changed files through the GitHub CLI.
 
 ## 3. How to run it
 
