@@ -156,6 +156,10 @@
   :root {
     --made-with-panda: '🐼';
   }
+  :root, :host {
+    --global-font-body: var(--beckui--fonts-sans);
+    --global-font-mono: var(--beckui--fonts-mono);
+  }
 }
 @layer tokens {
   :where(:root, :host) {

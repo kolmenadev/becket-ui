@@ -52,6 +52,13 @@ test('fonts.css has JetBrains Mono at 400 only: Code, Kbd and Prose code set no 
   );
 });
 
+test("index.css sets the reset's body and mono font variables to the font tokens, so plain text and code use the theme's fonts", () => {
+  // style-check keep: tested twice; inlined, the block would be matched once per assertion.
+  const root = css.match(/:root, :host \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(root, /--global-font-body: var\(--beckui--fonts-sans\);/);
+  assert.match(root, /--global-font-mono: var\(--beckui--fonts-mono\);/);
+});
+
 test('index.css loads no font file, so an app that skips fonts.css downloads none', () => {
   assert.doesNotMatch(css, /@font-face|\.woff2?\b/);
 });
