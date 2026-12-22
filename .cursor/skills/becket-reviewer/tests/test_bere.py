@@ -5830,8 +5830,32 @@ else:
 """
         )
         (tmp / "bin/gh").chmod(0o755)
+        # bere.py asks PyPI itself, with no command on PATH to stub, so its one network call is replaced before it runs.
+        (tmp / "run.py").write_text(
+            f"""import http.client, io, json, runpy, sys, urllib.error, urllib.request
+from pathlib import Path
+
+def answer(url, timeout):
+    assert timeout
+    pypi = json.loads(Path({str(tmp / "world.json")!r}).read_text())["pypi"]
+    assert url == pypi["url"], url
+    if pypi.get("raises") == "URLError":
+        raise urllib.error.URLError("no route to host")
+    if pypi.get("raises") == "HTTPError":
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+    if pypi.get("raises") == "IncompleteRead":
+        raise http.client.IncompleteRead(b"")
+    response = io.BytesIO(pypi["body"].encode())
+    response.status = pypi.get("status", 200)
+    return response
+
+urllib.request.urlopen = answer
+sys.argv = [{str(BERE)!r}] + sys.argv[1:]
+runpy.run_path({str(BERE)!r}, run_name="__main__")
+"""
+        )
         r = subprocess.run(
-            [sys.executable, "-I", str(BERE), "dependabot", "--repo", "o/r", "--pr", "7"]
+            [sys.executable, "-I", str(tmp / "run.py"), "dependabot", "--repo", "o/r", "--pr", "7"]
             + ["--head-sha", BUMP_HEAD, "--repo-dir", str(tmp)],
             capture_output=True,
             text=True,
@@ -5862,8 +5886,8 @@ else:
                     "payload": {
                         "state": "success",
                         "context": "bere",
-                        "description": "Dependabot bump of manifests, npm lockfile entries and action pins, so no "
-                        "review.",
+                        "description": "Dependabot bump of manifests, npm lockfile entries, action pins or the ruff "
+                        "pin, so no review.",
                         "target_url": "https://github.com/o/r/actions/runs/42",
                     },
                 }
@@ -5999,6 +6023,112 @@ else:
             self.assertIn(problem[:60], writes[0]["payload"]["description"], problem)
             self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
             self.assertIn(problem, out)
+
+    def ruff_bump(self, after=None, *, pypi=None, version="0.17.7", **answer):
+        # The shape of a real one (#444): a comment, the pin and a hash per file PyPI has.
+        def pin(ruff, *digests):
+            return (
+                "# CI installs ruff from here.\n"
+                + " \\\n    ".join([f"ruff=={ruff}", *(f"--hash=sha256:{digest * 64}" for digest in digests)])
+                + "\n"
+            )
+
+        head = after(pin(version, "b", "c")) if after else pin(version, "b", "c")
+        world = bump(**{".github/ruff-requirements.txt": (pin("0.17.6", "a"), head)})
+        # Only that file, as Dependabot opens it: every problem below is this check's.
+        world["files"] = [f for f in world["files"] if f["filename"] == ".github/ruff-requirements.txt"]
+        world["pypi"] = {
+            "url": f"https://pypi.org/pypi/ruff/{version}/json",
+            "body": json.dumps(
+                {
+                    "info": {"name": "ruff", "version": version},
+                    "urls": [
+                        {"filename": f"ruff-{digest}.whl", "digests": {"sha256": digest * 64}, "yanked": False}
+                        for digest in "bcd"
+                    ],
+                    **(pypi or {}),
+                }
+            ),
+            **answer,
+        }
+        return world
+
+    def test_a_bump_of_the_ruff_pin_with_only_hashes_pypi_has_passes(self):
+        out, writes = self.check(self.ruff_bump())
+        self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"])
+        self.assertEqual(writes[0]["payload"]["state"], "success")
+        self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
+        # Compared as numbers: as text, 0.17.10 would be older than 0.17.6.
+        self.assertEqual(self.check(self.ruff_bump(version="0.17.10"))[1][0]["payload"]["state"], "success")
+        # Below 1.0 a minor may break, so it asks for the release notes like any other major.
+        self.assertEqual(
+            [w["path"].rsplit("/", 1)[-1] for w in self.check(self.ruff_bump(version="0.18.0"))[1]],
+            [BUMP_HEAD, "labels", "comments"],
+        )
+
+    def test_anything_else_in_the_ruff_requirements_fails(self):
+        more = "changes more than the version and the sha256 hashes of its one ruff pin"
+        for after, problem in (
+            (lambda text: text + "evil==1.0.0\n", more),
+            (lambda text: text + "ruff==0.17.7\n", more),
+            (lambda text: text + "--index-url https://evil.example/simple\n", more),
+            (lambda text: text + "# another comment\n", more),
+            (lambda text: text + "\n", more),
+            (lambda text: "--extra-index-url https://evil.example/simple\n" + text, more),
+            (lambda text: text.replace("from here", "from there"), more),
+            (lambda text: text.replace("# CI installs ruff from here.\n", ""), more),
+            (lambda text: text.replace("ruff==0.17.7", "ruff @ https://evil.example/ruff.whl"), more),
+            (lambda text: text.replace("ruff==0.17.7", "evil==0.17.7"), more),
+            (lambda text: text.replace("ruff==0.17.7", "ruff[x]==0.17.7"), more),
+            (lambda text: text.replace("==0.17.7", ">=0.17.7"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.*"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.7rc1"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.07"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.\u0667"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.7 ; python_version > '3'"), more),
+            (lambda text: text.replace("sha256:", "sha512:"), more),
+            (lambda text: text.replace("b" * 64, "b" * 63), more),
+            (lambda text: text.split(" \\\n")[0] + "\n", more),
+            (lambda text: text.replace("==0.17.7", "==0.17.5"), "from 0.17.6 to 0.17.5, which is no newer version"),
+            (lambda text: text.replace("==0.17.7", "==0.17.6"), "from 0.17.6 to 0.17.6, which is no newer version"),
+            (lambda text: text.replace("c" * 64, "b" * 64), "lists a hash twice"),
+            (lambda text: text.replace("c" * 64, "e" * 64), "sha256:eeeeeeeeeeee... is no file PyPI has for ruff"),
+        ):
+            world = self.ruff_bump(after)
+            out, writes = self.check(world, fails=True)
+            self.assertIn(problem, out)
+            self.assertEqual([w["payload"]["state"] for w in writes], ["failure"], world["contents"])
+            self.assertIn(problem[:40], writes[0]["payload"]["description"])
+        # Added rather than changed, and any other requirements file.
+        world = self.ruff_bump()
+        world["files"][0]["status"] = "added"
+        self.assertIn("ruff-requirements.txt is added", self.check(world, fails=True)[0])
+        world["files"][0].update(status="modified", filename="docs/.github/ruff-requirements.txt")
+        self.assertIn("is no manifest, lockfile or workflow", self.check(world, fails=True)[0])
+
+    def test_the_ruff_pin_fails_without_a_readable_answer_from_pypi_for_that_exact_version(self):
+        listed = {"filename": "ruff-b.whl", "digests": {"sha256": "b" * 64}, "yanked": False}
+        for world, problem in (
+            (self.ruff_bump(raises="URLError"), "could not be read (URLError('no route to host'))"),
+            (self.ruff_bump(raises="HTTPError"), "could not be read (<HTTPError 404: 'Not Found'>)"),
+            (self.ruff_bump(raises="IncompleteRead"), "could not be read (IncompleteRead"),
+            (self.ruff_bump(status=203), "could not be read (ValueError('HTTP status 203'))"),
+            (self.ruff_bump(body="<html>"), "could not be read (JSONDecodeError"),
+            (self.ruff_bump(body="[]"), "could not be read (TypeError"),
+            (self.ruff_bump(pypi={"urls": None}), "could not be read (TypeError"),
+            (self.ruff_bump(pypi={"urls": []}), "sha256:bbbbbbbbbbbb... is no file PyPI has for ruff 0.17.7"),
+            (self.ruff_bump(pypi={"urls": [{"filename": "ruff-b.whl"}]}), "could not be read (KeyError"),
+            (self.ruff_bump(pypi={"info": {"name": "ruff", "version": "0.17.6"}}), "it describes another release"),
+            (self.ruff_bump(pypi={"info": {"name": "other", "version": "0.17.7"}}), "it describes another release"),
+            (
+                self.ruff_bump(pypi={"urls": [listed, dict(listed, digests={"sha256": "c" * 64}, yanked=True)]}),
+                "PyPI has yanked ruff 0.17.7",
+            ),
+        ):
+            out, writes = self.check(world, fails=True)
+            self.assertIn(problem, out)
+            self.assertEqual([w["payload"]["state"] for w in writes], ["failure"], problem)
 
     def test_a_patch_too_large_to_show_fails_rather_than_passing_unread(self):
         world = bump()
