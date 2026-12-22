@@ -5843,8 +5843,32 @@ else:
 """
         )
         (tmp / "bin/gh").chmod(0o755)
+        # bere.py asks PyPI itself, with no command on PATH to stub, so its one network call is replaced before it runs.
+        (tmp / "run.py").write_text(
+            f"""import http.client, io, json, runpy, sys, urllib.error, urllib.request
+from pathlib import Path
+
+def answer(url, timeout):
+    assert timeout
+    pypi = json.loads(Path({str(tmp / "world.json")!r}).read_text())["pypi"]
+    assert url == pypi["url"], url
+    if pypi.get("raises") == "URLError":
+        raise urllib.error.URLError("no route to host")
+    if pypi.get("raises") == "HTTPError":
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+    if pypi.get("raises") == "IncompleteRead":
+        raise http.client.IncompleteRead(b"")
+    response = io.BytesIO(pypi["body"].encode())
+    response.status = pypi.get("status", 200)
+    return response
+
+urllib.request.urlopen = answer
+sys.argv = [{str(BERE)!r}] + sys.argv[1:]
+runpy.run_path({str(BERE)!r}, run_name="__main__")
+"""
+        )
         r = subprocess.run(
-            [sys.executable, "-I", str(BERE), "dependabot", "--repo", "o/r", "--pr", "7"]
+            [sys.executable, "-I", str(tmp / "run.py"), "dependabot", "--repo", "o/r", "--pr", "7"]
             + ["--head-sha", BUMP_HEAD, "--repo-dir", str(tmp)],
             capture_output=True,
             text=True,
@@ -5875,8 +5899,8 @@ else:
                     "payload": {
                         "state": "success",
                         "context": "bere",
-                        "description": "Dependabot bump of manifests, npm lockfile entries and action pins, so no "
-                        "review.",
+                        "description": "Dependabot bump of manifests, npm lockfile entries, action pins or the ruff "
+                        "pin, so no review.",
                         "target_url": "https://github.com/o/r/actions/runs/42",
                     },
                 }
@@ -6012,6 +6036,112 @@ else:
             self.assertIn(problem[:60], writes[0]["payload"]["description"], problem)
             self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
             self.assertIn(problem, out)
+
+    def ruff_bump(self, after=None, *, pypi=None, version="0.17.7", **answer):
+        # The shape of a real one (#444): a comment, the pin and a hash per file PyPI has.
+        def pin(ruff, *digests):
+            return (
+                "# CI installs ruff from here.\n"
+                + " \\\n    ".join([f"ruff=={ruff}", *(f"--hash=sha256:{digest * 64}" for digest in digests)])
+                + "\n"
+            )
+
+        head = after(pin(version, "b", "c")) if after else pin(version, "b", "c")
+        world = bump(**{".github/ruff-requirements.txt": (pin("0.17.6", "a"), head)})
+        # Only that file, as Dependabot opens it: every problem below is this check's.
+        world["files"] = [f for f in world["files"] if f["filename"] == ".github/ruff-requirements.txt"]
+        world["pypi"] = {
+            "url": f"https://pypi.org/pypi/ruff/{version}/json",
+            "body": json.dumps(
+                {
+                    "info": {"name": "ruff", "version": version},
+                    "urls": [
+                        {"filename": f"ruff-{digest}.whl", "digests": {"sha256": digest * 64}, "yanked": False}
+                        for digest in "bcd"
+                    ],
+                    **(pypi or {}),
+                }
+            ),
+            **answer,
+        }
+        return world
+
+    def test_a_bump_of_the_ruff_pin_with_only_hashes_pypi_has_passes(self):
+        out, writes = self.check(self.ruff_bump())
+        self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"])
+        self.assertEqual(writes[0]["payload"]["state"], "success")
+        self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
+        # Compared as numbers: as text, 0.17.10 would be older than 0.17.6.
+        self.assertEqual(self.check(self.ruff_bump(version="0.17.10"))[1][0]["payload"]["state"], "success")
+        # Below 1.0 a minor may break, so it asks for the release notes like any other major.
+        self.assertEqual(
+            [w["path"].rsplit("/", 1)[-1] for w in self.check(self.ruff_bump(version="0.18.0"))[1]],
+            [BUMP_HEAD, "labels", "comments"],
+        )
+
+    def test_anything_else_in_the_ruff_requirements_fails(self):
+        more = "changes more than the version and the sha256 hashes of its one ruff pin"
+        for after, problem in (
+            (lambda text: text + "evil==1.0.0\n", more),
+            (lambda text: text + "ruff==0.17.7\n", more),
+            (lambda text: text + "--index-url https://evil.example/simple\n", more),
+            (lambda text: text + "# another comment\n", more),
+            (lambda text: text + "\n", more),
+            (lambda text: "--extra-index-url https://evil.example/simple\n" + text, more),
+            (lambda text: text.replace("from here", "from there"), more),
+            (lambda text: text.replace("# CI installs ruff from here.\n", ""), more),
+            (lambda text: text.replace("ruff==0.17.7", "ruff @ https://evil.example/ruff.whl"), more),
+            (lambda text: text.replace("ruff==0.17.7", "evil==0.17.7"), more),
+            (lambda text: text.replace("ruff==0.17.7", "ruff[x]==0.17.7"), more),
+            (lambda text: text.replace("==0.17.7", ">=0.17.7"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.*"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.7rc1"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.07"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.\u0667"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.7 ; python_version > '3'"), more),
+            (lambda text: text.replace("sha256:", "sha512:"), more),
+            (lambda text: text.replace("b" * 64, "b" * 63), more),
+            (lambda text: text.split(" \\\n")[0] + "\n", more),
+            (lambda text: text.replace("==0.17.7", "==0.17.5"), "from 0.17.6 to 0.17.5, which is no newer version"),
+            (lambda text: text.replace("==0.17.7", "==0.17.6"), "from 0.17.6 to 0.17.6, which is no newer version"),
+            (lambda text: text.replace("c" * 64, "b" * 64), "lists a hash twice"),
+            (lambda text: text.replace("c" * 64, "e" * 64), "sha256:eeeeeeeeeeee... is no file PyPI has for ruff"),
+        ):
+            world = self.ruff_bump(after)
+            out, writes = self.check(world, fails=True)
+            self.assertIn(problem, out)
+            self.assertEqual([w["payload"]["state"] for w in writes], ["failure"], world["contents"])
+            self.assertIn(problem[:40], writes[0]["payload"]["description"])
+        # Added rather than changed, and any other requirements file.
+        world = self.ruff_bump()
+        world["files"][0]["status"] = "added"
+        self.assertIn("ruff-requirements.txt is added", self.check(world, fails=True)[0])
+        world["files"][0].update(status="modified", filename="docs/.github/ruff-requirements.txt")
+        self.assertIn("is no manifest, lockfile or workflow", self.check(world, fails=True)[0])
+
+    def test_the_ruff_pin_fails_without_a_readable_answer_from_pypi_for_that_exact_version(self):
+        listed = {"filename": "ruff-b.whl", "digests": {"sha256": "b" * 64}, "yanked": False}
+        for world, problem in (
+            (self.ruff_bump(raises="URLError"), "could not be read (URLError('no route to host'))"),
+            (self.ruff_bump(raises="HTTPError"), "could not be read (<HTTPError 404: 'Not Found'>)"),
+            (self.ruff_bump(raises="IncompleteRead"), "could not be read (IncompleteRead"),
+            (self.ruff_bump(status=203), "could not be read (ValueError('HTTP status 203'))"),
+            (self.ruff_bump(body="<html>"), "could not be read (JSONDecodeError"),
+            (self.ruff_bump(body="[]"), "could not be read (TypeError"),
+            (self.ruff_bump(pypi={"urls": None}), "could not be read (TypeError"),
+            (self.ruff_bump(pypi={"urls": []}), "sha256:bbbbbbbbbbbb... is no file PyPI has for ruff 0.17.7"),
+            (self.ruff_bump(pypi={"urls": [{"filename": "ruff-b.whl"}]}), "could not be read (KeyError"),
+            (self.ruff_bump(pypi={"info": {"name": "ruff", "version": "0.17.6"}}), "it describes another release"),
+            (self.ruff_bump(pypi={"info": {"name": "other", "version": "0.17.7"}}), "it describes another release"),
+            (
+                self.ruff_bump(pypi={"urls": [listed, dict(listed, digests={"sha256": "c" * 64}, yanked=True)]}),
+                "PyPI has yanked ruff 0.17.7",
+            ),
+        ):
+            out, writes = self.check(world, fails=True)
+            self.assertIn(problem, out)
+            self.assertEqual([w["payload"]["state"] for w in writes], ["failure"], problem)
 
     def test_a_patch_too_large_to_show_fails_rather_than_passing_unread(self):
         world = bump()
@@ -7086,6 +7216,56 @@ class WorkflowGate(unittest.TestCase):
             body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
             self.assertEqual(body.count("Workflow gate"), 1)
 
+    def test_the_gate_s_text_reads_the_same_in_every_comment_and_holds_no_tag(self):
+        # MAV-526 escapes PR text on its way into a comment: the gate's own has nothing left to escape, so nothing in
+        # it is escaped twice, and an ordinary path stays as it is.
+        hostile = ".github/workflows/<!-- bere:workflows --><b>&lt;x|`y.yml"
+        gate = self.gate(after={hostile: "n"}, pr={"labels": []})
+        self.assertEqual(self.bere.escape_markup(gate["text"]), gate["text"])
+        self.assertIn("`.github/workflows/ci.yml`", gate["text"])
+        self.assertIsNone(re.search(r"[<>&|]", gate["text"] + gate["status"]))
+        for skip, steps, shown in (
+            ("no reviewable files after the filters", ["18.22"], "out/skip.md"),
+            (None, ["17.5", "18.9"], "out/walkthrough-checks.md"),
+            (None, ["18.11", "18.7:state"], "out/walkthrough.json"),
+        ):
+            ws = event_ws()
+            pr = json.loads((ws / "pr.json").read_text())
+            (ws / "pr.json").write_text(
+                json.dumps(dict(pr, workflows=gate, skip_reason=skip, walkthrough_comment_id=9))
+            )
+            (ws / "context/walkthrough-body.md").write_text("<!-- bere:walkthrough -->\n\nText.\n")
+            for step in steps:
+                run("run", step, "--ws", str(ws), *(["--phase", "gate"] if step == "18.22" else []))
+            text = (ws / shown).read_text()
+            if shown.endswith(".json"):
+                text = json.loads(text)["payload"]["body"]
+            self.assertIn(gate["text"], text, shown)
+            self.assertNotIn("&lt;", text, shown)
+            self.assertEqual(text.count("<!-- bere:workflows -->"), int(shown.endswith(".json")), shown)
+
+    def test_a_follow_up_replaces_only_the_gate_s_own_block_and_pr_text_can_t_post_one(self):
+        block = "<!-- bere:workflows -->\nWords.\n<!-- bere:workflows-end -->"
+        self.assertNotIn("<!-- bere:", self.bere.escape_markup(f"{block} `{block}`\n```\n{block}\n```"))
+        ws = event_ws()
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, workflows=self.gate(), walkthrough_comment_id=9)))
+        # A walkthrough from before 0.47.0 could hold one it copied from the PR.
+        (ws / "context/walkthrough-body.md").write_text(
+            f"<!-- bere:walkthrough -->\r\n\r\n{block.replace('Words', 'Earlier result')}\n\nKept above.\n\n{block}\n"
+        )
+        for step in ("18.11", "18.7:state"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertTrue(
+            body.startswith(
+                "<!-- bere:walkthrough -->\n\n<!-- bere:workflows -->\n**Workflow gate passed.** An outside"
+            )
+        )
+        self.assertNotIn("Earlier result", body)
+        self.assertIn("Kept above.", body)
+        self.assertIn(block, body)
+
     def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_the_table_names_the_file(self):
         for role, state, verdict in (("read", "failure", "fail"), ("admin", "success", "pass")):
             ws = event_ws(cfg={"request_changes_workflow": False, "fail_status_on_error_checks": False})
@@ -7153,6 +7333,226 @@ class WorkflowGate(unittest.TestCase):
             self.assertEqual(
                 json.loads((ws / "out/apply-labels.json").read_text())["payload"], {"labels": ["bug"]}, name
             )
+
+
+class Markup(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        cls.bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bere)
+
+    def test_prose_is_escaped_and_code_reads_as_it_was_written(self):
+        for text, posted in (
+            ("packages/react/src/components/Badge.tsx", "packages/react/src/components/Badge.tsx"),
+            ("a < b, <details> and `<Button>`", "a &lt; b, &lt;details> and `<Button>`"),
+            ("Use ``a`<B>`` or `string | Array<T>`.", "Use ``a`<B>`` or `string | Array<T>`."),
+            ("```tsx\n<Button />\n```\n<img>", "```tsx\n<Button />\n```\n&lt;img>"),
+            ("~~~~\n<a>\n~~~\n~~~~\n<b>", "~~~~\n<a>\n~~~\n~~~~\n&lt;b>"),
+            ("```mermaid\nA<<->>B: x<br/>y\n```", "```mermaid\nA<<->>B: x<br/>y\n```"),
+            ("| a |\n|---|\n| `Array<T>` <b> |", "| a |\n|---|\n| `Array<T>` &lt;b> |"),
+            ("[a](https://a.b/c) and `<B>` in `https://a.b/`", "[a](https://a.b/c) and `<B>` in `https://a.b/`"),
+            # An escaped `<` stays one character.
+            ("\\<b>", "&lt;b>"),
+            # Already escaped, by a model or by an earlier run: once is enough.
+            ("&lt;b>", "&lt;b>"),
+        ):
+            self.assertEqual(self.bere.escape_markup(text), posted)
+
+    def test_a_tag_is_escaped_wherever_github_may_not_read_code(self):
+        for text in (
+            "`a <b>",
+            "\\`<b>`",
+            "``a` <b> ``` c",
+            # Backticks that pair up across lines, or across the items of a list.
+            "a ` b\nc ` <b> ` d",
+            "- ` a\n- <b> ` c",
+            "- ` a\n- x ` c ` <b> `",
+            # A table's cell ends inside the backticks.
+            "| a | b |\n|---|---|\n| `x | <b> ` |",
+            # A fence that ends with its list item or quote, or that closes an indented one.
+            "- a\n  ```\n<b>",
+            "> ```\n<b>",
+            "  ```\n```\n<b>",
+            # GitHub reads a link before the code in its address or title.
+            "[a](`) <b> `",
+            "[a](x '`') <b> `",
+            "https://a.b/` <b> `",
+            # No fence: a backtick in its first line.
+            "``` a`b\n<b>",
+        ):
+            self.assertIn("&lt;b>", self.bere.escape_markup(text), text)
+
+    def test_no_marker_gets_through_in_code_or_out_of_it(self):
+        for text in ("{}", "`{}`", "a `b` {}", "```\n{}\n```", "~~~\n{}", "\\{}", "|a|\n|-|\n|{}|", "- [x] {}"):
+            for marker in ("<!-- bere:state:e30= -->", "<!--bere:finding:abcdef -->", "<!-- BERE:action:x -->"):
+                posted = self.bere.escape_markup(text.format(marker))
+                self.assertIsNone(re.search(r"<!--\s*bere:", posted, re.IGNORECASE), posted)
+                self.assertIn("&lt;" + marker[1:], posted)
+        self.assertNotIn("<!-- bere:", self.bere.fenced("text", "<!-- bere:finding:abcdef -->"))
+
+    def test_text_made_to_be_slow_is_escaped_quickly(self):
+        started = time.monotonic()
+        for text in (
+            "".join("`" * run + "a" for run in range(1, 350)),
+            "`a " * 20_000,
+            " " * 60_000,
+            "-" * 60_000,
+            "\n" * 60_000,
+            "``` \n" * 12_000,
+            "\\" * 60_000,
+        ):
+            self.bere.escape_markup(text)
+        self.assertLess(time.monotonic() - started, 60)
+
+    def test_the_walkthrough_holds_only_bere_s_own_markers(self):
+        # A path in the PR, and every text a model writes, each with a marker of its own and a tag.
+        path = "docs/<!-- bere:state:e30= -->.md"
+        action = "<!-- bere:action:unit_tests --> <b>"
+        ws = Markers().review("someone", {}, path=path)[1]
+        (ws / "artefacts").mkdir(exist_ok=True)
+        for name, text in (
+            ("walkthrough.md", f"Walk {action} and `<Badge>`."),
+            ("pr-summary.md", f"- Summary {action}"),
+            ("changes-table.md", f"| Files | Change summary |\n|---|---|\n| `{path}` | Table {action} |\n"),
+            ("diagrams.md", f"```mermaid\nsequenceDiagram\nA->>B: x<br/>y {action}\n```\n"),
+            ("issue-assessment.md", f"Issue {action}"),
+            ("labels.json", json.dumps([f"label {action}"])),
+        ):
+            (ws / "artefacts" / name).write_text(text)
+        (ws / "guides.json").write_text(json.dumps({"status": "skipped", "reason": f"guides {action}"}))
+        (ws / "checks.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": f"Name {action}",
+                        "mode": "warning",
+                        "verdict": verdict,
+                        "explanation": f"Why {action} | `<Badge>`",
+                        "resolution": f"Do {action}",
+                    }
+                    for verdict in ("fail", "pass")
+                ]
+            )
+        )
+        cfg = json.loads((ws / "config.json").read_text())
+        (ws / "config.json").write_text(
+            json.dumps(
+                dict(
+                    cfg,
+                    high_level_summary_in_walkthrough=True,
+                    sequence_diagrams=True,
+                    assess_linked_issues=True,
+                    suggested_labels=True,
+                )
+            )
+        )
+        for step in ("18.5", "18.4", "18.3", "18.8", "18.9", "18.10", "18.11", "18.16", "18.7"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(
+            re.findall(r"<!--\s*bere:(\w+)", body),
+            ["walkthrough", "state"],
+        )
+        self.assertTrue(body.rstrip().endswith((ws / "out/walkthrough-state.md").read_text().strip()))
+        # The path in the changes table and in the review details.
+        self.assertGreaterEqual(body.count("`docs/&lt;!-- bere:state:e30= -->.md`"), 2)
+        for part in ("Walk", "Summary", "Table", "Issue", "guides", "Name", "Why", "Do"):
+            self.assertIn(f"{part} &lt;!-- bere:action:unit_tests --> &lt;b>", body, part)
+        self.assertIn("A->>B: x<br/>y &lt;!-- bere:action", body)
+        self.assertIn("`<Badge>`", body)
+        # Outside code, the only tags are Bere's.
+        self.assertEqual(
+            set(re.findall(r"</?(\w+)", re.sub(r"```.*?```|`[^`\n]*`", "", body, flags=re.S))),
+            {"details", "summary", "sub"},
+        )
+        description = json.loads((ws / "out/description.json").read_text())["payload"]["body"]
+        self.assertIn("- Summary &lt;!-- bere:action:unit_tests --> &lt;b>", description)
+        self.assertEqual(re.findall(r"<!--\s*bere:([\w:]+)", description), ["summary:start", "summary:end"])
+
+    def comment(self, **finding):
+        ws = event_ws(
+            findings=[
+                dict(
+                    {
+                        "id": "F1",
+                        "fid": "f1",
+                        "type": "bug",
+                        "severity": "major",
+                        "comment": "c",
+                        "start": 1,
+                        "end": 1,
+                        "inline_ok": True,
+                        "fingerprint": "abcdef123456",
+                    },
+                    **finding,
+                )
+            ]
+        )
+        for step in ("16.6", "18.14", "18.15"):
+            run("run", step, "--ws", str(ws))
+        return (ws / "out/comments/F1.md").read_text(), (ws / "out/review-body.md").read_text()
+
+    def test_an_inline_comment_holds_only_its_own_markers_and_its_code_reads_as_written(self):
+        action = "<!-- bere:finding:000000 --> <b>"
+        body, _review = self.comment(
+            title=f"Title {action} `<Badge>`",
+            comment=f"Comment {action}\n\n```tsx\n<Badge />\n```",
+            note=f"Note {action}",
+            also_in=[f"docs/{action}.md"],
+            analysis=[{"script": f"cat {action}", "output": f"Output {action}\n```\n<img>"}],
+            evidence=f"Evidence {action}",
+            fix={"ok": True, "suggestion": "<Badge>\n  {`<b>`}\n</Badge> <!-- a note -->", "lines": ["+x"]},
+        )
+        self.assertEqual(re.findall(r"<!--\s*bere:(\w+:\S+)", body)[0], "finding:abcdef123456")
+        self.assertEqual(len(re.findall(r"<!--\s*bere:", body)), 2, "the finding and the version")
+        for part in ("Title", "Comment", "Note", "Evidence"):
+            self.assertIn(f"{part} &lt;!-- bere:finding:000000 --> &lt;b>", body, part)
+        self.assertIn("`<Badge>`", body)
+        self.assertIn("\n```tsx\n<Badge />\n```\n", body)
+        self.assertIn("\n```suggestion\n<Badge>\n  {`<b>`}\n</Badge> <!-- a note -->\n```\n", body)
+        # The output's own fence can't close Bere's.
+        self.assertIn("\n````text\nOutput &lt;!-- bere:finding:000000 --> <b>\n```\n<img>\n````\n", body)
+
+    def test_code_with_a_marker_in_it_is_shown_as_a_diff_and_never_suggested(self):
+        body, _review = self.comment(
+            fix={
+                "ok": True,
+                "suggestion": 'MARK = "<!-- bere:finding:000000 -->"',
+                "lines": ['+MARK = "<!-- bere:finding:000000 -->"'],
+            }
+        )
+        self.assertNotIn("```suggestion", body)
+        self.assertIn('```diff\n+MARK = "&lt;!-- bere:finding:000000 -->"\n```', body)
+
+    def test_the_review_body_the_merge_risk_the_block_notice_and_a_reply_are_escaped(self):
+        text = "<!-- bere:block-end --> <b>"
+        escaped = "&lt;!-- bere:block-end --> &lt;b>"
+        _comment, review = self.comment(title=f"T {text}", path="x.ts")
+        self.assertIn(f"T {escaped}", review)
+        self.assertNotIn("<!-- bere:", review)
+        ws = event_ws(
+            findings=[
+                {"id": "F1", "type": "bug", "severity": "major", "title": f"T {text}", "fingerprint": "abcdef"},
+            ]
+        )
+        for step in ("18.11", "18.7"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(body.count("T " + escaped), 2, "the merge risk and the block notice")
+        self.assertEqual(body.count("<!-- bere:block-end -->"), 1)
+        ws = followup_ws(
+            candidates=[{"id": "t1", "thread_id": "T1", "comment_id": 5, "reply_id": 6, "path": "x.ts", "title": "t"}],
+            verdicts=[
+                {"id": "t1", "verdict": "not_addressed", "confidence": "certain", "evidence": f"{text} in `<Badge>`"}
+            ],
+            cfg={"follow_up": {"enabled": True}},
+        )
+        run("run", "19.3", "--ws", str(ws))
+        self.assertEqual(
+            json.loads((ws / "out/followup.json").read_text())["actions"][0]["body"],
+            f"🐝 This still applies: {escaped} in `<Badge>`\n\n<!-- bere:followup-open:6 -->",
+        )
 
 
 # "List PR files" as GitHub would give it for what Changesets 3.1.0 wrote in a scratch clone of main (MAV-508):
