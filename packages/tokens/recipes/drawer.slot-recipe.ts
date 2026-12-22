@@ -10,12 +10,21 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
     root: {
       maxHeight: '100%',
       height: '100%',
+      // A column, so the body takes the height left between header and footer and scrolls on its
+      // own: the footer stays at the end, in view. Only when open: a display here would override the
+      // browser's `display: none` for a closed dialog.
+      '&[open]': { display: 'flex' },
+      flexDirection: 'column',
       overflow: 'auto',
       p: 'md',
       borderWidth: '0',
       backgroundColor: 'surface',
       color: 'text',
       boxShadow: 'overlay',
+      // Focus lands on the panel when no field sits outside the footer. The ring goes inside it,
+      // where nothing clips it: a Drawer meets the viewport edge. Same 2px gap as the tabs.
+      ...focusRing,
+      _focusVisible: { ...focusRingVisible, outlineOffset: '-4px' },
       '&::backdrop': {
         backgroundColor: 'backdrop',
       },
@@ -38,6 +47,17 @@ export const drawer: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       fontFamily: 'sans',
       fontSize: 'md',
       lineHeight: 'normal',
+      // Avoids a one-word last line in a narrow panel; browsers without it wrap as usual.
+      textWrap: 'pretty',
+      flex: '1',
+      overflowY: 'auto',
+      // The scroll box clips what overflows it, so a field's focus ring at its edge needs room
+      // inside: padding for the 2px ring and its 2px gap, and a margin that keeps the text in place.
+      p: 'xs',
+      m: '-xs',
+      // Long plain text makes the body itself a tab stop (DrawerBody).
+      ...focusRing,
+      _focusVisible: focusRingVisible,
     },
     footer: {
       display: 'flex',

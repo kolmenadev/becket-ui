@@ -12,10 +12,20 @@
   background-color: var(--beckui--colors-surface);
   color: var(--beckui--colors-text);
   box-shadow: var(--beckui--shadows-overlay);
+  outline-style: solid;
+  outline-color: var(--beckui--colors-focus-ring);
+  outline-width: 0;
+  outline-offset: var(--beckui--spacing-0);
   height: fit-content;
   width: calc(100% - var(--beckui--spacing-8));
   max-width: var(--beckui--sizes-md);
   max-height: calc(100% - var(--beckui--spacing-8));
+}
+
+@layer recipes.slots > @layer base
+.beckui--dialog__root:is(:focus-visible, [data-focus-visible]) {
+  outline-width: 2px;
+  outline-offset: -4px;
 }
 
 @layer recipes.slots > @layer base
@@ -34,6 +44,7 @@
 
 @layer recipes.slots > @layer base
 .beckui--dialog__body {
+  text-wrap: pretty;
   font-family: var(--beckui--fonts-sans);
   font-size: var(--beckui--font-sizes-md);
   line-height: var(--beckui--line-heights-normal);
