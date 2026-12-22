@@ -154,6 +154,30 @@ test('stops a run that gets no answer after a failed test, and fails with no sec
   assert.doesNotMatch(result.stdout, /::warning::/);
 });
 
+// The fake suite signals its parent, the script, as Ctrl+C or a cancelled job does.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  test(`passes ${signal} on to the suite, waits for it to end, and starts no second run`, () => {
+    const result = safariTests({
+      runs: [
+        `process.on('${signal}', () => { console.log('closed Safari'); process.exit(130); });
+process.kill(process.ppid, '${signal}');
+setTimeout(() => {}, 30000);`,
+      ],
+    });
+    assert.equal(result.status, 130, result.stderr);
+    assert.match(result.stdout, /closed Safari/);
+    assert.deepEqual(result.calls, [suite]);
+  });
+}
+
+test('starts no second run when it is stopped while Safari gives no answer', () => {
+  const result = safariTests({
+    runs: [`${timedOutCommand}${hang}process.kill(process.ppid, 'SIGTERM');`],
+  });
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.calls, [suite]);
+});
+
 test("leaves your Mac's Safari open outside CI", () => {
   const result = safariTests({ runs: [`${timedOutCommand}${hang}`, passed], env: {} });
   assert.equal(result.status, 0, result.stderr);

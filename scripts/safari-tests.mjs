@@ -8,11 +8,26 @@ import { stripVTControlCharacters } from 'node:util';
 
 const commandLog = join(process.env.RUNNER_TEMP ?? tmpdir(), 'safari-webdriver.log');
 
+let tests;
+let stopSignal;
+// The run below is outside the terminal's process group, so Ctrl+C and a cancelled job reach only this
+// script. vitest gets the signal from here, and closes its Safari session before it exits.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    stopSignal = signal;
+    try {
+      process.kill(-tests.pid, signal);
+    } catch {
+      // The run has ended.
+    }
+  });
+}
+
 for (const isRetry of [false, true]) {
   rmSync(commandLog, { force: true });
   // vitest itself, which `pnpm test:safari` puts on the PATH: pnpm runs a script in a process group of
   // its own, so killing a `pnpm test:browser` would leave vitest and safaridriver running.
-  const tests = spawn('vitest', ['run', '-c', 'vitest.browser.config.ts', '--project', 'safari'], {
+  tests = spawn('vitest', ['run', '-c', 'vitest.browser.config.ts', '--project', 'safari'], {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     // With a log path WebdriverIO writes its commands there and none to the job log.
@@ -59,7 +74,7 @@ for (const isRetry of [false, true]) {
   const [status] = await closed;
   // A killed run has no exit code.
   process.exitCode = status ?? 1;
-  if (status === 0 || !lostDriver) break;
+  if (status === 0 || stopSignal || !lostDriver) break;
 
   console.log(
     `::group::The last WebDriver commands\n${commands
