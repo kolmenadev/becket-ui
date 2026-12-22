@@ -14,14 +14,15 @@ Show the reader what the team chose to see, and nothing they switched off.
 
 ## 2. What the script does
 
-1. Walkthrough: always on; `collapse_walkthrough` folds it.
-2. Summary: when `high_level_summary_in_walkthrough` is on.
-3. Changes table: `changed_files_summary`.
-4. Sequence diagram: `sequence_diagrams`, when one was written.
-5. Estimated review effort: `estimate_code_review_effort`.
-6. Linked issue assessment: `assess_linked_issues`, when step 17.2 wrote the table.
-7. Suggested labels: `suggested_labels`.
-8. Suggested reviewers: `suggested_reviewers`, taken from recent authors of the changed files through the GitHub CLI.
+1. When a re-review covers the whole pull request instead of what changed, a line says why, whatever the config.
+2. Walkthrough: always on; `collapse_walkthrough` folds it.
+3. Summary: when `high_level_summary_in_walkthrough` is on.
+4. Changes table: `changed_files_summary`.
+5. Sequence diagram: `sequence_diagrams`, when one was written.
+6. Estimated review effort: `estimate_code_review_effort`.
+7. Linked issue assessment: `assess_linked_issues`, when step 17.2 wrote the table.
+8. Suggested labels: `suggested_labels`.
+9. Suggested reviewers: `suggested_reviewers`, taken from recent authors of the changed files through the GitHub CLI.
 
 ## 3. How to run it
 
