@@ -18,7 +18,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "axe-core": "4.13.0"
+    "axe-core": "4.14.1"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

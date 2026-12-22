@@ -66,6 +66,10 @@ message — guide § rule`. Levels:
 - `prefer`: the default. Fix it unless there's a reason, and write the reason down.
 - `review`: look at it. It may be fine (an effect that really does sync with the outside world).
 
+**Files git shows as binary**: in a diff mode, a changed `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` or
+`.cjs` file whose diff git shows as binary is a `must` that can't be kept. Its code can't be reviewed.
+A NUL byte causes it, or a `binary` or `-diff` attribute in `.gitattributes`.
+
 Also run the repo's own checks for the area: `pnpm -F @becket-ui/tokens test` for recipes and
 tokens (it enforces the scale), `tsc --noEmit` for the package, and Prettier `--check` on files that
 were already formatted at the base.
