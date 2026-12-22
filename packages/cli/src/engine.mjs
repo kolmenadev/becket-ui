@@ -44,6 +44,7 @@ export function check({ repo, mode, base, paths = [], config }) {
 
   // Which lines of which files to check: every line (null) or only the lines a diff adds.
   const scope = new Map();
+  const findings = [];
   if (mode === 'all' || mode === 'paths') {
     // -z: without it, git quotes a name with a non-ASCII or special character.
     for (const file of git(
@@ -57,6 +58,27 @@ export function check({ repo, mode, base, paths = [], config }) {
     ).split('\u0000'))
       if (file && existsSync(join(repo, file))) scope.set(file, null);
   } else {
+    // style-check keep: both diffs below have to cover the same change; written twice, they could drift apart.
+    const range = { staged: ['--cached'], head: ['HEAD'], base: [`${base}...HEAD`] }[mode];
+    // A binary file's diff has no lines, so without this its code would pass unread. --numstat counts
+    // one as `-`, and -z leaves its name unquoted. --no-renames: a renamed file is a new one here.
+    for (const [, file] of git(
+      'diff',
+      '--numstat',
+      '-z',
+      '--no-renames',
+      '--diff-filter=AM',
+      ...range,
+    ).matchAll(/(?<=^|\0)-\t-\t([^\0]+\.(?:[jt]sx?|mjs|cjs))\0/g))
+      findings.push({
+        file,
+        line: 1,
+        level: 'must',
+        rule: 'becket-guides § Files git shows as binary',
+        message:
+          'git shows this file as binary, so neither this check nor a reviewer sees its code: remove the NUL byte, or the .gitattributes entry that marks it',
+        isKeepable: false,
+      });
     let lines;
     for (const line of git(
       '-c',
@@ -64,7 +86,7 @@ export function check({ repo, mode, base, paths = [], config }) {
       'diff',
       '-U0',
       '--diff-filter=AM',
-      ...{ staged: ['--cached'], head: ['HEAD'], base: [`${base}...HEAD`] }[mode],
+      ...range,
     ).split('\n')) {
       if (line.startsWith('+++ ')) {
         lines = new Set();
@@ -101,7 +123,7 @@ export function check({ repo, mode, base, paths = [], config }) {
     )
       scope.delete(file);
   }
-  if (scope.size === 0) return { kept: [], blocking: [] };
+  if (scope.size === 0) return { kept: [], blocking: findings };
 
   // TypeScript comes from the checked project (a peer dependency), so the check parses with the
   // project's own version. The rules need the classic compiler API (symbols and a checker), which
@@ -150,7 +172,6 @@ export function check({ repo, mode, base, paths = [], config }) {
 
   // One object per rule for the whole run, so a rule can compare what it saw in different files.
   const shared = new Map(enabled.map((rule) => [rule.id, {}]));
-  const findings = [];
   for (const [file, lines] of scope) {
     const source = program.getSourceFile(join(repo, file));
     const lineOf = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
