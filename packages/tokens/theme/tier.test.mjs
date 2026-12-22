@@ -7,14 +7,7 @@ import { test } from 'node:test';
 // block, and both break `[data-theme]` nesting (MAV-198).
 // An entry covers one finding by file and value, so editing a recipe above it doesn't break the test.
 // style-check keep: the list a contributor edits; the filter and the stale-entry check both read it.
-const allowed = [
-  {
-    file: 'button.recipe.ts',
-    value: 'neutral.900',
-    reason:
-      'The neutral gradient is a fixed light gray in both themes, so its label ink is fixed too.',
-  },
-];
+const allowed = [];
 
 test('recipe colors reference semantic tokens, not neutral, white, black or brand primitives', () => {
   // style-check keep: inlined, the recipes would be read and scanned a second time for the stale-entry check.

@@ -46,7 +46,7 @@
     "build": "panda codegen && panda cssgen && node scripts/bundle-css.mjs && node scripts/build.mjs && node scripts/export-tokens.mjs --manifest figma/manifest.json --dtcg figma --module theme/tokens.generated.mjs && node scripts/check-tokens.mjs && node scripts/emit-preset-dts.mjs",
     "prepare": "pnpm build",
     "prepack": "node ../../scripts/assert-built.mjs dist/preset.js styled-system && node scripts/check-tokens.mjs",
-    "test": "node scripts/build.mjs && node scripts/export-tokens.mjs --check && node --test theme/index.test.mjs theme/color.test.mjs theme/contrast.test.mjs theme/derive.test.mjs theme/scale.test.mjs theme/preset-keys.test.mjs theme/static-css.test.mjs theme/logical.test.mjs theme/tier.test.mjs theme/focus.test.mjs theme/forced-colors.test.mjs theme/reduced-motion.test.mjs theme/target-size.test.mjs theme/scope.test.mjs theme/tooltip.test.mjs theme/combobox.test.mjs theme/fonts.test.mjs scripts/export-tokens.test.mjs scripts/check-tokens.test.mjs",
+    "test": "node scripts/build.mjs && node scripts/export-tokens.mjs --check && node --test theme/index.test.mjs theme/color.test.mjs theme/contrast.test.mjs theme/derive.test.mjs theme/scale.test.mjs theme/preset-keys.test.mjs theme/static-css.test.mjs theme/logical.test.mjs theme/tier.test.mjs theme/focus.test.mjs theme/forced-colors.test.mjs theme/reduced-motion.test.mjs theme/target-size.test.mjs theme/scope.test.mjs theme/tooltip.test.mjs theme/text-transform.test.mjs theme/combobox.test.mjs theme/fonts.test.mjs scripts/export-tokens.test.mjs scripts/check-tokens.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "fonts:update": "node scripts/copy-fonts.mjs"
   },
@@ -116,10 +116,10 @@
     }
   },
   "devDependencies": {
-    "@fontsource/inter": "5.3.1",
+    "@fontsource/inter": "5.3.2",
     "@fontsource/jetbrains-mono": "5.3.0",
-    "@pandacss/dev": "2.6.0",
-    "@pandacss/preset-base": "2.6.0",
+    "@pandacss/dev": "2.7.0",
+    "@pandacss/preset-base": "2.7.0",
     "esbuild": "0.28.2",
     "typescript": "7.0.2"
   }

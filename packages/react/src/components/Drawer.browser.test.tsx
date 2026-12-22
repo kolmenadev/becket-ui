@@ -1,12 +1,15 @@
-import { useState, type ComponentProps } from 'react';
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 
+import { assertNoAxeViolations } from '@becket-ui/a11y';
 import '@becket-ui/tokens/index.css';
 
 import { Button } from './Button';
-import { Drawer, DrawerDescription } from './Drawer';
+import { Checkbox } from './Checkbox';
+import { Drawer, DrawerBody, DrawerDescription, DrawerHeader, DrawerTitle } from './Drawer';
+import { VStack } from './Stack';
 
 afterEach(async () => {
   cleanup();
@@ -123,6 +126,49 @@ describe('Drawer', () => {
     for (let press = 0; press < 12; press++) await userEvent.tab();
 
     expect(onBehindFocus).not.toHaveBeenCalled();
+  });
+
+  it('rings the panel in focusRing when focus starts on it, and drops the ring when focus moves on', async () => {
+    render(
+      <>
+        <FiltersDrawer />
+        <span data-testid="ring" style={{ color: 'var(--beckui--colors-focus-ring)' }} />
+      </>,
+    );
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    const drawer = page.getByRole('dialog', { name: 'Filters' });
+    // No field sits outside the footer, so the panel itself takes focus.
+    await expect.element(drawer).toHaveFocus();
+    expect(drawer.element().matches(':focus-visible')).toBe(true);
+    // Polled, here and below: Safari restyles for :focus-visible a beat after focus moves.
+    await expect
+      .poll(() => {
+        const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(
+          drawer.element(),
+        );
+        return { outlineStyle, outlineWidth, outlineOffset, outlineColor };
+      })
+      .toEqual({
+        outlineStyle: 'solid',
+        outlineWidth: '2px',
+        outlineOffset: '-4px',
+        outlineColor: getComputedStyle(page.getByTestId('ring').element()).color,
+      });
+
+    page.getByRole('button', { name: 'Cancel' }).element().focus();
+    await expect.poll(() => getComputedStyle(drawer.element()).outlineWidth).toBe('0px');
+  });
+
+  // Firefox has no `pretty` yet: it drops the value and wraps as usual.
+  it.runIf(server.browser === 'chrome')('wraps the body text with text-wrap: pretty', async () => {
+    render(<FiltersDrawer />);
+    page.getByRole('button', { name: 'Open' }).element().focus();
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(page.getByText('Drawer body.')).toBeVisible();
+    expect(getComputedStyle(page.getByText('Drawer body.').element()).textWrap).toMatch(/pretty/);
   });
 
   describe('light dismiss', () => {
@@ -272,6 +318,240 @@ describe('Drawer', () => {
       ]);
     },
   );
+
+  it('keeps the footer in view and scrolls the body, not the panel, under content taller than the viewport', async () => {
+    render(
+      <Drawer defaultOpen title="Ships from" footer={<Button>Apply</Button>}>
+        <VStack gap="sm">
+          {Array.from({ length: 40 }, (_, index) => `Country ${index + 1}`).map((country) => (
+            <Checkbox key={country} label={country} />
+          ))}
+        </VStack>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Country 1' })).toHaveFocus();
+    expect(
+      page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect().top,
+    ).toBeGreaterThan(window.innerHeight);
+
+    // Each option is a tab stop, so a keyboard user reaches the end of the list by moving focus.
+    page.getByRole('checkbox', { name: 'Country 40' }).element().focus();
+
+    // Polled: WebKit scrolls to a focused element on a timer, after focus() returns.
+    await expect
+      .poll(
+        () =>
+          page.getByRole('checkbox', { name: 'Country 40' }).element().getBoundingClientRect()
+            .bottom,
+      )
+      .toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      page.getByRole('button', { name: 'Apply' }).element().getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
+    // The body scrolled the option into view; the panel around it didn't move.
+    expect(page.getByRole('dialog', { name: 'Ships from' }).element().scrollTop).toBe(0);
+  });
+
+  it('makes a long text-only body a named tab stop that scrolls from the keyboard', async () => {
+    render(
+      <Drawer defaultOpen title="Terms" footer={<Button>Accept</Button>}>
+        {Array.from({ length: 60 }, (_, index) => `Clause ${index + 1}`).map((clause) => (
+          <p key={clause}>{clause}</p>
+        ))}
+      </Drawer>,
+    );
+    const body = page.getByRole('region', { name: 'Terms' });
+    await expect.element(body).toHaveAttribute('tabindex', '0');
+    await assertNoAxeViolations(page.getByRole('dialog', { name: 'Terms' }).element(), {
+      environment: 'browser',
+    });
+
+    body.element().focus();
+    await userEvent.keyboard('{PageDown}');
+
+    await expect.poll(() => body.element().scrollTop).toBeGreaterThan(0);
+    expect(getComputedStyle(body.element()).outlineWidth).toBe('2px');
+  });
+
+  it('adds no tab stop to a body that fits or that holds a field', async () => {
+    render(
+      <>
+        <Drawer defaultOpen title="Short">
+          Drawer body.
+        </Drawer>
+        <Drawer defaultOpen title="Long form">
+          <div style={{ height: '200vh' }}>
+            <Checkbox label="Agree" />
+          </div>
+        </Drawer>
+      </>,
+    );
+    await expect.element(page.getByRole('checkbox', { name: 'Agree' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    expect(document.querySelectorAll('[role="region"], [tabindex="0"]')).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'hidden',
+      <div hidden>
+        <Button>More</Button>
+      </div>,
+    ],
+    [
+      'inert',
+      <div inert>
+        <Button>More</Button>
+      </div>,
+    ],
+    ['visibility: hidden', <Button style={{ visibility: 'hidden' }}>More</Button>],
+    ['out of the tab order', <Button tabIndex={-1}>More</Button>],
+  ])('makes a long body a tab stop when its only control is %s', async (_, control) => {
+    render(
+      <Drawer defaultOpen title="Terms">
+        <p style={{ height: '200vh' }}>Clause 1</p>
+        {control}
+      </Drawer>,
+    );
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
+  it('follows content a child adds and changes by itself after the drawer opened', async () => {
+    // style-check keep: the test needs a child with its own state, which the JSX below can't hold.
+    function Terms() {
+      const [step, setStep] = useState(0);
+      // style-check keep: steps from a window event, since a button in the body would be its tab stop.
+      useEffect(() => {
+        // style-check keep: removeEventListener needs the same function that was added.
+        const advance = () => setStep((previous) => previous + 1);
+        window.addEventListener('test-advance', advance);
+        return () => window.removeEventListener('test-advance', advance);
+      }, []);
+      return (
+        <>
+          <p>Terms of sale</p>
+          {step > 0 && <p style={{ height: '200vh' }}>Clause 1</p>}
+          {step > 1 && <Checkbox label="Agree" />}
+        </>
+      );
+    }
+    render(
+      <Drawer defaultOpen title="Terms">
+        <Terms />
+      </Drawer>,
+    );
+    await expect.element(page.getByText('Terms of sale')).toBeVisible();
+    act(() => window.dispatchEvent(new Event('test-advance')));
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+
+    act(() => window.dispatchEvent(new Event('test-advance')));
+    await expect.element(page.getByRole('checkbox', { name: 'Agree' })).toBeInTheDocument();
+    await expect.element(page.getByRole('region', { name: 'Terms' })).not.toBeInTheDocument();
+  });
+
+  it('makes a long body a tab stop when an attribute of its own hides its only control', async () => {
+    render(
+      <Drawer defaultOpen title="Terms">
+        <style>{'button[data-hidden="true"] { visibility: hidden; }'}</style>
+        <p style={{ height: '200vh' }}>Clause 1</p>
+        <Button>More</Button>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('button', { name: 'More' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector('[role="region"]')).toBeNull();
+
+    page.getByRole('button', { name: 'More' }).element().setAttribute('data-hidden', 'true');
+
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
+  it('makes a long body a tab stop when an attribute on its drawer hides its only control', async () => {
+    render(
+      <Drawer defaultOpen title="Terms">
+        <style>{'dialog[data-compact="true"] button { visibility: hidden; }'}</style>
+        <p style={{ height: '200vh' }}>Clause 1</p>
+        <Button>More</Button>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('button', { name: 'More' })).toHaveFocus();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector('[role="region"]')).toBeNull();
+
+    page.getByRole('dialog').element().setAttribute('data-compact', 'true');
+
+    await expect
+      .element(page.getByRole('region', { name: 'Terms' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
+  it('measures again when an image loads inside a child of fixed height', async () => {
+    onTestFinished(() => page.viewport(1024, 768));
+    render(
+      <Drawer titleFromChild defaultOpen>
+        <DrawerHeader>
+          <DrawerTitle>Route</DrawerTitle>
+        </DrawerHeader>
+        {/* A scrollbar that takes room resizes the body when it overflows; the overlay ones of macOS and phones don't. */}
+        <DrawerBody style={{ scrollbarWidth: 'none' }}>
+          <div style={{ height: '2rem' }}>
+            {/* A narrower viewport picks the tall source: a load with no DOM change and no element resized. */}
+            <picture>
+              <source
+                media="(max-width: 900px)"
+                srcSet={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="3000"/>')}`}
+              />
+              <img
+                alt="Map"
+                src={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')}`}
+              />
+            </picture>
+          </div>
+        </DrawerBody>
+      </Drawer>,
+    );
+    await expect.element(page.getByRole('img', { name: 'Map' })).toBeVisible();
+    // The observer reports in the frame after layout; two frames leave it time to have run.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.querySelector('[role="region"]')).toBeNull();
+
+    await page.viewport(800, 768);
+
+    await expect
+      .element(page.getByRole('region', { name: 'Route' }))
+      .toHaveAttribute('tabindex', '0');
+  });
+
+  it('sits the footer at the end of the panel under short content', async () => {
+    render(
+      <Drawer defaultOpen title="Filters" footer={<Button>Done</Button>}>
+        Drawer body.
+      </Drawer>,
+    );
+
+    // The panel fills the viewport's height, so the footer sits within its md padding of the
+    // viewport's bottom, not right under the text.
+    // style-check keep: read once, and tested against both bounds.
+    const distance =
+      window.innerHeight -
+      page.getByRole('button', { name: 'Done' }).element().getBoundingClientRect().bottom;
+    // A footer pushed below the viewport would leave a negative distance.
+    expect(distance).toBeGreaterThanOrEqual(0);
+    expect(distance).toBeLessThan(24);
+  });
 
   it('sits a start drawer on the right edge under dir="rtl"', async () => {
     render(

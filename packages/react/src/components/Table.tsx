@@ -98,18 +98,30 @@ export const TableRow = forwardRef<HTMLTableRowElement, ComponentPropsWithoutRef
 TableRow.displayName = 'TableRow';
 
 /** @public */
-export const TableColumnHeader = forwardRef<HTMLTableCellElement, ComponentPropsWithoutRef<'th'>>(
-  ({ className, ...props }, ref) => {
+export const TableColumnHeader = forwardRef<
+  HTMLTableCellElement,
+  Omit<ComponentPropsWithoutRef<'th'>, 'align'> & {
+    /** The edge the text lines up with, mirrored in RTL: `end` for numbers. Unset, a header starts and a cell inherits. */
+    align?: 'start' | 'end';
+  }
+>(
+  ({ align, className, ...props }, ref) => {
     // Inside thead a th labels its column; elsewhere (a row header) the consumer says scope="row".
-    return <th ref={ref} scope={useContext(TableHeaderContext) ? 'col' : undefined} {...props} className={mergeClassName(tableRecipe({ size: useTableSize() }).th, className)} />;
+    return <th ref={ref} scope={useContext(TableHeaderContext) ? 'col' : undefined} {...props} className={mergeClassName(tableRecipe({ align, size: useTableSize() }).th, className)} />;
   },
 );
 TableColumnHeader.displayName = 'TableColumnHeader';
 
 /** @public */
-export const TableCell = forwardRef<HTMLTableCellElement, ComponentPropsWithoutRef<'td'>>(
-  ({ className, ...props }, ref) => {
-    return <td ref={ref} {...props} className={mergeClassName(tableRecipe({ size: useTableSize() }).td, className)} />;
+export const TableCell = forwardRef<
+  HTMLTableCellElement,
+  Omit<ComponentPropsWithoutRef<'td'>, 'align'> & {
+    /** The edge the text lines up with, mirrored in RTL: `end` for numbers. Unset, a header starts and a cell inherits. */
+    align?: 'start' | 'end';
+  }
+>(
+  ({ align, className, ...props }, ref) => {
+    return <td ref={ref} {...props} className={mergeClassName(tableRecipe({ align, size: useTableSize() }).td, className)} />;
   },
 );
 TableCell.displayName = 'TableCell';

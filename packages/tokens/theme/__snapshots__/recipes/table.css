@@ -34,9 +34,19 @@
 
 @layer recipes.slots > @layer base
 .beckui--table__thead {
-  border-color: var(--beckui--colors-border);
+  border-color: var(--beckui--colors-border-control);
   border-bottom-width: 1px;
   border-bottom-style: solid;
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__thead > tr:last-child {
+  border-color: var(--beckui--colors-border-control);
+}
+
+@layer recipes.slots > @layer base
+.beckui--table__thead > tr > th {
+  color: var(--beckui--colors-muted);
 }
 
 @layer recipes.slots > @layer base
@@ -65,6 +75,16 @@
 .beckui--table__td {
   padding-inline: var(--beckui--spacing-3);
   padding-block: var(--beckui--spacing-2);
+}
+
+@layer recipes.slots > @layer variants
+.beckui--table__td--align_start {
+  text-align: start;
+}
+
+@layer recipes.slots > @layer variants
+.beckui--table__th--align_end, .beckui--table__td--align_end {
+  text-align: end;
 }
 
 @layer recipes.slots > @layer variants

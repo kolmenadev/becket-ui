@@ -207,7 +207,7 @@ export type ButtonProps<T extends ElementType = 'button'> = ButtonOwnProps & {
 export type ButtonSize = 'sm' | 'md';
 
 // @public (undocumented)
-export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral';
+export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'neutral' | 'danger';
 
 // @public
 export const Card: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -325,7 +325,7 @@ labels?: {
 suggestions?: string;
 results?: string;
 loading?: string;
-empty?: string;
+empty?: (query: string) => string;
 error?: string;
 count?: (count: number) => string;
 toggle?: string;
@@ -359,7 +359,7 @@ export type ComboboxProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'va
         suggestions?: string;
         results?: string;
         loading?: string;
-        empty?: string;
+        empty?: (query: string) => string;
         error?: string;
         count?: (count: number) => string;
         toggle?: string;
@@ -565,12 +565,14 @@ files?: File[];
 defaultFiles?: File[];
 onFilesChange?: (files: File[]) => void;
 onFilesReject?: (rejections: FileRejection[]) => void;
-buttonLabel?: ReactNode;
-dropLabel?: ReactNode;
-listLabel?: string;
-removeLabel?: (file: File) => string;
-formatError?: (code: FileUploadErrorCode, file: File) => string;
-formatSize?: (bytes: number) => string;
+labels?: {
+button?: ReactNode;
+drop?: ReactNode;
+list?: string;
+remove?: (file: File) => string;
+error?: (code: FileUploadErrorCode, file: File) => string;
+size?: (bytes: number) => string;
+};
 } & RefAttributes<HTMLInputElement>>;
 
 // @public (undocumented)
@@ -587,12 +589,14 @@ export type FileUploadProps = Omit<ComponentPropsWithoutRef<'input'>, 'type' | '
     defaultFiles?: File[];
     onFilesChange?: (files: File[]) => void;
     onFilesReject?: (rejections: FileRejection[]) => void;
-    buttonLabel?: ReactNode;
-    dropLabel?: ReactNode;
-    listLabel?: string;
-    removeLabel?: (file: File) => string;
-    formatError?: (code: FileUploadErrorCode, file: File) => string;
-    formatSize?: (bytes: number) => string;
+    labels?: {
+        button?: ReactNode;
+        drop?: ReactNode;
+        list?: string;
+        remove?: (file: File) => string;
+        error?: (code: FileUploadErrorCode, file: File) => string;
+        size?: (bytes: number) => string;
+    };
 };
 
 // @public
@@ -634,7 +638,7 @@ export type GapValue = ResponsiveValue<SpacingScale>;
 export type GlyphProps = Omit<IconProps, 'children'>;
 
 // @public (undocumented)
-type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'text'>;
+type GradientBorderToken = Exclude<GradientToken, 'primaryHover' | 'secondaryHover' | 'text'>;
 
 // @public
 export const Grid: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "ref"> & {
@@ -1087,10 +1091,14 @@ export const TableBody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAtt
 export const TableCaption: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & RefAttributes<HTMLTableCaptionElement>>;
 
 // @public (undocumented)
-export const TableCell: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const TableCell: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public (undocumented)
-export const TableColumnHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const TableColumnHeader: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public
 export const TableContainer: ForwardRefExoticComponent<TableContainerProps & RefAttributes<HTMLDivElement>>;
@@ -1163,7 +1171,9 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
 export const Tbody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
 
 // @public (undocumented)
-export const Td: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const Td: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public
 const Text_2: ForwardRefExoticComponent<TextProps<"div" | "em" | "label" | "p" | "span" | "strong"> & RefAttributes<HTMLElement>>;
@@ -1220,7 +1230,9 @@ export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 
 export const Tfoot: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
 
 // @public (undocumented)
-export const Th: ForwardRefExoticComponent<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const Th: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public (undocumented)
 export const Thead: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;

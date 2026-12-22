@@ -22,6 +22,9 @@ const countries: ComboboxOption[] = [
   { value: 'SE', label: 'Sweden' },
 ];
 
+// style-check keep: used six times, in LongValue.
+const longCountry = { value: 'GS', label: 'South Georgia and the South Sandwich Islands' };
+
 const products: ComboboxOption[] = [
   { value: 'BLT-M6-20', label: 'BLT-M6-20', description: 'Hex bolt, M6 × 20 mm, zinc plated' },
   { value: 'BLT-M8-30', label: 'BLT-M8-30', description: 'Hex bolt, M8 × 30 mm, stainless' },
@@ -81,12 +84,44 @@ export const Disabled: Story = {
   args: { disabled: true, defaultValue: countries[4] },
 };
 
+export const ReadOnly: Story = {
+  args: { readOnly: true, defaultValue: countries[8] },
+};
+
 export const Sizes: Story = {
   render: (args) => (
     <VStack gap="md">
       <Combobox {...args} size="sm" label="Small" />
       <Combobox {...args} size="md" label="Medium" />
       <Combobox {...args} size="lg" label="Large" />
+    </VStack>
+  ),
+};
+
+export const LongValue: Story = {
+  render: (args) => (
+    <VStack gap="md">
+      <Combobox
+        {...args}
+        size="sm"
+        label="Small"
+        options={[...countries, longCountry]}
+        defaultValue={longCountry}
+      />
+      <Combobox
+        {...args}
+        size="md"
+        label="Medium"
+        options={[...countries, longCountry]}
+        defaultValue={longCountry}
+      />
+      <Combobox
+        {...args}
+        size="lg"
+        label="Large"
+        options={[...countries, longCountry]}
+        defaultValue={longCountry}
+      />
     </VStack>
   ),
 };
@@ -129,6 +164,7 @@ export const WithSuggestions: Story = {
   args: {
     label: 'Product',
     helperText: 'Open the list to see what you used last.',
+    placeholder: 'Search products',
     options: products,
     suggestions: products.slice(2, 4),
     labels: { suggestions: 'Recently used', results: 'All products' },

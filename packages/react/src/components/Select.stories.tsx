@@ -79,6 +79,22 @@ export const Sizes: Story = {
   ),
 };
 
+export const LongValue: Story = {
+  render: () => (
+    <Stack gap="md">
+      <Select size="sm" label="Small">
+        <option>Granny Smith apples from the orchard on the hill</option>
+      </Select>
+      <Select size="md" label="Medium">
+        <option>Granny Smith apples from the orchard on the hill</option>
+      </Select>
+      <Select size="lg" label="Large">
+        <option>Granny Smith apples from the orchard on the hill</option>
+      </Select>
+    </Stack>
+  ),
+};
+
 // style-check keep: MAV-218 names this story RTL, an initialism like the others in the catalog.
 // style-check keep: RTL is an initialism and keeps one case; the story id and name stay "RTL".
 export const RTL: Story = {

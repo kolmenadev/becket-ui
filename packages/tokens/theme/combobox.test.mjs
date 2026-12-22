@@ -24,3 +24,15 @@ test('the active option has a focus-ring outline that a hovered option lacks', (
   ))
     assert.doesNotMatch(declarations, /outline/);
 });
+
+// The input's own size variant sets `padding-inline`, and a rule outside that variant loses to it,
+// so a long value ran under the toggle (MAV-470).
+test('each input size reserves the field padding plus the toggle at the end', () => {
+  for (const size of ['sm', 'md', 'lg'])
+    assert.match(
+      css,
+      new RegExp(
+        `\\.beckui--textField--size_${size}\\[role=combobox\\] \\{\\s*padding-inline-end: calc\\(var\\(--beckui-field-px-${size}\\) \\+ var\\(--beckui--spacing-8\\)\\);`,
+      ),
+    );
+});
