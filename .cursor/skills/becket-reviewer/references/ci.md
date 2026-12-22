@@ -1233,8 +1233,10 @@ jobs:
   someone other than the author resolves the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the
   keyed run follows it, and doesn't show on the PR itself), or run Bere locally: with no new commit, a
   changes-requested review of Bere's that still stands (`request_changes_workflow` on, as here) triggers a
-  follow-up run that re-checks the block and lifts it. A failed `bere` with no such review, or one already
-  dismissed, needs a full review (`--full`, locally): a rerun with no new commit skips and keeps the failed status.
+  follow-up run that re-checks the block. It lifts the block only when every blocking thread's replies can be read
+  to the start; otherwise the review keeps `bere` failing, as the item above says. A failed `bere` with no such
+  review, or one already dismissed, needs a full review (`--full`, locally): a rerun with no new commit skips and
+  keeps the failed status.
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the automatic runs, because `bere-prep.yml` would run the fork's code and a fork's
