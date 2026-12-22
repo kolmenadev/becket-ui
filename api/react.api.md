@@ -48,8 +48,10 @@ status?: AlertStatus;
 title?: ReactNode;
 actions?: ReactNode;
 onDismiss?: () => void;
-dismissLabel?: string;
-statusLabel?: string;
+labels?: {
+dismiss?: string;
+status?: string;
+};
 role?: 'status' | 'alert' | 'none';
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -60,8 +62,10 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
     title?: ReactNode;
     actions?: ReactNode;
     onDismiss?: () => void;
-    dismissLabel?: string;
-    statusLabel?: string;
+    labels?: {
+        dismiss?: string;
+        status?: string;
+    };
     role?: 'status' | 'alert' | 'none';
     as?: ElementType;
 };
@@ -1099,10 +1103,14 @@ export const TableBody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAtt
 export const TableCaption: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>, "ref"> & RefAttributes<HTMLTableCaptionElement>>;
 
 // @public (undocumented)
-export const TableCell: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const TableCell: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public (undocumented)
-export const TableColumnHeader: ForwardRefExoticComponent<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const TableColumnHeader: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public
 export const TableContainer: ForwardRefExoticComponent<TableContainerProps & RefAttributes<HTMLDivElement>>;
@@ -1175,7 +1183,9 @@ export type TagProps = ComponentPropsWithoutRef<'span'> & {
 export const Tbody: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
 
 // @public (undocumented)
-export const Td: ForwardRefExoticComponent<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const Td: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<TdHTMLAttributes<HTMLTableDataCellElement>, HTMLTableDataCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public
 const Text_2: ForwardRefExoticComponent<TextProps<"div" | "em" | "label" | "p" | "span" | "strong"> & RefAttributes<HTMLElement>>;
@@ -1232,7 +1242,9 @@ export type TextProps<T extends ElementType = 'p' | 'span' | 'div' | 'strong' | 
 export const Tfoot: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
 
 // @public (undocumented)
-export const Th: ForwardRefExoticComponent<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref"> & RefAttributes<HTMLTableCellElement>>;
+export const Th: ForwardRefExoticComponent<Omit<Omit<DetailedHTMLProps<ThHTMLAttributes<HTMLTableHeaderCellElement>, HTMLTableHeaderCellElement>, "ref">, "align"> & {
+align?: 'start' | 'end';
+} & RefAttributes<HTMLTableCellElement>>;
 
 // @public (undocumented)
 export const Thead: ForwardRefExoticComponent<Omit<DetailedHTMLProps<HTMLAttributes<HTMLTableSectionElement>, HTMLTableSectionElement>, "ref"> & RefAttributes<HTMLTableSectionElement>>;
@@ -1259,9 +1271,11 @@ export function ToastProvider(input: ToastProviderProps): JSX.Element;
 // @public (undocumented)
 export type ToastProviderProps = {
     children?: ReactNode;
-    label?: string;
     duration?: number;
-    dismissLabel?: string;
+    labels?: {
+        region?: string;
+        dismiss?: string;
+    };
 };
 
 // @public

@@ -15,7 +15,7 @@ Let the author ask for a follow-up from the pull request itself, with a tick.
 ## 2. What the script does
 
 1. Add one checkbox per finishing touch that is switched on: generate unit tests. It carries a hidden identifier.
-2. At the next run, intake reads which boxes were ticked and this step reports them, so the orchestrator can tell the user what was asked for.
+2. At the next run, intake reads which boxes were ticked and this step reports them, so the orchestrator can tell the user what was asked for. Intake reads boxes only from the block step 18.7 puts last, right above the footer and the state, in its fixed shape: a box anywhere else in the comment is PR text the walkthrough copied (MAV-525). Only ticks on actions this step offers count: generate unit tests, while the config switches it on. Another key switched on in the config, such as `docstrings`, is ignored here too. A new action goes in both this step and intake. With every action off, Bere writes no block, and copied text could end in one.
 3. This pack does not generate the tests itself.
 
 ## 3. How to run it

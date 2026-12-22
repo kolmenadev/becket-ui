@@ -4,8 +4,11 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
   type ComponentPropsWithoutRef,
   type DialogHTMLAttributes,
   type ElementType,
@@ -20,6 +23,8 @@ import { mergeClassName } from '../helpers/mergeClassName';
 
 const DrawerContext = createContext<{
   setOpen: (open: boolean) => void;
+  label: string | undefined;
+  labelledBy: string | undefined;
   titleID: string;
   descriptionPartID: string;
   registerTitle: (id: string | undefined) => void;
@@ -111,6 +116,8 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(
       <DrawerContext.Provider
         value={{
           setOpen,
+          label: props['aria-label'],
+          labelledBy: mergeIDs(props['aria-labelledby'], labelledBy),
           titleID,
           descriptionPartID,
           registerTitle,
@@ -210,7 +217,81 @@ DrawerTitle.displayName = 'DrawerTitle';
 /** @public */
 export const DrawerBody = forwardRef<HTMLDivElement, ComponentPropsWithoutRef<'div'>>(
   ({ className, ...props }, ref) => {
-    return <div ref={ref} {...props} className={mergeClassName(drawerRecipe().body, className)} />;
+    const { label, labelledBy } = useDrawer();
+    const innerRef = useRef<HTMLDivElement>(null);
+    // Not assignRef in an inline callback: that would call a consumer's callback ref on every render and drop the
+    // cleanup it returns. as: the div is mounted whenever React sets the handle.
+    useImperativeHandle(ref, () => innerRef.current as HTMLDivElement, []);
+    const [isTabStop, setIsTabStop] = useState(false);
+    // The body scrolls, so a keyboard user needs a tab stop in it (WCAG 2.1.1). A field or link inside is one; only
+    // long plain text needs the body itself to be one. Overflow is layout, so it's measured, not derived.
+    // style-check keep: syncs with the browser's layout and DOM through observers.
+    useEffect(() => {
+      const body = innerRef.current;
+      // jsdom has no ResizeObserver, and no layout to measure.
+      if (!body || typeof ResizeObserver === 'undefined') return;
+      const resizes = new ResizeObserver(() =>
+        setIsTabStop(
+          body.scrollHeight > body.clientHeight &&
+            ![
+              ...body.querySelectorAll(
+                'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not(:disabled)',
+              ),
+            ].some(
+              // The same test useNativeDialog uses to pick the first focus: a control nobody can reach is no tab stop.
+              // jsdom has no checkVisibility, and test setups often add a ResizeObserver to it.
+              (control) =>
+                !control.matches('[tabindex^="-"]') &&
+                !control.closest('[hidden], [inert]') &&
+                control.checkVisibility?.({ visibilityProperty: true }) !== false,
+            ),
+        ),
+      );
+      // The body keeps its height while its content grows, so the content is observed too. A child can add or hide
+      // content without this component rendering; starting over observes the new elements and always reports once.
+      // style-check keep: used three times, and removeEventListener needs the same function that was added.
+      const remeasure = () => {
+        resizes.disconnect();
+        for (const element of [body, ...body.children]) resizes.observe(element);
+      };
+      const mutations = new MutationObserver((records) => {
+        // A controlled input rewrites value on every key, and a combobox moves aria-activedescendant on every arrow.
+        // Any other attribute can hide a control through the consumer's CSS ([data-hidden] { visibility: hidden }),
+        // which keeps its size, so no resize reports it.
+        if (records.every((record) => ['value', 'aria-activedescendant'].includes(record.attributeName ?? ''))) return;
+        remeasure();
+      });
+      // The attribute that hides a control can sit on the dialog around the body too. Ancestors outside the dialog
+      // stay unobserved: watching the whole page would measure again on every change anywhere in the app.
+      mutations.observe(body.closest('dialog') ?? body, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      // An image that loads inside a child of fixed height overflows it with nothing observed changing size, under
+      // the overlay scrollbars of macOS and phones. load doesn't bubble, so it's caught on the way down.
+      body.addEventListener('load', remeasure, true);
+      remeasure();
+      return () => {
+        mutations.disconnect();
+        resizes.disconnect();
+        body.removeEventListener('load', remeasure, true);
+      };
+    }, []);
+    return (
+      <div
+        ref={innerRef}
+        {...(isTabStop && {
+          role: 'region',
+          tabIndex: 0,
+          'aria-label': label,
+          'aria-labelledby': labelledBy,
+        })}
+        {...props}
+        className={mergeClassName(drawerRecipe().body, className)}
+      />
+    );
   },
 );
 DrawerBody.displayName = 'DrawerBody';
