@@ -5253,7 +5253,8 @@ def s_18_22(ws, phase):
                             flags=re.S,
                         ).replace(
                             MARK_WALK + "\n",
-                            f"{MARK_WALK}\n<!-- bere:skip -->\n> **Review skipped:** {why}.\n<!-- bere:skip-end -->\n",
+                            f"{MARK_WALK}\n<!-- bere:skip -->\n> **Review skipped:** {escape_markup(why)}.\n"
+                            "<!-- bere:skip-end -->\n",
                             1,
                         )
                     },

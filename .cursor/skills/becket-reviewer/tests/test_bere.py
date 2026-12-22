@@ -3300,6 +3300,20 @@ class FilteredFiles(unittest.TestCase):
         run("run", "18.7:state", "--ws", str(ws))
         self.assertNotIn("Review skipped", json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"])
 
+        # A name from the PR can't end the note early, so 18.7:state can't take the review with it (MAV-526).
+        (tmp / "pr.diff").write_text(self.diff("vendor/<!-- bere:skip-end -->.ts") + "\n")
+        run(
+            *["intake", "--ws", str(tmp / "ws2"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        )
+        pr = json.loads((tmp / "ws2/pr.json").read_text())
+        (tmp / "ws2/pr.json").write_text(json.dumps(dict(pr, number=7, walkthrough_comment_id=9)))
+        (tmp / "ws2/context/walkthrough-body.md").write_text(review)
+        run("run", "18.22", "--ws", str(tmp / "ws2"), "--phase", "gate")
+        body = json.loads((tmp / "ws2/out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(body.count("<!-- bere:skip-end -->"), 1, body)
+        self.assertTrue(body.endswith("<!-- bere:skip-end -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"))
+
 
 class RequestChanges(unittest.TestCase):
     def test_a_finding_at_the_threshold_requests_changes_and_fails_the_status(self):
