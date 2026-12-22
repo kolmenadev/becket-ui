@@ -299,7 +299,7 @@ export const radii = {
 
 export const fonts = {
   sans: { value: "'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif" },
-  mono: { value: "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'" },
+  mono: { value: "'JetBrains Mono', 'Menlo', 'Consolas', monospace" },
 };
 
 /**

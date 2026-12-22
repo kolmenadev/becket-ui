@@ -77,6 +77,15 @@ export const becketPrefix = 'beckui-';
 /** @public */
 export const becketPreset: Preset = definePreset({
   name: '@becket-ui/tokens',
+  // Panda's reset sets <html> in --global-font-body and code in --global-font-mono, and leaves both unset,
+  // so plain text fell back to the system font (MAV-587). Set at the root, unlayered rules of an app's
+  // own still win, and a nested data-theme region inherits them like every other font token.
+  globalCss: {
+    ':root, :host': {
+      '--global-font-body': '{fonts.sans}',
+      '--global-font-mono': '{fonts.mono}',
+    },
+  },
   conditions: {
     extend: {
       light: "[data-theme='light'] &",
