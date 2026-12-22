@@ -7,6 +7,7 @@ import base64
 import contextlib
 import fnmatch
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -17,12 +18,13 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import urllib.request
 import zlib
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.39.1"
+VERSION = "0.43.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
@@ -9143,6 +9145,7 @@ def cmd_dependabot(args):
                     ("pnpm-lock", r"pnpm-lock\.yaml"),
                     ("npm-lock", r"apps/(?:next-example|site)/package-lock\.json"),
                     ("manifest", r"(?:[\w.-]+/)*package\.json"),
+                    ("ruff-pin", r"\.github/ruff-requirements\.txt"),
                 )
                 if re.fullmatch(pattern, path) and "node_modules/" not in path
             ),
@@ -9246,6 +9249,45 @@ def cmd_dependabot(args):
                     # `npm ci` runs a dependency's install script; npm has no allow list like pnpm's allowBuilds.
                     if entry.get("hasInstallScript") and not was.get("hasInstallScript"):
                         problems.append(f"{path}: {key} brings an install script")
+            elif kind == "ruff-pin":
+                # The whole file, so no second requirement, URL, index option or marker fits in. The version has no
+                # leading zero, which PyPI would read as another spelling of a version it has.
+                old, new = (
+                    re.fullmatch(
+                        r"((?:#[^\n]*\n)*)ruff==((?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2})"
+                        r"((?: \\\n {4}--hash=sha256:[0-9a-f]{64})+)\n",
+                        text,
+                    )
+                    for text in (before, after)
+                )
+                if not old or not new or old[1] != new[1]:
+                    problems.append(f"{path} changes more than the version and the sha256 hashes of its one ruff pin")
+                    continue
+                bumps.append(("ruff", old[2], new[2]))
+                if [int(n) for n in new[2].split(".")] <= [int(n) for n in old[2].split(".")]:
+                    problems.append(f"{path} moves ruff from {old[2]} to {new[2]}, which is no newer version")
+                    continue
+                hashes = re.findall(r"[0-9a-f]{64}", new[3])
+                if len(set(hashes)) != len(hashes):
+                    problems.append(f"{path} lists a hash twice")
+                # `pip install --require-hashes` takes any file that matches a line here, so each line has to be a file
+                # PyPI has for this version. An answer that can't be read vouches for none of them.
+                try:
+                    with urllib.request.urlopen(f"https://pypi.org/pypi/ruff/{new[2]}/json", timeout=30) as response:
+                        if response.status != 200:
+                            raise ValueError(f"HTTP status {response.status:d}")
+                        release = json.load(response)
+                    if (release["info"]["name"], release["info"]["version"]) != ("ruff", new[2]):
+                        raise ValueError("it describes another release")
+                    if any(f["yanked"] is not False for f in release["urls"]):
+                        problems.append(f"{path}: PyPI has yanked ruff {new[2]}")
+                    problems += [
+                        f"{path}: sha256:{digest[:12]}... is no file PyPI has for ruff {new[2]}"
+                        for digest in hashes
+                        if not any(f["digests"]["sha256"] == digest for f in release["urls"])
+                    ]
+                except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError) as error:
+                    problems.append(f"{path}: PyPI's answer for ruff {new[2]} could not be read ({error!r})")
             else:
                 # The same gate as any other PR's, with no source a section could have changed with.
                 # style-check keep: one comparison for the problems and the pairs
@@ -9287,7 +9329,7 @@ def cmd_dependabot(args):
     description = (
         f"Not a plain Dependabot bump: {problems[0]}"
         if problems
-        else "Dependabot bump of manifests, npm lockfile entries and action pins, so no review."
+        else "Dependabot bump of manifests, npm lockfile entries, action pins or the ruff pin, so no review."
         + (" Major: read the release notes." if majors else "")
     )
     print(f"#{args.pr:d} at {args.head_sha[:10]}: {'failure' if problems else 'success'}. {description}")
