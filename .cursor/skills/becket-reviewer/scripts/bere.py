@@ -9258,7 +9258,9 @@ def lockfile_gate(repo, head):
             # no status.
             unread = unread or f"{path} could not be read at {ref}"
             texts.append(None)
-    texts = texts or [None, None]
+    # gh() keeps a lone carriage return for the diff's sake; these files are read as text mode read them, where it ends
+    # a line, so a file pnpm or YAML reads the same way isn't failed for it.
+    texts = [text and text.replace("\r", "\n") for text in texts] or [None, None]
     if unread or texts[0] is None or texts[1] is None:
         gate = {
             "problems": [

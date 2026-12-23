@@ -4922,6 +4922,9 @@ class CommentRule(unittest.TestCase):
         for name, lines in {
             "a carriage return": ["-const s = `a b`;", "+const s = `a\rb`;"],
             "a line separator": ["-const s = `a\u2028b`;", "+const s = `a b`;"],
+            # No string opener: only the check for a break inside a line, which strip() would drop, sends these.
+            "a line separator at the end": ["-a();", "+a();\u2028"],
+            "a paragraph separator at the end": ["-a();\u2029", "+a();"],
         }.items():
             with self.subTest(name):
                 self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
@@ -6698,6 +6701,38 @@ elif "/contents/" in a[-1]:
             with self.subTest(path, ref=ref):
                 self.assertEqual(gate["problems"], [f"{path} could not be read at {ref}"])
                 self.assertTrue(gate["status"].startswith("Lockfile gate failed."), gate["status"])
+
+    def test_a_workspace_file_with_lone_carriage_returns_is_read_as_its_lines(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-lock-", dir=ROOT.name))
+        for name, text in (
+            ("pnpm-lock.yaml@base", GATE_LOCK),
+            ("pnpm-lock.yaml@head", GATE_LOCK.replace("autoInstallPeers: true", "autoInstallPeers: false")),
+            # Line ends from classic Mac OS: GitHub serves them as they are, and the settings match the lockfile's.
+            ("pnpm-workspace.yaml@head", "packages:\r  - 'packages/*'\rautoInstallPeers: false\r"),
+        ):
+            (tmp / name).write_text(text, newline="")
+        (tmp / "gh").write_text(
+            f"""#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+if "/compare/" in a[-1]:
+    print('{{"merge_base_commit": {{"sha": "base"}}}}')
+elif "/contents/" in a[-1]:
+    name = {str(tmp)!r} + "/" + a[-1].split("/contents/")[1].replace("?ref=", "@")
+    sys.stdout.buffer.write(open(name, "rb").read() if os.path.exists(name) else b"")
+"""
+        )
+        (tmp / "gh").chmod(0o755)
+        # style-check keep: read before it's changed, to put it back
+        search = os.environ["PATH"]
+        os.environ["PATH"] = f"{tmp}:{search}"
+        try:
+            # style-check keep: one read of the gate, which runs gh, for both checks below
+            gate = self.bere.lockfile_gate("o/r", "head")
+        finally:
+            os.environ["PATH"] = search
+        self.assertEqual(gate["problems"], [])
+        self.assertTrue(gate["status"].startswith("Lockfile gate passed."), gate["status"])
 
     def test_main_s_lockfile_against_itself_passes(self):
         text = (BERE.parents[4] / "pnpm-lock.yaml").read_text()
