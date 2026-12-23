@@ -19,7 +19,7 @@ Let the repo's own checker decide every rule a parser can, so no model is paid t
 3. Pick the base: the PR's base commit, else `origin/<base branch>`, else `origin/main`, else `main`, whichever the checkout knows.
 4. Run `node .cursor/skills/becket-guides/scripts/style-check.mjs --base <base>` in the checkout, with `GITHUB_ACTIONS` removed so the output is plain text. Exit 0 means no findings, 1 means findings; anything else is a failure, recorded with the last lines of its error.
 5. Parse every `path:line [level] message — rule` line, and the "Kept on purpose" list with each reason.
-6. Mark a finding in scope when its line is one this review covers (the PR's own changes; on a re-review, the lines changed since). Count the in-scope findings per level.
+6. Mark a finding in scope when its line is one this review covers (the PR's own changes; on a re-review, those in a hunk that changed since). Count the in-scope findings per level.
 7. When the check ran, the review prompts (14.2) say which rules were decided by the script, so the reviewers leave them alone.
 
 ## 3. How to run it

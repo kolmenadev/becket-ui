@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.49.1"
+VERSION = "0.49.2"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
@@ -1132,6 +1132,7 @@ def parse_patch(lines):
         if h is None:
             continue
         if line.startswith("\\"):
+            h["raw"].append(line)
             continue
         if line.startswith("+") and new_rem > 0:
             h["new"].append([nl, "+", line[1:]])
@@ -1177,6 +1178,8 @@ def parse_diff(text):
                 "old_path": m.group(1) if m else "",
                 "status": "modified",
                 "binary": False,
+                "mode": [],
+                "index": "",
             }
             files.append(cur)
             buf = []
@@ -1184,8 +1187,13 @@ def parse_diff(text):
             continue
         elif not buf and line.startswith("new file mode"):
             cur["status"] = "added"
+            cur["mode"].append(line)
         elif not buf and line.startswith("deleted file mode"):
             cur["status"] = "removed"
+        elif not buf and (line.startswith("old mode") or line.startswith("new mode")):
+            cur["mode"].append(line)
+        elif not buf and line.startswith("index "):
+            cur["index"] = line
         elif not buf and line.startswith("rename from "):
             cur["status"] = "renamed"
             cur["old_path"] = line[12:]
@@ -1193,19 +1201,21 @@ def parse_diff(text):
             cur["path"] = line[10:]
         elif not buf and (line.startswith("Binary files") or line.startswith("GIT binary patch")):
             cur["binary"] = True
-        elif not buf and (
-            line.startswith("--- ")
-            or line.startswith("+++ ")
-            or line.startswith("index ")
-            or line.startswith("similarity ")
-            or line.startswith("old mode")
-            or line.startswith("new mode")
-        ):
+        elif not buf and (line.startswith("--- ") or line.startswith("+++ ") or line.startswith("similarity ")):
             continue
         elif line.startswith("@@") or buf:
             buf.append(line)
     flush()
     return files
+
+
+# What select_file answers for a file no review reads, by its name alone. A run may pass on an earlier review whatever
+# such a file holds; one skipped for any other reason, one added here later included, stops it.
+FILTER_REASONS = (
+    "ignored by path filter",
+    "not in the included paths",
+    "ignored by built-in filter (lock file, generated or binary)",
+)
 
 
 # style-check keep: one caller (cmd_intake), but inlined it would push intake past 420 lines
@@ -1575,25 +1585,28 @@ def cmd_intake(args):
                 )
                 if t == "unit_tests" and ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
             ]
-    pr["full_review_because"] = ""
+    pr["full_review_because"], pr["already_reviewed"], statuses = "", "", []
     if prior and pr.get("source") == "gh":
         # The state narrows this review and hides findings it lists as posted, so it counts only when a Bere login
         # finished a status on the commit it names (MAV-527). Statuses that can't be read show nothing.
         if not isinstance(prior.get("head_sha"), str) or not re.fullmatch(r"[0-9a-f]{40}", prior["head_sha"]):
             pr["full_review_because"] = "the last review's state doesn't name the commit it covered"
-        elif not any(
-            isinstance(s, dict)
-            and s.get("context") == cfg["status_context"]
-            and s.get("state") in ("success", "failure", "error")
-            and (s.get("creator") or {}).get("login") in bere_logins
-            for s in gh_api(
-                "GET",
-                "repos/{}/commits/{}/statuses?per_page=100".format(pr["repo"], prior["head_sha"]),
-                ok_fail=True,
-                paginate=True,
-            )
-            or []
-        ):
+        else:
+            # GitHub lists the newest first.
+            statuses = [
+                s.get("state")
+                for s in gh_api(
+                    "GET",
+                    "repos/{}/commits/{}/statuses?per_page=100".format(pr["repo"], prior["head_sha"]),
+                    ok_fail=True,
+                    paginate=True,
+                )
+                or []
+                if isinstance(s, dict)
+                and s.get("context") == cfg["status_context"]
+                and (s.get("creator") or {}).get("login") in bere_logins
+            ]
+        if not pr["full_review_because"] and not {"success", "failure", "error"} & set(statuses):
             pr["full_review_because"] = (
                 "no finished `{}` status from Bere was found on `{}`, the commit its last review names".format(
                     cfg["status_context"], prior["head_sha"][:10]
@@ -1601,10 +1614,18 @@ def cmd_intake(args):
             )
         if pr["full_review_because"]:
             prior = {}
+    # What the last review covered: for each file it read to the end, a hash of every hunk (step 18.11). None when the
+    # state holds no such list, or holds something else in its place.
+    ledger = prior.get("ledger")
+    if not isinstance(ledger, dict) or not all(
+        isinstance(hashes, list) and all(isinstance(x, str) for x in hashes) for hashes in ledger.values()
+    ):
+        ledger = None
     pr["merge_base"] = ""
     if pr.get("source") == "gh":
-        # What the pull request does depends on the commit it is measured from: a rebase or a merge that keeps the old
-        # text of a line the base branch fixed reverts the fix, and no commit since the last review shows it (MAV-529).
+        # What the pull request does depends on the commit it is measured from: a merge that keeps the old text of a
+        # line the base branch fixed reverts the fix, and no commit since the last review shows it (MAV-529). The hunks
+        # measured from here do, so they are what a re-review compares.
         r = subprocess.run(
             ["git", "-C", repo_dir or ".", "merge-base", pr["base_sha"], pr["head_sha"]], capture_output=True, text=True
         )
@@ -1624,8 +1645,8 @@ def cmd_intake(args):
             pr["full_review_because"] = "the last review's state doesn't record the base it was measured from"
         elif prior and not pr["merge_base"]:
             pr["full_review_because"] = "the commit this pull request branches from couldn't be read"
-        elif prior and prior["merge_base"] != pr["merge_base"]:
-            pr["full_review_because"] = "the base moved since the last review, so the same lines can do something else"
+        elif prior and ledger is None:
+            pr["full_review_because"] = "the last review's state doesn't list the hunks it covered"
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -1652,17 +1673,76 @@ def cmd_intake(args):
         else:
             f["kind"] = "code"
         f["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg)
+        f["filtered"] = f["skip"] in FILTER_REASONS
         if not f["skip"] and not f["hunks"]:
             f["skip"] = "no reviewable changes"
+        # The base side of the file, to tell one place in it from another below. Decoded as gh() decodes the diff.
+        r = subprocess.run(
+            ["git", "-C", repo_dir or ".", "cat-file", "blob", "{}:{}".format(pr["merge_base"], f["old_path"])],
+            capture_output=True,
+        )
+        base_lines = (
+            r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+            if r.returncode == 0
+            else []
+        )
+        # A file with no hunk (a rename, a mode change, a binary) counts as one unit of its own.
+        for unit in f["hunks"] or [f]:
+            # Line numbers move whenever the base branch does, so a hunk's place is which of the identical blocks in
+            # the base file it changes: 1 of 1, unless the file repeats itself. One moved to another copy, a second one
+            # like it, or a new copy on the base branch gets another hash. A block that isn't where the diff puts it,
+            # or a base file that can't be read, gets none, and a hunk without a hash is never one already reviewed.
+            # Nor does a file with no hunk, unless there was nothing to read in it or the filters name it, such as an
+            # image: any other binary could be source nobody read.
+            old = [t for _k, t in unit.get("old", [])]
+            at = unit.get("old_start", 0) - 1
+            places = [n for n in range(len(base_lines)) if base_lines[n : n + len(old)] == old] if old else [at]
+            # 168 bits: the PR's author writes the text, so two hunks that share a hash must be out of reach. A new
+            # mode is in it too, since a script that became executable is another change around the same lines.
+            unit["hash"] = (
+                base64.b64encode(
+                    hashlib.sha256(
+                        "\n".join(
+                            [
+                                f["path"],
+                                f["old_path"],
+                                f["status"],
+                                *f["mode"],
+                                f"{places.index(at) + 1} of {len(places)}",
+                                *(unit["raw"][1:] if f["hunks"] else [f["index"]]),
+                            ]
+                        ).encode("utf-8")
+                    ).digest()[:21]
+                ).decode("ascii")
+                if at in places
+                and (
+                    f["hunks"]
+                    or f["skip"] == "no reviewable changes"
+                    or (f["skip"] == "binary file" and select_file(f["path"], cfg) in FILTER_REASONS)
+                )
+                else None
+            )
+            unit["seen"] = (
+                not args.full and not pr["full_review_because"] and unit["hash"] in (ledger or {}).get(f["path"], [])
+            )
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
     incremental = False
     last = prior.get("head_sha")
-    if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full and not pr["full_review_because"]:
+    # style-check keep: tested for the same head, then again before a hunk's changed lines are named
+    base_moved = (prior.get("merge_base") or "") != pr["merge_base"]
+    if (
+        last
+        and pr.get("head_sha")
+        and last == pr["head_sha"]
+        and not args.full
+        and not pr["full_review_because"]
+        and not base_moved
+    ):
         pr["skip_reason"] = "no new commits since the last review (use a full review to start over)"
     elif last and pr.get("source") == "gh" and cfg["auto_review"].get("auto_incremental_review") and not args.full:
-        # What is reviewed is always the pull request's own diff. On a re-review it is narrowed to the hunks
-        # that hold lines changed since the last review. Changes that came in from the base branch (a merge
-        # or a rebase) are in neither, so they are never reviewed as if the author had written them.
+        # What is reviewed is always the pull request's own diff. On a re-review it is narrowed to the hunks the last
+        # one didn't cover: a hunk that changed in any way since, a line removed near a reviewed one included, and
+        # every hunk of a file that wasn't read to the end (MAV-528).
         changed = changed_since(last, pr, repo_dir=repo_dir, paths=[f["path"] for f in files])
         # Commits the last review covered are part of this head only when its commit is an ancestor of it.
         r = subprocess.run(
@@ -1690,31 +1770,53 @@ def cmd_intake(args):
         else:
             inc = []
             for f in files:
-                if f["path"] not in changed:
-                    continue
-                ch, keep = changed[f["path"]], []
-                for h in f["hunks"]:
-                    if ch is None:  # every line of the file counts
-                        keep.append(h)
-                        continue
-                    # A line counts only if the pull request itself added or changed it. A line that changed since
-                    # the last review but is mere context here came in from the base branch.
-                    if h["added"]:
-                        since = sorted(set(ch) & set(h["added"]))
-                    else:
-                        lo, hi = (h["new"][0][0], h["new"][-1][0]) if h["new"] else (h["new_start"], h["new_start"] + 1)
-                        since = sorted(n for n in ch if lo <= n <= hi)
-                    if not since:
-                        continue
-                    h["since"] = since
-                    keep.append(h)
-                if keep or not f["hunks"]:
+                keep = [h for h in f["hunks"] if not h["seen"]]
+                # In a file covered before, the lines that changed since tell the reviewer where to look. In any other,
+                # they would point away from lines nobody read, and on another base they hold what the base branch
+                # changed and miss a line that undoes it.
+                for h in keep if f["path"] in ledger and not base_moved else []:
+                    h["since"] = sorted(
+                        n for n in changed.get(f["path"]) or [] if h["new"] and h["new"][0][0] <= n <= h["new"][-1][0]
+                    )
+                # A skipped file is only listed, so it's here when it changed. It never enters the ledger.
+                if f["path"] in changed if f["skip"] else keep:
                     inc.append(dict(f, hunks=keep, patch="\n".join("\n".join(h["raw"]) for h in keep)))
-            # With nothing left the run would pass as skipped, on the word of a state alone (MAV-527).
             if any(not f["skip"] for f in files) and all(f["skip"] for f in inc):
-                pr["full_review_because"] = (
-                    f"nothing to review changed since `{last[:10]}`, the last commit reviewed, so it can't be skipped"
-                )
+                # Nothing left to read. The run passes without a review only when the pull request is, unit for unit,
+                # the one already reviewed: nothing new, nothing skipped, and nothing gone either, since what is left
+                # may have been right only next to what went. Files the filters leave out are read by no review.
+                if (
+                    {f["path"]: {unit["hash"] for unit in f["hunks"] or [f]} for f in files if not f["filtered"]}
+                    == {path: set(hashes) for path, hashes in ledger.items()}
+                    and pr.get("changed_files_total") == len(files)
+                    # A name git quotes isn't read from the diff, and two of them would count as one file.
+                    and all(f["path"] for f in files)
+                    # What follows weighs threads, blocks and the scripted checks again. It can't weigh anything else
+                    # that failed the last run, such as a review that wasn't posted, nor a check that needs a model.
+                    and statuses[0] == "success"
+                    and pr["threads_complete"]
+                    and pr["reviews_complete"]
+                    and (cfg.get("follow_up") or {}).get("enabled", True)
+                    and not any(
+                        check.get("mode") == "error"
+                        for check in [
+                            *(
+                                cfg["pre_merge_checks"].get(k) or {}
+                                for k in ("title", "description", "issue_assessment")
+                            ),
+                            *(cfg["pre_merge_checks"].get("custom_checks") or []),
+                        ]
+                    )
+                ):
+                    pr["already_reviewed"] = (
+                        prior["read_at"] if re.fullmatch(r"[0-9a-f]{40}", str(prior.get("read_at"))) else last
+                    )
+                else:
+                    # On the word of a state alone the run would pass as skipped (MAV-527).
+                    pr["full_review_because"] = (
+                        f"nothing new to review was found since `{last[:10]}`, the last commit reviewed, but what is "
+                        "left isn't exactly what a passing review covered"
+                    )
             else:
                 files, incremental = inc, True
     if pr["full_review_because"] and changed is None:
@@ -1770,6 +1872,10 @@ def cmd_intake(args):
     ):
         # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
+    if pr["already_reviewed"] and not pr.get("skip_reason"):
+        # The follow-up path, never a skip: open threads, a standing block and the shipping checks still decide the
+        # status of this head.
+        pr["mode"] = "followup"
 
     # context that later steps read
     ctx = ws / "context"
@@ -1888,6 +1994,7 @@ def cmd_intake(args):
                 "status": f["status"],
                 "kind": f["kind"],
                 "hunks": [{k: v for k, v in h.items() if k != "raw"} for h in f["hunks"]],
+                **({} if f["hunks"] or f["filtered"] else {"hash": f["hash"], "seen": f["seen"]}),
             }
             for f in full_files
         ],
@@ -1964,6 +2071,8 @@ def cmd_intake(args):
         print("        {}\n        {}".format(gate["status"], gate["text"]))
     if pr.get("skip_reason"):
         print("        SKIP: " + pr["skip_reason"])
+    if pr["already_reviewed"]:
+        print("        ALREADY REVIEWED: every change was already reviewed at {}".format(pr["already_reviewed"][:10]))
     if pr.get("mode") == "followup":
         print(
             f"        FOLLOW-UP ONLY: nothing new to review; {len(waiting)} earlier comments sit on changed code or"
@@ -1972,7 +2081,12 @@ def cmd_intake(args):
     # In GitHub Actions the workflow starts the model only when intake left something for it to do.
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            out.write(f"skip={'true' if pr.get('skip_reason') else 'false'}\n")
+            # With every change reviewed and no thread waiting, scripts alone finish the run.
+            out.write(
+                "skip={}\n".format(
+                    "true" if pr.get("skip_reason") or (pr["already_reviewed"] and not waiting) else "false"
+                )
+            )
     print(f"NEXT    python3 -I {Path(__file__).resolve()} plan --ws {ws}")
 
 
@@ -2648,9 +2762,10 @@ def prefix_parts(ws):
         parts.append(
             (
                 "user",
-                "## Re-review\n\nThis pull request was reviewed before. Each hunk names the lines changed since "
-                "the last review. "
-                "Comment only on those lines: the rest of each hunk was reviewed already.",
+                "## Re-review\n\nThis pull request was reviewed before. A hunk that names lines changed since the "
+                "last review was reviewed without that change: comment on what the change adds, removes or breaks, "
+                "not on the rest. A line named there that is not an added one sits next to code removed since: "
+                "compare the old hunk. A hunk that names none was not reviewed: review all of it.",
             )
         )
     tone = []
@@ -2992,12 +3107,13 @@ def line_map(hs):
 
 
 # style-check keep: two callers (14.7, 20.1); inlined, 14.7 would pass 110 lines
-def review_lines(ws, hs):
+def review_lines(hs):
     out = set()
     for h in hs:
-        if ws.pr.get("incremental") and h.get("since"):
-            out.update(h["since"])
-        elif h["added"]:
+        # A hunk that changed since the last review is reviewed whole. These add the lines next to one removed since,
+        # which the hunk itself shows as mere context (MAV-528).
+        out.update(h.get("since") or [])
+        if h["added"]:
             out.update(h["added"])
         elif h.get("removed"):  # a hunk that only removes lines: all its lines count
             out.update(n for n, _k, _t in h["new"])
@@ -3075,7 +3191,7 @@ def s_14_7(ws):
                 else:
                     outside += 1
             lm = line_map(hs)
-            tgt = review_lines(ws, hs)
+            tgt = review_lines(hs)
             on_changed = anchored and any(n in tgt for n in range(start - 1, end + 2))  # one line of tolerance
             code = "\n".join(lm.get(n, "") for n in range(start, end + 1))
             findings.append(
@@ -4415,8 +4531,8 @@ def s_20_1(ws):
     hunks = ws.hunks()
     for g in res["findings"]:
         f = by_path.get(g["file"])
-        # Only lines this review covers: the PR's own changes, and on a re-review the lines changed since.
-        g["in_scope"] = bool(f) and g["line"] in review_lines(ws, hunks[f["fid"]])
+        # Only lines this review covers: the PR's own changes, and on a re-review those in a hunk that changed since.
+        g["in_scope"] = bool(f) and g["line"] in review_lines(hunks[f["fid"]])
     scoped = [g for g in res["findings"] if g["in_scope"]]
     res["counts"] = {lv: sum(1 for g in scoped if g["level"] == lv) for lv in ("must", "prefer", "review")}
     write_json(ws.f("guides.json"), res)
@@ -5599,12 +5715,39 @@ def s_18_11(ws):
     flt = read_json(ws.f("filtered.json"), {"inline": []})
     posted = set(flt.get("inline", [])) | set(flt.get("outside", []))
     prints = sorted(set((prior.get("fingerprints") or []) + [f["fingerprint"] for f in fs if f["id"] in posted]))[-400:]
+    triage, hunks = read_json(ws.f("triage.json"), {}), ws.hunks()
+    # Step 13.2 judged each of these, and step 14.5 read the ones it sent on. A follow-up judges none. A skipped file
+    # (too large, or a repeat of another) stays out, so the next review takes it up again (MAV-528).
+    covered = {
+        (f["path"], h.get("hash"))
+        for f in ws.files()
+        if f["fid"] in triage and not f["skip"]
+        for h in hunks[f["fid"]]
+        if h.get("hash")
+    }
     st = {
         "v": 1,
         "head_sha": ws.pr.get("head_sha", ""),
         "merge_base": ws.pr.get("merge_base", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
+        # The commit where a review last read something. A run that passes on it names it, not itself.
+        "read_at": ws.pr.get("already_reviewed")
+        or (prior.get("read_at") if ws.pr.get("mode") == "followup" else "")
+        or ws.pr.get("head_sha", ""),
+        # A file is listed only when every hunk of it was covered, by this review or one before: one left out here is
+        # reviewed whole next time. One with no hunk has nothing to read, and is listed so that a later run can tell it
+        # from a new one.
+        "ledger": {
+            f["path"]: [unit["hash"] for unit in f["hunks"] or [f]]
+            for f in read_json(ws.f("files-all.json"), [])
+            if all(
+                unit.get("seen")
+                or (f["path"], unit.get("hash")) in covered
+                or (not f["hunks"] and unit.get("hash") and ws.pr.get("mode") != "followup")
+                for unit in f["hunks"] or [f]
+            )
+        },
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
     write_text(
@@ -5614,8 +5757,24 @@ def s_18_11(ws):
     write_json(ws.f("last-run.json"), st)
     return (
         f"state block written: head {(st['head_sha'] or '?')[:10]}, {len(st['reviewed'])} reviewed commits, "
-        f"{len(prints)} finding fingerprints"
+        f"{len(prints)} finding fingerprints, {len(st['ledger'])} files covered whole"
     )
+
+
+# style-check keep: two callers (18.7, 18.7:state) that have to give the ledger up by the same rule
+def fit_state(ws, body):
+    # GitHub refuses a comment over 65,536 characters, and with it the whole state. Bytes, which are never fewer. A
+    # ledger cut short would read as complete, so it goes as a whole, and the next review is a full one (MAV-528).
+    if len(body.encode("utf-8")) <= 65536 or not RE_STATE.search(body):
+        return body
+    write_json(ws.f("last-run.json"), dict(read_json(ws.f("last-run.json"), {}), ledger=None))
+    write_text(
+        ws.f("out", "walkthrough-state.md"),
+        "<!-- bere:state:{} -->".format(
+            base64.b64encode(json.dumps(read_json(ws.f("last-run.json"))).encode("utf-8")).decode("ascii")
+        ),
+    )
+    return RE_STATE.sub(lambda m: read_text(ws.f("out", "walkthrough-state.md")) + "\n", body)
 
 
 def inline_list(ws):
@@ -6549,7 +6708,7 @@ def s_18_7(ws):
         "`.cursor/skills/becket-reviewer/learnings.md` so the next review knows.</sub>"
     )
     parts.append(read_text(ws.f("out", "walkthrough-state.md")).strip())
-    body = "\n\n".join(parts) + "\n"
+    body = fit_state(ws, "\n\n".join(parts) + "\n")
     write_text(ws.f("out", "walkthrough.md"), body)
     wid = ws.state.get("walk_id")
     if wid:
@@ -6607,9 +6766,18 @@ def s_18_7_state(ws):
             "<!-- bere:workflows-end -->",
             1,
         )
+    # The walkthrough keeps the text of the review that read the code, so it says that this head added nothing to it.
+    if ws.pr.get("already_reviewed"):
+        nb = re.sub(r"\n*<!-- bere:already -->.*?<!-- bere:already-end -->", "", nb, flags=re.S).replace(
+            WALK_HEADER,
+            "{}\n\n<!-- bere:already -->\n> **Already reviewed:** every change at `{}` was already reviewed at `{}`.\n"
+            "<!-- bere:already-end -->".format(WALK_HEADER, ws.pr["head_sha"][:10], ws.pr["already_reviewed"][:10]),
+            1,
+        )
     # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
     if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
         nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
+    nb = fit_state(ws, nb)
     emit(
         ws,
         "walkthrough",
@@ -6720,7 +6888,12 @@ def s_18_21(ws):
     if not ws.cfg.get("commit_status") or not ws.pr.get("head_sha"):
         return "commit status is switched off or no head SHA is known"
     flt, enf = read_json(ws.f("filtered.json"), {}), read_json(ws.f("enforcement.json"), {})
-    state, desc = "success", f"Review completed: {flt.get('actionable', 0):d} actionable comments"
+    state, desc = (
+        "success",
+        "Every change was already reviewed at {}".format(ws.pr["already_reviewed"][:10])
+        if ws.pr.get("already_reviewed")
+        else f"Review completed: {flt.get('actionable', 0):d} actionable comments",
+    )
     ev = read_json(ws.f("out", "review-event.json"), {}) or {}
     if enf.get("blocking") or (enf.get("error_failures") and ws.cfg.get("fail_status_on_error_checks")):
         state, desc = "failure", "Pre-merge check failed: " + ", ".join(enf.get("error_failures", []))[:100]

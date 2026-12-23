@@ -16,7 +16,7 @@ Find the substantive problems in the changed lines. One good finding is worth mo
 
 1. Read the prompt file. It is complete: role, task rules, output contract, context and hunks. Do not open other files.
 2. Review the new hunks. The old hunks and the context are there to understand the change, not to be reviewed.
-3. Comment only on lines a hunk marks as added or changed, and on a re-review only on lines marked as changed since the last review. A finding on any other line is dropped by step 16.5, so it is wasted work.
+3. Comment only on lines a hunk marks as added or changed, and on a re-review only on what the change since the last review adds, removes or breaks in a hunk that names one. A finding on any other line is dropped by step 16.5, so it is wasted work.
 4. Report only what is wrong or risky on specific lines: accessibility (WCAG 2.2 AA, APG keyboard and focus behaviour), the public API a consumer sees, rendering under SSR and React 19, styling off tokens or off the Becket scales, logic and error handling, and breaches of a Becket guide section or path instruction in the prompt. Name the guide and section a finding rests on.
 4a. Leave alone every rule listed under "Checked by a script, not by you": the becket-guides checker already reported those lines.
 5. Hunks are fragments. When a finding depends on code you cannot see (a caller, another file, a package version), say so with a `VERIFY:` line. Step 15 then checks it in the repository. Never assert what you cannot see.

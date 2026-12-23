@@ -5,7 +5,7 @@
 | Step | 18.11 of the review pipeline, in pass 18: post to the pull request |
 | Runs as | A script. No model tokens. |
 | Stage | post |
-| Reads | `pr.json`, `filtered.json`, the stored state of the last run |
+| Reads | `pr.json`, `filtered.json`, `files.json`, `files-all.json`, `hunks.json`, `triage.json`, the stored state of the last run |
 | Writes | `out/walkthrough-state.md`, `last-run.json` |
 
 ## 1. Mission
@@ -15,9 +15,11 @@ Carry the review's memory on the pull request itself, so an incremental run work
 ## 2. What the script does
 
 1. Record the head SHA reviewed, the merge base it was measured from, the list of reviewed commits and the fingerprints of the findings posted.
-2. Encode it and put it in an HTML comment at the end of the walkthrough comment.
-3. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised. Only a block at the very end of Bere's comment counts; one higher up is PR text the walkthrough copied, such as a file path (MAV-525). The block counts only when a Bere login finished a `bere` status on the commit it names; without one, or when the statuses can't be read, intake ignores the whole block and the review is a full one (MAV-527). A merge base that is missing or isn't the current one makes it a full review too, and the walkthrough says so (MAV-529).
-4. A copy is kept in the workspace as `last-run.json`.
+2. Record the ledger: for each file of the pull request whose every hunk a review covered (triaged, and read when triage sent it on), a hash of each hunk. A file with no hunk (a rename, a mode change, an image) has one hash of its own, so a later run can tell it from a new one; a binary no filter names has none. A file that was skipped (too large, or a repeat of another) or has a hunk nobody read isn't in it, so the next review reads it whole. A follow-up covers nothing new and carries the ledger over (MAV-528). The state also names the commit where a review last read something, for a run that passes on it.
+3. Encode it and put it in an HTML comment at the end of the walkthrough comment.
+4. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised. Only a block at the very end of Bere's comment counts; one higher up is PR text the walkthrough copied, such as a file path (MAV-525). The block counts only when a Bere login finished a `bere` status on the commit it names; without one, or when the statuses can't be read, intake ignores the whole block and the review is a full one (MAV-527). A state without a merge base or without a ledger makes it a full review too, and the walkthrough says so (MAV-529).
+5. A copy is kept in the workspace as `last-run.json`.
+6. Step 18.7 drops the ledger as a whole when the comment would pass GitHub's 65,536 characters, so the next review is a full one. A ledger takes about 40 characters a hunk and 1.4 times each path: 100 files with 4 hunks each need about 25,000.
 
 ## 3. How to run it
 
