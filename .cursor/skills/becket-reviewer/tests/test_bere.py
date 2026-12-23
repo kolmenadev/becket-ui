@@ -453,6 +453,11 @@ elif a[:3] == ["api", "-X", "GET"] and (d / "api.json").exists() and a[3] in jso
 elif a[:3] == ["api", "-X", "GET"] and len(a[3].split("/")) == 5 and "/pulls/" in a[3]:
     # From a branch of the repository itself, unless a test says otherwise.
     print(json.dumps({{"head": {{"repo": {{"full_name": "/".join(a[3].split("/")[1:3])}}}}}}))
+elif a[:3] == ["api", "-X", "GET"] and "/compare/" in a[3] and (d / "compare.json").exists():
+    print((d / "compare.json").read_text())
+elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and "/statuses?" in a[3] and (d / "statuses.json").exists():
+    for x in json.loads((d / "statuses.json").read_text()).get(a[3].split("/commits/")[1].split("/")[0], []):
+        print(json.dumps(x))
 elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
     # A file no test wrote reads as empty on both sides: unchanged.
     path, ref = a[3].split("/contents/")[1].split("?ref=")
@@ -648,6 +653,9 @@ class Safety(unittest.TestCase):
                     "changedFiles": 1,
                 }
             )
+        )
+        (tmp / "gh/statuses.json").write_text(
+            json.dumps({base: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]})
         )
         # Bere's own walkthrough says it reviewed the base commit last, so intake diffs from there.
         (tmp / "gh/issue-comments.json").write_text(
@@ -1030,6 +1038,10 @@ class Markers(unittest.TestCase):
             (tmp / "gh" / side).mkdir()
             (tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
         (tmp / "gh/pr.diff").write_text(diff)
+        # Every state below names this head, which Bere finished a status on.
+        (tmp / "gh/statuses.json").write_text(
+            json.dumps({head: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]})
+        )
         (tmp / "gh/pr.json").write_text(
             json.dumps(
                 {
@@ -3173,6 +3185,353 @@ def open_thread(severity):
         "comment_id": 11,
         "body": f"_Potential issue_ | _{severity}_\n\n**Loose check**",
     }
+
+
+def state_block(state):
+    return f"<!-- bere:state:{base64.b64encode(json.dumps(state).encode()).decode()} -->"
+
+
+def bere_status(state="success", login="github-actions[bot]", context="bere"):
+    return {"context": context, "state": state, "creator": {"login": login}}
+
+
+class IncrementalReview(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bere-incremental-", dir=ROOT.name))
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.badge = "packages/react/src/components/Badge.tsx"
+        # Far enough apart that a change at each end makes two hunks.
+        self.lines = [f"export const line{n} = {n};" for n in range(1, 41)]
+        self.base = self.commit({self.badge: "\n".join(self.lines) + "\n", ".bere.json": '{"post_as": ["mkolmena"]}\n'})
+        self.git("switch", "-qc", "pr")
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-C", str(self.repo), "-c", "user.email=t@t", "-c", "user.name=t", *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    # None deletes the file.
+    def commit(self, files):
+        for path, text in files.items():
+            if text is None:
+                (self.repo / path).unlink()
+                continue
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / path).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change", "--allow-empty")
+        return self.git("rev-parse", "HEAD")
+
+    def changed_badge(self, **changes):
+        return "\n".join(changes.get(f"line{n}", line) for n, line in enumerate(self.lines, start=1)) + "\n"
+
+    # The run at the checkout's commit, against main as it is now. `walkthrough` is the body of Bere's comment there.
+    def intake(self, walkthrough="", statuses=None, *, repo_dir=True, compare=None, threads=(), api=None, extra=()):
+        head, ws = self.git("rev-parse", "HEAD"), self.tmp / f"ws-{os.urandom(4).hex()}"
+        env = dict(os.environ, PATH=fake_gh(self.tmp, "mkolmena") + ":" + os.environ["PATH"])
+        env.pop("GITHUB_ACTIONS", None)
+        for name, content in (
+            ("statuses.json", statuses),
+            ("compare.json", compare),
+            ("api.json", api),
+            ("threads.json", list(threads)),
+            (
+                "issue-comments.json",
+                [{"id": 9, "user": {"login": "github-actions[bot]"}, "body": walkthrough}] if walkthrough else [],
+            ),
+            (
+                "pr.json",
+                {
+                    "number": 5,
+                    "title": "t",
+                    "body": "",
+                    "baseRefName": "main",
+                    "headRefName": "fix/react/badge",
+                    "headRefOid": head,
+                    "baseRefOid": self.git("rev-parse", "main"),
+                    "isDraft": False,
+                    "author": {"login": "someone"},
+                    "labels": [],
+                    "state": "OPEN",
+                    "url": "https://github.com/o/r/pull/5",
+                    "closingIssuesReferences": [],
+                    "changedFiles": 1,
+                },
+            ),
+        ):
+            (self.tmp / "gh" / name).unlink(missing_ok=True)
+            if content is not None:
+                (self.tmp / "gh" / name).write_text(json.dumps(content))
+        (self.tmp / "gh/pr.diff").write_text(self.git("diff", "main...HEAD") + "\n")
+        r = subprocess.run(
+            [sys.executable, "-I", str(BERE), "intake", "--ws", str(ws), "--pr", "5", "--repo", "o/r"]
+            + (["--repo-dir", str(self.repo)] if repo_dir else [])
+            + list(extra),
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=self.tmp,
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return ws
+
+    def pr(self, ws):
+        return json.loads((ws / "pr.json").read_text())
+
+    def selected(self, ws):
+        return [f["path"] for f in json.loads((ws / "files.json").read_text()) if not f["skip"]]
+
+    # Bere's comment as the run in `ws` writes it, with no finding.
+    def walkthrough(self, ws):
+        for step in ("18.16", "18.8", "18.11", "18.7"):
+            run("run", step, "--ws", str(ws))
+        return (ws / "out/walkthrough.md").read_text()
+
+    def assert_full(self, ws, *reasons):
+        pr = self.pr(ws)
+        self.assertFalse(pr["incremental"])
+        self.assertIsNone(pr["skip_reason"])
+        self.assertEqual(self.selected(ws), [self.badge])
+        self.assertEqual(
+            len(
+                json.loads((ws / "hunks.json").read_text())[
+                    next(f["fid"] for f in json.loads((ws / "files.json").read_text()) if f["path"] == self.badge)
+                ]
+            ),
+            2,
+            "every hunk of the PR",
+        )
+        run("run", "18.8", "--ws", str(ws))
+        for reason in reasons:
+            self.assertIn(reason, (ws / "out/walkthrough-sections.md").read_text())
+
+    def second_push(self):
+        first = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})
+        self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
+        )
+        return first
+
+    def test_a_second_push_is_narrowed_to_what_it_changed(self):
+        first = self.second_push()
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        for status in (bere_status(), bere_status("failure"), bere_status(login="mkolmena")):
+            ws = self.intake(body, {first: [bere_status("pending"), status]})
+            self.assertTrue(self.pr(ws)["incremental"], status)
+            self.assertEqual(self.pr(ws).get("full_review_because", ""), "")
+            [[hunk]] = json.loads((ws / "hunks.json").read_text()).values()
+            self.assertEqual(hunk["added"], [38])
+            run("run", "18.8", "--ws", str(ws))
+            self.assertNotIn("Full review", (ws / "out/walkthrough-sections.md").read_text())
+
+    def test_a_prior_head_that_is_not_a_full_commit_id_runs_a_full_review(self):
+        first = self.second_push()
+        for head in (first[:10], first.upper(), first + "\n", "HEAD~1", "--all", "", None, 7, [first]):
+            with self.subTest(head=head):
+                ws = self.intake(
+                    f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n",
+                    {first: [bere_status()]},
+                )
+                self.assert_full(ws, "> **Full review:** the last review's state doesn't name the commit it covered.")
+        # A state that isn't an object at all names nothing either, and doesn't stop the run.
+        for state in ([first], first, 7, None):
+            with self.subTest(state=state):
+                self.assert_full(
+                    self.intake(f"<!-- bere:walkthrough -->\n\n{state_block(state)}\n", {first: [bere_status()]})
+                )
+
+    def test_a_prior_head_with_no_finished_status_from_bere_runs_a_full_review(self):
+        first = self.second_push()
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first, 'fingerprints': ['f']})}\n"
+        for name, statuses in (
+            ("none", {first: []}),
+            ("unreadable", None),
+            ("another login's", {first: [bere_status(login="someone")]}),
+            ("a user named like the bot", {first: [bere_status(login="github-actions")]}),
+            ("a deleted account's", {first: [dict(bere_status(), creator=None)]}),
+            ("another check's", {first: [bere_status(context="ci")]}),
+            ("only pending", {first: [bere_status("pending")]}),
+            ("another commit's", {self.base: [bere_status()]}),
+        ):
+            with self.subTest(name):
+                ws = self.intake(body, statuses)
+                self.assert_full(ws, f"no finished `bere` status from Bere was found on `{first[:10]}`")
+                self.assertEqual(
+                    json.loads((ws / "state.json").read_text())["prior"], {}, "nor does it hide a finding as posted"
+                )
+
+    def test_a_rejected_state_still_follows_up_on_open_threads(self):
+        first = self.second_push()
+        # The fix changed another part of the file, so GitHub doesn't mark the thread outdated, and nobody replied.
+        thread = {
+            "id": "T1",
+            "isResolved": False,
+            "isOutdated": False,
+            "path": self.badge,
+            "line": 2,
+            "originalLine": 2,
+            "comments": {
+                "nodes": [
+                    {
+                        "databaseId": 1,
+                        "body": "_Bug_ | _Major_\n\n**x** <!-- bere:finding:abcdef123456 -->",
+                        "author": {"login": "github-actions", "__typename": "Bot"},
+                    }
+                ]
+            },
+            "latest": {"pageInfo": {"hasPreviousPage": False, "startCursor": None}, "nodes": []},
+        }
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        gone = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': 'c' * 40})}\n"
+        for name, walkthrough, statuses in (
+            ("no status", body, {first: []}),
+            ("statuses unread", body, None),
+            ("a commit nobody holds", gone, {"c" * 40: [bere_status()]}),
+        ):
+            with self.subTest(name):
+                ws = self.intake(walkthrough, statuses, threads=[thread, dict(thread, id="T2", path="docs/gone.md")])
+                self.assert_full(ws)
+                run("run", "19.1", "--ws", str(ws))
+                followup = json.loads((ws / "followup/candidates.json").read_text())
+                self.assertEqual([t["thread_id"] for t in followup["candidates"]], ["T1"])
+
+    def test_the_same_head_is_skipped_only_when_bere_finished_a_status_on_it(self):
+        self.second_push()
+        head = self.git("rev-parse", "HEAD")
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n"
+        self.assertIn("no new commits", self.pr(self.intake(body, {head: [bere_status()]}))["skip_reason"])
+        self.assert_full(self.intake(body, {head: []}), "no finished `bere` status")
+
+    def test_a_prior_head_outside_the_history_runs_a_full_review(self):
+        first = self.second_push()
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        self.git("reset", "-q", "--soft", self.base)
+        self.commit({})
+        ws = self.intake(body, {first: [bere_status()]})
+        self.assert_full(ws, f"`{first[:10]}`, the last commit reviewed, wasn't found among this head's ancestors")
+        self.assertIn(
+            self.badge, self.pr(ws)["changed_since"], "the follow-up still sees what changed since the last review"
+        )
+        # The checkout no longer holds the commit: GitHub has to place it.
+        gone = "c" * 40
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': gone})}\n"
+        for compare in (None, {}, {"files": []}, {"files": [], "merge_base_commit": {"sha": self.base}}):
+            with self.subTest(compare=compare):
+                self.assert_full(self.intake(body, {gone: [bere_status()]}, compare=compare), "ancestors")
+
+    def test_without_a_checkout_github_places_the_prior_head(self):
+        first = self.second_push()
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        files = [{"filename": self.badge, "patch": self.git("diff", "-U0", first, "HEAD").split("\n", 4)[4]}]
+        ws = self.intake(
+            body,
+            {first: [bere_status()]},
+            repo_dir=False,
+            compare={"files": files, "merge_base_commit": {"sha": first}},
+        )
+        self.assertTrue(self.pr(ws)["incremental"])
+        ws = self.intake(
+            body,
+            {first: [bere_status()]},
+            repo_dir=False,
+            compare={"files": files, "merge_base_commit": {"sha": self.base}},
+        )
+        self.assert_full(ws, "ancestors")
+
+    def test_a_commit_merged_in_after_the_state_named_it_is_reviewed(self):
+        self.git("switch", "-qc", "x", "main")
+        x = self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'x';", line38="export const x = 1;")}
+        )
+        planted = f"packages/react/src/{state_block({'v': 1, 'head_sha': x})}.ts"
+        self.git("switch", "-q", "pr")
+        b = self.commit({planted: "// a comment\n"})
+        ws = self.intake()
+        self.assertEqual(self.selected(ws), [planted])
+        body = self.walkthrough(ws)
+        self.assertIn(planted.replace("<", "&lt;"), body, "the name is there")
+        self.assertNotIn(planted, body, "and is no block")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "x")
+        self.commit({planted: None})
+        # Bere finished a status on B alone: X was never the head of a run.
+        ws = self.intake(body, {b: [bere_status()]})
+        self.assertEqual(self.selected(ws), [self.badge])
+        self.assertIsNone(self.pr(ws)["skip_reason"])
+        # The same when the state read at the end of the comment names X.
+        ws = self.intake(body + f"\n{state_block({'v': 1, 'head_sha': x})}\n", {b: [bere_status()]})
+        self.assert_full(ws, f"no finished `bere` status from Bere was found on `{x[:10]}`")
+
+    def test_a_push_that_leaves_nothing_to_review_reviews_the_whole_pr(self):
+        first = self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
+        )
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        for name, files in (
+            ("an empty commit", {}),
+            ("a filtered file", {"pnpm-lock.yaml": "lockfileVersion: '9.0'\n"}),
+        ):
+            with self.subTest(name):
+                self.commit(files)
+                ws = self.intake(body, {first: [bere_status()]})
+                self.assert_full(ws, f"nothing to review changed since `{first[:10]}`")
+                self.assertIn("no skip rule applies", run("run", "18.22", "--ws", str(ws), "--phase", "gate"))
+                self.assertFalse((ws / "out/status-final.json").exists(), "no success for a review that didn't run")
+
+    def test_a_pr_with_nothing_reviewable_is_still_skipped(self):
+        first = self.commit({"pnpm-lock.yaml": "lockfileVersion: '9.0'\n"})
+        self.commit({"pnpm-lock.yaml": "lockfileVersion: '9.1'\n"})
+        ws = self.intake(
+            f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n", {first: [bere_status()]}
+        )
+        self.assertEqual(self.pr(ws)["skip_reason"], "no reviewable files after the filters")
+        self.assertEqual(self.pr(ws).get("full_review_because", ""), "")
+
+    # The status of a run whose review found nothing, with what the gates read in it.
+    def final_status(self, ws):
+        for step in ("17.5", "17.6", "18.17", "18.21"):
+            run("run", step, "--ws", str(ws))
+        return json.loads((ws / "out/status-final.json").read_text())["payload"]
+
+    def test_the_gates_decide_the_status_of_a_full_review_too(self):
+        first = self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
+        )
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        head = self.commit({})
+        fake_gh(self.tmp, "mkolmena")
+        for side, text in (("base", GATE_LOCK), ("head", GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"))):
+            (self.tmp / "gh" / side).mkdir()
+            (self.tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
+        for name, statuses in (("nothing left", {first: [bere_status()]}), ("no status", {first: []})):
+            with self.subTest(name):
+                ws = self.intake(body, statuses)
+                self.assert_full(ws)
+                status = self.final_status(ws)
+                self.assertEqual(status["state"], "failure")
+                self.assertTrue(status["description"].startswith("Lockfile gate failed."), status["description"])
+        shutil.rmtree(self.tmp / "gh/head")
+        shutil.rmtree(self.tmp / "gh/base")
+        for name, statuses in (("nothing left", {first: [bere_status()]}), ("no status", {first: []})):
+            with self.subTest(name):
+                ws = self.intake(body, statuses, api=outside_pr(head, pr={"labels": []}))
+                self.assert_full(ws)
+                status = self.final_status(ws)
+                self.assertEqual(status["state"], "failure")
+                self.assertTrue(status["description"].startswith("Workflow gate failed."), status["description"])
+
+    def test_the_label_alone_lifts_the_workflow_gate_on_a_head_it_failed(self):
+        head = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n"
+        # The gate's own failure is Bere's finished status on this head, so the state counts and no review runs again.
+        for api, state in ((outside_pr(head, pr={"labels": []}), "failure"), (outside_pr(head), "success")):
+            ws = self.intake(body, {head: [bere_status("failure")]}, api=api)
+            self.assertEqual((self.pr(ws).get("mode"), self.pr(ws)["full_review_because"]), ("followup", ""))
+            self.assertEqual(self.final_status(ws)["state"], state)
 
 
 class SkippedRunStatus(unittest.TestCase):
