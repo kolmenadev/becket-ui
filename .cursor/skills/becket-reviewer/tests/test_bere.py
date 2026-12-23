@@ -658,7 +658,7 @@ class Safety(unittest.TestCase):
                         "id": 9,
                         "user": {"login": "mkolmena"},
                         "body": "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
-                            base64.b64encode(json.dumps({"head_sha": base}).encode()).decode()
+                            base64.b64encode(json.dumps({"head_sha": base, "failed_checks": []}).encode()).decode()
                         ),
                     }
                 ]
@@ -1066,7 +1066,12 @@ class Markers(unittest.TestCase):
                         else (
                             "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
                                 base64.b64encode(
-                                    json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()
+                                    # A record naming a head names the failed checks too, as all since MAV-523 do.
+                                    json.dumps(
+                                        dict({"failed_checks": []} | state, head_sha=head)
+                                        if "head_sha" in state
+                                        else state
+                                    ).encode()
                                 ).decode()
                             )
                         ),
@@ -1545,7 +1550,12 @@ class Markers(unittest.TestCase):
         # MAV-525: a file named after a state block put one above Bere's own, and a later run took its head as
         # reviewed, read nothing and passed.
         def block(state):
-            return f"<!-- bere:state:{base64.b64encode(json.dumps(state).encode()).decode()} -->"
+            # A record naming a head names the failed checks too, as all since MAV-523 do.
+            return (
+                "<!-- bere:state:"
+                + base64.b64encode(json.dumps({"failed_checks": []} | state if state else state).encode()).decode()
+                + " -->"
+            )
 
         out = self.review(
             "mkolmena",
@@ -1892,6 +1902,31 @@ class Markers(unittest.TestCase):
         )
         self.assertEqual((event, dismissals, status), ("REQUEST_CHANGES", [], "failure"))
         self.assertIn("its replies couldn't be read to the start", risk)
+
+    def test_a_record_that_doesn_t_name_the_failed_checks_starts_no_follow_up(self):
+        # A record from before MAV-523 has no failed_checks, which a follow-up would read as none and pass over a custom
+        # check's failure: on the same head, a thread whose replies can't be read to the start starts a full review.
+        for record, follow_up in (({"failed_checks": []}, True), ({}, False)):
+            with self.subTest(record=record):
+                out = self.review(
+                    "mkolmena",
+                    {},
+                    latest=[
+                        {
+                            "databaseId": 40,
+                            "body": "🐝 Looks good now.\n\n<!-- bere:followup -->",
+                            "author": {"login": "github-actions", "__typename": "Bot"},
+                        }
+                    ],
+                    earlier="fails",
+                    walk_body=lambda head, record=record: (
+                        "<!-- bere:walkthrough -->\n<!-- bere:state:"
+                        + base64.b64encode(json.dumps(dict(record, head_sha=head)).encode()).decode()
+                        + " -->"
+                    ),
+                )[0]
+                self.assertEqual("FOLLOW-UP ONLY" in out, follow_up, out[-600:])
+                self.assertNotIn("no new commits", out)
 
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
@@ -7555,7 +7590,7 @@ class FollowUpDirectPost(unittest.TestCase):
         self.assertEqual((calls, settled), ([], []), "unreadable comments leave no thread to check")
         self.assertEqual(summary["threads"][0]["verdict"], "unclear")
 
-    def gate(self, *, newest=21, history_read=True, walkthrough_fails=False, by_verdict=False):
+    def gate(self, *, newest=21, history_read=True, walkthrough_fails=False, by_verdict=False, newest_later=None):
         # `next --post` runs 18.17, the walkthrough and 18.21 itself. Intake credited T1 by Bere's record for reply 21,
         # or this run's verdict at 19.3 weighed reply 21, and nothing else blocks, so Bere's changes-requested review
         # 55 is due to be lifted.
@@ -7575,12 +7610,19 @@ class FollowUpDirectPost(unittest.TestCase):
         spec.loader.exec_module(bere)
         calls = []
         bere._CHECKED_POSTER.append("mkolmena")
+        # Once the dismissal is out, the author's newest reply is newest_later, if given.
         bere.fetch_threads = lambda *a, **k: [
             {
                 "thread_id": "T1",
                 "answered": False,
                 "history_read": history_read,
-                "reply_ids": list(range(21, newest + 1)),
+                "reply_ids": list(
+                    range(
+                        21,
+                        (newest_later if newest_later and any(c[1].endswith("/dismissals") for c in calls) else newest)
+                        + 1,
+                    )
+                ),
             }
         ]
         bere.gh_api = lambda method, path, calls=calls, **k: (
@@ -7625,6 +7667,14 @@ class FollowUpDirectPost(unittest.TestCase):
                     (False, "failure"),
                     paths,
                 )
+
+    def test_the_direct_post_reads_the_threads_again_before_the_status(self):
+        # The author wrote 22 after the read that let the dismissal go out: the status reads the threads again and
+        # fails, so the pass doesn't go out on a verdict nobody gave on the reply.
+        paths, state = self.gate(newest_later=22)
+        self.assertEqual(
+            ("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in paths, state), (True, "failure")
+        )
 
     def test_the_direct_post_holds_a_pass_and_a_dismissal_on_a_thread_this_run_settled_that_changed(self):
         # 19.3 weighed reply 21 and found T1 addressed. The author wrote 22 before 18.21, or T1's replies no longer

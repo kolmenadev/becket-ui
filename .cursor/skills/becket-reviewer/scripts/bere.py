@@ -1642,7 +1642,9 @@ def cmd_intake(args):
             f["kind"] = "code"
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
     incremental = False
-    last = prior.get("head_sha")
+    # A record from before MAV-523 doesn't say which checks failed, and a follow-up would read that as none: its head
+    # starts no follow-up or re-review, so the whole PR is read and every check runs again.
+    last = prior.get("head_sha") if "failed_checks" in prior else None
     if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full:
         pr["skip_reason"] = "no new commits since the last review (use a full review to start over)"
     elif last and pr.get("source") == "gh" and cfg["auto_review"].get("auto_incremental_review") and not args.full:
@@ -6847,41 +6849,45 @@ def s_18_21(ws):
     # Posting directly, a thread Bere's record credited at intake, or one this run's verdict settled, is read again, as
     # send does: one whose replies no longer read to the start, or that the author wrote on since 19.3 read it, was
     # weighed by nobody (MAV-522, MAV-523).
-    # style-check keep: one read of the threads, for the dismissals and the status below; `rests` is tested for
-    # being empty first, so no thread is read when nothing rests on one
-    stale = (
-        ws.posting()
-        and not ws.state.get("aborted")
-        and bool(
-            rests := (ws.pr.get("credited") or {})
-            | {
-                t["thread_id"]: t.get("settle_id") or 0
-                for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
-                if t.get("verdict") in ("addressed", "justified")
+    # style-check keep: built once, for every read of the threads below
+    rests = (ws.pr.get("credited") or {}) | {
+        t["thread_id"]: t.get("settle_id") or 0
+        for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
+        if t.get("verdict") in ("addressed", "justified")
+    }
+
+    # style-check keep: the threads are read again before each write below, so a reply posted while Bere writes holds
+    # the next one. Statuses have no compare-and-swap: this narrows the window and can't close it.
+    def is_stale():
+        return (
+            ws.posting()
+            and not ws.state.get("aborted")
+            and bool(rests)
+            and not rests.items()
+            <= {
+                (t["thread_id"], (t.get("reply_ids") or [0])[-1] or 0)
+                for t in fetch_threads(
+                    ws.pr["repo"],
+                    ws.pr["number"],
+                    logins=set(ws.cfg.get("post_as") or []) | set(ws.cfg.get("ci_post_as") or []),
+                    pr_author=ws.pr.get("author", ""),
+                    trusted=set((ws.cfg.get("follow_up") or {}).get("trusted_associations") or []),
+                    # Only the reply ids and whether they read to the start count here, not what settles a thread.
+                    settled={},
+                )
+                or []
+                if t["history_read"]
             }
         )
-        and not rests.items()
-        <= {
-            (t["thread_id"], (t.get("reply_ids") or [0])[-1] or 0)
-            for t in fetch_threads(
-                ws.pr["repo"],
-                ws.pr["number"],
-                logins=set(ws.cfg.get("post_as") or []) | set(ws.cfg.get("ci_post_as") or []),
-                pr_author=ws.pr.get("author", ""),
-                trusted=set((ws.cfg.get("follow_up") or {}).get("trusted_associations") or []),
-                # Only the reply ids and whether they read to the start count here, not what settles a thread.
-                settled={},
-            )
-            or []
-            if t["history_read"]
-        }
-    )
-    held = []
+
+    # Once a read finds a thread changed, later writes hold too: a held dismissal leaves a block the status can't pass.
+    held, stale = [], False
     # Step 18.17 staged these. A dismissal lifts a block on this run's verdicts: it waits for the walkthrough that
     # records them, and for every credited thread to stand as credited. Held, a later run lifts the block.
     for p in sorted(ws.f("out").glob("dismissal-*.json")):
         if p.stem.endswith(".response"):
             continue
+        stale = stale or is_stale()
         if stale or "error" in (read_json(ws.f("out", "walkthrough.response.json"), {}) or {}):
             held.append(p.stem)
             continue
@@ -6910,7 +6916,7 @@ def s_18_21(ws):
         # The walkthrough carries the record that lets the next run see what this one settled: without it a pass on
         # this run's verdicts would be undone by the next run.
         state, desc = "failure", "The walkthrough could not be posted, so this review isn't recorded: run Bere again"
-    elif stale:
+    elif stale or is_stale():
         state, desc = "failure", "A thread changed since Bere read it, so its verdict no longer stands: run Bere again"
     # Whatever else the review says, a failed gate fails the status, and a passed one is named in it.
     # A failed one last, so nothing is added to its reason.
