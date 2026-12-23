@@ -4902,6 +4902,9 @@ class CommentRule(unittest.TestCase):
             ("a tab before a heredoc's delimiter", "tools/run.sh", [" cat <<\tEOF", "-# old", "+# new", " EOF"]),
             ("a backslash before a heredoc's delimiter", "tools/run.sh", [" cat <<\\EOF", "-# old", "+# new", " EOF"]),
             ("a heredoc delimiter that is a digit", "tools/run.sh", [" cat <<'1'", "-# old", "+# new", " 1"]),
+            ("a backslash that continues a string", "scripts/prepare.mjs", [' const s = "a\\', '-  b";', '+    b";']),
+            ("a backslash that continues a // comment", "src/main.c", ["+// note \\", " run();"]),
+            ("a backslash before a Windows line end", "src/main.c", ["+// note \\\r", " run();\r"]),
         ):
             with self.subTest(name):
                 self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
@@ -6660,6 +6663,37 @@ class LockfileGate(unittest.TestCase):
     def fails(self, problem, *changes, **kw):
         with self.subTest(problem, changes=changes):
             self.assertIn(problem, "\n".join(self.gate(*changes, **kw)["problems"]))
+
+    def test_a_lockfile_that_is_no_utf_8_fails_as_unread_whatever_the_rest_of_it_says(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-lock-", dir=ROOT.name))
+        # The bytes a lossy read would turn into a replacement character, in a field the gate otherwise accepts.
+        (tmp / "head").write_bytes(
+            GATE_LOCK.replace("sha512-PNPM==}\n", "sha512-PNPM==}\n    deprecated: 'x\udcff'\n", 1).encode(
+                "utf-8", "surrogateescape"
+            )
+        )
+        (tmp / "base").write_text(GATE_LOCK)
+        (tmp / "gh").write_text(
+            f"""#!/usr/bin/env python3
+import sys
+a = sys.argv[1:]
+if "/compare/" in a[-1]:
+    print('{{"merge_base_commit": {{"sha": "base"}}}}')
+elif "/contents/pnpm-lock.yaml" in a[-1]:
+    sys.stdout.buffer.write(open({str(tmp)!r} + "/" + a[-1].split("?ref=")[1], "rb").read())
+"""
+        )
+        (tmp / "gh").chmod(0o755)
+        # style-check keep: read before it's changed, to put it back
+        path = os.environ["PATH"]
+        os.environ["PATH"] = f"{tmp}:{path}"
+        try:
+            # style-check keep: one read of the gate, which runs gh, for both checks below
+            gate = self.bere.lockfile_gate("o/r", "head")
+        finally:
+            os.environ["PATH"] = path
+        self.assertEqual(gate["problems"], ["pnpm-lock.yaml could not be read at base"])
+        self.assertTrue(gate["status"].startswith("Lockfile gate failed."), gate["status"])
 
     def test_main_s_lockfile_against_itself_passes(self):
         text = (BERE.parents[4] / "pnpm-lock.yaml").read_text()

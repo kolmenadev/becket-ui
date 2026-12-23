@@ -812,8 +812,9 @@ def gh(args, *, payload=None, ok_fail=False):
             return None
         sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.decode(errors="replace").strip()[:400]))
     # Decoded here, as text mode turns a lone carriage return in a diff into a line break. JavaScript ends a "//"
-    # comment there, and the code after it, with no "+" in front, would be read as no part of the diff.
-    return r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    # comment there, and the code after it, with no "+" in front, would be read as no part of the diff. Strict, as text
+    # mode was: a file that is no UTF-8 raises, and the lockfile gate fails on it rather than read a lossy copy.
+    return r.stdout.decode("utf-8").replace("\r\n", "\n")
 
 
 def gh_api(method, path, *, payload=None, ok_fail=False, paginate=False):
@@ -2215,12 +2216,16 @@ def s_13_2(ws, phase):
             if not rem and not add:
                 why = "Rename only, no content change."
             elif any(
-                re.search(r"`|\"\"\"|'''|<<[-~]?[ \t]*[\\'\"]?\w|[:-][ \t]*[|>][-+\d]*(?:[ \t]+#.*)?[ \t]*$", t)
+                re.search(
+                    r"`|\"\"\"|'''|<<[-~]?[ \t]*[\\'\"]?\w|[:-][ \t]*[|>][-+\d]*(?:[ \t]+#.*)?[ \t]*$|\\[ \t\r]*$", t
+                )
                 for h in hunks[f["fid"]]
                 for t in [t for _k, t in h["old"]] + [t for _n, _k, t in h["new"]]
             ):
                 # A multi-line string (template literal, triple quotes, heredoc, YAML block) may hold the change, and
-                # there whitespace and comment marks are text. With no lexer, an opener anywhere in the hunk is enough.
+                # there whitespace and comment marks are text. So may a line a backslash continues, whose next line's
+                # indentation is part of a string, or part of a "//" comment in C. With no lexer, an opener anywhere in
+                # the hunk is enough.
                 continue
             elif all(
                 [x.rstrip() if keeps_indent else x.strip() for _k, x in h["old"] if x.strip()]
