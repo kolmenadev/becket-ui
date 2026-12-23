@@ -3231,7 +3231,7 @@ class IncrementalReview(unittest.TestCase):
         return "\n".join(changes.get(f"line{n}", line) for n, line in enumerate(self.lines, start=1)) + "\n"
 
     # The run at the checkout's commit, against main as it is now. `walkthrough` is the body of Bere's comment there.
-    def intake(self, walkthrough="", statuses=None, repo_dir=True, compare=None, threads=(), api=None, extra=()):
+    def intake(self, walkthrough="", statuses=None, *, repo_dir=True, compare=None, threads=(), api=None, extra=()):
         head, ws = self.git("rev-parse", "HEAD"), self.tmp / f"ws-{os.urandom(4).hex()}"
         env = dict(os.environ, PATH=fake_gh(self.tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
@@ -3419,7 +3419,8 @@ class IncrementalReview(unittest.TestCase):
         ws = self.intake()
         self.assertEqual(self.selected(ws), [planted])
         body = self.walkthrough(ws)
-        self.assertIn(planted.replace("<", "&lt;"), body, "the name is there, and is no block")
+        self.assertIn(planted.replace("<", "&lt;"), body, "the name is there")
+        self.assertNotIn(planted, body, "and is no block")
         self.git("merge", "-q", "--no-ff", "-m", "merge", "x")
         self.commit({planted: None})
         # Bere finished a status on B alone: X was never the head of a run.
