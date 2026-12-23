@@ -3211,6 +3211,123 @@ class SkippedRunStatus(unittest.TestCase):
         self.assertFalse((ws / "out/status-final.json").exists())
 
 
+class FilteredFiles(unittest.TestCase):
+    def diff(self, path, head="new file mode 100644", hunk="@@ -0,0 +1 @@\n+run();"):
+        return f"diff --git a/{path} b/{path}\n{head}\n--- /dev/null\n+++ b/{path}\n{hunk}"
+
+    def test_what_can_run_or_ship_is_never_filtered_out(self):
+        c = Case(
+            [
+                self.diff("packages/mcp/src/vendor/x.ts"),
+                self.diff("packages/react/src/__markup__/x.test.ts"),
+                self.diff("packages/react/src/__markup__/y.test.mts"),
+                self.diff("packages/react/src/helpers/x.generated.ts"),
+                self.diff("packages/react/src/__markup__/x.snap", "new file mode 100755"),
+                self.diff("packages/react/src/__markup__/y.snap", "old mode 100644\nnew mode 100755"),
+                self.diff("packages/react/src/__markup__/z.snap", "index 1111111..2222222 100755"),
+                self.diff("packages/tokens/theme/icon.svg"),
+                self.diff("packages/mcp/src/pnpm-lock.yaml"),
+            ]
+        )
+        self.assertEqual({p: f["skip"] for p, f in c.files().items() if f["skip"]}, {})
+
+    def test_assets_snapshots_and_lock_files_are_still_filtered_out(self):
+        c = Case(
+            [
+                self.diff("packages/react/src/__markup__/Button.png"),
+                self.diff("packages/react/src/__markup__/Button.html"),
+                self.diff("packages/react/src/__markup__/Button.snap", "old mode 100755\nnew mode 100644"),
+                self.diff("packages/react/CHANGELOG.md"),
+                self.diff("pnpm-lock.yaml"),
+                self.diff("examples/app/package-lock.json"),
+            ]
+        )
+        self.assertEqual([p for p, f in c.files().items() if not f["skip"]], [])
+        self.assertIn("no reviewable files", json.loads((c.ws / "pr.json").read_text())["skip_reason"])
+
+    def test_a_pr_of_only_code_under_a_filtered_folder_reaches_a_review_call(self):
+        c = Case([self.diff("packages/react/src/__markup__/x.test.ts")])
+        self.assertFalse(json.loads((c.ws / "pr.json").read_text())["skip_reason"])
+        for step in (["18.22", "--phase", "gate"], ["13.2", "--phase", "pre"], ["13.2", "--phase", "parse"], ["14.1"]):
+            run("run", step[0], "--ws", str(c.ws), *step[1:])
+        self.assertFalse((c.ws / "out/status-final.json").exists(), "the gate posts no Review skipped")
+        self.assertEqual(
+            json.loads((c.ws / "worklist.json").read_text()),
+            [c.files()["packages/react/src/__markup__/x.test.ts"]["fid"]],
+        )
+
+    def test_a_skipped_file_keeps_its_risk(self):
+        png = "packages/tokens/theme/logo.png"
+        f = Case([f"diff --git a/{png} b/{png}\nBinary files a/{png} and b/{png} differ"]).files()[png]
+        self.assertEqual((f["skip"], f["risk"]), ("binary file", ["path matches packages/tokens/theme/**"]))
+
+    def test_a_path_filter_over_code_never_passes_a_pr_on_its_own(self):
+        for filters, path, reason in (
+            (["!vendor/**"], "vendor/x.ts", "`path_filters` leaves code unreviewed: vendor/x.ts"),
+            (["docs/**"], "vendor/x.ts", "`path_filters` leaves code unreviewed: vendor/x.ts"),
+            (["!vendor/**"], "vendor/notes.txt", "no reviewable files after the filters"),
+            (["!**/pnpm-lock.yaml"], "pnpm-lock.yaml", "no reviewable files after the filters"),
+            (["docs/**"], "examples/app/package-lock.json", "no reviewable files after the filters"),
+        ):
+            with self.subTest(path, filters=filters):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+                (tmp / "pr.diff").write_text(self.diff(path) + "\n")
+                (tmp / "cfg.json").write_text(json.dumps({"path_filters": filters}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+                )
+                self.assertEqual(json.loads((tmp / "ws/pr.json").read_text())["skip_reason"], reason)
+                run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+                self.assertEqual((tmp / "ws/out/status-final.json").exists(), not reason.startswith("`path_filters`"))
+
+    def test_a_path_filter_skip_says_why_above_the_review_the_walkthrough_keeps(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(self.diff("vendor/x.ts") + "\n")
+        (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!vendor/**"], "review_status": True}))
+        run(
+            *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        )
+        ws = tmp / "ws"
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, number=7, walkthrough_comment_id=9)))
+        review = "<!-- bere:walkthrough -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"
+        for before in (
+            review,
+            review.replace("\n", "\n<!-- bere:skip -->\n> **Review skipped:** old.\n<!-- bere:skip-end -->\n", 1),
+        ):
+            with self.subTest(earlier_note="old." in before):
+                (ws / "context/walkthrough-body.md").write_text(before)
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+                self.assertEqual(
+                    body,
+                    "<!-- bere:walkthrough -->\n<!-- bere:skip -->\n> **Review skipped:** `path_filters` leaves code "
+                    "unreviewed: vendor/x.ts.\n<!-- bere:skip-end -->\n## Walkthrough\n\nText.\n\n"
+                    "<!-- bere:state:e30= -->\n",
+                )
+                self.assertFalse((ws / "out/skip-comment.json").exists(), "no new comment on every push")
+        (ws / "context/walkthrough-body.md").write_text(body)
+        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
+        run("run", "18.7:state", "--ws", str(ws))
+        self.assertNotIn("Review skipped", json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"])
+
+        # A name from the PR can't end the note early, so 18.7:state can't take the review with it (MAV-526).
+        (tmp / "pr.diff").write_text(self.diff("vendor/<!-- bere:skip-end -->.ts") + "\n")
+        run(
+            *["intake", "--ws", str(tmp / "ws2"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        )
+        pr = json.loads((tmp / "ws2/pr.json").read_text())
+        (tmp / "ws2/pr.json").write_text(json.dumps(dict(pr, number=7, walkthrough_comment_id=9)))
+        (tmp / "ws2/context/walkthrough-body.md").write_text(review)
+        run("run", "18.22", "--ws", str(tmp / "ws2"), "--phase", "gate")
+        body = json.loads((tmp / "ws2/out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(body.count("<!-- bere:skip-end -->"), 1, body)
+        self.assertTrue(body.endswith("<!-- bere:skip-end -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"))
+
+
 class RequestChanges(unittest.TestCase):
     def test_a_finding_at_the_threshold_requests_changes_and_fails_the_status(self):
         ws = event_ws(findings=[{"id": "F1", "severity": "major"}])
@@ -7265,6 +7382,23 @@ class WorkflowGate(unittest.TestCase):
         self.assertNotIn("Earlier result", body)
         self.assertIn("Kept above.", body)
         self.assertIn(block, body)
+
+    def test_a_follow_up_takes_out_an_earlier_skip_note_and_the_gate_result_under_it(self):
+        ws = event_ws()
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, workflows=self.gate(), walkthrough_comment_id=9)))
+        # A path-filter skip put its note right after the marker, above an earlier follow-up's gate result.
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n<!-- bere:skip -->\n> **Review skipped:** old.\n<!-- bere:skip-end -->\n\n"
+            "<!-- bere:workflows -->\nEarlier result.\n<!-- bere:workflows-end -->\n\nKept.\n"
+        )
+        for step in ("18.11", "18.7:state"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(body.count("<!-- bere:workflows -->"), 1, body)
+        self.assertNotIn("Earlier result", body)
+        self.assertNotIn("Review skipped", body)
+        self.assertIn("Kept.", body)
 
     def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_the_table_names_the_file(self):
         for role, state, verdict in (("read", "failure", "fail"), ("admin", "success", "pass")):
