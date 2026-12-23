@@ -76,7 +76,7 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
     "@types/node": "22.20.8",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-webdriverio": "5.0.0",
