@@ -26,6 +26,8 @@ from pathlib import Path
 # 0.1.0 is #103-#110.
 VERSION = "0.50.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
+# A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
+WORKFLOW_LABEL = "bere-workflow-ok"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -1489,6 +1491,7 @@ def cmd_intake(args):
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
         pr["lockfile"] = lockfile_gate(repo, pr["head_sha"])
+        pr["workflows"] = workflow_gate(repo, pr["number"], head=pr["head_sha"])
 
     cfg, untrusted = harden_config(
         cfg,
@@ -1684,7 +1687,8 @@ def cmd_intake(args):
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
         (pr.get("skip_reason") == NOTHING_TO_REVIEW and ((incremental and waiting) or standing))
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
-        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
+        # The workflow gate too: the label that lifts it goes on with no new commit.
+        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing or pr.get("workflows")))
     ):
         # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
@@ -1876,8 +1880,8 @@ def cmd_intake(args):
                 "intake again."
             ).format(pr["checkout_note"])
         )
-    if pr.get("lockfile"):
-        print("        {}\n        {}".format(pr["lockfile"]["status"], pr["lockfile"]["text"]))
+    for gate in filter(None, (pr.get("lockfile"), pr.get("workflows"))):
+        print("        {}\n        {}".format(gate["status"], gate["text"]))
     if pr.get("skip_reason"):
         print("        SKIP: " + pr["skip_reason"])
     if pr.get("mode") == "followup":
@@ -4200,6 +4204,19 @@ def s_17_5(ws):
                 else "",
             }
         )
+    if gate := ws.pr.get("workflows"):
+        res.append(
+            {
+                "name": "Workflow change",
+                "mode": "error",
+                "kind": "becket",
+                "verdict": "fail" if gate["problems"] else "pass",
+                "explanation": gate["text"],
+                "resolution": f"A maintainer reads the change, adds the label `{WORKFLOW_LABEL}` and runs Bere again."
+                if gate["problems"]
+                else "",
+            }
+        )
     write_json(ws.f("checks.json"), res)
     c = {v: sum(1 for r in res if r["verdict"] == v) for v in ("pass", "fail", "inconclusive")}
     return f"{c['pass']:d} passed, {c['fail']:d} failed, {c['inconclusive']:d} inconclusive"
@@ -5230,12 +5247,18 @@ def s_18_22(ws, phase):
         if not why:
             return "no skip rule applies"
         ws.state["skip"] = why
-        # With nothing to review but a lockfile that changed, the gate's result is the review (MAV-546).
-        gate = pr.get("lockfile") if why == NOTHING_TO_REVIEW else None
-        body = f"{MARK_WALK}\n{WALK_HEADER}\n\n> " + (
-            f"**{gate['status'].partition('.')[0]}.** {gate['text']}\n"
-            if gate
-            else f"**Review skipped:** {escape_markup(why)}.\n"
+        # With nothing to review but what a gate read, the gates' results are the review (MAV-546), a failed one first.
+        gates = sorted(
+            filter(None, (pr.get("lockfile"), pr.get("workflows")) if why == NOTHING_TO_REVIEW else ()),
+            key=lambda gate: not gate["problems"],
+        )
+        body = (
+            f"{MARK_WALK}\n{WALK_HEADER}\n\n> "
+            + (
+                "\n>\n> ".join(f"**{gate['status'].partition('.')[0]}.** {gate['text']}" for gate in gates)
+                or f"**Review skipped:** {escape_markup(why)}."
+            )
+            + "\n"
         )
         write_text(ws.f("out", "skip.md"), body)
         if cfg.get("review_status") and pr.get("number") and "no new commits" not in why:
@@ -5272,11 +5295,11 @@ def s_18_22(ws, phase):
                 method="POST",
                 path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
                 payload={
-                    "state": "failure" if gate and gate["problems"] else "success",
+                    "state": "failure" if gates and gates[0]["problems"] else "success",
                     "context": cfg["status_context"],
-                    "description": gate["status"][:140] if gate else "Review skipped: " + why,
+                    "description": gates[0]["status"][:140] if gates else "Review skipped: " + why,
                 },
-                why="commit status: the lockfile gate" if gate else "commit status: success (nothing to review)",
+                why="commit status: the gates" if gates else "commit status: success (nothing to review)",
             )
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
@@ -6543,6 +6566,11 @@ def s_18_7_state(ws):
         if RE_STATE.search(body)
         else body.rstrip() + "\n\n" + new_state + "\n"
     )
+    # An earlier run's workflow gate result is where Bere puts it, right after the first marker: the same marker lower
+    # down is text a walkthrough from before 0.47.0 copied from the PR.
+    nb = re.sub(
+        rf"\A{MARK_WALK}\s*<!-- bere:workflows -->.*?<!-- bere:workflows-end -->", MARK_WALK, nb, count=1, flags=re.S
+    )
     # The merge risk is recomputed for this head: one left from an older commit would no longer be true.
     risk = read_text(ws.f("out", "merge-risk.md")).strip()
     # A walkthrough from before 0.4.0 has no risk markers: the risk goes in where 18.7 would have put it.
@@ -6550,6 +6578,14 @@ def s_18_7_state(ws):
         nb = re.sub(r"<!-- bere:risk -->.*?<!-- bere:risk-end -->", lambda m: risk, nb, flags=re.S)
     elif risk:
         nb = nb.replace(MARK_WALK, f"{MARK_WALK}\n\n{risk}", 1)
+    # The checks table stays as the last review left it, so this head's gate result goes above it.
+    if gate := ws.pr.get("workflows"):
+        nb = nb.replace(
+            MARK_WALK,
+            f"{MARK_WALK}\n\n<!-- bere:workflows -->\n**{gate['status'].partition('.')[0]}.** {gate['text']}\n"
+            "<!-- bere:workflows-end -->",
+            1,
+        )
     # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
     if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
         nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
@@ -6627,7 +6663,10 @@ def s_18_20(ws):
     labels = read_json(ws.f("artefacts", "labels.json"))
     if cfg.get("auto_apply_labels") and isinstance(labels, list) and labels:
         allowed = [x.get("label") for x in cfg.get("labeling_instructions", [])]
-        labels = [label for label in labels if not allowed or label in allowed]
+        # GitHub label names ignore case. A model that suggests the label that lifts the workflow gate never adds it.
+        labels = [
+            label for label in labels if (not allowed or label in allowed) and str(label).lower() != WORKFLOW_LABEL
+        ]
         if labels:
             emit(
                 ws,
@@ -6678,7 +6717,10 @@ def s_18_21(ws):
     elif ws.state.get("aborted"):
         state, desc = "success", "Review aborted: " + ws.state["aborted"][:80]
     # Whatever else the review says, a failed gate fails the status, and a passed one is named in it.
-    if gate := ws.pr.get("lockfile"):
+    # A failed one last, so nothing is added to its reason.
+    for gate in sorted(
+        filter(None, (ws.pr.get("lockfile"), ws.pr.get("workflows"))), key=lambda gate: bool(gate["problems"])
+    ):
         state, desc = ("failure", gate["status"]) if gate["problems"] else (state, f"{desc}. {gate['status']}")
     emit(
         ws,
@@ -7581,18 +7623,24 @@ def cmd_send(args):
     # Read again, with this job's own token, before any write the workspace stages is read: the model could have
     # edited the status, left it out, marked it as sent, or staged a write that is refused or can't be read (MAV-546).
     # A failed gate is sent first, so nothing the workspace holds keeps it from the required status.
-    gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
+    # style-check keep: read once, before the first write, for the log and for the status below
+    gates = (
+        [lockfile_gate(pr["repo"], pr["head_sha"]), workflow_gate(pr["repo"], pr["number"], head=pr["head_sha"])]
+        if "status-final" in shapes and pr.get("head_sha")
+        else []
+    )
     sent = already = failed = 0
-    if gate:
+    for gate in filter(None, gates):
         print(f"{gate['status']}\n  {gate['text']}")
-    if gate and gate["problems"]:
+    gate = next((gate for gate in gates if gate and gate["problems"]), None)
+    if gate:
         resp = gh_api(
             "POST",
             shapes["status-final"][1],
             payload={"state": "failure", "context": cfg["status_context"], "description": gate["status"][:140]},
             ok_fail=True,
         )
-        print(("sent   " if resp is not None else "FAILED ") + " status-final: the failed lockfile gate")
+        print(("sent   " if resp is not None else "FAILED ") + " status-final: the failed gate")
         sent += resp is not None
         failed += resp is None
     calls, refused = [], []
@@ -7735,6 +7783,8 @@ def cmd_send(args):
                 # The same path as the ask, with none of its once-per-head checks, so it can't carry that label.
                 # GitHub label names ignore case, so `Coderabbit-Review` is the same label.
                 why = f"{label} is added only by the second-opinion ask"
+            elif name == "apply-labels" and WORKFLOW_LABEL in [x.lower() for x in names]:
+                why = f"{WORKFLOW_LABEL} is added only by a maintainer"
             elif known and not set(names) <= set(known):
                 why = "a label is not in labeling_instructions"
         if why:
@@ -7787,7 +7837,7 @@ def cmd_send(args):
             "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing else was sent.\n  "
             + "\n  ".join(refused)
         )
-    if gate and gate["problems"]:
+    if gate:
         # Sent above: the workspace's own status must not follow it.
         calls = [call for call in calls if call[0] != "status-final"]
     label_failed = False
@@ -9240,6 +9290,116 @@ def lockfile_gate(repo, head):
         )
         + ".",
     )
+
+
+# An outside PR runs its own copy of the workflows, so its `check` and `a11y-browser` can be jobs it wrote. This fails
+# `bere` on one that changes a workflow or an action until a maintainer has read it (MAV-512). None when the gate has
+# nothing to say: the PR is no outsider's, or leaves those folders as they are.
+# Two callers, cmd_intake and cmd_send, for the reason lockfile_gate has.
+def workflow_gate(repo, number, *, head):
+    pr = gh_api("GET", f"repos/{repo}/pulls/{number}", ok_fail=True) or {}
+    source = pr.get("head") or {}
+    # A branch of this repository took write access to push. GitHub shows a member whose membership is private as a
+    # CONTRIBUTOR, so the association alone would stop some maintainers' own PRs. Anyone can open a PR from someone
+    # else's fork, whose owner still pushes to it, so an insider's fork has to be the insider's own.
+    if (source.get("repo") or {}).get("full_name") == repo or (
+        pr.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")
+        and (pr.get("user") or {}).get("login")
+        and pr["user"]["login"] == ((source.get("repo") or {}).get("owner") or {}).get("login")
+    ):
+        return None
+    # Both whole trees and not the PR's file list, which is cut at 3,000 files and compares with the PR's base: a
+    # status belongs to the commit, and the same commit could go to main from another PR. The default branch it is.
+    # A rename shows as its old path and its new one.
+    folders = []
+    for ref in (
+        ((gh_api("GET", f"repos/{repo}/compare/HEAD...{head}", ok_fail=True) or {}).get("merge_base_commit") or {}).get(
+            "sha"
+        ),
+        head,
+    ):
+        tree = (gh_api("GET", f"repos/{repo}/git/trees/{ref}?recursive=1", ok_fail=True) if ref else None) or {}
+        # GitHub cuts a very large tree short and says so: what it left out could be a workflow.
+        folders.append(
+            {
+                entry["path"]: (entry["mode"], entry["sha"])
+                for entry in tree["tree"]
+                if entry["type"] != "tree" and re.match(r"\.github(?:/(?:workflows|actions)(?:/|\Z)|\Z)", entry["path"])
+            }
+            if tree.get("truncated") is False and isinstance(tree.get("tree"), list)
+            else None
+        )
+    if None in folders:
+        why, changed = "The PR's workflow files could not be read", []
+    else:
+        changed = sorted(path for path in {**folders[0], **folders[1]} if folders[0].get(path) != folders[1].get(path))
+        if not changed:
+            return None
+        why = "" if pr else "The PR's author and labels could not be read"
+    # Who put the label on, and when, from GitHub's own record of both: a commit's date is whatever its author typed.
+    # Only the last time it went on counts, since that is what the label on the PR now stands for.
+    if not why and not any(
+        str(label.get("name")).lower() == WORKFLOW_LABEL for label in pr.get("labels") or [] if label
+    ):
+        why = f"No maintainer has added `{WORKFLOW_LABEL}`"
+    if not why:
+        events = gh_api("GET", f"repos/{repo}/issues/{number}/events?per_page=100", ok_fail=True, paginate=True)
+        added = max(
+            (
+                event
+                for event in (events if isinstance(events, list) else [])
+                if event.get("event") == "labeled"
+                and str((event.get("label") or {}).get("name")).lower() == WORKFLOW_LABEL
+            ),
+            key=lambda event: (event["created_at"], event["id"]),
+            default={},
+        )
+        # The newest push to the PR's branch, from the fork's activity log. It has to be the push of this head.
+        pushes = gh_api(
+            "GET",
+            "repos/{}/activity?per_page=1&direction=desc&ref={}".format(
+                (source.get("repo") or {}).get("full_name"),
+                urllib.parse.quote(f"refs/heads/{source.get('ref')}", safe=""),
+            ),
+            ok_fail=True,
+        )
+        push = pushes[0] if isinstance(pushes, list) and pushes else {}
+        actor = added.get("actor") or {}
+        if not added:
+            why = f"Who added `{WORKFLOW_LABEL}` could not be read"
+        elif source.get("sha") != head or push.get("after") != head or not push.get("timestamp"):
+            why = f"When {head[:10]} was pushed could not be read"
+        # Both in GitHub's one format, to the second. A label from the same second could have come first.
+        elif added["created_at"] <= push["timestamp"]:
+            why = f"`{WORKFLOW_LABEL}` went on before the latest push"
+        # A bot adds labels too, and so does the triage role, whose permission here reads as "read".
+        elif actor.get("type") != "User" or (
+            gh_api("GET", f"repos/{repo}/collaborators/{actor.get('login')}/permission", ok_fail=True) or {}
+        ).get("permission") not in ("admin", "write"):
+            why = f"`{WORKFLOW_LABEL}` was added by someone without write access"
+    # Paths come from the PR and end in a comment and a status: no markdown, markup or mention gets there.
+    paths = [re.sub(r"[^A-Za-z0-9 ./+()=~_-]", "", path)[:160] for path in changed]
+    return {
+        "problems": [why] if why else [],
+        "status": (
+            f"Workflow gate failed. {why.replace('`', '')}" + (f", and this PR changes {paths[0]}" if paths else "")
+            if why
+            else f"Workflow gate passed. A maintainer added {WORKFLOW_LABEL}"
+        ),
+        "text": (
+            f"An outside PR needs `{WORKFLOW_LABEL}` from a maintainer to change "
+            + ", ".join(f"`{path}`" for path in paths[:50])
+            + (f" and {len(paths) - 50:d} more" if len(paths) > 50 else "")
+            + ". "
+            if paths
+            else ""
+        )
+        + (
+            f"{why}." + (" A new push needs the label again." if paths else "")
+            if why
+            else f"`{actor['login']}` added `{WORKFLOW_LABEL}` after its latest push."
+        ),
+    }
 
 
 def cmd_dependabot(args):
