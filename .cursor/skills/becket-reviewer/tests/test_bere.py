@@ -4184,6 +4184,33 @@ class RequestChanges(unittest.TestCase):
                     [["built-in", "PR title"], ["custom", "Bere version"]],
                 )
 
+    def test_a_follow_up_drops_a_gate_failure_once_the_gate_finds_nothing_to_check(self):
+        # The last run failed the lockfile and workflow gates. The author reverted both changes and replied on a
+        # thread: intake ran both gates again and found nothing to check, so they add no row, and the old failures go.
+        # A run whose intake didn't run them keeps them.
+        cfg = {"commit_status": True, "status_context": "bere", "fail_status_on_error_checks": True, "post": False}
+        gates = [["becket", "Lockfile"], ["becket", "Workflow change"]]
+        full = followup_ws(cfg=cfg)
+        (full / "enforcement.json").write_text(
+            json.dumps({"error_failures": ["Lockfile", "Workflow change"], "error_checks": gates})
+        )
+        run("run", "18.11", "--ws", str(full))
+        for ran, failures, state in ((True, [], "success"), (False, ["Lockfile", "Workflow change"], "failure")):
+            with self.subTest(ran=ran):
+                ws = followup_ws(cfg=cfg)
+                pr = json.loads((ws / "pr.json").read_text())
+                (ws / "pr.json").write_text(
+                    json.dumps(dict(pr, mode="followup") | ({"lockfile": None, "workflows": None} if ran else {}))
+                )
+                (ws / "state.json").write_text(
+                    json.dumps({"steps": {}, "tasks": {}, "prior": json.loads((full / "last-run.json").read_text())})
+                )
+                (ws / "checks.json").write_text("[]")
+                for step in ("17.6", "18.21"):
+                    run("run", step, "--ws", str(ws))
+                self.assertEqual(json.loads((ws / "enforcement.json").read_text())["error_failures"], failures)
+                self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], state)
+
     def test_a_follow_up_keeps_a_blocking_finding_whose_comment_never_posted(self):
         cfg = {"request_changes_workflow": True, "commit_status": True, "status_context": "bere", "post": False}
         full = followup_ws(cfg=cfg)
@@ -7528,13 +7555,19 @@ class FollowUpDirectPost(unittest.TestCase):
         self.assertEqual((calls, settled), ([], []), "unreadable comments leave no thread to check")
         self.assertEqual(summary["threads"][0]["verdict"], "unclear")
 
-    def gate(self, *, newest=21, history_read=True, walkthrough_fails=False):
+    def gate(self, *, newest=21, history_read=True, walkthrough_fails=False, by_verdict=False):
         # `next --post` runs 18.17, the walkthrough and 18.21 itself. Intake credited T1 by Bere's record for reply 21,
-        # and nothing else blocks, so Bere's changes-requested review 55 is due to be lifted.
+        # or this run's verdict at 19.3 weighed reply 21, and nothing else blocks, so Bere's changes-requested review
+        # 55 is due to be lifted.
         ws_dir = event_ws(standing=[{"id": 55, "login": "mkolmena"}], cfg={"post_as": ["mkolmena"]})
         (ws_dir / "pr.json").write_text(
-            json.dumps(dict(json.loads((ws_dir / "pr.json").read_text()), credited={"T1": 21}))
+            json.dumps(dict(json.loads((ws_dir / "pr.json").read_text()), credited={} if by_verdict else {"T1": 21}))
         )
+        if by_verdict:
+            (ws_dir / "followup").mkdir(exist_ok=True)
+            (ws_dir / "followup/summary.json").write_text(
+                json.dumps({"threads": [{"thread_id": "T1", "verdict": "addressed", "settle_id": 21}]})
+            )
         (ws_dir / "state.json").write_text(json.dumps({"steps": {}, "tasks": {}, "post": True}))
         (ws_dir / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
         spec = importlib.util.spec_from_file_location("bere", BERE)
@@ -7590,6 +7623,22 @@ class FollowUpDirectPost(unittest.TestCase):
                 self.assertEqual(
                     ("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in paths, state),
                     (False, "failure"),
+                    paths,
+                )
+
+    def test_the_direct_post_holds_a_pass_and_a_dismissal_on_a_thread_this_run_settled_that_changed(self):
+        # 19.3 weighed reply 21 and found T1 addressed. The author wrote 22 before 18.21, or T1's replies no longer
+        # read to the start: the verdict no longer stands, so the block stays and the status fails.
+        for newest, history_read, lifted, state in (
+            (21, True, True, "success"),
+            (22, True, False, "failure"),
+            (21, False, False, "failure"),
+        ):
+            with self.subTest(newest=newest, history_read=history_read):
+                paths, status = self.gate(newest=newest, history_read=history_read, by_verdict=True)
+                self.assertEqual(
+                    ("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in paths, status),
+                    (lifted, state),
                     paths,
                 )
 

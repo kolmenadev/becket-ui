@@ -4208,7 +4208,11 @@ def s_17_6(ws):
         # so its status can't pass over it (MAV-523). Kind and name, as a custom check may share a scripted one's name.
         x
         for x in ((ws.state.get("prior") or {}).get("failed_checks") or [] if ws.pr.get("mode") == "followup" else [])
-        if isinstance(x, list) and len(x) == 2 and all([r.get("kind"), r["name"]] != x for r in res)
+        if isinstance(x, list)
+        and len(x) == 2
+        and all([r.get("kind"), r["name"]] != x for r in res)
+        # Intake ran the gates again: one that found nothing to check this time has no row, and its old failure is gone.
+        and not (x[0] == "becket" and {"Lockfile": "lockfile", "Workflow change": "workflows"}.get(x[1]) in ws.pr)
     ]
     errs = [name for _kind, name in failed]
     warns = [r["name"] for r in res if r["verdict"] == "fail" and r["mode"] == "warning"]
@@ -6840,14 +6844,23 @@ def s_18_20(ws):
 
 
 def s_18_21(ws):
-    # Posting directly, a thread Bere's record credited at intake is read again, as send does: one whose replies no
-    # longer read to the start, or that the author wrote on since, was weighed by nobody (MAV-522, MAV-523).
-    # style-check keep: one read of the threads, for the dismissals and the status below
+    # Posting directly, a thread Bere's record credited at intake, or one this run's verdict settled, is read again, as
+    # send does: one whose replies no longer read to the start, or that the author wrote on since 19.3 read it, was
+    # weighed by nobody (MAV-522, MAV-523).
+    # style-check keep: one read of the threads, for the dismissals and the status below; `rests` is tested for
+    # being empty first, so no thread is read when nothing rests on one
     stale = (
         ws.posting()
         and not ws.state.get("aborted")
-        and bool(ws.pr.get("credited"))
-        and not ws.pr["credited"].items()
+        and bool(
+            rests := (ws.pr.get("credited") or {})
+            | {
+                t["thread_id"]: t.get("settle_id") or 0
+                for t in (read_json(ws.f("followup", "summary.json"), {}) or {}).get("threads", [])
+                if t.get("verdict") in ("addressed", "justified")
+            }
+        )
+        and not rests.items()
         <= {
             (t["thread_id"], (t.get("reply_ids") or [0])[-1] or 0)
             for t in fetch_threads(
