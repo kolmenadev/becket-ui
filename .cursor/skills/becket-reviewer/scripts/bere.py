@@ -1696,7 +1696,12 @@ def cmd_intake(args):
             # image: any other binary could be source nobody read.
             old = [t for _k, t in unit.get("old", [])]
             at = unit.get("old_start", 0) - 1
-            places = [n for n in range(len(base_lines)) if base_lines[n : n + len(old)] == old] if old else [at]
+            # Only where the whole block still fits: a deleted file is one block as long as the file.
+            places = (
+                [n for n in range(len(base_lines) - len(old) + 1) if base_lines[n : n + len(old)] == old]
+                if old
+                else [at]
+            )
             # 168 bits: the PR's author writes the text, so two hunks that share a hash must be out of reach. A new
             # mode is in it too, since a script that became executable is another change around the same lines.
             unit["hash"] = (
@@ -5717,14 +5722,36 @@ def s_18_11(ws):
     posted = set(flt.get("inline", [])) | set(flt.get("outside", []))
     prints = sorted(set((prior.get("fingerprints") or []) + [f["fingerprint"] for f in fs if f["id"] in posted]))[-400:]
     triage, hunks = read_json(ws.f("triage.json"), {}), ws.hunks()
-    # Step 13.2 judged each of these, and step 14.5 read the ones it sent on. A follow-up judges none. A skipped file
-    # (too large, or a repeat of another) stays out, so the next review takes it up again (MAV-528).
+    # The review calls each hunk went into, and whether each one came back and passed its checks.
+    calls = {}
+    for bt in read_json(ws.f("batches.json"), []):
+        for item in bt["items"]:
+            calls.setdefault((item["fid"], item["idx"]), []).append(
+                (ws.state.get("tasks", {}).get("14.5-" + bt["bid"]) or {}).get("status") == "done"
+            )
+    # style-check keep: built once, not for every hunk below
+    split = {
+        (fid, part["idx"])
+        for fid, parts in read_json(ws.f("formatted.json"), {}).items()
+        for part in parts
+        if part.get("part")
+    }
+    # Covered is what step 13.2 approved, and what step 14.5 read whole. Work it was meant for isn't enough: step 14.4
+    # leaves out a hunk with no line on the new side (a deleted file), and sends one it splits without its removed
+    # lines. A skipped file (too large, or a repeat of another) stays out too, and a follow-up reads nothing. What is
+    # left out here, the next review takes up again (MAV-528).
     covered = {
         (f["path"], h.get("hash"))
         for f in ws.files()
         if f["fid"] in triage and not f["skip"]
         for h in hunks[f["fid"]]
         if h.get("hash")
+        and (
+            triage[f["fid"]].get("verdict") == "APPROVED"
+            or (
+                all(calls.get((f["fid"], h["idx"])) or [False]) and not (h["removed"] and (f["fid"], h["idx"]) in split)
+            )
+        )
     }
     st = {
         "v": 1,

@@ -3310,10 +3310,26 @@ class IncrementalReview(unittest.TestCase):
     def selected(self, ws):
         return [f["path"] for f in json.loads((ws / "files.json").read_text()) if not f["skip"]]
 
-    # Bere's comment as the run in `ws` writes it, with no finding.
-    def walkthrough(self, ws):
-        for step in ("13.3", "13.4", "13.2", "18.16", "18.8", "18.11", "18.7"):
+    # The review calls the run in `ws` packs. Triage sends every file to review but those in `approved`.
+    def pack(self, ws, approved=()):
+        (ws / "summaries").mkdir(exist_ok=True)
+        for f in json.loads((ws / "files.json").read_text()):
+            if f["path"] in approved:
+                (ws / "summaries" / f"{f['fid']}.md").write_text("Nothing to see.\n[TRIAGE]: APPROVED\n")
+        for step in ("13.3", "13.4", "13.2", "14.1", "14.4", "14.3", "14.2"):
             run("run", step, "--ws", str(ws), *(["--phase", "post"] if step == "13.2" else []))
+        return json.loads((ws / "batches.json").read_text())
+
+    # Bere's comment as the run in `ws` writes it, with every review call back but `lost`, and no finding.
+    def walkthrough(self, ws, approved=(), lost=()):
+        batches = self.pack(ws, approved)
+        state = json.loads((ws / "state.json").read_text())
+        state["tasks"] = {
+            f"14.5-{b['bid']}": {"status": "blocked" if set(lost) & set(b["files"]) else "done"} for b in batches
+        }
+        (ws / "state.json").write_text(json.dumps(state))
+        for step in ("18.16", "18.8", "18.11", "18.7"):
+            run("run", step, "--ws", str(ws))
         return (ws / "out/walkthrough.md").read_text()
 
     # Bere's comment with the state it wrote for the last commit `review` covered, changed as given.
@@ -3321,9 +3337,9 @@ class IncrementalReview(unittest.TestCase):
         return f"<!-- bere:walkthrough -->\n\n{state_block({**self.state, 'head_sha': head, **state})}\n"
 
     # A whole review at the checkout's commit, up to its comment.
-    def review(self, body="", statuses=None):
+    def review(self, body="", statuses=None, **calls):
         ws = self.intake(body, statuses)
-        body = self.walkthrough(ws)
+        body = self.walkthrough(ws, **calls)
         self.state = json.loads(base64.b64decode(re.search(r"<!-- bere:state:(\S+) -->\s*\Z", body).group(1)).decode())
         return body
 
@@ -3953,9 +3969,7 @@ class IncrementalReview(unittest.TestCase):
         )
         ws = self.intake(body, {first: [bere_status()]})
         self.assertEqual(self.narrowed(ws), {self.badge: [1], path: [1]})
-        for step in ("13.3", "13.4", "13.2", "14.1", "14.4", "14.3", "14.2"):
-            run("run", step, "--ws", str(ws), *(["--phase", "post"] if step == "13.2" else []))
-        batches = json.loads((ws / "batches.json").read_text())
+        batches = self.pack(ws)
         [prompt] = [
             text
             for text in ((ws / "prompts" / f"{b['bid']}.md").read_text() for b in batches)
@@ -4040,6 +4054,53 @@ class IncrementalReview(unittest.TestCase):
         self.assertEqual(
             self.narrowed(self.intake(body, {second: [bere_status()]})), {"packages/react/src/utils/other.ts": [1]}
         )
+
+    def test_a_deleted_file_counts_as_reviewed_only_when_triage_approved_it(self):
+        path = "packages/react/src/utils/guard.ts"
+        self.on_main(path, "export const guard = true;\n")
+        first = self.commit({path: None, self.badge: self.changed_badge(line2="export const line2 = 'two';")})
+        for approved, ledger in (((), {self.badge}), ((path,), {self.badge, path})):
+            with self.subTest(approved=approved):
+                self.git("switch", "-qC", "next", first)
+                body = self.review(approved=approved)
+                self.assertEqual(set(self.state["ledger"]), ledger)
+                self.commit({})
+                ws = self.intake(body, {first: [bere_status()]})
+                if approved:
+                    self.assertEqual(self.pr(ws)["already_reviewed"], first)
+                else:
+                    # No call reads it, so it comes back at every push, and never by itself passes as reviewed.
+                    self.assertEqual(self.pr(ws)["already_reviewed"], "")
+                    self.assertEqual(self.narrowed(ws), {path: [0]})
+
+    def test_a_hunk_no_call_read_whole_is_reviewed_again(self):
+        path = "packages/react/src/utils/table.ts"
+        lines = "".join(f"export const row{n} = {n};\n" for n in range(60))
+        self.git("switch", "-q", "main")
+        # Calls so small that a hunk of 60 lines is split over two.
+        self.base = self.commit(
+            {
+                ".bere.json": json.dumps(
+                    {"post_as": ["mkolmena"], "budgets": {"review_batch_tokens": 6500, "reserve_tokens": 6000}}
+                ),
+                path: lines,
+            }
+        )
+        added = {"packages/react/src/utils/new.ts": lines}
+        for name, files, calls, covered in (
+            ("split, and it only adds", added, {}, True),
+            ("split, and the calls don't show what it removes", {path: lines.replace("row", "col")}, {}, False),
+            ("a call that never passed its checks", added, {"lost": list(added)}, False),
+        ):
+            with self.subTest(name):
+                self.git("switch", "-qC", "pr", "main")
+                self.commit(files)
+                ws = self.intake()
+                self.walkthrough(ws, **calls)
+                [parts] = json.loads((ws / "formatted.json").read_text()).values()
+                self.assertGreater(len(parts), 1, "the hunk was split")
+                ledger = json.loads((ws / "last-run.json").read_text())["ledger"]
+                self.assertEqual(set(ledger), set(files) if covered else set())
 
     def test_a_removal_next_to_an_added_line_in_one_push_is_reviewed(self):
         first = self.commit({"docs/a.md": "a\n"})
