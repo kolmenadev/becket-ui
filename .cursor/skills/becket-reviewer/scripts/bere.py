@@ -9239,28 +9239,31 @@ def lockfile_gate(repo, head):
     base = (
         (gh_api("GET", f"repos/{repo}/compare/HEAD...{head}", ok_fail=True) or {}).get("merge_base_commit") or {}
     ).get("sha")
-    try:
-        texts = [
-            gh(
-                ["api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}?ref={ref}"],
-                ok_fail=True,
+    texts, unread = [], ""
+    for path, ref in (
+        (("pnpm-lock.yaml", base), ("pnpm-lock.yaml", head), ("pnpm-workspace.yaml", head))
+        + (("package.json", head), ("package.json", base))
+        if base
+        else ()
+    ):
+        try:
+            texts.append(
+                gh(
+                    ["api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}?ref={ref}"],
+                    ok_fail=True,
+                )
             )
-            for path, ref in (
-                ("pnpm-lock.yaml", base),
-                ("pnpm-lock.yaml", head),
-                ("pnpm-workspace.yaml", head),
-                ("package.json", head),
-                ("package.json", base),
-            )
-            if base
-        ] or [None, None]
-    except UnicodeDecodeError:
-        # No lockfile pnpm wrote: unread, so it fails below instead of ending the run with no status.
-        texts = [None, None]
-    if texts[0] is None or texts[1] is None:
+        except UnicodeDecodeError:
+            # No file pnpm or a person wrote: unread, so the gate fails below, naming it, instead of ending the run with
+            # no status.
+            unread = unread or f"{path} could not be read at {ref}"
+            texts.append(None)
+    texts = texts or [None, None]
+    if unread or texts[0] is None or texts[1] is None:
         gate = {
             "problems": [
-                "pnpm-lock.yaml could not be read at "
+                unread
+                or "pnpm-lock.yaml could not be read at "
                 + (head if texts[0] is not None else base or "the merge base with main")
             ],
             "added": [],

@@ -6664,36 +6664,40 @@ class LockfileGate(unittest.TestCase):
         with self.subTest(problem, changes=changes):
             self.assertIn(problem, "\n".join(self.gate(*changes, **kw)["problems"]))
 
-    def test_a_lockfile_that_is_no_utf_8_fails_as_unread_whatever_the_rest_of_it_says(self):
-        tmp = Path(tempfile.mkdtemp(prefix="bere-lock-", dir=ROOT.name))
+    def test_a_file_that_is_no_utf_8_fails_the_gate_naming_it_and_its_commit(self):
         # The bytes a lossy read would turn into a replacement character, in a field the gate otherwise accepts.
-        (tmp / "head").write_bytes(
-            GATE_LOCK.replace("sha512-PNPM==}\n", "sha512-PNPM==}\n    deprecated: 'x\udcff'\n", 1).encode(
-                "utf-8", "surrogateescape"
-            )
-        )
-        (tmp / "base").write_text(GATE_LOCK)
-        (tmp / "gh").write_text(
-            f"""#!/usr/bin/env python3
-import sys
+        lossy = GATE_LOCK.replace("sha512-PNPM==}\n", "sha512-PNPM==}\n    deprecated: 'x\udcff'\n", 1)
+        for path, ref in (("pnpm-lock.yaml", "head"), ("pnpm-lock.yaml", "base"), ("package.json", "head")):
+            tmp = Path(tempfile.mkdtemp(prefix="bere-lock-", dir=ROOT.name))
+            for name, text in (
+                ("pnpm-lock.yaml@base", GATE_LOCK if ref == "head" else lossy),
+                ("pnpm-lock.yaml@head", lossy if path == "pnpm-lock.yaml" and ref == "head" else GATE_LOCK),
+                ("package.json@head", '{"name": "\udcff"}' if path == "package.json" else "{}"),
+            ):
+                (tmp / name).write_bytes(text.encode("utf-8", "surrogateescape"))
+            (tmp / "gh").write_text(
+                f"""#!/usr/bin/env python3
+import os, sys
 a = sys.argv[1:]
 if "/compare/" in a[-1]:
     print('{{"merge_base_commit": {{"sha": "base"}}}}')
-elif "/contents/pnpm-lock.yaml" in a[-1]:
-    sys.stdout.buffer.write(open({str(tmp)!r} + "/" + a[-1].split("?ref=")[1], "rb").read())
+elif "/contents/" in a[-1]:
+    name = {str(tmp)!r} + "/" + a[-1].split("/contents/")[1].replace("?ref=", "@")
+    sys.stdout.buffer.write(open(name, "rb").read() if os.path.exists(name) else b"")
 """
-        )
-        (tmp / "gh").chmod(0o755)
-        # style-check keep: read before it's changed, to put it back
-        path = os.environ["PATH"]
-        os.environ["PATH"] = f"{tmp}:{path}"
-        try:
-            # style-check keep: one read of the gate, which runs gh, for both checks below
-            gate = self.bere.lockfile_gate("o/r", "head")
-        finally:
-            os.environ["PATH"] = path
-        self.assertEqual(gate["problems"], ["pnpm-lock.yaml could not be read at base"])
-        self.assertTrue(gate["status"].startswith("Lockfile gate failed."), gate["status"])
+            )
+            (tmp / "gh").chmod(0o755)
+            # style-check keep: read before it's changed, to put it back
+            search = os.environ["PATH"]
+            os.environ["PATH"] = f"{tmp}:{search}"
+            try:
+                # style-check keep: one read of the gate, which runs gh, for both checks below
+                gate = self.bere.lockfile_gate("o/r", "head")
+            finally:
+                os.environ["PATH"] = search
+            with self.subTest(path, ref=ref):
+                self.assertEqual(gate["problems"], [f"{path} could not be read at {ref}"])
+                self.assertTrue(gate["status"].startswith("Lockfile gate failed."), gate["status"])
 
     def test_main_s_lockfile_against_itself_passes(self):
         text = (BERE.parents[4] / "pnpm-lock.yaml").read_text()
