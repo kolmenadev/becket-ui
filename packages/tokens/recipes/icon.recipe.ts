@@ -16,6 +16,9 @@ export const icon: ReturnType<typeof defineRecipe> = defineRecipe({
       width: '100%',
       height: '100%',
     },
+    // --becket-dir (theme-base.css) is -1 under the nearest rtl, also in builds whose CSS minifier
+    // rewrites :dir(), so an arrow points along the reading direction.
+    '& > svg[data-mirror]': { transform: 'scaleX(var(--becket-dir, 1))' },
   },
   variants: {
     size: {

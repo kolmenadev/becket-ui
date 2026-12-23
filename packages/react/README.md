@@ -111,7 +111,8 @@ Components rely on three platform features:
 - `@becket-ui/react` — React components
 - `@becket-ui/tokens` — tokens, recipes, prebuilt CSS
 
-Becket UI is tested left-to-right only: RTL layouts are not supported yet and are planned for 1.0.
+Layout and directional icons mirror under `dir="rtl"`: recipes use logical properties, and the
+chevrons, the Breadcrumb separator and `ExternalLinkIcon` flip. Set `dir` once on `<html>`.
 
 ## Docs
 

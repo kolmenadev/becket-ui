@@ -41,13 +41,15 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       '&[href]:not([aria-current="page"])': {
         _hover: { backgroundColor: 'surfaceHover' },
       },
-      // Brand fill takes `textOnBrand` ink: cream on yellow fails AA.
+      // The selected fill Tabs, Checkbox and Radio use, with its own ink. Hover underlines the
+      // number and leaves the fill: a theme can put the ink on either side of the fill, so no
+      // shade of it keeps the number's contrast in every theme.
       '&[aria-current="page"]': {
-        backgroundColor: 'primary',
-        color: 'textOnBrand',
-        _hover: { backgroundColor: 'primaryHover' },
-        // Forced colors drop the brand fill. A Highlight fill is how Windows marks the selected or
-        // current item, and it leaves the outline free for the focus ring (WCAG 2.4.7). The
+        backgroundColor: 'indicator',
+        color: 'textOnIndicator',
+        _hover: { textDecoration: 'underline' },
+        // Forced colors drop the indicator fill. A Highlight fill is how Windows marks the selected
+        // or current item, and it leaves the outline free for the focus ring (WCAG 2.4.7). The
         // underline marks the page without color.
         _highContrast: {
           forcedColorAdjust: 'none',
@@ -58,7 +60,7 @@ export const pagination: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
           // color Chrome repaints the other links' ring to. The 2px offset leaves a Canvas gap
           // between the ring and the fill.
           outlineColor: 'Highlight',
-          // The brand hover fill above would show through, since nothing repaints it here.
+          // The hover fill above would show through, since nothing repaints it here.
           _hover: { backgroundColor: 'Highlight' },
         },
       },

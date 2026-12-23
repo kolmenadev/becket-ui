@@ -25,6 +25,18 @@ export const Default: Story = {};
 
 export const ForcedColors: Story = { ...Default, parameters: { forcedColors: true } };
 
+// style-check keep: RTL is an initialism and keeps one case; the story id and name stay "RTL".
+export const RTL: Story = {
+  ...Default,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 export const Middle: Story = { args: { page: 6 } };
 
 export const LastPage: Story = { args: { page: 12 } };

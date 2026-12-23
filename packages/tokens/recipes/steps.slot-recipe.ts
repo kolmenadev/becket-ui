@@ -49,11 +49,11 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         borderColor: 'indicator',
         _highContrast: { borderColor: 'Highlight' },
       },
-      // Brand fill takes `textOnBrand` ink: cream on yellow fails AA.
+      // The selected fill Tabs, Checkbox and Radio use, with its own ink.
       '[data-status="complete"] > &': {
-        backgroundColor: 'primary',
-        borderColor: 'primary',
-        color: 'textOnBrand',
+        backgroundColor: 'indicator',
+        borderColor: 'indicator',
+        color: 'textOnIndicator',
       },
     },
     content: { display: 'flex', flexDirection: 'column', gap: '1', minWidth: 0 },
@@ -67,6 +67,17 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       horizontal: {
         root: {
           flexDirection: 'row',
+          // The list is its own container, so below the sm breakpoint its steps stack the way
+          // `vertical` draws them, in CSS alone (WCAG 1.4.10). A container is sized as if it were
+          // empty, so the width keeps it from collapsing in a flex row; wrapping lets each step
+          // take a line of its own.
+          containerType: 'inline-size',
+          width: '100%',
+          // A parent sized to its content, such as a default Card, would size it as if empty too,
+          // and 100% of that is nothing: there the list counts as the breakpoint's width, where its
+          // steps still sit side by side.
+          containIntrinsicInlineSize: 'token(breakpoints.sm)',
+          flexWrap: 'wrap',
           '& > li': { flex: '1' },
           '& > li:not(:last-child)::after': {
             content: '""',
@@ -78,7 +89,22 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             borderColor: 'border',
           },
           '& > li[data-status="complete"]:not(:last-child)::after': {
-            borderColor: 'primary',
+            borderColor: 'indicator',
+          },
+          '@container (width < token(breakpoints.sm))': {
+            '& > li': { flexBasis: '100%', paddingBottom: 'md' },
+            '& > li:not(:last-child)::after': {
+              position: 'absolute',
+              // The row's flex-start would shrink the line to its empty content.
+              alignSelf: 'stretch',
+              top: 'var(--beckui-steps-marker)',
+              bottom: 0,
+              insetInlineStart: 'calc(var(--beckui-steps-marker) / 2 - 1px)',
+              marginTop: 0,
+              borderTopWidth: 0,
+              borderInlineStartWidth: '2px',
+              borderInlineStartStyle: 'solid',
+            },
           },
         },
       },
@@ -97,7 +123,7 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             borderColor: 'border',
           },
           '& > li[data-status="complete"]:not(:last-child)::after': {
-            borderColor: 'primary',
+            borderColor: 'indicator',
           },
         },
       },

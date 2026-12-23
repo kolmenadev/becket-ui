@@ -89,6 +89,42 @@ describe('Tabs', () => {
   });
 });
 
+describe('Tabs hover', () => {
+  it.each(['dark', 'light'])(
+    "underlines a hovered tab in borderControl, and keeps the selected tab's indicator under the pointer (%s)",
+    async (theme) => {
+      render(
+        <div data-theme={theme}>
+          <span data-testid="control" style={{ color: 'var(--beckui--colors-border-control)' }} />
+          <span data-testid="indicator" style={{ color: 'var(--beckui--colors-indicator)' }} />
+          <Tabs defaultValue="Overview">
+            <TabList>
+              <Tab value="Activity">Activity</Tab>
+              <Tab value="Overview">Overview</Tab>
+            </TabList>
+            <TabPanel value="Activity">Second panel.</TabPanel>
+            <TabPanel value="Overview">First panel.</TabPanel>
+          </Tabs>
+        </div>,
+      );
+      expect(getComputedStyle(page.getByTestId('control').element()).color).not.toBe(
+        getComputedStyle(page.getByTestId('indicator').element()).color,
+      );
+
+      // The probes resolve each token to the color getComputedStyle writes for the underline.
+      for (const [name, probe] of [
+        ['Activity', 'control'],
+        ['Overview', 'indicator'],
+      ]) {
+        await userEvent.hover(page.getByRole('tab', { name }));
+        await expect
+          .poll(() => getComputedStyle(page.getByRole('tab', { name }).element()).borderBottomColor)
+          .toBe(getComputedStyle(page.getByTestId(probe).element()).color);
+      }
+    },
+  );
+});
+
 describe('Tabs at 320px', () => {
   it('scrolls a long tab list instead of the page, and End brings the last tab into view', async () => {
     await page.viewport(320, 568);

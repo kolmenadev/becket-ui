@@ -35,11 +35,13 @@ export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
       sm: { list: { fontSize: 'sm' } },
       md: { list: { fontSize: 'md' } },
     },
-    // Drawn between items in CSS, with empty alternative text, so screen readers don't read them.
+    // Drawn in CSS, with empty alternative text, so screen readers don't read them. Each one ends
+    // the item before it, inside that item's inline-flex box, so a wrapping trail breaks between
+    // items and no line starts with a separator.
     separator: {
       chevron: {
         list: {
-          '& > li + li::before': {
+          '& > li:not(:last-child)::after': {
             content: '"" / ""',
             // A glyph in a line of text follows the type scale (becket.mdc "Sizing and spacing").
             width: '{fontSizes.text-md}',
@@ -49,10 +51,13 @@ export const breadcrumb: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe(
               "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E\")",
             maskSize: 'contain',
             maskRepeat: 'no-repeat',
+            // The chevron points along the trail, so --becket-dir (theme-base.css) turns it around
+            // under rtl.
+            transform: 'scaleX(var(--becket-dir, 1))',
           },
         },
       },
-      slash: { list: { '& > li + li::before': { content: '"/" / ""' } } },
+      slash: { list: { '& > li:not(:last-child)::after': { content: '"/" / ""' } } },
     },
   },
   defaultVariants: { size: 'sm', separator: 'chevron' },
