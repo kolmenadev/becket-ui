@@ -1,5 +1,125 @@
 # @becket-ui/tokens
 
+## 0.14.0
+
+### Minor Changes
+
+- b1463d7: Components: Avatar. The `avatar` recipe has a `glyph` slot: hidden by default, shown at
+  `sm` at 2/3 of the disc, where the initials are hidden.
+- b1463d7: Breaking: `Badge` shows its text in the case it's written in. The `badge` recipe and the
+  `avatar` recipe's `initials` slot no longer set `text-transform: uppercase`, which gets Turkish i
+  and German ß wrong. Write capitals in the text to keep them: `<Badge>NEW</Badge>`. `Avatar` still
+  uppercases its initials in JavaScript, so it looks the same. A tokens test now fails on any recipe
+  that sets `textTransform` to anything but `none`.
+
+  Components: Badge, Avatar.
+
+- b1463d7: Components: Badge. Badge sizes are Tag's: `md` text goes from `xs` to `sm` and `lg` from
+  `sm` to `md`, so each size is taller than the one before it and a Badge is as tall as a Tag of the
+  same size in one row. Badge padding now reads the `--beckui-tag-px-*` and `--beckui-tag-py-*`
+  density variables, with the same defaults it had.
+- 8221234: Components: Button. The Button recipe gains a `danger` variant: the outline look with a
+  2px `danger` border and label. The hover fills with `surfaceHover` and turns the label to `text`;
+  the border stays `danger`. It has no filled look and no `gradient`. `checkBecketThemeContrast` now
+  also checks `danger` on `surfaceHover` at 3:1, for that border.
+- 8325297: Components: Checkbox. A checkbox whose input has `indeterminate` set shows a dash on the
+  checked fill, and a `HighlightText` dash on `Highlight` in forced colors. `indeterminate` is a DOM
+  property, so the app sets it on the input through Checkbox's `ref`; there is no prop.
+- 8325297: Components: Checkbox. The `checkbox` recipe draws a `danger` edge on the box next to an
+  input with `aria-invalid="true"`, as the `radio` recipe already does.
+- 8325297: Components: Checkbox, Radio. The label's line height goes from `1` to the `tight` step
+  (1.25), so a label that wraps no longer has touching lines. The box stays centred on the first
+  line, and a one-line label keeps its 24px row.
+- 3a08034: Components: Drawer. The open panel is a flex column: the header and footer keep their
+  size, and the body takes the height left between them and scrolls on its own. The footer sits at
+  the end of the panel under short content and stays in view under long content, where only the body
+  scrolls. The body has `xs` padding inside its scroll box, offset by an equal negative margin, so a
+  field's focus ring at its edge isn't clipped and the text stays where it was.
+- 88cab2d: Components: Field. On md fields, the default size, the error text is `sm`, a step above
+  the helper, as on lg fields; sm fields keep `xs`.
+- 01ae3a9: Breaking: the `fileUpload` recipe's `hint` slot is gone, with the
+  `.beckui--fileUpload__hint` class. If you styled your own hint with it, use the `field` recipe's
+  `helper` slot instead.
+
+  Components: FileUpload.
+
+- 8221234: Components: Tag, Badge, Button. The outline gradient draws its edge on a masked
+  `::before`, so the inside stays transparent and shows the Card, Dialog or other surface behind it
+  instead of a patch of the page background. An outline gradient Button now also shows the outline
+  hover fill. In forced colors the 2px border is still drawn.
+- 8325297: Components: Radio. The RadioGroup legend takes the Field label's text style (size,
+  weight, line height and color from the `field` recipe's `label` slot), so it matches a TextField
+  label in the same form and stands apart from its options. The `radio` recipe's `legend` slot keeps
+  only its padding, font family and the gap below it.
+- 88cab2d: Components: TextField, Textarea, Combobox. A read-only field no longer looks editable: it
+  takes the `background` fill and the plain `border` color, while the value keeps the `text` color
+  and focus still shows the ring.
+- 88cab2d: Components: Select. The arrow is a chevron drawn like Combobox's instead of a filled
+  triangle, and in forced colors (Windows contrast themes), where it used to disappear, the browser
+  draws its own arrow in the user's system colors.
+- e7ebbb2: Components: Box, Card, Tooltip. In light, `surfaceSubtle` is now Paper (`colors.white`),
+  the same as `surface` and `surfaceRaised`, instead of the canvas Cream (`neutral.50`). A `subtle`
+  Box, the default (`subtle`) Card and the Tooltip fill now step off the light canvas instead of
+  matching it, so the default Card no longer looks like the `outline` one. Dark doesn't change:
+  `surfaceSubtle` stays `neutral.800`. Every contrast pair on `surfaceSubtle` still passes. A theme
+  that sets `surfaceSubtle` itself is unaffected.
+- fac8884: Components: Table. The `table` recipe has an `align` variant, `start` or `end`, for the
+  `th` and `td` slots. It has no default: a `td` without it inherits `text-align`.
+- fac8884: Components: Table. Column headers inside `Thead` are `muted` and the rule under the
+  header row is `borderControl`, so the header reads apart from the body in both themes. Row headers
+  (`Th` in `Tbody` or `Tfoot`) keep the `text` color.
+- b1463d7: Breaking: `Tag` and `Badge` default to `md` corners (0.5rem) instead of a pill, as
+  DESIGN.md's "never pill-shaped by default" says, and so do the `tag` and `badge` recipes. Pass
+  `radius="full"` (or `radius: 'full'` to the recipe) where you want to keep the pill.
+
+  Components: Tag, Badge.
+
+- 0ad0fd5: Components: none. `@becket-ui/tokens/figma/*` is a new export: `manifest.json` maps every
+  token between its Panda path, CSS variable and Figma name, and the DTCG sets beside it
+  (`primitives.json`, `semantic.dark.json`, `semantic.light.json`, `breakpoints.json`,
+  `styles.json`, `$themes.json`, `$metadata.json`) load into Tokens Studio with Dark and Light
+  modes. In `manifest.json`, colors are now written the way `index.css` declares them, so the
+  backdrop keeps its alpha (`oklch(0 0 0 / 0.55)`) and `secondary` reads `oklch(0.70 0.13 125)`.
+  `becketPublicColorKeys` lists the same keys as before, in the preset's order, so
+  `defineBecketTheme` writes the same declarations in that order.
+
+### Patch Changes
+
+- 8221234: Components: Button. Primary, secondary and neutral Buttons, gradient or not, draw a 1px
+  `ButtonText` border in forced colors, where their fill and the neutral inset ring are dropped.
+  Normal colors are unchanged.
+- 8221234: Components: Button. The secondary gradient Button now responds to hover with the new
+  `gradients.secondaryHover` (the `primaryHover` and `secondaryHover` stops), as the primary
+  gradient does with `gradients.primaryHover`. The neutral gradient Button's label takes
+  `textOnBrand` instead of the raw `neutral.900`; it renders the same color.
+- 8325297: Components: Checkbox, Radio. In forced colors, the check and the radio dot are drawn as
+  shapes in `HighlightText` instead of the text glyphs ✓ and ●, which Chrome painted over with a
+  black backplate, so a checked box and a selected radio show their mark again.
+- 8221234: Components: Dialog, Drawer, Alert, Toast. The icon-only close and dismiss buttons draw a
+  1px `ButtonText` border in forced colors, so the button's area shows and not only its glyph.
+  Normal colors are unchanged.
+- 3a08034: Components: Dialog, Drawer. The body slots set `text-wrap: pretty`, so a narrow panel no
+  longer ends a paragraph on a single word. Browsers without `pretty` wrap as before.
+- 3a08034: Components: Dialog, Drawer. When focus starts on the panel itself (no field sits outside
+  the footer), the panel shows Becket's 2px `focusRing` outline on `:focus-visible`, drawn 4px
+  inside its edge so the viewport can't clip a Drawer's ring, instead of the browser's own `auto`
+  ring. It has no outline at rest, and forced colors keep it.
+- b0a7c34: Components: none. `fonts.css` is generated from @fontsource/inter 5.3.2, which adds
+  U+20C1–20C4 to the extended Latin range. The Inter woff2 files it ships are unchanged from 5.3.1.
+- b0b4b49: Components: none. `fonts.css` is generated from @fontsource/jetbrains-mono 5.3.1; only
+  the version in its license comment changes. The JetBrains Mono woff2 files it ships are unchanged
+  from 5.3.0.
+- 88cab2d: Components: Select, Switch. Select's arrow and Switch's thumb follow the nearest `dir` at
+  any depth in builds whose CSS minifier rewrites `:dir()` to a list of languages (Vite 8's
+  default). There, `dir="rtl"` without an RTL `lang` left them on the wrong side.
+- 88cab2d: Components: Select, Combobox. A long value ends before Select's arrow and Combobox's
+  toggle at every size: the end padding is the field padding plus the room the glyph takes, set in
+  the size variant so the variant's own padding no longer overrides it.
+- b1463d7: Components: Tag, Badge. The ellipsis moves from the `tag` and `badge` root to their child
+  `span` (`min-width: 0`, `overflow: hidden`, `text-overflow: ellipsis`), because `text-overflow`
+  never reached the text inside the flex box. Markup that applies the recipe class itself wraps its
+  text in a `span` to get the ellipsis.
+
 ## 0.13.0
 
 ### Minor Changes

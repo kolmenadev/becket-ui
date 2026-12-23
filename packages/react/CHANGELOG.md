@@ -1,5 +1,146 @@
 # @becket-ui/react
 
+## 0.14.0
+
+### Minor Changes
+
+- 9ded382: Breaking: `Alert`'s `dismissLabel` and `statusLabel` props are gone. Pass the same
+  strings in `labels`: `dismissLabel="Cerrar"` becomes `labels={{ dismiss: 'Cerrar' }}`, and
+  `statusLabel="Aviso"` becomes `labels={{ status: 'Aviso' }}`. The defaults are unchanged.
+
+  Components: Alert.
+
+- b1463d7: Components: Avatar. At `sm`, with no photo or one that fails to load, a person glyph in
+  `currentColor` fills the disc instead of leaving it blank. The glyph is `aria-hidden`; the root
+  keeps `role="img"` and `name` as its accessible name. Other sizes still show the initials.
+- 8221234: Components: Button. `ButtonVariant` gains `"danger"`, for a destructive confirm such as
+  Delete in a `Dialog role="alertdialog"`. The shipped guide names it for that case.
+- 8325297: Components: Checkbox. `invalid` sets `aria-invalid` and a danger edge on the box, and
+  `errorText` shows an error under the label and description, with FieldError's warning glyph and
+  style, linked through `aria-describedby` after the description. `errorText` implies `invalid`.
+  Checkbox still renders without JavaScript.
+- 88cab2d: Breaking: `Combobox`'s `labels.empty` is a function that gets the typed text,
+  `(query: string) => string`, so a translated message can repeat it. Replace
+  `labels={{ empty: 'Sin resultados' }}` with
+  ``labels={{ empty: (query) => `Sin resultados para «${query}»` }}``. Tests that read the default
+  `No results` now see `No results for “<query>”`.
+
+  Components: Combobox. When nothing matches, the message repeats the query, so a typo shows:
+  `No results for “Mexco”`. It's announced once typing pauses for `searchDelay`, not on every key,
+  so a test that reads it from the `status` region has to wait.
+
+- 01ae3a9: Breaking: FileUpload takes its strings in one `labels` prop, like Pagination. Move
+  `buttonLabel` to `labels.button`, `dropLabel` to `labels.drop`, `listLabel` to `labels.list`,
+  `removeLabel` to `labels.remove`, `formatError` to `labels.error` and `formatSize` to
+  `labels.size`, e.g. `labels={{ button: 'Elegir archivo', list: 'Archivos elegidos' }}`. The six
+  props are gone, with the same English defaults.
+
+  Components: FileUpload.
+
+- 01ae3a9: Breaking: FileUpload no longer prints its own hint with the raw `accept` value and the
+  formatted `maxSize` under the drop zone, and the input's `aria-describedby` no longer names it.
+  State the limits in words people know, once, in `helperText`, e.g.
+  `helperText="PDF only, up to 5 MB."`. The app guide says so too.
+
+  Components: FileUpload.
+
+- 01ae3a9: Components: FileUpload. A rejected file no longer turns the whole drop zone danger or
+  sets `aria-invalid` on the input: both follow the app's `invalid` prop only, since the other files
+  of the pick were added. Each rejection message now has FieldError's warning glyph and text style
+  and sits below the helper text, where FieldError does; the `role="alert"` region still announces
+  it.
+- 8325297: Components: Radio. `RadioGroup` takes `helperText` and `errorText`, like `TextField` and
+  the other fields. They render after the options with the Field helper and error styles, the error
+  with the warning glyph, and the group's `aria-describedby` reads the helper, then the error.
+  `errorText` implies `invalid`. A `Field` wrapper with `FieldError` still works; inside a `Field`,
+  the messages take the Field's ids, so an error is described once.
+- fac8884: Breaking: `align` on `TableColumnHeader` (`Th`) and `TableCell` (`Td`) takes `start` or
+  `end` and replaces the native attribute, so `left`, `center` and `right` no longer compile.
+  Replace `align="right"` with `align="end"` and `align="left"` with `align="start"`, and center a
+  cell with `style={{ textAlign: 'center' }}`.
+
+  Components: Table. `align="end"` lines a numeric column and its header up on the trailing edge,
+  and it mirrors under `dir="rtl"`. Without `align`, a header starts and a cell inherits
+  `text-align`, as before.
+
+- 9ded382: Breaking: `ToastProvider`'s `label` and `dismissLabel` props are gone. Pass the same
+  strings in `labels`: `label="Avisos"` becomes `labels={{ region: 'Avisos' }}`, and
+  `dismissLabel="Cerrar"` becomes `labels={{ dismiss: 'Cerrar' }}`. Each toast's dismiss button is
+  now named "Dismiss", not "Dismiss notification", like Alert's: update tests and selectors that
+  look for the old name.
+
+  Components: Toast.
+
+### Patch Changes
+
+- 17ff5b1: Components: none. The shipped guide, `guides/building-with-becket.md`, now opens with the
+  block to paste into an app's `CLAUDE.md`: follow the guide, call the becket-ui MCP's
+  `get_guidelines` before writing UI and `review_usage` before finishing. Its `TODO` examples take
+  any ticket or issue reference instead of Becket's own ticket IDs.
+- 88cab2d: Components: Combobox. With `onSearch`, results from an earlier search no longer show once
+  an option is chosen, the field is left, or the app sets the value. An app that sets `value` to
+  `null` while the user types, e.g. from `onInputChange`, no longer wipes the typed text.
+- 3a08034: Components: Drawer. When a Drawer body scrolls and holds nothing focusable, such as long
+  terms, it becomes a focusable region named like the drawer, so a keyboard user can scroll it. A
+  body that fits, or that holds a field, button or link, gets no extra tab stop.
+- 01ae3a9: Components: FileUpload. The default size text is built from plain arithmetic and unit
+  symbols, so it reads "4 B", "1.5 kB", "5 MB" or "2.5 GB" whatever the browser's locale, and a
+  server render matches the client. Pass `labels.size` to localize it.
+- 43736b4: Components: none. Each rule in the shipped guide, `guides/building-with-becket.md`, ends
+  with a hidden tag, `<!-- rule becket:<id> -->` or `<!-- rule house-style:<id> -->`. House-style
+  rules link to their section of `docs/CODING-STYLE.md` and are about code style, not Becket, so an
+  app with its own style guide can follow that instead. Section 5, "Prefer inversion of control", is
+  house style at prefer strength. The "Before you finish" checklist has one rule per item.
+- 6222b71: Components: none. The shipped guide, `guides/building-with-becket.md`, has a new rule at
+  prefer strength, `house-style:static-rows`: write static rows out and extract a component at the
+  third copy, and don't loop over a hand-written array of objects. Rows from props, state, a hook or
+  an API stay a loop. The settings screen in section 10 now follows it.
+- 3a08034: Components: Button, Dialog, Table, Combobox, Toast. Button's `fullWidth` JSDoc now says
+  the default width is `auto`, the width of the label, not `sizes.field`. The stories that agents
+  and the MCP server copy from say what they show: the Dialog story says focus starts on the dialog
+  itself, the Table total sits under the count column, the Combobox product search has a product
+  placeholder, and every failed upload toast has a Retry action, while "Item archived" is a success
+  toast with Undo.
+- b1463d7: Components: Tag, Badge. Long text truncates at the inline end with an ellipsis, on the
+  left under `dir="rtl"`, instead of being cut off at both ends. The children sit in an inner
+  `span`; the accessible name is still the full text.
+- 9ded382: Components: Toast. While a modal `Dialog` or `Drawer` is open, toasts render inside it
+  (the one on top, if several are open), so they are announced and their buttons can take focus: the
+  page behind a modal is inert, the top layer included. Toasts still showing when the modal closes,
+  or when it is removed from the page, stay visible and reachable, and the live lists stay mounted,
+  so their timers don't restart.
+- Updated dependencies [b1463d7]
+- Updated dependencies [b1463d7]
+- Updated dependencies [b1463d7]
+- Updated dependencies [8221234]
+- Updated dependencies [8221234]
+- Updated dependencies [8221234]
+- Updated dependencies [8325297]
+- Updated dependencies [8325297]
+- Updated dependencies [8325297]
+- Updated dependencies [8325297]
+- Updated dependencies [8221234]
+- Updated dependencies [3a08034]
+- Updated dependencies [3a08034]
+- Updated dependencies [3a08034]
+- Updated dependencies [88cab2d]
+- Updated dependencies [01ae3a9]
+- Updated dependencies [b0a7c34]
+- Updated dependencies [b0b4b49]
+- Updated dependencies [88cab2d]
+- Updated dependencies [8221234]
+- Updated dependencies [8325297]
+- Updated dependencies [88cab2d]
+- Updated dependencies [88cab2d]
+- Updated dependencies [88cab2d]
+- Updated dependencies [e7ebbb2]
+- Updated dependencies [fac8884]
+- Updated dependencies [fac8884]
+- Updated dependencies [b1463d7]
+- Updated dependencies [b1463d7]
+- Updated dependencies [0ad0fd5]
+  - @becket-ui/tokens@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
