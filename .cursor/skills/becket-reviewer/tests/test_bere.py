@@ -449,6 +449,12 @@ elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/com
         print(json.dumps(c))
 elif a[:3] == ["api", "-X", "GET"] and "/compare/HEAD..." in a[3]:
     print(json.dumps({{"merge_base_commit": {{"sha": "base"}}}}))
+elif a[:3] == ["api", "-X", "GET"] and (d / "api.json").exists() and a[3] in json.loads((d / "api.json").read_text()):
+    out = json.loads((d / "api.json").read_text())[a[3]]
+    print("\\n".join(map(json.dumps, out)) if "--paginate" in a else json.dumps(out))
+elif a[:3] == ["api", "-X", "GET"] and len(a[3].split("/")) == 5 and "/pulls/" in a[3]:
+    # From a branch of the repository itself, unless a test says otherwise.
+    print(json.dumps({{"head": {{"repo": {{"full_name": "/".join(a[3].split("/")[1:3])}}}}}}))
 elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
     # A file no test wrote reads as empty on both sides: unchanged.
     path, ref = a[3].split("/contents/")[1].split("?ref=")
@@ -1005,6 +1011,7 @@ class Markers(unittest.TestCase):
         extra_comments=(),
         fork=False,
         lockfiles=None,
+        api=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1035,6 +1042,8 @@ class Markers(unittest.TestCase):
             # The checkout doesn't hold the reviewed commit, so intake asks GitHub what changed since.
             reviewed = "c" * 40
             (tmp / "gh/compare.json").write_text(json.dumps({"files": compare}))
+        if api:
+            (tmp / "gh/api.json").write_text(json.dumps(api(head)))
         for side, text in zip(("base", "head"), lockfiles or ()):
             (tmp / "gh" / side).mkdir()
             (tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
@@ -2559,8 +2568,12 @@ elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
     text = dict(zip(("base", {head!r}), {tuple(lockfiles)!r}))[ref] if path == "pnpm-lock.yaml" else ""
     sys.exit(1) if text is None else sys.stdout.write(text)
 elif a[:3] == ["api", "-X", "GET"]:
-    c = {comments or {}!r}.get(a[3])
-    print(json.dumps(c)) if c else sys.exit(1)
+    # From a branch of the repository itself, unless a test says otherwise.
+    insider = {{"head": {{"repo": {{"full_name": {repo!r}}}}}}} if a[3].endswith("/pulls/7") else None
+    c = {comments or {}!r}.get(a[3], insider)
+    if not c:
+        sys.exit(1)
+    print("\\n".join(map(json.dumps, c)) if "--paginate" in a else json.dumps(c))
 elif a[:2] == ["api", "-X"]:
     if any(x in a[3] for x in {list(failing)!r}):
         sys.exit(1)
@@ -3249,14 +3262,17 @@ class UnreadFiles(unittest.TestCase):
                 self.assertEqual((status["state"], status["description"]), ("failure", f"Not reviewed: {name}"))
                 self.assertIn(f"`{name}`: git marks it as binary", (ws / "out/skip.md").read_text())
 
-    def test_an_unread_file_fails_a_skip_whatever_the_lockfile_gate_says(self):
-        for problems, gate in (
-            ([], "Lockfile gate passed"),
-            (["a@1.0.0 gets b from evil@1.0.0"], "Lockfile gate failed"),
+    def test_an_unread_file_fails_a_skip_whatever_the_gates_say(self):
+        for key, problems, gate in (
+            ("lockfile", [], "Lockfile gate passed"),
+            ("lockfile", ["a@1.0.0 gets b from evil@1.0.0"], "Lockfile gate failed"),
+            # MAV-512's gate, from main: a passed one names the label, a failed one would fail the status anyway.
+            ("workflows", [], "Workflow gate passed"),
+            ("workflows", ["No maintainer has added `bere-workflow-ok`"], "Workflow gate failed"),
         ):
             with self.subTest(gate):
                 ws, pr = self.intake(self.binary("src/x.ts"))
-                pr["lockfile"] = {
+                pr[key] = {
                     "status": f"{gate}. pnpm-lock.yaml: 1 added",
                     "text": "Added: `a@1.0.0`.",
                     "problems": problems,
@@ -7134,6 +7150,377 @@ class LockfileGate(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertEqual([c[2]["state"] for c in calls if "/statuses/" in c[1]], states, list(writes))
+
+
+# What GitHub answers about an outside PR whose head is `head`: its own ci.yml, changed, and the label a maintainer
+# added a minute after the push. Each change replaces one of these.
+def outside_pr(head, *, repo="o/r", number=5, before=None, after=None, pr=None, events=None, push=None, role="admin"):
+    main = {".github/workflows/ci.yml": "c1", ".github/dependabot.yml": "d1", "src/a.ts": "s1"}
+    return {
+        f"repos/{repo}/pulls/{number}": dict(
+            {
+                "user": {"login": "ada"},
+                "author_association": "CONTRIBUTOR",
+                "labels": [{"name": "bug"}, {"name": "bere-workflow-ok"}],
+                "head": {"sha": head, "ref": "fix/ci", "repo": {"full_name": "ada/r", "owner": {"login": "ada"}}},
+            },
+            **(pr or {}),
+        ),
+        **{
+            f"repos/{repo}/git/trees/{ref}?recursive=1": {
+                "truncated": False,
+                "tree": [
+                    {"path": ".github/workflows", "mode": "040000", "type": "tree", "sha": f"tree-{ref}"},
+                    *({"path": k, "mode": "100644", "type": "blob", "sha": v} for k, v in files.items() if v),
+                ],
+            }
+            for ref, files in (
+                ("base", {**main, **(before or {})}),
+                (head, {**main, ".github/workflows/ci.yml": "c2", **(after or {})}),
+            )
+        },
+        f"repos/{repo}/issues/{number}/events?per_page=100": [
+            {"id": 1, "event": "labeled", "label": {"name": "bug"}, "created_at": "2026-12-20T10:00:00Z"},
+            *([labeled("2026-12-20T10:01:00Z")] if events is None else events),
+        ],
+        "repos/ada/r/activity?per_page=1&direction=desc&ref=refs%2Fheads%2Ffix%2Fci": [
+            dict({"after": head, "timestamp": "2026-12-20T10:00:00Z", "activity_type": "push"}, **(push or {}))
+        ],
+        f"repos/{repo}/collaborators/mkolmena/permission": {"permission": role},
+    }
+
+
+def labeled(at, *, login="mkolmena", kind="User", name="bere-workflow-ok"):
+    return {
+        "id": 2,
+        "event": "labeled",
+        "label": {"name": name},
+        "actor": {"login": login, "type": kind},
+        "created_at": at,
+    }
+
+
+class WorkflowGate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        cls.bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bere)
+
+    def gate(self, drop=(), **changes):
+        head = "a" * 40
+        api = {k: v for k, v in outside_pr(head, **changes).items() if not any(part in k for part in drop)}
+
+        def answer(method, path, *, ok_fail=False, paginate=False):
+            self.assertEqual((method, ok_fail), ("GET", True), "a failed read is the gate's to judge")
+            # A PR can hold any number of events, and the label's can be on any page.
+            self.assertEqual(paginate, "/events" in path)
+            if "/compare/" in path:
+                self.assertEqual(path, f"repos/o/r/compare/HEAD...{head}", "against the default branch")
+                return {"merge_base_commit": {"sha": "base"}} if "compare" not in drop else None
+            return api.get(path)
+
+        self.bere.gh_api = answer
+        return self.bere.workflow_gate("o/r", 5, head=head)
+
+    def test_an_outside_pr_that_touches_a_workflow_or_an_action_fails_and_names_every_file(self):
+        for after, named in (
+            ({}, [".github/workflows/ci.yml"]),
+            (
+                {".github/workflows/ci.yml": "c1", ".github/actions/x/action.yml": "new"},
+                [".github/actions/x/action.yml"],
+            ),
+            # Deleted, and moved out of the folder with its content as it was.
+            ({".github/workflows/ci.yml": None}, [".github/workflows/ci.yml"]),
+            ({".github/workflows/ci.yml": None, "ci.yml": "c1"}, [".github/workflows/ci.yml"]),
+            # Renamed inside it: both names.
+            (
+                {".github/workflows/ci.yml": None, ".github/workflows/check.yml": "c1"},
+                [".github/workflows/check.yml", ".github/workflows/ci.yml"],
+            ),
+            # The folder swapped for a link to another one, and all of .github swapped.
+            (
+                {".github/workflows/ci.yml": None, ".github/workflows": "link"},
+                [".github/workflows", ".github/workflows/ci.yml"],
+            ),
+            ({".github/workflows/ci.yml": None, ".github": "link"}, [".github", ".github/workflows/ci.yml"]),
+        ):
+            gate = self.gate(after=after, pr={"labels": []})
+            self.assertEqual(gate["problems"], ["No maintainer has added `bere-workflow-ok`"], after)
+            self.assertEqual(re.findall(r"`(\.github[^`]*)`", gate["text"]), named)
+            self.assertEqual(
+                gate["status"],
+                "Workflow gate failed. No maintainer has added bere-workflow-ok, and this PR changes " + named[0],
+            )
+
+    def test_the_gate_says_nothing_about_other_files_or_an_insider_s_pr(self):
+        for changes in (
+            {"after": {".github/workflows/ci.yml": "c1", "src/a.ts": "s2", ".github/dependabot.yml": "d2"}},
+            {"after": {".github/workflows/ci.yml": "c1", ".github/workflows-notes/a.yml": "n"}},
+            *({"pr": {"author_association": who, "labels": []}} for who in ("OWNER", "MEMBER", "COLLABORATOR")),
+            # A branch of this repository: only write access pushes there, whatever GitHub shows of the membership.
+            {"pr": {"labels": [], "head": {"sha": "a" * 40, "ref": "x", "repo": {"full_name": "o/r"}}}},
+        ):
+            self.assertIsNone(self.gate(**changes), changes)
+
+    def test_every_other_author_is_an_outsider(self):
+        for pr in (
+            *(
+                {"author_association": who}
+                for who in ("CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "MANNEQUIN", "NONE", None)
+            ),
+            # A member's PR from someone else's fork, whose owner still pushes to it.
+            {"author_association": "MEMBER", "user": {"login": "mkolmena"}},
+            # The fork is gone.
+            {"head": {"sha": "a" * 40, "ref": "fix/ci", "repo": None}},
+        ):
+            self.assertTrue(self.gate(pr={"labels": [], **pr})["problems"], pr)
+
+    def test_the_label_lifts_it_only_when_a_maintainer_added_it_after_the_latest_push(self):
+        early, late = "2026-12-20T09:59:00Z", "2026-12-20T10:01:00Z"
+        self.assertEqual(
+            self.gate(),
+            {
+                "problems": [],
+                "status": "Workflow gate passed. A maintainer added bere-workflow-ok",
+                "text": "An outside PR needs `bere-workflow-ok` from a maintainer to change "
+                "`.github/workflows/ci.yml`. `mkolmena` added `bere-workflow-ok` after its latest push.",
+            },
+        )
+        # `write` covers the maintain role. Label names ignore case.
+        self.assertEqual(self.gate(role="write")["problems"], [])
+        self.assertEqual(
+            self.gate(events=[labeled(late, name="Bere-Workflow-OK")], pr={"labels": [{"name": "Bere-Workflow-OK"}]})[
+                "problems"
+            ],
+            [],
+        )
+        # Taken off after an earlier head and put on again for this one.
+        self.assertEqual(self.gate(events=[labeled(early), labeled(late)])["problems"], [])
+        unreadable = f"When {'a' * 10} was pushed could not be read"
+        outsider = "`bere-workflow-ok` was added by someone without write access"
+        for changes, problem in (
+            ({"events": [labeled(early)]}, "`bere-workflow-ok` went on before the latest push"),
+            # The same second doesn't say which came first.
+            ({"events": [labeled("2026-12-20T10:00:00Z")]}, "`bere-workflow-ok` went on before the latest push"),
+            # Only the last time counts, by its time and not its place in the list.
+            ({"events": [labeled(late, login="eve"), labeled(early)]}, outsider),
+            ({"events": [labeled(early), labeled(late, login="bere[bot]", kind="Bot")]}, outsider),
+            ({"events": [labeled(late, kind="Bot")]}, outsider),
+            ({"events": [dict(labeled(late), actor=None)]}, outsider),
+            # The triage role adds labels too, and reads as "read".
+            ({"role": "read"}, outsider),
+            ({"role": "none"}, outsider),
+            ({"drop": ["/collaborators/"]}, outsider),
+            # On once, and off again.
+            ({"pr": {"labels": [{"name": "bug"}]}}, "No maintainer has added `bere-workflow-ok`"),
+            ({"events": []}, "Who added `bere-workflow-ok` could not be read"),
+            ({"drop": ["/events"]}, "Who added `bere-workflow-ok` could not be read"),
+            ({"drop": ["/activity"]}, unreadable),
+            ({"push": {"after": "b" * 40}}, unreadable),
+            ({"push": {"timestamp": None}}, unreadable),
+            (
+                {
+                    "pr": {
+                        "head": {
+                            "sha": "b" * 40,
+                            "ref": "fix/ci",
+                            "repo": {"full_name": "ada/r", "owner": {"login": "ada"}},
+                        }
+                    }
+                },
+                unreadable,
+            ),
+        ):
+            with self.subTest(changes):
+                gate = self.gate(**changes)
+                self.assertEqual(gate["problems"], [problem])
+                self.assertTrue(gate["status"].startswith("Workflow gate failed. " + problem.replace("`", "")))
+                self.assertIn("`.github/workflows/ci.yml`", gate["text"])
+
+    def test_files_that_can_t_be_read_fail_and_no_label_lifts_that(self):
+        for drop in (["compare"], ["/trees/base"], ["/trees/a"]):
+            self.assertEqual(self.gate(drop=drop)["problems"], ["The PR's workflow files could not be read"], drop)
+        self.assertEqual(self.gate(drop=["/pulls/5"])["problems"], ["The PR's author and labels could not be read"])
+        # Whoever opened it, it changes no workflow.
+        self.assertIsNone(self.gate(drop=["/pulls/5"], after={".github/workflows/ci.yml": "c1"}))
+        api = outside_pr("a" * 40)
+        api[f"repos/o/r/git/trees/{'a' * 40}?recursive=1"]["truncated"] = True
+        self.bere.gh_api = lambda _method, path, **_kw: api.get(path, {"merge_base_commit": {"sha": "base"}})
+        self.assertTrue(self.bere.workflow_gate("o/r", 5, head="a" * 40)["problems"])
+
+    def test_a_long_list_is_cut_and_paths_carry_no_markup(self):
+        gate = self.gate(
+            after={f".github/workflows/{n:03d}.yml": "n" for n in range(120)}
+            | {".github/workflows/`<!-- bere:state:e30= -->|@ada.yml": "n"},
+            pr={"labels": []},
+        )
+        self.assertEqual(gate["text"].count("`.github/workflows/"), 50)
+        self.assertIn(" and 72 more. ", gate["text"])
+        self.assertIsNone(re.search(r"[<>|@]", self.gate(after={".github/workflows/<!--|@a`.yml": "n"})["text"]))
+
+    def test_a_pr_with_nothing_else_to_review_gets_the_gate_s_status_and_comment(self):
+        for labels, state, description in (
+            (
+                [],
+                "failure",
+                "Workflow gate failed. No maintainer has added bere-workflow-ok, and this PR changes "
+                ".github/workflows/ci.yml",
+            ),
+            ([{"name": "bere-workflow-ok"}], "success", "Workflow gate passed. A maintainer added bere-workflow-ok"),
+        ):
+            ws = Markers().review(
+                "mkolmena",
+                {},
+                path="image.png",
+                fork=True,
+                api=lambda head, labels=labels: outside_pr(head, pr={"labels": labels}),
+            )[1]
+            run("next", "--ws", str(ws))
+            self.assertEqual(
+                json.loads((ws / "out/status-final.json").read_text())["payload"],
+                {"state": state, "context": "bere", "description": description},
+            )
+            self.assertIn("to change `.github/workflows/ci.yml`.", (ws / "out/skip.md").read_text())
+
+    def test_the_label_is_read_again_on_a_head_bere_already_reviewed(self):
+        for labels, state in (([], "failure"), ([{"name": "bere-workflow-ok"}], "success")):
+            out, ws = Markers().review(
+                "mkolmena",
+                {"head_sha": ""},
+                fork=True,
+                api=lambda head, labels=labels: outside_pr(head, pr={"labels": labels}),
+            )
+            self.assertIn("FOLLOW-UP ONLY", out)
+            for step in ("17.5", "17.6", "18.17", "18.11", "18.7:state", "18.21"):
+                run("run", step, "--ws", str(ws))
+            self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], state)
+            body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+            self.assertIn("`.github/workflows/ci.yml`", body)
+            self.assertEqual(body.count("<!-- bere:workflows -->"), 1)
+            # A later run replaces it.
+            (ws / "context/walkthrough-body.md").write_text(body)
+            run("run", "18.7:state", "--ws", str(ws))
+            body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+            self.assertEqual(body.count("Workflow gate"), 1)
+
+    def test_the_gate_s_text_reads_the_same_in_every_comment_and_holds_no_tag(self):
+        # MAV-526 escapes PR text on its way into a comment: the gate's own has nothing left to escape, so nothing in
+        # it is escaped twice, and an ordinary path stays as it is.
+        hostile = ".github/workflows/<!-- bere:workflows --><b>&lt;x|`y.yml"
+        gate = self.gate(after={hostile: "n"}, pr={"labels": []})
+        self.assertEqual(self.bere.escape_markup(gate["text"]), gate["text"])
+        self.assertIn("`.github/workflows/ci.yml`", gate["text"])
+        self.assertIsNone(re.search(r"[<>&|]", gate["text"] + gate["status"]))
+        for skip, steps, shown in (
+            ("no reviewable files after the filters", ["18.22"], "out/skip.md"),
+            (None, ["17.5", "18.9"], "out/walkthrough-checks.md"),
+            (None, ["18.11", "18.7:state"], "out/walkthrough.json"),
+        ):
+            ws = event_ws()
+            pr = json.loads((ws / "pr.json").read_text())
+            (ws / "pr.json").write_text(
+                json.dumps(dict(pr, workflows=gate, skip_reason=skip, walkthrough_comment_id=9))
+            )
+            (ws / "context/walkthrough-body.md").write_text("<!-- bere:walkthrough -->\n\nText.\n")
+            for step in steps:
+                run("run", step, "--ws", str(ws), *(["--phase", "gate"] if step == "18.22" else []))
+            text = (ws / shown).read_text()
+            if shown.endswith(".json"):
+                text = json.loads(text)["payload"]["body"]
+            self.assertIn(gate["text"], text, shown)
+            self.assertNotIn("&lt;", text, shown)
+            self.assertEqual(text.count("<!-- bere:workflows -->"), int(shown.endswith(".json")), shown)
+
+    def test_a_follow_up_replaces_only_the_gate_s_own_block_and_pr_text_can_t_post_one(self):
+        block = "<!-- bere:workflows -->\nWords.\n<!-- bere:workflows-end -->"
+        self.assertNotIn("<!-- bere:", self.bere.escape_markup(f"{block} `{block}`\n```\n{block}\n```"))
+        ws = event_ws()
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, workflows=self.gate(), walkthrough_comment_id=9)))
+        # A walkthrough from before 0.47.0 could hold one it copied from the PR.
+        (ws / "context/walkthrough-body.md").write_text(
+            f"<!-- bere:walkthrough -->\r\n\r\n{block.replace('Words', 'Earlier result')}\n\nKept above.\n\n{block}\n"
+        )
+        for step in ("18.11", "18.7:state"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertTrue(
+            body.startswith(
+                "<!-- bere:walkthrough -->\n\n<!-- bere:workflows -->\n**Workflow gate passed.** An outside"
+            )
+        )
+        self.assertNotIn("Earlier result", body)
+        self.assertIn("Kept above.", body)
+        self.assertIn(block, body)
+
+    def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_the_table_names_the_file(self):
+        for role, state, verdict in (("read", "failure", "fail"), ("admin", "success", "pass")):
+            ws = event_ws(cfg={"request_changes_workflow": False, "fail_status_on_error_checks": False})
+            pr = json.loads((ws / "pr.json").read_text())
+            pr["workflows"] = self.gate(role=role)
+            (ws / "pr.json").write_text(json.dumps(pr))
+            for step in ("17.5", "17.6", "18.9", "18.21"):
+                run("run", step, "--ws", str(ws))
+            self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], state)
+            row = json.loads((ws / "checks.json").read_text())[-1]
+            self.assertEqual((row["name"], row["mode"], row["verdict"]), ("Workflow change", "error", verdict))
+            self.assertIn("`.github/workflows/ci.yml`", (ws / "out/walkthrough-checks.md").read_text())
+
+    def test_a_failed_gate_wins_over_a_passed_one_in_either_order(self):
+        passed = {"problems": [], "status": "Lockfile gate passed. pnpm-lock.yaml: 1 added", "text": "Added."}
+        failed = {"problems": ["x"], "status": "Workflow gate failed. x", "text": "x."}
+        for lockfile, workflows in ((passed, failed), (failed, passed)):
+            for skip in (None, "no reviewable files after the filters"):
+                ws = event_ws()
+                pr = json.loads((ws / "pr.json").read_text())
+                (ws / "pr.json").write_text(
+                    json.dumps(dict(pr, lockfile=lockfile, workflows=workflows, skip_reason=skip))
+                )
+                run(
+                    *(
+                        ["run", "18.22", "--ws", str(ws), "--phase", "gate"]
+                        if skip
+                        else ["run", "18.21", "--ws", str(ws)]
+                    )
+                )
+                self.assertEqual(
+                    json.loads((ws / "out/status-final.json").read_text())["payload"],
+                    {"state": "failure", "context": "bere", "description": "Workflow gate failed. x"},
+                )
+                if skip:
+                    self.assertIn("Lockfile gate passed", (ws / "out/skip.md").read_text())
+
+    def test_send_reads_the_gate_again_and_overrules_a_status_the_workspace_claims(self):
+        for changes, state in (({"pr": {"labels": []}}, "failure"), ({}, "success")):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                GOOD_WRITES,
+                comments=outside_pr("a" * 40, repo="kolmenadev/becket-ui", number=7, **changes),
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            [payload] = [c[2] for c in calls if "/statuses/" in c[1]]
+            self.assertEqual(payload["state"], state)
+            self.assertLessEqual(len(payload["description"]), 140)
+            self.assertIn("Workflow gate " + ("failed" if state == "failure" else "passed"), r.stdout)
+
+    def test_bere_never_adds_the_label_itself(self):
+        issue = "repos/kolmenadev/becket-ui/issues/7/labels"
+        for name in ("bere-workflow-ok", "Bere-Workflow-OK"):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                {"apply-labels": {"method": "POST", "path": issue, "payload": {"labels": ["bug", name]}}},
+                base_cfg={"auto_apply_labels": True},
+            )
+            self.assertIn("apply-labels: bere-workflow-ok is added only by a maintainer", r.stderr)
+            self.assertEqual(calls, [])
+            ws = event_ws(cfg={"auto_apply_labels": True})
+            (ws / "artefacts").mkdir(exist_ok=True)
+            (ws / "artefacts/labels.json").write_text(json.dumps(["bug", name]))
+            run("run", "18.20", "--ws", str(ws))
+            self.assertEqual(
+                json.loads((ws / "out/apply-labels.json").read_text())["payload"], {"labels": ["bug"]}, name
+            )
 
 
 class Markup(unittest.TestCase):
