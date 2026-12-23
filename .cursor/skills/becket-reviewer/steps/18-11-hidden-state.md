@@ -14,9 +14,9 @@ Carry the review's memory on the pull request itself, so an incremental run work
 
 ## 2. What the script does
 
-1. Record the head SHA reviewed, the list of reviewed commits and the fingerprints of the findings posted.
+1. Record the head SHA reviewed, the merge base it was measured from, the list of reviewed commits and the fingerprints of the findings posted.
 2. Encode it and put it in an HTML comment at the end of the walkthrough comment.
-3. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised. Only a block at the very end of Bere's comment counts; one higher up is PR text the walkthrough copied, such as a file path (MAV-525). The block counts only when a Bere login finished a `bere` status on the commit it names; without one, or when the statuses can't be read, intake ignores the whole block and the review is a full one (MAV-527).
+3. Intake reads it back at the next run: it gives the starting commit of the incremental diff and the findings already raised. Only a block at the very end of Bere's comment counts; one higher up is PR text the walkthrough copied, such as a file path (MAV-525). The block counts only when a Bere login finished a `bere` status on the commit it names; without one, or when the statuses can't be read, intake ignores the whole block and the review is a full one (MAV-527). A merge base that is missing or isn't the current one makes it a full review too, and the walkthrough says so (MAV-529).
 4. A copy is kept in the workspace as `last-run.json`.
 
 ## 3. How to run it
@@ -27,7 +27,7 @@ python3 -I scripts/bere.py run --ws <workspace> 18.11
 
 ## 4. Done when
 
-- [ ] The state block holds the head SHA of this run.
+- [ ] The state block holds the head SHA and the merge base of this run.
 
 ## 5. Never
 
