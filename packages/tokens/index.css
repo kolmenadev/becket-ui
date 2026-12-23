@@ -1962,9 +1962,32 @@
       width: 100%;
       height: 100%;
     }
+    .beckui--checkbox__control:is(:indeterminate, [data-indeterminate], [aria-checked=mixed], [data-state="indeterminate"]) + * {
+      border-color: var(--beckui--colors-indicator);
+      color: var(--beckui--colors-text-on-indicator);
+      background-color: var(--beckui--colors-indicator);
+    }
+    .beckui--checkbox__control:is(:indeterminate, [data-indeterminate], [aria-checked=mixed], [data-state="indeterminate"]) + *::after {
+      content: "";
+      display: block;
+      background-color: currentColor;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8h8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8h8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-position: center;
+      -webkit-mask-size: 80%;
+      mask-size: 80%;
+      width: 100%;
+      height: 100%;
+    }
     .beckui--checkbox__control:is(:focus-visible, [data-focus-visible]) + * {
       outline-width: 2px;
       outline-offset: 2px;
+    }
+    .beckui--checkbox__control[aria-invalid=true] + * {
+      border-color: var(--beckui--colors-danger);
     }
     .beckui--checkbox__indicator {
       border-width: 2px;
@@ -1994,7 +2017,7 @@
       align-items: center;
       font-family: var(--beckui--fonts-sans);
       font-weight: var(--beckui--font-weights-medium);
-      line-height: 1;
+      line-height: var(--beckui--line-heights-tight);
     }
     .beckui--checkbox__description {
       font-family: var(--beckui--fonts-sans);
@@ -2639,9 +2662,6 @@
     .beckui--radio__legend {
       padding: var(--beckui--spacing-0);
       font-family: var(--beckui--fonts-sans);
-      font-weight: var(--beckui--font-weights-medium);
-      line-height: var(--beckui--line-heights-tight);
-      color: var(--beckui--colors-text);
       margin-bottom: var(--beckui--spacing-1);
     }
     .beckui--radio__root {
@@ -2707,7 +2727,7 @@
       align-items: center;
       font-family: var(--beckui--fonts-sans);
       font-weight: var(--beckui--font-weights-medium);
-      line-height: 1;
+      line-height: var(--beckui--line-heights-tight);
     }
     .beckui--radio__description {
       font-family: var(--beckui--fonts-sans);
@@ -3006,19 +3026,21 @@
         align-items: center;
         justify-content: center;
         background-color: Highlight;
-        color: HighlightText;
         background-image: none;
       }
       .beckui--checkbox__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-        content: "✓";
-        background-color: transparent;
-        -webkit-mask-image: none;
-        mask-image: none;
-        color: currentColor;
-        font-size: var(--beckui--font-sizes-sm);
-        line-height: 1;
-        width: auto;
-        height: auto;
+        background-color: HighlightText;
+      }
+      .beckui--checkbox__control:is(:indeterminate, [data-indeterminate], [aria-checked=mixed], [data-state="indeterminate"]) + * {
+        border-color: Highlight;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background-color: Highlight;
+        background-image: none;
+      }
+      .beckui--checkbox__control:is(:indeterminate, [data-indeterminate], [aria-checked=mixed], [data-state="indeterminate"]) + *::after {
+        background-color: HighlightText;
       }
       .beckui--dialog__close, .beckui--drawer__close {
         border-width: 1px;
@@ -3041,14 +3063,14 @@
         align-items: center;
         justify-content: center;
         background-color: Highlight;
-        color: HighlightText;
         background-image: none;
       }
       .beckui--radio__control:is(:checked, [data-checked], [aria-checked=true], [data-state="checked"]) + *::after {
-        content: "●";
-        color: currentColor;
-        font-size: var(--beckui--font-sizes-xs);
-        line-height: 1;
+        border-radius: var(--beckui--radii-full);
+        content: "";
+        background-color: HighlightText;
+        width: 50%;
+        height: 50%;
       }
       [data-status="current"] > .beckui--steps__marker {
         border-color: Highlight;
@@ -3262,9 +3284,6 @@
     .beckui--pagination__link--size_md, .beckui--pagination__ellipsis--size_md {
       font-size: var(--beckui--font-sizes-md);
     }
-    .beckui--radio__legend--size_sm {
-      font-size: var(--beckui--font-sizes-sm);
-    }
     .beckui--radio__indicator--size_sm {
       width: var(--beckui--font-sizes-md);
       height: var(--beckui--font-sizes-md);
@@ -3275,9 +3294,6 @@
     }
     .beckui--radio__description--size_sm {
       font-size: var(--beckui--font-sizes-xs);
-    }
-    .beckui--radio__legend--size_md {
-      font-size: var(--beckui--font-sizes-md);
     }
     .beckui--radio__indicator--size_md {
       width: var(--beckui--font-sizes-lg);

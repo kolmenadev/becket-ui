@@ -45,25 +45,50 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
             maskSize: '80%',
           },
           // Forced colors repaint `indicator` as one system color, so the checked box would match
-          // the empty one. Highlight stays, and the check is a glyph, not a masked color.
+          // the empty one. Highlight stays, and the masked check takes a system color: a text glyph
+          // would get a Canvas backplate painted over the fill and vanish (MAV-465).
           _highContrast: {
             ...checkedHighContrast,
-            '&::after': {
-              content: '"✓"',
-              width: 'auto',
-              height: 'auto',
-              backgroundColor: 'transparent',
-              maskImage: 'none',
-              color: 'currentColor',
-              fontSize: 'sm',
-              lineHeight: '1',
-            },
+            '&::after': { backgroundColor: 'HighlightText' },
+          },
+        },
+      },
+      // After `_checked`, so a checked input that is also indeterminate shows the dash, as the
+      // native control does.
+      _indeterminate: {
+        '& + *': {
+          color: 'textOnIndicator',
+          backgroundColor: 'indicator',
+          borderColor: 'indicator',
+          '&::after': {
+            content: '""',
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'currentColor',
+            maskImage:
+              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8h8' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E\")",
+            maskRepeat: 'no-repeat',
+            maskPosition: 'center',
+            maskSize: '80%',
+          },
+          // As for the check: Highlight stays, and the dash takes a system color.
+          _highContrast: {
+            ...checkedHighContrast,
+            '&::after': { backgroundColor: 'HighlightText' },
           },
         },
       },
       _focusVisible: {
         // The native input is clipped to 1px, so the outline goes on the drawn box next to it.
         '& + *': focusRingVisible,
+      },
+      // Not `_invalid`: it matches `:invalid` too, which paints every required box that is still
+      // unchecked danger before the user has done anything.
+      '&[aria-invalid=true]': {
+        '& + *': {
+          borderColor: 'danger',
+        },
       },
     },
     indicator: {
@@ -92,7 +117,8 @@ export const checkbox: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       alignItems: 'center',
       fontFamily: 'sans',
       fontWeight: 'medium',
-      lineHeight: '1',
+      // Tight is the md box's height (20px at 16px text), so the box centres on the first line of a wrapped label.
+      lineHeight: 'tight',
     },
     description: {
       fontFamily: 'sans',

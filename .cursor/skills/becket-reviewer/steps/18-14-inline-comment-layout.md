@@ -21,6 +21,7 @@ Make every comment read the same way, so the author finds the problem, the evide
 5. 5. The fix: a `suggestion` block or a `diff` block.
 6. 6. A collapsed prompt for coding agents.
 7. 7. A hidden marker with the finding's fingerprint, which is how step 16.2 recognises the comment later.
+8. 8. `<` in the PR's and the model's text goes out as `&lt;`, except in code, where only the start of a Bere marker changes (`references/pipeline-reference.md`, section 18.14).
 
 ## 3. How to run it
 
