@@ -2081,7 +2081,8 @@ def cmd_intake(args):
     # In GitHub Actions the workflow starts the model only when intake left something for it to do.
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            # With every change reviewed and no thread waiting, scripts alone finish the run.
+            # With every change reviewed and no thread waiting there is no model task, so the `next --finished` that
+            # bere.yml also runs when `skip` is true goes through the whole follow-up, up to the status `send` posts.
             out.write(
                 "skip={}\n".format(
                     "true" if pr.get("skip_reason") or (pr["already_reviewed"] and not waiting) else "false"
