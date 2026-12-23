@@ -54,6 +54,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:browser": "vitest run -c vitest.browser.config.ts",
+    "test:safari": "node ../../scripts/safari-tests.mjs",
     "test:visual": "vitest run -c vitest.visual.config.ts",
     "test:visual:update": "vitest run -c vitest.visual.config.ts --update",
     "storybook": "storybook dev -p 6006 -c ../../apps/docs/.storybook",
@@ -69,13 +70,13 @@
     "@becket-ui/a11y": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
     "@pandacss/dev": "2.7.0",
-    "@puppeteer/browsers": "3.3.2",
+    "@puppeteer/browsers": "3.3.3",
     "@storybook/react": "11.0.5",
     "@storybook/react-vite": "11.0.5",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
     "@types/node": "22.20.8",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-webdriverio": "5.0.0",
@@ -87,6 +88,6 @@
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2",
-    "webdriverio": "9.32.0"
+    "webdriverio": "9.33.1"
   }
 }

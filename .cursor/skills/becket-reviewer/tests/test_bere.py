@@ -447,6 +447,12 @@ elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and a[3].endswith("/com
         print(json.dumps(c))
 elif a[:3] == ["api", "-X", "GET"] and "/compare/HEAD..." in a[3]:
     print(json.dumps({{"merge_base_commit": {{"sha": "base"}}}}))
+elif a[:3] == ["api", "-X", "GET"] and (d / "api.json").exists() and a[3] in json.loads((d / "api.json").read_text()):
+    out = json.loads((d / "api.json").read_text())[a[3]]
+    print("\\n".join(map(json.dumps, out)) if "--paginate" in a else json.dumps(out))
+elif a[:3] == ["api", "-X", "GET"] and len(a[3].split("/")) == 5 and "/pulls/" in a[3]:
+    # From a branch of the repository itself, unless a test says otherwise.
+    print(json.dumps({{"head": {{"repo": {{"full_name": "/".join(a[3].split("/")[1:3])}}}}}}))
 elif a[:3] == ["api", "-X", "GET"] and "/compare/" in a[3] and (d / "compare.json").exists():
     print((d / "compare.json").read_text())
 elif a[:3] == ["api", "-X", "GET"] and "--paginate" in a and "/statuses?" in a[3] and (d / "statuses.json").exists():
@@ -1009,6 +1015,7 @@ class Markers(unittest.TestCase):
         extra_comments=(),
         fork=False,
         lockfiles=None,
+        api=None,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1025,6 +1032,8 @@ class Markers(unittest.TestCase):
         ).stdout.strip()
         env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
+        if api:
+            (tmp / "gh/api.json").write_text(json.dumps(api(head)))
         for side, text in zip(("base", "head"), lockfiles or ()):
             (tmp / "gh" / side).mkdir()
             (tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
@@ -2551,8 +2560,12 @@ elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
     text = dict(zip(("base", {head!r}), {tuple(lockfiles)!r}))[ref] if path == "pnpm-lock.yaml" else ""
     sys.exit(1) if text is None else sys.stdout.write(text)
 elif a[:3] == ["api", "-X", "GET"]:
-    c = {comments or {}!r}.get(a[3])
-    print(json.dumps(c)) if c else sys.exit(1)
+    # From a branch of the repository itself, unless a test says otherwise.
+    insider = {{"head": {{"repo": {{"full_name": {repo!r}}}}}}} if a[3].endswith("/pulls/7") else None
+    c = {comments or {}!r}.get(a[3], insider)
+    if not c:
+        sys.exit(1)
+    print("\\n".join(map(json.dumps, c)) if "--paginate" in a else json.dumps(c))
 elif a[:2] == ["api", "-X"]:
     if any(x in a[3] for x in {list(failing)!r}):
         sys.exit(1)
@@ -3218,13 +3231,14 @@ class IncrementalReview(unittest.TestCase):
         return "\n".join(changes.get(f"line{n}", line) for n, line in enumerate(self.lines, start=1)) + "\n"
 
     # The run at the checkout's commit, against main as it is now. `walkthrough` is the body of Bere's comment there.
-    def intake(self, walkthrough="", statuses=None, repo_dir=True, compare=None, threads=(), extra=()):
+    def intake(self, walkthrough="", statuses=None, repo_dir=True, compare=None, threads=(), api=None, extra=()):
         head, ws = self.git("rev-parse", "HEAD"), self.tmp / f"ws-{os.urandom(4).hex()}"
         env = dict(os.environ, PATH=fake_gh(self.tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
         for name, content in (
             ("statuses.json", statuses),
             ("compare.json", compare),
+            ("api.json", api),
             ("threads.json", list(threads)),
             (
                 "issue-comments.json",
@@ -3405,7 +3419,7 @@ class IncrementalReview(unittest.TestCase):
         ws = self.intake()
         self.assertEqual(self.selected(ws), [planted])
         body = self.walkthrough(ws)
-        self.assertIn(planted, body)
+        self.assertIn(planted.replace("<", "&lt;"), body, "the name is there, and is no block")
         self.git("merge", "-q", "--no-ff", "-m", "merge", "x")
         self.commit({planted: None})
         # Bere finished a status on B alone: X was never the head of a run.
@@ -3440,6 +3454,48 @@ class IncrementalReview(unittest.TestCase):
         )
         self.assertEqual(self.pr(ws)["skip_reason"], "no reviewable files after the filters")
         self.assertEqual(self.pr(ws).get("full_review_because", ""), "")
+
+    # The status of a run whose review found nothing, with what the gates read in it.
+    def final_status(self, ws):
+        for step in ("17.5", "17.6", "18.17", "18.21"):
+            run("run", step, "--ws", str(ws))
+        return json.loads((ws / "out/status-final.json").read_text())["payload"]
+
+    def test_the_gates_decide_the_status_of_a_full_review_too(self):
+        first = self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';", line38="export const line38 = 'x';")}
+        )
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        head = self.commit({})
+        fake_gh(self.tmp, "mkolmena")
+        for side, text in (("base", GATE_LOCK), ("head", GATE_LOCK.replace("cliui: 8.0.2", "cliui: evil@1.0.0"))):
+            (self.tmp / "gh" / side).mkdir()
+            (self.tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
+        for name, statuses in (("nothing left", {first: [bere_status()]}), ("no status", {first: []})):
+            with self.subTest(name):
+                ws = self.intake(body, statuses)
+                self.assert_full(ws)
+                status = self.final_status(ws)
+                self.assertEqual(status["state"], "failure")
+                self.assertTrue(status["description"].startswith("Lockfile gate failed."), status["description"])
+        shutil.rmtree(self.tmp / "gh/head")
+        shutil.rmtree(self.tmp / "gh/base")
+        for name, statuses in (("nothing left", {first: [bere_status()]}), ("no status", {first: []})):
+            with self.subTest(name):
+                ws = self.intake(body, statuses, api=outside_pr(head, pr={"labels": []}))
+                self.assert_full(ws)
+                status = self.final_status(ws)
+                self.assertEqual(status["state"], "failure")
+                self.assertTrue(status["description"].startswith("Workflow gate failed."), status["description"])
+
+    def test_the_label_alone_lifts_the_workflow_gate_on_a_head_it_failed(self):
+        head = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': head})}\n"
+        # The gate's own failure is Bere's finished status on this head, so the state counts and no review runs again.
+        for api, state in ((outside_pr(head, pr={"labels": []}), "failure"), (outside_pr(head), "success")):
+            ws = self.intake(body, {head: [bere_status("failure")]}, api=api)
+            self.assertEqual((self.pr(ws).get("mode"), self.pr(ws)["full_review_because"]), ("followup", ""))
+            self.assertEqual(self.final_status(ws)["state"], state)
 
 
 class SkippedRunStatus(unittest.TestCase):
@@ -6110,8 +6166,32 @@ else:
 """
         )
         (tmp / "bin/gh").chmod(0o755)
+        # bere.py asks PyPI itself, with no command on PATH to stub, so its one network call is replaced before it runs.
+        (tmp / "run.py").write_text(
+            f"""import http.client, io, json, runpy, sys, urllib.error, urllib.request
+from pathlib import Path
+
+def answer(url, timeout):
+    assert timeout
+    pypi = json.loads(Path({str(tmp / "world.json")!r}).read_text())["pypi"]
+    assert url == pypi["url"], url
+    if pypi.get("raises") == "URLError":
+        raise urllib.error.URLError("no route to host")
+    if pypi.get("raises") == "HTTPError":
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+    if pypi.get("raises") == "IncompleteRead":
+        raise http.client.IncompleteRead(b"")
+    response = io.BytesIO(pypi["body"].encode())
+    response.status = pypi.get("status", 200)
+    return response
+
+urllib.request.urlopen = answer
+sys.argv = [{str(BERE)!r}] + sys.argv[1:]
+runpy.run_path({str(BERE)!r}, run_name="__main__")
+"""
+        )
         r = subprocess.run(
-            [sys.executable, "-I", str(BERE), "dependabot", "--repo", "o/r", "--pr", "7"]
+            [sys.executable, "-I", str(tmp / "run.py"), "dependabot", "--repo", "o/r", "--pr", "7"]
             + ["--head-sha", BUMP_HEAD, "--repo-dir", str(tmp)],
             capture_output=True,
             text=True,
@@ -6142,8 +6222,8 @@ else:
                     "payload": {
                         "state": "success",
                         "context": "bere",
-                        "description": "Dependabot bump of manifests, npm lockfile entries and action pins, so no "
-                        "review.",
+                        "description": "Dependabot bump of manifests, npm lockfile entries, action pins or the ruff "
+                        "pin, so no review.",
                         "target_url": "https://github.com/o/r/actions/runs/42",
                     },
                 }
@@ -6279,6 +6359,112 @@ else:
             self.assertIn(problem[:60], writes[0]["payload"]["description"], problem)
             self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
             self.assertIn(problem, out)
+
+    def ruff_bump(self, after=None, *, pypi=None, version="0.17.7", **answer):
+        # The shape of a real one (#444): a comment, the pin and a hash per file PyPI has.
+        def pin(ruff, *digests):
+            return (
+                "# CI installs ruff from here.\n"
+                + " \\\n    ".join([f"ruff=={ruff}", *(f"--hash=sha256:{digest * 64}" for digest in digests)])
+                + "\n"
+            )
+
+        head = after(pin(version, "b", "c")) if after else pin(version, "b", "c")
+        world = bump(**{".github/ruff-requirements.txt": (pin("0.17.6", "a"), head)})
+        # Only that file, as Dependabot opens it: every problem below is this check's.
+        world["files"] = [f for f in world["files"] if f["filename"] == ".github/ruff-requirements.txt"]
+        world["pypi"] = {
+            "url": f"https://pypi.org/pypi/ruff/{version}/json",
+            "body": json.dumps(
+                {
+                    "info": {"name": "ruff", "version": version},
+                    "urls": [
+                        {"filename": f"ruff-{digest}.whl", "digests": {"sha256": digest * 64}, "yanked": False}
+                        for digest in "bcd"
+                    ],
+                    **(pypi or {}),
+                }
+            ),
+            **answer,
+        }
+        return world
+
+    def test_a_bump_of_the_ruff_pin_with_only_hashes_pypi_has_passes(self):
+        out, writes = self.check(self.ruff_bump())
+        self.assertEqual([w["path"] for w in writes], [f"repos/o/r/statuses/{BUMP_HEAD}"])
+        self.assertEqual(writes[0]["payload"]["state"], "success")
+        self.assertLessEqual(len(writes[0]["payload"]["description"]), 140)
+        # Compared as numbers: as text, 0.17.10 would be older than 0.17.6.
+        self.assertEqual(self.check(self.ruff_bump(version="0.17.10"))[1][0]["payload"]["state"], "success")
+        # Below 1.0 a minor may break, so it asks for the release notes like any other major.
+        self.assertEqual(
+            [w["path"].rsplit("/", 1)[-1] for w in self.check(self.ruff_bump(version="0.18.0"))[1]],
+            [BUMP_HEAD, "labels", "comments"],
+        )
+
+    def test_anything_else_in_the_ruff_requirements_fails(self):
+        more = "changes more than the version and the sha256 hashes of its one ruff pin"
+        for after, problem in (
+            (lambda text: text + "evil==1.0.0\n", more),
+            (lambda text: text + "ruff==0.17.7\n", more),
+            (lambda text: text + "--index-url https://evil.example/simple\n", more),
+            (lambda text: text + "# another comment\n", more),
+            (lambda text: text + "\n", more),
+            (lambda text: "--extra-index-url https://evil.example/simple\n" + text, more),
+            (lambda text: text.replace("from here", "from there"), more),
+            (lambda text: text.replace("# CI installs ruff from here.\n", ""), more),
+            (lambda text: text.replace("ruff==0.17.7", "ruff @ https://evil.example/ruff.whl"), more),
+            (lambda text: text.replace("ruff==0.17.7", "evil==0.17.7"), more),
+            (lambda text: text.replace("ruff==0.17.7", "ruff[x]==0.17.7"), more),
+            (lambda text: text.replace("==0.17.7", ">=0.17.7"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.*"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.7rc1"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.07"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.\u0667"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17"), more),
+            (lambda text: text.replace("==0.17.7", "==0.17.7 ; python_version > '3'"), more),
+            (lambda text: text.replace("sha256:", "sha512:"), more),
+            (lambda text: text.replace("b" * 64, "b" * 63), more),
+            (lambda text: text.split(" \\\n")[0] + "\n", more),
+            (lambda text: text.replace("==0.17.7", "==0.17.5"), "from 0.17.6 to 0.17.5, which is no newer version"),
+            (lambda text: text.replace("==0.17.7", "==0.17.6"), "from 0.17.6 to 0.17.6, which is no newer version"),
+            (lambda text: text.replace("c" * 64, "b" * 64), "lists a hash twice"),
+            (lambda text: text.replace("c" * 64, "e" * 64), "sha256:eeeeeeeeeeee... is no file PyPI has for ruff"),
+        ):
+            world = self.ruff_bump(after)
+            out, writes = self.check(world, fails=True)
+            self.assertIn(problem, out)
+            self.assertEqual([w["payload"]["state"] for w in writes], ["failure"], world["contents"])
+            self.assertIn(problem[:40], writes[0]["payload"]["description"])
+        # Added rather than changed, and any other requirements file.
+        world = self.ruff_bump()
+        world["files"][0]["status"] = "added"
+        self.assertIn("ruff-requirements.txt is added", self.check(world, fails=True)[0])
+        world["files"][0].update(status="modified", filename="docs/.github/ruff-requirements.txt")
+        self.assertIn("is no manifest, lockfile or workflow", self.check(world, fails=True)[0])
+
+    def test_the_ruff_pin_fails_without_a_readable_answer_from_pypi_for_that_exact_version(self):
+        listed = {"filename": "ruff-b.whl", "digests": {"sha256": "b" * 64}, "yanked": False}
+        for world, problem in (
+            (self.ruff_bump(raises="URLError"), "could not be read (URLError('no route to host'))"),
+            (self.ruff_bump(raises="HTTPError"), "could not be read (<HTTPError 404: 'Not Found'>)"),
+            (self.ruff_bump(raises="IncompleteRead"), "could not be read (IncompleteRead"),
+            (self.ruff_bump(status=203), "could not be read (ValueError('HTTP status 203'))"),
+            (self.ruff_bump(body="<html>"), "could not be read (JSONDecodeError"),
+            (self.ruff_bump(body="[]"), "could not be read (TypeError"),
+            (self.ruff_bump(pypi={"urls": None}), "could not be read (TypeError"),
+            (self.ruff_bump(pypi={"urls": []}), "sha256:bbbbbbbbbbbb... is no file PyPI has for ruff 0.17.7"),
+            (self.ruff_bump(pypi={"urls": [{"filename": "ruff-b.whl"}]}), "could not be read (KeyError"),
+            (self.ruff_bump(pypi={"info": {"name": "ruff", "version": "0.17.6"}}), "it describes another release"),
+            (self.ruff_bump(pypi={"info": {"name": "other", "version": "0.17.7"}}), "it describes another release"),
+            (
+                self.ruff_bump(pypi={"urls": [listed, dict(listed, digests={"sha256": "c" * 64}, yanked=True)]}),
+                "PyPI has yanked ruff 0.17.7",
+            ),
+        ):
+            out, writes = self.check(world, fails=True)
+            self.assertIn(problem, out)
+            self.assertEqual([w["payload"]["state"] for w in writes], ["failure"], problem)
 
     def test_a_patch_too_large_to_show_fails_rather_than_passing_unread(self):
         world = bump()
@@ -7099,6 +7285,597 @@ class LockfileGate(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertEqual([c[2]["state"] for c in calls if "/statuses/" in c[1]], states, list(writes))
+
+
+# What GitHub answers about an outside PR whose head is `head`: its own ci.yml, changed, and the label a maintainer
+# added a minute after the push. Each change replaces one of these.
+def outside_pr(head, *, repo="o/r", number=5, before=None, after=None, pr=None, events=None, push=None, role="admin"):
+    main = {".github/workflows/ci.yml": "c1", ".github/dependabot.yml": "d1", "src/a.ts": "s1"}
+    return {
+        f"repos/{repo}/pulls/{number}": dict(
+            {
+                "user": {"login": "ada"},
+                "author_association": "CONTRIBUTOR",
+                "labels": [{"name": "bug"}, {"name": "bere-workflow-ok"}],
+                "head": {"sha": head, "ref": "fix/ci", "repo": {"full_name": "ada/r", "owner": {"login": "ada"}}},
+            },
+            **(pr or {}),
+        ),
+        **{
+            f"repos/{repo}/git/trees/{ref}?recursive=1": {
+                "truncated": False,
+                "tree": [
+                    {"path": ".github/workflows", "mode": "040000", "type": "tree", "sha": f"tree-{ref}"},
+                    *({"path": k, "mode": "100644", "type": "blob", "sha": v} for k, v in files.items() if v),
+                ],
+            }
+            for ref, files in (
+                ("base", {**main, **(before or {})}),
+                (head, {**main, ".github/workflows/ci.yml": "c2", **(after or {})}),
+            )
+        },
+        f"repos/{repo}/issues/{number}/events?per_page=100": [
+            {"id": 1, "event": "labeled", "label": {"name": "bug"}, "created_at": "2026-12-20T10:00:00Z"},
+            *([labeled("2026-12-20T10:01:00Z")] if events is None else events),
+        ],
+        "repos/ada/r/activity?per_page=1&direction=desc&ref=refs%2Fheads%2Ffix%2Fci": [
+            dict({"after": head, "timestamp": "2026-12-20T10:00:00Z", "activity_type": "push"}, **(push or {}))
+        ],
+        f"repos/{repo}/collaborators/mkolmena/permission": {"permission": role},
+    }
+
+
+def labeled(at, *, login="mkolmena", kind="User", name="bere-workflow-ok"):
+    return {
+        "id": 2,
+        "event": "labeled",
+        "label": {"name": name},
+        "actor": {"login": login, "type": kind},
+        "created_at": at,
+    }
+
+
+class WorkflowGate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        cls.bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bere)
+
+    def gate(self, drop=(), **changes):
+        head = "a" * 40
+        api = {k: v for k, v in outside_pr(head, **changes).items() if not any(part in k for part in drop)}
+
+        def answer(method, path, *, ok_fail=False, paginate=False):
+            self.assertEqual((method, ok_fail), ("GET", True), "a failed read is the gate's to judge")
+            # A PR can hold any number of events, and the label's can be on any page.
+            self.assertEqual(paginate, "/events" in path)
+            if "/compare/" in path:
+                self.assertEqual(path, f"repos/o/r/compare/HEAD...{head}", "against the default branch")
+                return {"merge_base_commit": {"sha": "base"}} if "compare" not in drop else None
+            return api.get(path)
+
+        self.bere.gh_api = answer
+        return self.bere.workflow_gate("o/r", 5, head=head)
+
+    def test_an_outside_pr_that_touches_a_workflow_or_an_action_fails_and_names_every_file(self):
+        for after, named in (
+            ({}, [".github/workflows/ci.yml"]),
+            (
+                {".github/workflows/ci.yml": "c1", ".github/actions/x/action.yml": "new"},
+                [".github/actions/x/action.yml"],
+            ),
+            # Deleted, and moved out of the folder with its content as it was.
+            ({".github/workflows/ci.yml": None}, [".github/workflows/ci.yml"]),
+            ({".github/workflows/ci.yml": None, "ci.yml": "c1"}, [".github/workflows/ci.yml"]),
+            # Renamed inside it: both names.
+            (
+                {".github/workflows/ci.yml": None, ".github/workflows/check.yml": "c1"},
+                [".github/workflows/check.yml", ".github/workflows/ci.yml"],
+            ),
+            # The folder swapped for a link to another one, and all of .github swapped.
+            (
+                {".github/workflows/ci.yml": None, ".github/workflows": "link"},
+                [".github/workflows", ".github/workflows/ci.yml"],
+            ),
+            ({".github/workflows/ci.yml": None, ".github": "link"}, [".github", ".github/workflows/ci.yml"]),
+        ):
+            gate = self.gate(after=after, pr={"labels": []})
+            self.assertEqual(gate["problems"], ["No maintainer has added `bere-workflow-ok`"], after)
+            self.assertEqual(re.findall(r"`(\.github[^`]*)`", gate["text"]), named)
+            self.assertEqual(
+                gate["status"],
+                "Workflow gate failed. No maintainer has added bere-workflow-ok, and this PR changes " + named[0],
+            )
+
+    def test_the_gate_says_nothing_about_other_files_or_an_insider_s_pr(self):
+        for changes in (
+            {"after": {".github/workflows/ci.yml": "c1", "src/a.ts": "s2", ".github/dependabot.yml": "d2"}},
+            {"after": {".github/workflows/ci.yml": "c1", ".github/workflows-notes/a.yml": "n"}},
+            *({"pr": {"author_association": who, "labels": []}} for who in ("OWNER", "MEMBER", "COLLABORATOR")),
+            # A branch of this repository: only write access pushes there, whatever GitHub shows of the membership.
+            {"pr": {"labels": [], "head": {"sha": "a" * 40, "ref": "x", "repo": {"full_name": "o/r"}}}},
+        ):
+            self.assertIsNone(self.gate(**changes), changes)
+
+    def test_every_other_author_is_an_outsider(self):
+        for pr in (
+            *(
+                {"author_association": who}
+                for who in ("CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "MANNEQUIN", "NONE", None)
+            ),
+            # A member's PR from someone else's fork, whose owner still pushes to it.
+            {"author_association": "MEMBER", "user": {"login": "mkolmena"}},
+            # The fork is gone.
+            {"head": {"sha": "a" * 40, "ref": "fix/ci", "repo": None}},
+        ):
+            self.assertTrue(self.gate(pr={"labels": [], **pr})["problems"], pr)
+
+    def test_the_label_lifts_it_only_when_a_maintainer_added_it_after_the_latest_push(self):
+        early, late = "2026-12-20T09:59:00Z", "2026-12-20T10:01:00Z"
+        self.assertEqual(
+            self.gate(),
+            {
+                "problems": [],
+                "status": "Workflow gate passed. A maintainer added bere-workflow-ok",
+                "text": "An outside PR needs `bere-workflow-ok` from a maintainer to change "
+                "`.github/workflows/ci.yml`. `mkolmena` added `bere-workflow-ok` after its latest push.",
+            },
+        )
+        # `write` covers the maintain role. Label names ignore case.
+        self.assertEqual(self.gate(role="write")["problems"], [])
+        self.assertEqual(
+            self.gate(events=[labeled(late, name="Bere-Workflow-OK")], pr={"labels": [{"name": "Bere-Workflow-OK"}]})[
+                "problems"
+            ],
+            [],
+        )
+        # Taken off after an earlier head and put on again for this one.
+        self.assertEqual(self.gate(events=[labeled(early), labeled(late)])["problems"], [])
+        unreadable = f"When {'a' * 10} was pushed could not be read"
+        outsider = "`bere-workflow-ok` was added by someone without write access"
+        for changes, problem in (
+            ({"events": [labeled(early)]}, "`bere-workflow-ok` went on before the latest push"),
+            # The same second doesn't say which came first.
+            ({"events": [labeled("2026-12-20T10:00:00Z")]}, "`bere-workflow-ok` went on before the latest push"),
+            # Only the last time counts, by its time and not its place in the list.
+            ({"events": [labeled(late, login="eve"), labeled(early)]}, outsider),
+            ({"events": [labeled(early), labeled(late, login="bere[bot]", kind="Bot")]}, outsider),
+            ({"events": [labeled(late, kind="Bot")]}, outsider),
+            ({"events": [dict(labeled(late), actor=None)]}, outsider),
+            # The triage role adds labels too, and reads as "read".
+            ({"role": "read"}, outsider),
+            ({"role": "none"}, outsider),
+            ({"drop": ["/collaborators/"]}, outsider),
+            # On once, and off again.
+            ({"pr": {"labels": [{"name": "bug"}]}}, "No maintainer has added `bere-workflow-ok`"),
+            ({"events": []}, "Who added `bere-workflow-ok` could not be read"),
+            ({"drop": ["/events"]}, "Who added `bere-workflow-ok` could not be read"),
+            ({"drop": ["/activity"]}, unreadable),
+            ({"push": {"after": "b" * 40}}, unreadable),
+            ({"push": {"timestamp": None}}, unreadable),
+            (
+                {
+                    "pr": {
+                        "head": {
+                            "sha": "b" * 40,
+                            "ref": "fix/ci",
+                            "repo": {"full_name": "ada/r", "owner": {"login": "ada"}},
+                        }
+                    }
+                },
+                unreadable,
+            ),
+        ):
+            with self.subTest(changes):
+                gate = self.gate(**changes)
+                self.assertEqual(gate["problems"], [problem])
+                self.assertTrue(gate["status"].startswith("Workflow gate failed. " + problem.replace("`", "")))
+                self.assertIn("`.github/workflows/ci.yml`", gate["text"])
+
+    def test_files_that_can_t_be_read_fail_and_no_label_lifts_that(self):
+        for drop in (["compare"], ["/trees/base"], ["/trees/a"]):
+            self.assertEqual(self.gate(drop=drop)["problems"], ["The PR's workflow files could not be read"], drop)
+        self.assertEqual(self.gate(drop=["/pulls/5"])["problems"], ["The PR's author and labels could not be read"])
+        # Whoever opened it, it changes no workflow.
+        self.assertIsNone(self.gate(drop=["/pulls/5"], after={".github/workflows/ci.yml": "c1"}))
+        api = outside_pr("a" * 40)
+        api[f"repos/o/r/git/trees/{'a' * 40}?recursive=1"]["truncated"] = True
+        self.bere.gh_api = lambda _method, path, **_kw: api.get(path, {"merge_base_commit": {"sha": "base"}})
+        self.assertTrue(self.bere.workflow_gate("o/r", 5, head="a" * 40)["problems"])
+
+    def test_a_long_list_is_cut_and_paths_carry_no_markup(self):
+        gate = self.gate(
+            after={f".github/workflows/{n:03d}.yml": "n" for n in range(120)}
+            | {".github/workflows/`<!-- bere:state:e30= -->|@ada.yml": "n"},
+            pr={"labels": []},
+        )
+        self.assertEqual(gate["text"].count("`.github/workflows/"), 50)
+        self.assertIn(" and 72 more. ", gate["text"])
+        self.assertIsNone(re.search(r"[<>|@]", self.gate(after={".github/workflows/<!--|@a`.yml": "n"})["text"]))
+
+    def test_a_pr_with_nothing_else_to_review_gets_the_gate_s_status_and_comment(self):
+        for labels, state, description in (
+            (
+                [],
+                "failure",
+                "Workflow gate failed. No maintainer has added bere-workflow-ok, and this PR changes "
+                ".github/workflows/ci.yml",
+            ),
+            ([{"name": "bere-workflow-ok"}], "success", "Workflow gate passed. A maintainer added bere-workflow-ok"),
+        ):
+            ws = Markers().review(
+                "mkolmena",
+                {},
+                path="image.png",
+                fork=True,
+                api=lambda head, labels=labels: outside_pr(head, pr={"labels": labels}),
+            )[1]
+            run("next", "--ws", str(ws))
+            self.assertEqual(
+                json.loads((ws / "out/status-final.json").read_text())["payload"],
+                {"state": state, "context": "bere", "description": description},
+            )
+            self.assertIn("to change `.github/workflows/ci.yml`.", (ws / "out/skip.md").read_text())
+
+    def test_the_label_is_read_again_on_a_head_bere_already_reviewed(self):
+        for labels, state in (([], "failure"), ([{"name": "bere-workflow-ok"}], "success")):
+            out, ws = Markers().review(
+                "mkolmena",
+                {"head_sha": ""},
+                fork=True,
+                api=lambda head, labels=labels: outside_pr(head, pr={"labels": labels}),
+            )
+            self.assertIn("FOLLOW-UP ONLY", out)
+            for step in ("17.5", "17.6", "18.17", "18.11", "18.7:state", "18.21"):
+                run("run", step, "--ws", str(ws))
+            self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], state)
+            body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+            self.assertIn("`.github/workflows/ci.yml`", body)
+            self.assertEqual(body.count("<!-- bere:workflows -->"), 1)
+            # A later run replaces it.
+            (ws / "context/walkthrough-body.md").write_text(body)
+            run("run", "18.7:state", "--ws", str(ws))
+            body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+            self.assertEqual(body.count("Workflow gate"), 1)
+
+    def test_the_gate_s_text_reads_the_same_in_every_comment_and_holds_no_tag(self):
+        # MAV-526 escapes PR text on its way into a comment: the gate's own has nothing left to escape, so nothing in
+        # it is escaped twice, and an ordinary path stays as it is.
+        hostile = ".github/workflows/<!-- bere:workflows --><b>&lt;x|`y.yml"
+        gate = self.gate(after={hostile: "n"}, pr={"labels": []})
+        self.assertEqual(self.bere.escape_markup(gate["text"]), gate["text"])
+        self.assertIn("`.github/workflows/ci.yml`", gate["text"])
+        self.assertIsNone(re.search(r"[<>&|]", gate["text"] + gate["status"]))
+        for skip, steps, shown in (
+            ("no reviewable files after the filters", ["18.22"], "out/skip.md"),
+            (None, ["17.5", "18.9"], "out/walkthrough-checks.md"),
+            (None, ["18.11", "18.7:state"], "out/walkthrough.json"),
+        ):
+            ws = event_ws()
+            pr = json.loads((ws / "pr.json").read_text())
+            (ws / "pr.json").write_text(
+                json.dumps(dict(pr, workflows=gate, skip_reason=skip, walkthrough_comment_id=9))
+            )
+            (ws / "context/walkthrough-body.md").write_text("<!-- bere:walkthrough -->\n\nText.\n")
+            for step in steps:
+                run("run", step, "--ws", str(ws), *(["--phase", "gate"] if step == "18.22" else []))
+            text = (ws / shown).read_text()
+            if shown.endswith(".json"):
+                text = json.loads(text)["payload"]["body"]
+            self.assertIn(gate["text"], text, shown)
+            self.assertNotIn("&lt;", text, shown)
+            self.assertEqual(text.count("<!-- bere:workflows -->"), int(shown.endswith(".json")), shown)
+
+    def test_a_follow_up_replaces_only_the_gate_s_own_block_and_pr_text_can_t_post_one(self):
+        block = "<!-- bere:workflows -->\nWords.\n<!-- bere:workflows-end -->"
+        self.assertNotIn("<!-- bere:", self.bere.escape_markup(f"{block} `{block}`\n```\n{block}\n```"))
+        ws = event_ws()
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, workflows=self.gate(), walkthrough_comment_id=9)))
+        # A walkthrough from before 0.47.0 could hold one it copied from the PR.
+        (ws / "context/walkthrough-body.md").write_text(
+            f"<!-- bere:walkthrough -->\r\n\r\n{block.replace('Words', 'Earlier result')}\n\nKept above.\n\n{block}\n"
+        )
+        for step in ("18.11", "18.7:state"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertTrue(
+            body.startswith(
+                "<!-- bere:walkthrough -->\n\n<!-- bere:workflows -->\n**Workflow gate passed.** An outside"
+            )
+        )
+        self.assertNotIn("Earlier result", body)
+        self.assertIn("Kept above.", body)
+        self.assertIn(block, body)
+
+    def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_the_table_names_the_file(self):
+        for role, state, verdict in (("read", "failure", "fail"), ("admin", "success", "pass")):
+            ws = event_ws(cfg={"request_changes_workflow": False, "fail_status_on_error_checks": False})
+            pr = json.loads((ws / "pr.json").read_text())
+            pr["workflows"] = self.gate(role=role)
+            (ws / "pr.json").write_text(json.dumps(pr))
+            for step in ("17.5", "17.6", "18.9", "18.21"):
+                run("run", step, "--ws", str(ws))
+            self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], state)
+            row = json.loads((ws / "checks.json").read_text())[-1]
+            self.assertEqual((row["name"], row["mode"], row["verdict"]), ("Workflow change", "error", verdict))
+            self.assertIn("`.github/workflows/ci.yml`", (ws / "out/walkthrough-checks.md").read_text())
+
+    def test_a_failed_gate_wins_over_a_passed_one_in_either_order(self):
+        passed = {"problems": [], "status": "Lockfile gate passed. pnpm-lock.yaml: 1 added", "text": "Added."}
+        failed = {"problems": ["x"], "status": "Workflow gate failed. x", "text": "x."}
+        for lockfile, workflows in ((passed, failed), (failed, passed)):
+            for skip in (None, "no reviewable files after the filters"):
+                ws = event_ws()
+                pr = json.loads((ws / "pr.json").read_text())
+                (ws / "pr.json").write_text(
+                    json.dumps(dict(pr, lockfile=lockfile, workflows=workflows, skip_reason=skip))
+                )
+                run(
+                    *(
+                        ["run", "18.22", "--ws", str(ws), "--phase", "gate"]
+                        if skip
+                        else ["run", "18.21", "--ws", str(ws)]
+                    )
+                )
+                self.assertEqual(
+                    json.loads((ws / "out/status-final.json").read_text())["payload"],
+                    {"state": "failure", "context": "bere", "description": "Workflow gate failed. x"},
+                )
+                if skip:
+                    self.assertIn("Lockfile gate passed", (ws / "out/skip.md").read_text())
+
+    def test_send_reads_the_gate_again_and_overrules_a_status_the_workspace_claims(self):
+        for changes, state in (({"pr": {"labels": []}}, "failure"), ({}, "success")):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                GOOD_WRITES,
+                comments=outside_pr("a" * 40, repo="kolmenadev/becket-ui", number=7, **changes),
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            [payload] = [c[2] for c in calls if "/statuses/" in c[1]]
+            self.assertEqual(payload["state"], state)
+            self.assertLessEqual(len(payload["description"]), 140)
+            self.assertIn("Workflow gate " + ("failed" if state == "failure" else "passed"), r.stdout)
+
+    def test_bere_never_adds_the_label_itself(self):
+        issue = "repos/kolmenadev/becket-ui/issues/7/labels"
+        for name in ("bere-workflow-ok", "Bere-Workflow-OK"):
+            r, calls = send_case(
+                Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                {"apply-labels": {"method": "POST", "path": issue, "payload": {"labels": ["bug", name]}}},
+                base_cfg={"auto_apply_labels": True},
+            )
+            self.assertIn("apply-labels: bere-workflow-ok is added only by a maintainer", r.stderr)
+            self.assertEqual(calls, [])
+            ws = event_ws(cfg={"auto_apply_labels": True})
+            (ws / "artefacts").mkdir(exist_ok=True)
+            (ws / "artefacts/labels.json").write_text(json.dumps(["bug", name]))
+            run("run", "18.20", "--ws", str(ws))
+            self.assertEqual(
+                json.loads((ws / "out/apply-labels.json").read_text())["payload"], {"labels": ["bug"]}, name
+            )
+
+
+class Markup(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        cls.bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.bere)
+
+    def test_prose_is_escaped_and_code_reads_as_it_was_written(self):
+        for text, posted in (
+            ("packages/react/src/components/Badge.tsx", "packages/react/src/components/Badge.tsx"),
+            ("a < b, <details> and `<Button>`", "a &lt; b, &lt;details> and `<Button>`"),
+            ("Use ``a`<B>`` or `string | Array<T>`.", "Use ``a`<B>`` or `string | Array<T>`."),
+            ("```tsx\n<Button />\n```\n<img>", "```tsx\n<Button />\n```\n&lt;img>"),
+            ("~~~~\n<a>\n~~~\n~~~~\n<b>", "~~~~\n<a>\n~~~\n~~~~\n&lt;b>"),
+            ("```mermaid\nA<<->>B: x<br/>y\n```", "```mermaid\nA<<->>B: x<br/>y\n```"),
+            ("| a |\n|---|\n| `Array<T>` <b> |", "| a |\n|---|\n| `Array<T>` &lt;b> |"),
+            ("[a](https://a.b/c) and `<B>` in `https://a.b/`", "[a](https://a.b/c) and `<B>` in `https://a.b/`"),
+            # An escaped `<` stays one character.
+            ("\\<b>", "&lt;b>"),
+            # Already escaped, by a model or by an earlier run: once is enough.
+            ("&lt;b>", "&lt;b>"),
+        ):
+            self.assertEqual(self.bere.escape_markup(text), posted)
+
+    def test_a_tag_is_escaped_wherever_github_may_not_read_code(self):
+        for text in (
+            "`a <b>",
+            "\\`<b>`",
+            "``a` <b> ``` c",
+            # Backticks that pair up across lines, or across the items of a list.
+            "a ` b\nc ` <b> ` d",
+            "- ` a\n- <b> ` c",
+            "- ` a\n- x ` c ` <b> `",
+            # A table's cell ends inside the backticks.
+            "| a | b |\n|---|---|\n| `x | <b> ` |",
+            # A fence that ends with its list item or quote, or that closes an indented one.
+            "- a\n  ```\n<b>",
+            "> ```\n<b>",
+            "  ```\n```\n<b>",
+            # GitHub reads a link before the code in its address or title.
+            "[a](`) <b> `",
+            "[a](x '`') <b> `",
+            "https://a.b/` <b> `",
+            # No fence: a backtick in its first line.
+            "``` a`b\n<b>",
+        ):
+            self.assertIn("&lt;b>", self.bere.escape_markup(text), text)
+
+    def test_no_marker_gets_through_in_code_or_out_of_it(self):
+        for text in ("{}", "`{}`", "a `b` {}", "```\n{}\n```", "~~~\n{}", "\\{}", "|a|\n|-|\n|{}|", "- [x] {}"):
+            for marker in ("<!-- bere:state:e30= -->", "<!--bere:finding:abcdef -->", "<!-- BERE:action:x -->"):
+                posted = self.bere.escape_markup(text.format(marker))
+                self.assertIsNone(re.search(r"<!--\s*bere:", posted, re.IGNORECASE), posted)
+                self.assertIn("&lt;" + marker[1:], posted)
+        self.assertNotIn("<!-- bere:", self.bere.fenced("text", "<!-- bere:finding:abcdef -->"))
+
+    def test_text_made_to_be_slow_is_escaped_quickly(self):
+        started = time.monotonic()
+        for text in (
+            "".join("`" * run + "a" for run in range(1, 350)),
+            "`a " * 20_000,
+            " " * 60_000,
+            "-" * 60_000,
+            "\n" * 60_000,
+            "``` \n" * 12_000,
+            "\\" * 60_000,
+        ):
+            self.bere.escape_markup(text)
+        self.assertLess(time.monotonic() - started, 60)
+
+    def test_the_walkthrough_holds_only_bere_s_own_markers(self):
+        # A path in the PR, and every text a model writes, each with a marker of its own and a tag.
+        path = "docs/<!-- bere:state:e30= -->.md"
+        action = "<!-- bere:action:unit_tests --> <b>"
+        ws = Markers().review("someone", {}, path=path)[1]
+        (ws / "artefacts").mkdir(exist_ok=True)
+        for name, text in (
+            ("walkthrough.md", f"Walk {action} and `<Badge>`."),
+            ("pr-summary.md", f"- Summary {action}"),
+            ("changes-table.md", f"| Files | Change summary |\n|---|---|\n| `{path}` | Table {action} |\n"),
+            ("diagrams.md", f"```mermaid\nsequenceDiagram\nA->>B: x<br/>y {action}\n```\n"),
+            ("issue-assessment.md", f"Issue {action}"),
+            ("labels.json", json.dumps([f"label {action}"])),
+        ):
+            (ws / "artefacts" / name).write_text(text)
+        (ws / "guides.json").write_text(json.dumps({"status": "skipped", "reason": f"guides {action}"}))
+        (ws / "checks.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "name": f"Name {action}",
+                        "mode": "warning",
+                        "verdict": verdict,
+                        "explanation": f"Why {action} | `<Badge>`",
+                        "resolution": f"Do {action}",
+                    }
+                    for verdict in ("fail", "pass")
+                ]
+            )
+        )
+        cfg = json.loads((ws / "config.json").read_text())
+        (ws / "config.json").write_text(
+            json.dumps(
+                dict(
+                    cfg,
+                    high_level_summary_in_walkthrough=True,
+                    sequence_diagrams=True,
+                    assess_linked_issues=True,
+                    suggested_labels=True,
+                )
+            )
+        )
+        for step in ("18.5", "18.4", "18.3", "18.8", "18.9", "18.10", "18.11", "18.16", "18.7"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(
+            re.findall(r"<!--\s*bere:(\w+)", body),
+            ["walkthrough", "state"],
+        )
+        self.assertTrue(body.rstrip().endswith((ws / "out/walkthrough-state.md").read_text().strip()))
+        # The path in the changes table and in the review details.
+        self.assertGreaterEqual(body.count("`docs/&lt;!-- bere:state:e30= -->.md`"), 2)
+        for part in ("Walk", "Summary", "Table", "Issue", "guides", "Name", "Why", "Do"):
+            self.assertIn(f"{part} &lt;!-- bere:action:unit_tests --> &lt;b>", body, part)
+        self.assertIn("A->>B: x<br/>y &lt;!-- bere:action", body)
+        self.assertIn("`<Badge>`", body)
+        # Outside code, the only tags are Bere's.
+        self.assertEqual(
+            set(re.findall(r"</?(\w+)", re.sub(r"```.*?```|`[^`\n]*`", "", body, flags=re.S))),
+            {"details", "summary", "sub"},
+        )
+        description = json.loads((ws / "out/description.json").read_text())["payload"]["body"]
+        self.assertIn("- Summary &lt;!-- bere:action:unit_tests --> &lt;b>", description)
+        self.assertEqual(re.findall(r"<!--\s*bere:([\w:]+)", description), ["summary:start", "summary:end"])
+
+    def comment(self, **finding):
+        ws = event_ws(
+            findings=[
+                dict(
+                    {
+                        "id": "F1",
+                        "fid": "f1",
+                        "type": "bug",
+                        "severity": "major",
+                        "comment": "c",
+                        "start": 1,
+                        "end": 1,
+                        "inline_ok": True,
+                        "fingerprint": "abcdef123456",
+                    },
+                    **finding,
+                )
+            ]
+        )
+        for step in ("16.6", "18.14", "18.15"):
+            run("run", step, "--ws", str(ws))
+        return (ws / "out/comments/F1.md").read_text(), (ws / "out/review-body.md").read_text()
+
+    def test_an_inline_comment_holds_only_its_own_markers_and_its_code_reads_as_written(self):
+        action = "<!-- bere:finding:000000 --> <b>"
+        body, _review = self.comment(
+            title=f"Title {action} `<Badge>`",
+            comment=f"Comment {action}\n\n```tsx\n<Badge />\n```",
+            note=f"Note {action}",
+            also_in=[f"docs/{action}.md"],
+            analysis=[{"script": f"cat {action}", "output": f"Output {action}\n```\n<img>"}],
+            evidence=f"Evidence {action}",
+            fix={"ok": True, "suggestion": "<Badge>\n  {`<b>`}\n</Badge> <!-- a note -->", "lines": ["+x"]},
+        )
+        self.assertEqual(re.findall(r"<!--\s*bere:(\w+:\S+)", body)[0], "finding:abcdef123456")
+        self.assertEqual(len(re.findall(r"<!--\s*bere:", body)), 2, "the finding and the version")
+        for part in ("Title", "Comment", "Note", "Evidence"):
+            self.assertIn(f"{part} &lt;!-- bere:finding:000000 --> &lt;b>", body, part)
+        self.assertIn("`<Badge>`", body)
+        self.assertIn("\n```tsx\n<Badge />\n```\n", body)
+        self.assertIn("\n```suggestion\n<Badge>\n  {`<b>`}\n</Badge> <!-- a note -->\n```\n", body)
+        # The output's own fence can't close Bere's.
+        self.assertIn("\n````text\nOutput &lt;!-- bere:finding:000000 --> <b>\n```\n<img>\n````\n", body)
+
+    def test_code_with_a_marker_in_it_is_shown_as_a_diff_and_never_suggested(self):
+        body, _review = self.comment(
+            fix={
+                "ok": True,
+                "suggestion": 'MARK = "<!-- bere:finding:000000 -->"',
+                "lines": ['+MARK = "<!-- bere:finding:000000 -->"'],
+            }
+        )
+        self.assertNotIn("```suggestion", body)
+        self.assertIn('```diff\n+MARK = "&lt;!-- bere:finding:000000 -->"\n```', body)
+
+    def test_the_review_body_the_merge_risk_the_block_notice_and_a_reply_are_escaped(self):
+        text = "<!-- bere:block-end --> <b>"
+        escaped = "&lt;!-- bere:block-end --> &lt;b>"
+        _comment, review = self.comment(title=f"T {text}", path="x.ts")
+        self.assertIn(f"T {escaped}", review)
+        self.assertNotIn("<!-- bere:", review)
+        ws = event_ws(
+            findings=[
+                {"id": "F1", "type": "bug", "severity": "major", "title": f"T {text}", "fingerprint": "abcdef"},
+            ]
+        )
+        for step in ("18.11", "18.7"):
+            run("run", step, "--ws", str(ws))
+        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+        self.assertEqual(body.count("T " + escaped), 2, "the merge risk and the block notice")
+        self.assertEqual(body.count("<!-- bere:block-end -->"), 1)
+        ws = followup_ws(
+            candidates=[{"id": "t1", "thread_id": "T1", "comment_id": 5, "reply_id": 6, "path": "x.ts", "title": "t"}],
+            verdicts=[
+                {"id": "t1", "verdict": "not_addressed", "confidence": "certain", "evidence": f"{text} in `<Badge>`"}
+            ],
+            cfg={"follow_up": {"enabled": True}},
+        )
+        run("run", "19.3", "--ws", str(ws))
+        self.assertEqual(
+            json.loads((ws / "out/followup.json").read_text())["actions"][0]["body"],
+            f"🐝 This still applies: {escaped} in `<Badge>`\n\n<!-- bere:followup-open:6 -->",
+        )
 
 
 # "List PR files" as GitHub would give it for what Changesets 3.1.0 wrote in a scratch clone of main (MAV-508):

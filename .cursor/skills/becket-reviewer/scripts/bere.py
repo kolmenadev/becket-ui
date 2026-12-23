@@ -7,6 +7,7 @@ import base64
 import contextlib
 import fnmatch
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -17,13 +18,16 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import urllib.request
 import zlib
 from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.42.0"
+VERSION = "0.49.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
+# A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
+WORKFLOW_LABEL = "bere-workflow-ok"
 HOME_DIR = Path(os.environ.get("BERE_HOME", "~/.bere")).expanduser()
 MARK_WALK = "<!-- bere:walkthrough -->"
 MARK_SUM_A = "<!-- bere:summary:start -->"
@@ -1480,6 +1484,7 @@ def cmd_intake(args):
         me = gh(["api", "user", "--jq", ".login"], ok_fail=True)
         pr["viewer"] = (me or "").strip()
         pr["lockfile"] = lockfile_gate(repo, pr["head_sha"])
+        pr["workflows"] = workflow_gate(repo, pr["number"], head=pr["head_sha"])
 
     cfg, untrusted = harden_config(
         cfg,
@@ -1729,7 +1734,8 @@ def cmd_intake(args):
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
         (pr.get("skip_reason") == NOTHING_TO_REVIEW and (waiting or standing))
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
-        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing))
+        # The workflow gate too: the label that lifts it goes on with no new commit.
+        or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing or pr.get("workflows")))
     ):
         # Nothing new to review, but code under earlier comments changed or the author answered: follow up alone.
         pr["skip_reason"], pr["mode"] = None, "followup"
@@ -1923,8 +1929,8 @@ def cmd_intake(args):
                 "intake again."
             ).format(pr["checkout_note"])
         )
-    if pr.get("lockfile"):
-        print("        {}\n        {}".format(pr["lockfile"]["status"], pr["lockfile"]["text"]))
+    for gate in filter(None, (pr.get("lockfile"), pr.get("workflows"))):
+        print("        {}\n        {}".format(gate["status"], gate["text"]))
     if pr.get("skip_reason"):
         print("        SKIP: " + pr["skip_reason"])
     if pr.get("mode") == "followup":
@@ -3847,6 +3853,56 @@ def s_16_5(ws):
     return f"{off:d} findings dropped as not on a changed line, {n:d} sit outside the diff and go to the review body"
 
 
+# Text from the PR or a model, as part of a comment (MAV-526). Given the finished Markdown of a part, before Bere's own
+# HTML goes around it: a path's backticks decide whether GitHub reads a tag in it. Prose shows `&lt;` as `<`. Code
+# shows it as `&lt;`, so there only the start of a Bere marker changes, which no text may hold wherever it stands:
+# Bere's own regexes don't know what is code. Where it isn't plain that GitHub reads the same code as this, all of it
+# counts as prose, which costs an `&lt;` in some code and never lets a tag through.
+def escape_markup(text):
+    parts = re.split(
+        # A fence and its lines, up to its closing one. One inside a list, a quote or an indent ends where that ends,
+        # so with one of those anywhere no fence counts.
+        r"(?!)"
+        if re.search(r"^[ \t>*+\d.)-]+(?:`{3}|~{3})", text, re.M)
+        else r"(^(?:(?P<ticks>`{3,})(?=[^`\n]*$)[^\n]*(?:\n(?!(?P=ticks)`*[ \t]*$)[^\n]*)*"
+        r"|(?P<tildes>~{3,})[^\n]*(?:\n(?!(?P=tildes)~*[ \t]*$)[^\n]*)*)(?:\n[^\n]*)?)",
+        text,
+        flags=re.M,
+    )
+    # A cell ends at its `|` even inside a code span.
+    has_table = re.search(r"^(?=[^\n]*-)(?=[^\n]*\|)[-:| \t]+$", text, re.M)
+    out = []
+    # re.split gives prose, then a fence and its two groups, then prose again.
+    for i in range(0, len(parts), 4):
+        for block in re.split(r"(\n[ \t]*\n)", parts[i]):
+            spans = r"\\[\\`]|(?P<run>`+)(?!`)(?P<code>.+?)(?<!`)(?P=run)(?!`)|`+"
+            # GitHub pairs backticks across the lines of a paragraph but not across those of a list, so a span over
+            # two lines leaves open which backticks after it pair up. So does one in an address or a link's title,
+            # which GitHub reads as part of the link.
+            unclear = any(
+                m["link"] or (m["code"] and ("\n" in m["code"] or (has_table and re.search(r"(?<!\\)\|", m["code"]))))
+                for m in re.finditer(
+                    r"(?P<link>\]\(\s*(?:[^\s`]*`|\S*\s+[\"'(])|(?:://|www\.)[^\s`]*`)|" + spans, block, re.S
+                )
+            )
+            out.append(
+                re.sub(
+                    r"\\[\\`]|\\?<" if unclear else spans + r"|\\?<",
+                    lambda m: "&lt;" if m[0] in ("<", "\\<") else m[0],
+                    block,
+                    flags=re.S,
+                )
+            )
+        out += parts[i + 1 : i + 2]
+    return re.sub(r"<(?=!--\s*bere:)", "&lt;", "".join(out), flags=re.I)
+
+
+# A fence longer than any run of backticks in the text, so nothing in it can close the fence and go on as Markdown.
+def fenced(info, text):
+    fence = "`" * max([3, *(len(run) + 1 for run in re.findall(r"`+", text))])
+    return "{}{}\n{}\n{}".format(fence, info, re.sub(r"<(?=!--\s*bere:)", "&lt;", text, flags=re.I), fence)
+
+
 def agent_prompt(f):
     base = f.get("agent") or ("{} {}".format(f["title"] + ".", " ".join(f["comment"].split())[:400]))
     return (
@@ -3861,11 +3917,18 @@ def s_16_6(ws):
         if f.get("dropped"):
             continue
         fx = f.get("fix")
-        if fx and fx.get("ok") and f.get("inline_ok"):
-            f["fix_block"] = "```suggestion\n{}\n```".format(fx["suggestion"])
+        # One click commits a suggestion, so it has to hold the exact code. Code with a Bere marker in it can't be
+        # posted as it is, and goes in as a diff.
+        if (
+            fx
+            and fx.get("ok")
+            and f.get("inline_ok")
+            and not re.search(r"<!--\s*bere:", fx["suggestion"], re.IGNORECASE)
+        ):
+            f["fix_block"] = fenced("suggestion", fx["suggestion"])
             s += 1
         elif fx:
-            f["fix_block"] = "```diff\n{}\n```".format("\n".join(fx["lines"]))
+            f["fix_block"] = fenced("diff", "\n".join(fx["lines"]))
             d += 1
         else:
             f["fix_block"] = ""
@@ -4124,6 +4187,19 @@ def s_17_5(ws):
                 "verdict": "fail" if gate["problems"] else "pass",
                 "explanation": gate["text"],
                 "resolution": "Run `pnpm install` on main's lockfile and commit what it writes."
+                if gate["problems"]
+                else "",
+            }
+        )
+    if gate := ws.pr.get("workflows"):
+        res.append(
+            {
+                "name": "Workflow change",
+                "mode": "error",
+                "kind": "becket",
+                "verdict": "fail" if gate["problems"] else "pass",
+                "explanation": gate["text"],
+                "resolution": f"A maintainer reads the change, adds the label `{WORKFLOW_LABEL}` and runs Bere again."
                 if gate["problems"]
                 else "",
             }
@@ -5158,10 +5234,18 @@ def s_18_22(ws, phase):
         if not why:
             return "no skip rule applies"
         ws.state["skip"] = why
-        # With nothing to review but a lockfile that changed, the gate's result is the review (MAV-546).
-        gate = pr.get("lockfile") if why == NOTHING_TO_REVIEW else None
-        body = f"{MARK_WALK}\n{WALK_HEADER}\n\n> " + (
-            f"**{gate['status'].partition('.')[0]}.** {gate['text']}\n" if gate else f"**Review skipped:** {why}.\n"
+        # With nothing to review but what a gate read, the gates' results are the review (MAV-546), a failed one first.
+        gates = sorted(
+            filter(None, (pr.get("lockfile"), pr.get("workflows")) if why == NOTHING_TO_REVIEW else ()),
+            key=lambda gate: not gate["problems"],
+        )
+        body = (
+            f"{MARK_WALK}\n{WALK_HEADER}\n\n> "
+            + (
+                "\n>\n> ".join(f"**{gate['status'].partition('.')[0]}.** {gate['text']}" for gate in gates)
+                or f"**Review skipped:** {escape_markup(why)}."
+            )
+            + "\n"
         )
         write_text(ws.f("out", "skip.md"), body)
         if cfg.get("review_status") and pr.get("number") and "no new commits" not in why:
@@ -5198,11 +5282,11 @@ def s_18_22(ws, phase):
                 method="POST",
                 path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
                 payload={
-                    "state": "failure" if gate and gate["problems"] else "success",
+                    "state": "failure" if gates and gates[0]["problems"] else "success",
                     "context": cfg["status_context"],
-                    "description": gate["status"][:140] if gate else "Review skipped: " + why,
+                    "description": gates[0]["status"][:140] if gates else "Review skipped: " + why,
                 },
-                why="commit status: the lockfile gate" if gate else "commit status: success (nothing to review)",
+                why="commit status: the gates" if gates else "commit status: success (nothing to review)",
             )
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
@@ -5262,7 +5346,7 @@ def s_18_5(ws):
         write_text(ws.f("out", "summary-block.md"), "")
         return "the summary in the description is switched off"
     txt = read_text(ws.f("artefacts", "pr-summary.md")).strip()
-    write_text(ws.f("out", "summary-block.md"), ("## Summary\n\n" + txt + "\n") if txt else "")
+    write_text(ws.f("out", "summary-block.md"), ("## Summary\n\n" + escape_markup(txt) + "\n") if txt else "")
     return f"summary block of {words(txt)} words" + (
         ", also shown in the walkthrough" if ws.cfg.get("high_level_summary_in_walkthrough") else ""
     )
@@ -5369,26 +5453,26 @@ def guides_line(ws):
 def s_18_8(ws):
     cfg, art, out, on = ws.cfg, ws.f("artefacts"), [WALK_HEADER], []
     if ws.pr.get("full_review_because"):
-        out.append("> **Full review:** {}.".format(ws.pr["full_review_because"]))
-    walk = read_text(art / "walkthrough.md").strip() or read_text(ws.f("short-summary.md")).strip()
+        out.append("> **Full review:** {}.".format(escape_markup(ws.pr["full_review_because"])))
+    walk = escape_markup(read_text(art / "walkthrough.md").strip() or read_text(ws.f("short-summary.md")).strip())
     if cfg.get("collapse_walkthrough"):
         out.append(f"<details>\n<summary>Walkthrough</summary>\n\n{walk}\n\n</details>")
     else:
         out.append("## Walkthrough\n\n" + walk)
     on.append("walkthrough")
     if cfg.get("high_level_summary_in_walkthrough") and read_text(art / "pr-summary.md").strip():
-        out.append("## Summary\n\n" + read_text(art / "pr-summary.md").strip())
+        out.append("## Summary\n\n" + escape_markup(read_text(art / "pr-summary.md").strip()))
         on.append("summary")
     if cfg.get("changed_files_summary") and read_text(art / "changes-table.md").strip():
-        out.append("## Changes\n\n" + read_text(art / "changes-table.md").strip())
+        out.append("## Changes\n\n" + escape_markup(read_text(art / "changes-table.md").strip()))
         on.append("changes")
     dia = read_text(art / "diagrams.md").strip()
     if cfg.get("sequence_diagrams") and dia and dia != "NONE":
-        out.append("## Sequence diagram\n\n" + dia)
+        out.append("## Sequence diagram\n\n" + escape_markup(dia))
         on.append("diagram")
     gl = guides_line(ws)
     if gl:
-        out.append(f"## Becket guides check\n\n{gl}. Run `pnpm lint:style` locally for the full list.")
+        out.append(f"## Becket guides check\n\n{escape_markup(gl)}. Run `pnpm lint:style` locally for the full list.")
         on.append("guides")
     eff = read_json(art / "effort.json")
     if cfg.get("estimate_code_review_effort") and eff:
@@ -5398,11 +5482,11 @@ def s_18_8(ws):
         on.append("effort")
     ia = read_text(art / "issue-assessment.md").strip()
     if cfg.get("assess_linked_issues") and ia:
-        out.append("## Linked issue assessment\n\n" + ia)
+        out.append("## Linked issue assessment\n\n" + escape_markup(ia))
         on.append("linked issues")
     labels = read_json(art / "labels.json")
     if cfg.get("suggested_labels") and isinstance(labels, list) and labels:
-        out.append("## Suggested labels\n\n" + ", ".join(f"`{label}`" for label in labels))
+        out.append("## Suggested labels\n\n" + escape_markup(", ".join(f"`{label}`" for label in labels)))
         on.append("labels")
     revs = []
     if cfg.get("suggested_reviewers") and ws.pr.get("source") == "gh" and shutil.which("gh"):
@@ -5429,7 +5513,7 @@ def s_18_9(ws):
         return "no pre-merge check ran: no section"
 
     def cell(s):
-        return str(s).replace("|", "\\|").replace("\n", " ")
+        return escape_markup(str(s).replace("|", "\\|").replace("\n", " "))
 
     bad = [r for r in res if r["verdict"] != "pass"]
     good = [r for r in res if r["verdict"] == "pass"]
@@ -5539,23 +5623,20 @@ def s_18_14(ws):
             out += ["", "> " + f["note"]]
         if f.get("also_in"):
             out += ["", "The same issue also appears at: " + ", ".join(f"`{x}`" for x in f["also_in"][:8]) + "."]
+        out = [escape_markup("\n".join(out))]
         if f.get("analysis"):
             ch = ["<details>", "<summary>Analysis chain</summary>", ""]
             for i, a in enumerate(f["analysis"], 1):
                 ch += [
                     f"Script executed (round {i:d}):",
                     "",
-                    "```shell",
-                    a["script"],
-                    "```",
+                    fenced("shell", a["script"]),
                     "",
-                    "```text",
-                    a["output"],
-                    "```",
+                    fenced("text", a["output"]),
                     "",
                 ]
             if f.get("evidence"):
-                ch += ["Verdict: {}. {}".format(f.get("verified", ""), f["evidence"]), ""]
+                ch += [escape_markup("Verdict: {}. {}".format(f.get("verified", ""), f["evidence"])), ""]
             out += [""] + ch + ["</details>"]
         if f.get("fix_block"):
             out += ["", f["fix_block"]]
@@ -5564,7 +5645,7 @@ def s_18_14(ws):
             "<details>",
             "<summary>Prompt for coding agents</summary>",
             "",
-            f.get("agent_prompt") or agent_prompt(f),
+            escape_markup(f.get("agent_prompt") or agent_prompt(f)),
             "",
             "</details>",
             "",
@@ -5590,11 +5671,13 @@ def s_18_15(ws):
             f = fs[i]
             if full:
                 out.append(
-                    f"**`{f['path']}` lines {f['start']:d}-{f['end']:d} — {f['title']}** ({TYPE_LABEL[f['type']]}, "
-                    f"{f['severity']})\n\n{f['comment']}\n"
+                    escape_markup(
+                        f"**`{f['path']}` lines {f['start']:d}-{f['end']:d} — {f['title']}** "
+                        f"({TYPE_LABEL[f['type']]}, {f['severity']})\n\n{f['comment']}\n"
+                    )
                 )
             else:
-                out.append(f"- `{f['path']}:{f['start']:d}` {f['title']} ({f['severity']})")
+                out.append(escape_markup(f"- `{f['path']}:{f['start']:d}` {f['title']} ({f['severity']})"))
         out.append("\n</details>")
 
     block("Nitpick comments", flt.get("nitpicks", []))
@@ -5606,7 +5689,9 @@ def s_18_15(ws):
         out.append(
             "\n<details>\n<summary>Prompt for all review comments, for a coding agent</summary>\n\n"
             "Verify each finding against the current code and fix only those that are still valid.\n\n"
-            + "\n".join(f"{n:d}. {f.get('agent_prompt') or agent_prompt(f)}" for n, f in enumerate(todo, 1))
+            + "\n".join(
+                escape_markup(f"{n:d}. {f.get('agent_prompt') or agent_prompt(f)}") for n, f in enumerate(todo, 1)
+            )
             + "\n\n</details>"
         )
     write_text(ws.f("out", "review-body.md"), "\n".join(out) + "\n")
@@ -5779,7 +5864,11 @@ def s_19_3(ws):
                 }
                 # A reply isn't the last word: the open marker names the reply it answered, so the author's next one
                 # is weighed.
-                | ({"body": f"{body}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"} if body else {})
+                | (
+                    {"body": f"{escape_markup(body)}\n\n<!-- bere:followup-open:{c.get('reply_id') or 0} -->"}
+                    if body
+                    else {}
+                )
                 | ({"body": f"{nice}\n\n<!-- bere:followup -->"} if nice else {})
                 # With no reply from the author, the reaction goes on Bere's own comment.
                 | ({"reaction": reaction, "reaction_to": c.get("reply_id") or c["comment_id"]} if reaction else {})
@@ -5872,9 +5961,6 @@ def s_18_16(ws):
         return "\n**{} ({})**\n\n{}\n".format(title, len(xs), "\n".join(f"- `{x}`" for x in xs[:60])) if xs else ""
 
     out = [
-        "<details>",
-        "<summary>Review details</summary>",
-        "",
         f"- Reviewer: Bere {VERSION} (becket-reviewer, from crkit 1.6.0)",
         ("- Becket guides check: " + guides_line(ws)) if guides_line(ws) else "",
         "- Configuration: {} · review profile: {} · routing profile: {} (size {})".format(
@@ -5900,9 +5986,13 @@ def s_18_16(ws):
         lst("Files approved at triage, not reviewed in depth", appr),
         lst("Files skipped as similar to previous changes", sim),
         lst("Files skipped because the diff is too large", big),
-        "</details>",
     ]
-    write_text(ws.f("out", "review-details.md"), re.sub(r"\n{3,}", "\n\n", "\n".join(out)) + "\n")
+    write_text(
+        ws.f("out", "review-details.md"),
+        "<details>\n<summary>Review details</summary>\n\n{}\n</details>\n".format(
+            escape_markup(re.sub(r"\n{3,}", "\n\n", "\n".join(out)))
+        ),
+    )
     return (
         f"audit section: {len(sel)} selected, {len(ign)} ignored, {len(appr)} approved at triage, {len(sim)} "
         f"similar, {len(big)} too large"
@@ -6234,30 +6324,34 @@ def s_18_17(ws):
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
-                "; ".join(
-                    [
-                        "{} (`{}`, {})".format(
-                            f"[{x['title']}]({x['url']})" if x["url"] else x["title"], x["path"], x["severity"]
-                        )
-                        for x in drivers
-                    ]
-                    + [f"the {e} check failed" for e in errs]
+                escape_markup(
+                    "; ".join(
+                        [
+                            "{} (`{}`, {})".format(
+                                f"[{x['title']}]({x['url']})" if x["url"] else x["title"], x["path"], x["severity"]
+                            )
+                            for x in drivers
+                        ]
+                        + [f"the {e} check failed" for e in errs]
+                    )
                 )
             )
             if drivers or errs
             else "Nothing at major or above is open, and no error check failed."
             + (f" {lesser:d} lesser finding{'s stay' if lesser != 1 else ' stays'} open." if lesser else ""),
             "\n\nOutside the diff, unrated: {}.".format(
-                "; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated)
+                escape_markup("; ".join("{} (`{}`, {})".format(x["title"], x["path"], x["severity"]) for x in unrated))
             )
             if unrated
             else "",
             "\n\n🐝 Asked CodeRabbit for a second opinion by labelling the PR `{}`: {}.".format(
                 label,
-                "; ".join(
-                    "{} ({})".format(SECOND_OPINION_WHY[y["reason"]], y["why"])
-                    for y in yields
-                    if y["decision"] != "skip"
+                escape_markup(
+                    "; ".join(
+                        "{} ({})".format(SECOND_OPINION_WHY[y["reason"]], y["why"])
+                        for y in yields
+                        if y["decision"] != "skip"
+                    )
                 ),
             )
             if second
@@ -6266,7 +6360,7 @@ def s_18_17(ws):
             "".join(
                 "\n\n🐝 No second opinion for: {}. {}.{}".format(
                     SECOND_OPINION_WHY[y["reason"]],
-                    y["why"][0].upper() + y["why"][1:],
+                    escape_markup(y["why"][0].upper() + y["why"][1:]),
                     "".join(f"<!-- bere:second-opinion-skip:{y['reason']}:{c['group']} -->" for c in y["groups"]),
                 )
                 for y in yields
@@ -6412,7 +6506,7 @@ def s_18_7(ws):
             "<!-- bere:block -->\n🐝 **Blocks the merge until fixed or justified** ({} or above): {}\n"
             "<!-- bere:block-end -->".format(
                 ev.get("at"),
-                "; ".join("{} (`{}`)".format(b["title"], b["path"]) for b in ev["blocking"][:6]),
+                escape_markup("; ".join("{} (`{}`)".format(b["title"], b["path"]) for b in ev["blocking"][:6])),
             )
         )
     # Last before the footer and the state, after every line that copies PR text: intake reads ticked boxes only
@@ -6461,6 +6555,11 @@ def s_18_7_state(ws):
         if RE_STATE.search(body)
         else body.rstrip() + "\n\n" + new_state + "\n"
     )
+    # An earlier run's workflow gate result is where Bere puts it, right after the first marker: the same marker lower
+    # down is text a walkthrough from before 0.47.0 copied from the PR.
+    nb = re.sub(
+        rf"\A{MARK_WALK}\s*<!-- bere:workflows -->.*?<!-- bere:workflows-end -->", MARK_WALK, nb, count=1, flags=re.S
+    )
     # The merge risk is recomputed for this head: one left from an older commit would no longer be true.
     risk = read_text(ws.f("out", "merge-risk.md")).strip()
     # A walkthrough from before 0.4.0 has no risk markers: the risk goes in where 18.7 would have put it.
@@ -6468,6 +6567,14 @@ def s_18_7_state(ws):
         nb = re.sub(r"<!-- bere:risk -->.*?<!-- bere:risk-end -->", lambda m: risk, nb, flags=re.S)
     elif risk:
         nb = nb.replace(MARK_WALK, f"{MARK_WALK}\n\n{risk}", 1)
+    # The checks table stays as the last review left it, so this head's gate result goes above it.
+    if gate := ws.pr.get("workflows"):
+        nb = nb.replace(
+            MARK_WALK,
+            f"{MARK_WALK}\n\n<!-- bere:workflows -->\n**{gate['status'].partition('.')[0]}.** {gate['text']}\n"
+            "<!-- bere:workflows-end -->",
+            1,
+        )
     # A follow-up can clear the last blocker: the notice from the earlier run would then be false.
     if not (read_json(ws.f("out", "review-event.json"), {}) or {}).get("blocking"):
         nb = re.sub(r"\n*<!-- bere:block -->.*?<!-- bere:block-end -->", "", nb, flags=re.S)
@@ -6545,7 +6652,10 @@ def s_18_20(ws):
     labels = read_json(ws.f("artefacts", "labels.json"))
     if cfg.get("auto_apply_labels") and isinstance(labels, list) and labels:
         allowed = [x.get("label") for x in cfg.get("labeling_instructions", [])]
-        labels = [label for label in labels if not allowed or label in allowed]
+        # GitHub label names ignore case. A model that suggests the label that lifts the workflow gate never adds it.
+        labels = [
+            label for label in labels if (not allowed or label in allowed) and str(label).lower() != WORKFLOW_LABEL
+        ]
         if labels:
             emit(
                 ws,
@@ -6596,7 +6706,10 @@ def s_18_21(ws):
     elif ws.state.get("aborted"):
         state, desc = "success", "Review aborted: " + ws.state["aborted"][:80]
     # Whatever else the review says, a failed gate fails the status, and a passed one is named in it.
-    if gate := ws.pr.get("lockfile"):
+    # A failed one last, so nothing is added to its reason.
+    for gate in sorted(
+        filter(None, (ws.pr.get("lockfile"), ws.pr.get("workflows"))), key=lambda gate: bool(gate["problems"])
+    ):
         state, desc = ("failure", gate["status"]) if gate["problems"] else (state, f"{desc}. {gate['status']}")
     emit(
         ws,
@@ -7499,18 +7612,24 @@ def cmd_send(args):
     # Read again, with this job's own token, before any write the workspace stages is read: the model could have
     # edited the status, left it out, marked it as sent, or staged a write that is refused or can't be read (MAV-546).
     # A failed gate is sent first, so nothing the workspace holds keeps it from the required status.
-    gate = lockfile_gate(pr["repo"], pr["head_sha"]) if "status-final" in shapes and pr.get("head_sha") else None
+    # style-check keep: read once, before the first write, for the log and for the status below
+    gates = (
+        [lockfile_gate(pr["repo"], pr["head_sha"]), workflow_gate(pr["repo"], pr["number"], head=pr["head_sha"])]
+        if "status-final" in shapes and pr.get("head_sha")
+        else []
+    )
     sent = already = failed = 0
-    if gate:
+    for gate in filter(None, gates):
         print(f"{gate['status']}\n  {gate['text']}")
-    if gate and gate["problems"]:
+    gate = next((gate for gate in gates if gate and gate["problems"]), None)
+    if gate:
         resp = gh_api(
             "POST",
             shapes["status-final"][1],
             payload={"state": "failure", "context": cfg["status_context"], "description": gate["status"][:140]},
             ok_fail=True,
         )
-        print(("sent   " if resp is not None else "FAILED ") + " status-final: the failed lockfile gate")
+        print(("sent   " if resp is not None else "FAILED ") + " status-final: the failed gate")
         sent += resp is not None
         failed += resp is None
     calls, refused = [], []
@@ -7653,6 +7772,8 @@ def cmd_send(args):
                 # The same path as the ask, with none of its once-per-head checks, so it can't carry that label.
                 # GitHub label names ignore case, so `Coderabbit-Review` is the same label.
                 why = f"{label} is added only by the second-opinion ask"
+            elif name == "apply-labels" and WORKFLOW_LABEL in [x.lower() for x in names]:
+                why = f"{WORKFLOW_LABEL} is added only by a maintainer"
             elif known and not set(names) <= set(known):
                 why = "a label is not in labeling_instructions"
         if why:
@@ -7705,7 +7826,7 @@ def cmd_send(args):
             "REFUSED TO SEND: the workspace asks for writes this review may not make. Nothing else was sent.\n  "
             + "\n  ".join(refused)
         )
-    if gate and gate["problems"]:
+    if gate:
         # Sent above: the workspace's own status must not follow it.
         calls = [call for call in calls if call[0] != "status-final"]
     label_failed = False
@@ -9160,6 +9281,116 @@ def lockfile_gate(repo, head):
     )
 
 
+# An outside PR runs its own copy of the workflows, so its `check` and `a11y-browser` can be jobs it wrote. This fails
+# `bere` on one that changes a workflow or an action until a maintainer has read it (MAV-512). None when the gate has
+# nothing to say: the PR is no outsider's, or leaves those folders as they are.
+# Two callers, cmd_intake and cmd_send, for the reason lockfile_gate has.
+def workflow_gate(repo, number, *, head):
+    pr = gh_api("GET", f"repos/{repo}/pulls/{number}", ok_fail=True) or {}
+    source = pr.get("head") or {}
+    # A branch of this repository took write access to push. GitHub shows a member whose membership is private as a
+    # CONTRIBUTOR, so the association alone would stop some maintainers' own PRs. Anyone can open a PR from someone
+    # else's fork, whose owner still pushes to it, so an insider's fork has to be the insider's own.
+    if (source.get("repo") or {}).get("full_name") == repo or (
+        pr.get("author_association") in ("OWNER", "MEMBER", "COLLABORATOR")
+        and (pr.get("user") or {}).get("login")
+        and pr["user"]["login"] == ((source.get("repo") or {}).get("owner") or {}).get("login")
+    ):
+        return None
+    # Both whole trees and not the PR's file list, which is cut at 3,000 files and compares with the PR's base: a
+    # status belongs to the commit, and the same commit could go to main from another PR. The default branch it is.
+    # A rename shows as its old path and its new one.
+    folders = []
+    for ref in (
+        ((gh_api("GET", f"repos/{repo}/compare/HEAD...{head}", ok_fail=True) or {}).get("merge_base_commit") or {}).get(
+            "sha"
+        ),
+        head,
+    ):
+        tree = (gh_api("GET", f"repos/{repo}/git/trees/{ref}?recursive=1", ok_fail=True) if ref else None) or {}
+        # GitHub cuts a very large tree short and says so: what it left out could be a workflow.
+        folders.append(
+            {
+                entry["path"]: (entry["mode"], entry["sha"])
+                for entry in tree["tree"]
+                if entry["type"] != "tree" and re.match(r"\.github(?:/(?:workflows|actions)(?:/|\Z)|\Z)", entry["path"])
+            }
+            if tree.get("truncated") is False and isinstance(tree.get("tree"), list)
+            else None
+        )
+    if None in folders:
+        why, changed = "The PR's workflow files could not be read", []
+    else:
+        changed = sorted(path for path in {**folders[0], **folders[1]} if folders[0].get(path) != folders[1].get(path))
+        if not changed:
+            return None
+        why = "" if pr else "The PR's author and labels could not be read"
+    # Who put the label on, and when, from GitHub's own record of both: a commit's date is whatever its author typed.
+    # Only the last time it went on counts, since that is what the label on the PR now stands for.
+    if not why and not any(
+        str(label.get("name")).lower() == WORKFLOW_LABEL for label in pr.get("labels") or [] if label
+    ):
+        why = f"No maintainer has added `{WORKFLOW_LABEL}`"
+    if not why:
+        events = gh_api("GET", f"repos/{repo}/issues/{number}/events?per_page=100", ok_fail=True, paginate=True)
+        added = max(
+            (
+                event
+                for event in (events if isinstance(events, list) else [])
+                if event.get("event") == "labeled"
+                and str((event.get("label") or {}).get("name")).lower() == WORKFLOW_LABEL
+            ),
+            key=lambda event: (event["created_at"], event["id"]),
+            default={},
+        )
+        # The newest push to the PR's branch, from the fork's activity log. It has to be the push of this head.
+        pushes = gh_api(
+            "GET",
+            "repos/{}/activity?per_page=1&direction=desc&ref={}".format(
+                (source.get("repo") or {}).get("full_name"),
+                urllib.parse.quote(f"refs/heads/{source.get('ref')}", safe=""),
+            ),
+            ok_fail=True,
+        )
+        push = pushes[0] if isinstance(pushes, list) and pushes else {}
+        actor = added.get("actor") or {}
+        if not added:
+            why = f"Who added `{WORKFLOW_LABEL}` could not be read"
+        elif source.get("sha") != head or push.get("after") != head or not push.get("timestamp"):
+            why = f"When {head[:10]} was pushed could not be read"
+        # Both in GitHub's one format, to the second. A label from the same second could have come first.
+        elif added["created_at"] <= push["timestamp"]:
+            why = f"`{WORKFLOW_LABEL}` went on before the latest push"
+        # A bot adds labels too, and so does the triage role, whose permission here reads as "read".
+        elif actor.get("type") != "User" or (
+            gh_api("GET", f"repos/{repo}/collaborators/{actor.get('login')}/permission", ok_fail=True) or {}
+        ).get("permission") not in ("admin", "write"):
+            why = f"`{WORKFLOW_LABEL}` was added by someone without write access"
+    # Paths come from the PR and end in a comment and a status: no markdown, markup or mention gets there.
+    paths = [re.sub(r"[^A-Za-z0-9 ./+()=~_-]", "", path)[:160] for path in changed]
+    return {
+        "problems": [why] if why else [],
+        "status": (
+            f"Workflow gate failed. {why.replace('`', '')}" + (f", and this PR changes {paths[0]}" if paths else "")
+            if why
+            else f"Workflow gate passed. A maintainer added {WORKFLOW_LABEL}"
+        ),
+        "text": (
+            f"An outside PR needs `{WORKFLOW_LABEL}` from a maintainer to change "
+            + ", ".join(f"`{path}`" for path in paths[:50])
+            + (f" and {len(paths) - 50:d} more" if len(paths) > 50 else "")
+            + ". "
+            if paths
+            else ""
+        )
+        + (
+            f"{why}." + (" A new push needs the label again." if paths else "")
+            if why
+            else f"`{actor['login']}` added `{WORKFLOW_LABEL}` after its latest push."
+        ),
+    }
+
+
 def cmd_dependabot(args):
     cfg = load_config(None, args.repo_dir)
     ok, _, why = poster(cfg)
@@ -9201,6 +9432,7 @@ def cmd_dependabot(args):
                     ("pnpm-lock", r"pnpm-lock\.yaml"),
                     ("npm-lock", r"apps/(?:next-example|site)/package-lock\.json"),
                     ("manifest", r"(?:[\w.-]+/)*package\.json"),
+                    ("ruff-pin", r"\.github/ruff-requirements\.txt"),
                 )
                 if re.fullmatch(pattern, path) and "node_modules/" not in path
             ),
@@ -9304,6 +9536,45 @@ def cmd_dependabot(args):
                     # `npm ci` runs a dependency's install script; npm has no allow list like pnpm's allowBuilds.
                     if entry.get("hasInstallScript") and not was.get("hasInstallScript"):
                         problems.append(f"{path}: {key} brings an install script")
+            elif kind == "ruff-pin":
+                # The whole file, so no second requirement, URL, index option or marker fits in. The version has no
+                # leading zero, which PyPI would read as another spelling of a version it has.
+                old, new = (
+                    re.fullmatch(
+                        r"((?:#[^\n]*\n)*)ruff==((?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2})"
+                        r"((?: \\\n {4}--hash=sha256:[0-9a-f]{64})+)\n",
+                        text,
+                    )
+                    for text in (before, after)
+                )
+                if not old or not new or old[1] != new[1]:
+                    problems.append(f"{path} changes more than the version and the sha256 hashes of its one ruff pin")
+                    continue
+                bumps.append(("ruff", old[2], new[2]))
+                if [int(n) for n in new[2].split(".")] <= [int(n) for n in old[2].split(".")]:
+                    problems.append(f"{path} moves ruff from {old[2]} to {new[2]}, which is no newer version")
+                    continue
+                hashes = re.findall(r"[0-9a-f]{64}", new[3])
+                if len(set(hashes)) != len(hashes):
+                    problems.append(f"{path} lists a hash twice")
+                # `pip install --require-hashes` takes any file that matches a line here, so each line has to be a file
+                # PyPI has for this version. An answer that can't be read vouches for none of them.
+                try:
+                    with urllib.request.urlopen(f"https://pypi.org/pypi/ruff/{new[2]}/json", timeout=30) as response:
+                        if response.status != 200:
+                            raise ValueError(f"HTTP status {response.status:d}")
+                        release = json.load(response)
+                    if (release["info"]["name"], release["info"]["version"]) != ("ruff", new[2]):
+                        raise ValueError("it describes another release")
+                    if any(f["yanked"] is not False for f in release["urls"]):
+                        problems.append(f"{path}: PyPI has yanked ruff {new[2]}")
+                    problems += [
+                        f"{path}: sha256:{digest[:12]}... is no file PyPI has for ruff {new[2]}"
+                        for digest in hashes
+                        if not any(f["digests"]["sha256"] == digest for f in release["urls"])
+                    ]
+                except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError) as error:
+                    problems.append(f"{path}: PyPI's answer for ruff {new[2]} could not be read ({error!r})")
             else:
                 # The same gate as any other PR's, with no source a section could have changed with.
                 # style-check keep: one comparison for the problems and the pairs
@@ -9345,7 +9616,7 @@ def cmd_dependabot(args):
     description = (
         f"Not a plain Dependabot bump: {problems[0]}"
         if problems
-        else "Dependabot bump of manifests, npm lockfile entries and action pins, so no review."
+        else "Dependabot bump of manifests, npm lockfile entries, action pins or the ruff pin, so no review."
         + (" Major: read the release notes." if majors else "")
     )
     print(f"#{args.pr:d} at {args.head_sha[:10]}: {'failure' if problems else 'success'}. {description}")

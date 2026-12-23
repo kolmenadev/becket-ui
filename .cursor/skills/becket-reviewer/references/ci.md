@@ -1036,7 +1036,8 @@ the first problem in the status and every one in the job's log. It passes when a
 - The PR, read from the API rather than the event, was opened by `dependabot[bot]` from a `dependabot/` branch of
   this repository. Any other PR on such a branch gets nothing from this path: no status, no write.
 - Every file is modified, none added, removed or renamed, and each is a `package.json`, `pnpm-lock.yaml`, the
-  `package-lock.json` of `apps/next-example` or `apps/site`, or a `.github/workflows/*.yml`.
+  `package-lock.json` of `apps/next-example` or `apps/site`, a `.github/workflows/*.yml`, or
+  `.github/ruff-requirements.txt`.
 - In a workflow, every changed line is a `uses:` with a full SHA, and the same actions are removed and added: a pin
   and its version comment move, nothing else. A file too large for GitHub to show its patch fails.
 - In a `package.json`, only the version of a package already listed moves, to a string that is a SemVer version
@@ -1048,6 +1049,10 @@ the first problem in the status and every one in the job's log. It passes when a
   only `importers`, `packages` and `snapshots` may change: a Dependabot PR moves no source of the rest. In those `package-lock.json` files, only
   `packages` changes, every new or changed entry is `resolved` from `https://registry.npmjs.org/` with an
   `integrity`, and none brings an install script it didn't have: `npm ci` would run it.
+- `.github/ruff-requirements.txt`, read whole on both sides, is still its comment, one `ruff==x.y.z` and that pin's
+  `--hash=sha256:` lines, and only the version and the hashes moved, to a newer version. PyPI
+  (`https://pypi.org/pypi/ruff/<version>/json`) lists every hash for that exact version and has yanked none of its
+  files. An answer that doesn't arrive or can't be read fails the check: re-run the job to ask again.
 - Every commit is Dependabot's own: authored by `dependabot[bot]`, committed and signed by GitHub (`web-flow`,
   verified), with one parent. A person's push to the branch, or the "Update branch" button's merge commit, fails it;
   comment `@dependabot rebase` to start over.
@@ -1119,6 +1124,40 @@ ruleset has no bypass list. If a maintainer has read the lockfile change and wan
 What it doesn't cover: whether a package or version from npm is the right one. A PR can still add one, and it is in the
 list; a dependency that moves to another version already in the lockfile isn't. A registry set in `.npmrc` or
 `pnpm-workspace.yaml` is the review's to catch, since the lockfile doesn't show it.
+
+### The workflow gate
+
+A PR from a fork runs its own copy of the workflows, so its `check` and `a11y-browser` can be jobs it wrote itself. The
+`bere` status can't: it comes from `main`'s copy. So `workflow_gate` in `bere.py` fails `bere` when a PR from outside
+adds, changes, renames or deletes a file under `.github/workflows/` or `.github/actions/`, and names each file in the
+pre-merge checks (MAV-512). It compares the folders at the PR's head with those at its merge base with the default
+branch, as the lockfile gate does and for the same reason.
+
+A PR is from outside unless its branch is in this repository, or its author is an OWNER, MEMBER or COLLABORATOR and
+the fork is the author's own.
+
+To let such a PR through:
+
+1. A maintainer reads the workflow change, then adds the label `bere-workflow-ok`.
+2. The maintainer starts Bere for the head commit they read (section 3). On a head Bere already reviewed, the run
+   follows up only, reads the label and posts the new status.
+
+The label counts when all of these hold, each read from GitHub's API and none from the commits, whose dates are
+whatever their author typed:
+
+- It's on the PR now, and the last time it went on came after the latest push to the PR's branch. The time of that push
+  is in the fork's activity log (`GET /repos/{fork}/activity`), whose newest entry has to be the push of this head. So a
+  new push needs the label again: take it off and put it back.
+- A person added it, with write access today (`write`, `maintain` or `admin`). A bot's label, and one from the triage
+  role, don't count. Bere never adds it, also when `auto_apply_labels` is on and a model suggests it.
+
+Anything the gate can't read fails it: the PR, either tree, a tree GitHub cut short, the PR's events, the activity log,
+or the permission of who added the label. Like the lockfile gate, no config turns it off, `send` reads it again with its
+own token before any other write, and a failure is posted even when `send` refuses the rest. With `commit_status` off
+no status is set, so it blocks a merge only through a "Changes requested" review, as described there.
+
+What it doesn't cover: what the changed workflow does, which is the maintainer's to read, and a fork PR that makes
+`check` pass through the scripts `ci.yml` runs, such as those in `package.json`, which the review reads.
 
 ### The CodeRabbit retry
 
@@ -1234,7 +1273,8 @@ jobs:
   approves it. Reading the diff is the real gate: the model reads the fork's text with the key loaded, as it
   reads any PR's. The run reviews the head as it is when it starts, checks the fork out only as data, and never
   runs the checker (step 20.1 reports "not run"; CI's own style check still runs on the PR). It posts the review
-  and the `bere` status like an automatic run. A fork's new commits need a new read and a new manual run.
+  and the `bere` status like an automatic run. A fork's new commits need a new read and a new manual run. When the
+  fork changes a workflow or an action, `bere` also needs [a maintainer's label](#the-workflow-gate).
 - To review a fork locally instead, run Bere from a copy of main, not from the
   fork's code (`git worktree add ../becket-ui-main origin/main`, then that copy's `bere.py` with
   `--repo-dir` pointing at the separate clone below). Bere then takes its config and the guides from the base
