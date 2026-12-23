@@ -16,7 +16,7 @@ Never leave the author guessing. A review that does not run says why.
 
 1. At the start: when intake found a reason to skip, stop the review and, with `review_status` on, post the reason. Reasons: a draft, an ignored title keyword, an ignored author, a missing enabling label, a base branch that is not reviewed, `@bere ignore` in the description, too many files, no reviewable files, or no new commits since the last review.
 2. `bere` is a required check, so a skip that is not an opt-out must still put it on the head commit. When the only reason is "no reviewable files after the filters" (for example after a merge of the base branch), and `commit_status` is on, set `bere` to `success` with "Review skipped: <reason>". A draft, an ignored title, author or label, `@bere ignore`, too many files and no new commits post no status.
-   When the PR changes `pnpm-lock.yaml`, the status and the comment give the lockfile gate's result instead of "Review skipped", and a failed gate sets `failure` (`references/ci.md`, "The lockfile gate").
+   When the PR changes `pnpm-lock.yaml`, the status and the comment give the lockfile gate's result instead of "Review skipped", and a failed gate sets `failure` (`references/ci.md`, "The lockfile gate"). An outside PR that changes a workflow gets the workflow gate's result the same way, and with both the failed one gives the status.
    When the comment of an earlier skip is already there, it is edited to the new result. A walkthrough that holds a review, a complete state block anywhere in it, is left as it is: only intake requires the block at the very end (MAV-525).
    When a `CHANGES_REQUESTED` review of Bere's still stands (`request_changes_workflow` on), the skip does not post `success` at once: the run stays on the follow-up path, so the block is re-checked first. The same holds while an unresolved thread's replies can't be read to the start (MAV-523), with or without a new commit. A failed `bere` alone doesn't put a rerun with no new commit on the follow-up path: the failure may come from a pre-merge check or a review that wasn't posted, and only a full review (`--full`) weighs those again. A follow-up, such as one a reply starts, doesn't pass over them either: a check it doesn't run keeps the failure the walkthrough's record holds, and a blocking finding the record holds that no comment of Bere's carries still blocks (MAV-523). That is also how the status clears without a new commit once a block is lifted by hand (a dismissal, or a resolve with no changes-requested review of Bere's left standing). A resolve while that review stands needs only a rerun, which follows up and re-checks the block. It lifts the block only when the thread's replies can be read to the start: otherwise the review keeps `bere` failing until an owner, member or collaborator dismisses it and runs a full review (`--full`), as `references/ci.md` says.
 3. Before posting: with `abort_on_close` on, check that the pull request is still open. If it was closed or merged, post nothing more.
@@ -31,7 +31,7 @@ python3 -I scripts/bere.py run --ws <workspace> 18.22 --phase abort
 ## 4. Done when
 
 - [ ] A skipped review states its reason.
-- [ ] A skip for "no reviewable files" leaves `bere` at `success`, or at the lockfile gate's result, so the required check appears.
+- [ ] A skip for "no reviewable files" leaves `bere` at `success`, or at the result of the lockfile gate or the workflow gate, so the required check appears.
 - [ ] Nothing is posted to a closed pull request.
 
 ## 5. Never

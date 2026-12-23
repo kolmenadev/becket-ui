@@ -14,7 +14,7 @@ Act on suggestions only with the team's standing permission. Both switches are o
 
 ## 2. What the script does
 
-1. With `auto_apply_labels` on, add the suggested labels. When `labeling_instructions` lists labels, only those are applied.
+1. With `auto_apply_labels` on, add the suggested labels. When `labeling_instructions` lists labels, only those are applied. `bere-workflow-ok` never is: only a maintainer adds it (`references/ci.md`, "The workflow gate").
 2. With `auto_assign_reviewers` on, request the suggested reviewers.
 3. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.
 

@@ -30,6 +30,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: node -v
+      # Before the install, so nothing the PR installs runs ahead of it.
+      - run: node scripts/check-text-sources.mjs
       - run: pnpm install --frozen-lockfile
       # Only `dependencies`: that tree is what installs and runs with a package. An advisory with no
       # fix yet gets `--ignore GHSA-…` here, with a comment naming its MAV ticket and a review date.
@@ -83,9 +85,11 @@ jobs:
       - run: pnpm test:pins
       - run: pnpm test:exotic-subdeps
       - run: pnpm test:release-tags
+      - run: pnpm test:safari-tests
       - run: pnpm test:size-budget
       - run: pnpm test:ci-tests
       - run: pnpm test:job-timeouts
+      - run: pnpm test:text-sources
       - run: pnpm test:codemods
       - run: pnpm test:eslint-config
       - run: pnpm test:example-themes
@@ -176,16 +180,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sudo safaridriver --enable
-      # Now and then safaridriver never takes the session on the hosted runner: no test runs, and a rerun
-      # passes (MAV-447). Only those two connection errors get one retry; a failed test never does.
-      # `shell: bash` adds pipefail, so the tee keeps the test run's exit code.
-      - shell: bash
-        run: |
-          pnpm --filter @becket-ui/react test:browser --project safari 2>&1 | tee "$RUNNER_TEMP/safari.log" && exit 0
-          grep -q -E 'Unable to connect to "http://localhost:[0-9]+/"|Failed to connect to the browser session .* within the timeout' "$RUNNER_TEMP/safari.log" || exit 1
-          if grep -q 'Failed Tests' "$RUNNER_TEMP/safari.log"; then exit 1; fi
-          echo "::warning::safaridriver never connected, so the Safari tests run once more (MAV-447)."
-          pnpm --filter @becket-ui/react test:browser --project safari
+      # Now and then safaridriver never takes the session on the hosted runner (MAV-447), or stops
+      # answering in the middle of a test (MAV-576), and a rerun passes. The script stops such a run
+      # and starts it once more, unless it reported a failed test.
+      - run: pnpm --filter @becket-ui/react test:safari
 
   a11y-browser:
     needs: check

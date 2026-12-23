@@ -20,7 +20,7 @@ Close the status opened by step 18.1, with a state a required check can act on.
 4. `failure` when the review could not be posted and `fail_commit_status` is on.
 5. `failure` when the walkthrough could not be posted: it carries the record the next run reads, so a pass on this run's verdicts would not hold. `send` holds a passing status, and a dismissal of Bere's changes-requested review, when the walkthrough fails, and a later `send` retries them. A failing status still goes out: held, it would leave an earlier pass on the head.
 6. Posting directly (`next --post`), first send the dismissals step 18.17 staged, after the walkthrough. A dismissal waits when the walkthrough failed, or when a thread Bere's record credited at intake (`credited` in `pr.json`) no longer stands as credited: re-read now, its replies don't read to the start, or the author's newest reply isn't the one it was credited for. Such a thread also makes the status `failure`, since nobody weighed what is there now. `send` holds a pass and a dismissal on the same check (MAV-522, MAV-523).
-7. `failure` with the lockfile gate's first problem when that gate failed, whatever the config says. A passed gate is named after the count.
+7. `failure` with the first problem of the lockfile gate or the workflow gate when one failed, whatever the review found and whatever `request_changes_workflow` and `fail_status_on_error_checks` say. With `commit_status` off this step sets no status at all. A passed gate is named after the count.
 8. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.
 
 ## 3. How to run it
