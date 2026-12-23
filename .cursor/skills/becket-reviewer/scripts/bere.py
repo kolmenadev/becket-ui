@@ -1715,17 +1715,17 @@ def cmd_intake(args):
         pr["skip_reason"] = skip_reason(pr, cfg, selected=len(sel), total=ntotal)
     # A record from before MAV-523 can't say whether a custom check failed, and with no file left to review none runs
     # again: a skip would pass over that failure and a follow-up would read it as none. The status stays as the last
-    # review left it until a full review starts over. A failed gate still fails it: that rests on no earlier check.
+    # review left it until a run with a file to review runs the checks again; `--full` doesn't lift the filters, so it
+    # changes nothing here. A failed gate still fails it: that rests on no earlier check.
     if (
         pr.get("skip_reason") == NOTHING_TO_REVIEW
         and prior.get("head_sha")
         and "failed_checks" not in prior
-        and not args.full
         and not any(gate["problems"] for gate in filter(None, (pr.get("lockfile"), pr.get("workflows"))))
     ):
         pr["skip_reason"] = (
             "no reviewable files, and the last review is from before Bere recorded which checks failed, so the "
-            "status stays as it was (use a full review to start over)"
+            "status stays as it was until a run with a file to review runs the checks again"
         )
     pr["changed_since"] = {k: (sorted(v) if v is not None else None) for k, v in (changed or {}).items()}
     # An author's reply ("Invalid: …") changes no code, so it needs a follow-up even with no new commit.
@@ -5777,7 +5777,8 @@ def do_followup(ws, *, answered=(), unread=(), moved=()):
             # The author wrote again after the reply this verdict weighed: neither a reply nor a resolve may answer
             # what nobody assessed, so the thread waits for the next review.
             print(
-                f"NOTE    the author replied on thread {a['thread_id']} since intake, so it waits for the next review"
+                f"NOTE    thread {a['thread_id']} changed since intake or couldn't be read again, so it waits for the "
+                "next review"
             )
             continue
         if not st.get("replied") and a["thread_id"] in answered:
@@ -8116,6 +8117,25 @@ def cmd_send(args):
     # threads are read again before each such write, so a reply posted while send writes holds the next one, and once
     # one is held the rest hold too. Statuses have no compare-and-swap: this narrows the window and can't close it.
     label_failed = walk_failed = stale = False
+
+    # style-check keep: called before each gated write and once more before the follow-up
+    def read_newest():
+        # Only the reply ids and whether they read to the start count here, not what settles a thread. A thread that
+        # can't be read to the start maps to None; a read that fails, or a thread that's gone, is left out, so it reads
+        # as changed.
+        return {
+            t["thread_id"]: ((t.get("reply_ids") or [0])[-1] or 0) if t["history_read"] else None
+            for t in fetch_threads(
+                pr["repo"],
+                pr["number"],
+                logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
+                pr_author=pr.get("author", ""),
+                trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
+                settled={},
+            )
+            or []
+        }
+
     for name, r, request in calls:
         if request is None:
             already += 1
@@ -8137,24 +8157,13 @@ def cmd_send(args):
             failed += 1
             continue
         if gated and not stale and (pr.get("credited") or acts):
-            # style-check keep: read twice in the line below, built once
-            newest = {
-                t["thread_id"]: (t.get("reply_ids") or [0])[-1] or 0
-                for t in fetch_threads(
-                    pr["repo"],
-                    pr["number"],
-                    logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
-                    pr_author=pr.get("author", ""),
-                    trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
-                    # Only the reply ids and whether they read to the start count here, not what settles a thread.
-                    settled={},
-                )
-                or []
-                if t["history_read"]
-            }
-            stale = not (pr.get("credited") or {}).items() <= newest.items() or any(
-                newest.get(a["thread_id"]) != a["settle_id"] for a in acts
-            )
+            # style-check keep: read by the three lines below, built once
+            newest = read_newest()
+            # A thread seen changed or unreadable here stays so: the follow-up below treats it the same way, even if a
+            # later read differs.
+            moved |= {a["thread_id"] for a in acts if newest.get(a["thread_id"], -1) not in (None, a["settle_id"])}
+            unread |= {k for k, v in newest.items() if v is None}
+            stale = not (pr.get("credited") or {}).items() <= newest.items()
         if gated and (stale or any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts)):
             print(f"HELD    {name}: a thread changed since intake, so its verdict no longer stands; review again")
             failed += 1
@@ -8192,12 +8201,19 @@ def cmd_send(args):
             print("sent    {}  {} {}".format(name, request["method"], request["path"]))
             sent += 1
     if acts:
+        # The writes above took time: read the threads once more, so a reply posted meanwhile gets no verdict reply,
+        # reaction or resolve weighed on the older one. A read that fails gets none of them either, and a thread that no
+        # longer reads to the start is handled as unread. What an earlier read saw stays seen (MAV-523).
+        # style-check keep: read on every pass of the two sets below; one read, not one per action
+        newest = read_newest()
+        moved |= {a["thread_id"] for a in acts if newest.get(a["thread_id"], -1) not in (None, a["settle_id"])}
+        unread |= {k for k, v in newest.items() if v is None}
         # A thread whose replies can't be read to the start now counts as unanswered, even when another run's reply
         # since intake is in sight: it gets no reply either, since a duplicate is worse than none, and no resolve
         # (MAV-523).
         ok, bad = do_followup(
             ws,
-            answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]},
+            answered={t["thread_id"] for t in live if t["answered"] or not t["history_read"]} | unread,
             unread=unread,
             moved=moved,
         )

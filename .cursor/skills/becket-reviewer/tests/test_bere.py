@@ -1932,12 +1932,14 @@ class Markers(unittest.TestCase):
 
     def test_a_record_that_doesn_t_name_the_failed_checks_keeps_the_status_when_no_file_is_left(self):
         # With every file filtered out no check runs again, so a skip or a follow-up would pass over a custom check's
-        # failure that a record from before MAV-523 can't name: the status stays until a full review starts over.
+        # failure that a record from before MAV-523 can't name: the status stays until a run with a file to review runs
+        # the checks again. `--full` doesn't lift the filters, so it keeps the status too.
         for record, earlier, full, follow_up, status in (
             ({}, None, False, False, False),
             ({}, "fails", False, False, False),
             ({"failed_checks": []}, "fails", False, True, False),
-            ({}, None, True, False, True),
+            ({}, None, True, False, False),
+            ({}, "fails", True, False, False),
         ):
             with self.subTest(record=record, earlier=earlier, full=full):
                 out, ws = self.review(
@@ -3418,6 +3420,75 @@ class Sending(unittest.TestCase):
         self.assertIn("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals", [c[1] for c in calls])
         self.assertIn("HELD    status-final", r.stdout, r.stdout + r.stderr)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+    def test_send_reads_the_threads_again_before_the_follow_up(self):
+        # The verdict weighed reply 21, and the dismissal goes out on it. The author writes 22 while send writes, or the
+        # thread can no longer be read to the start: the verdict's reply would answer what nobody weighed.
+        for later_page, more, note in ((22, False, "changed since intake"), (21, True, "gets no second reply")):
+            with self.subTest(later_page=later_page, more=more):
+                threads, later = (
+                    [
+                        {
+                            "id": "T1",
+                            "isResolved": False,
+                            "isOutdated": False,
+                            "path": "x.ts",
+                            "line": 1,
+                            "originalLine": 1,
+                            "comments": {
+                                "nodes": [
+                                    {
+                                        "databaseId": 11,
+                                        "body": "x\n<!-- bere:finding:abcdef -->",
+                                        "author": {"login": "mkolmena", "__typename": "User"},
+                                    }
+                                ]
+                            },
+                            "latest": {
+                                "pageInfo": {"hasPreviousPage": previous, "startCursor": "c1"},
+                                "nodes": [
+                                    {"databaseId": n, "body": "Fixed.", "author": {"login": "dev"}}
+                                    for n in range(21, newest + 1)
+                                ],
+                            },
+                        }
+                    ]
+                    for newest, previous in ((21, False), (later_page, more))
+                )
+                r, calls = send_case(
+                    Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+                    {
+                        "dismissal-55": {
+                            "method": "PUT",
+                            "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                            "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                        },
+                    },
+                    followup=[
+                        {
+                            "thread_id": "T1",
+                            "comment_id": 11,
+                            "body": "Still applies.",
+                            "resolve": False,
+                            "settle_id": 21,
+                        }
+                    ],
+                    comments={
+                        "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                            "id": 55,
+                            "user": {"login": "mkolmena"},
+                            "state": "CHANGES_REQUESTED",
+                        }
+                    },
+                    threads=threads,
+                    threads_later=later,
+                    base_cfg={"post_as": ["mkolmena"], "request_changes_workflow": True},
+                )
+                self.assertIn("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals", [c[1] for c in calls])
+                self.assertNotIn(
+                    "repos/kolmenadev/becket-ui/pulls/7/comments/11/replies", [c[1] for c in calls], r.stdout + r.stderr
+                )
+                self.assertIn(note, r.stdout, r.stdout + r.stderr)
 
     def test_a_pass_or_dismissal_on_a_thread_bere_s_record_credited_waits_while_the_thread_changed(self):
         # Intake counted T1 answered by Bere's record for reply 21, so no action names it. The author wrote 22 since,
