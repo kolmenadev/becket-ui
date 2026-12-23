@@ -73,7 +73,7 @@ The becket-guides checker already ran on these lines and its findings are report
 
 ## Re-review
 
-This pull request was reviewed before. Each hunk names the lines changed since the last review. Comment only on those lines: the rest of each hunk was reviewed already.
+This pull request was reviewed before. A hunk that names lines changed since the last review was reviewed without that change: comment on what the change adds, removes or breaks, not on the rest. A line named there that is not an added one sits next to code removed since: compare the old hunk. A hunk that names none was not reviewed: review all of it.
 
 ## Tone and language
 
