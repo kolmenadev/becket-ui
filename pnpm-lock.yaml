@@ -396,8 +396,8 @@ importers:
         specifier: 2.7.0
         version: 2.7.0(@emnapi/core@1.11.0)(@emnapi/runtime@1.11.0)(postcss@8.5.34)
       '@puppeteer/browsers':
-        specifier: 3.3.2
-        version: 3.3.2(yauzl@2.10.0)
+        specifier: 3.3.3
+        version: 3.3.3(yauzl@2.10.0)
       '@storybook/react':
         specifier: 11.0.5
         version: 11.0.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.5(@types/react@19.3.4)(prettier@3.10.3)(react@19.3.1))(typescript@7.0.2)
@@ -1565,8 +1565,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@puppeteer/browsers@3.3.2':
-    resolution: {integrity: sha512-1rWoNCQQycUgZX0Wtn3yQBO58zxFaQa6DXMXLHZC4lNPpS5SJ1FDEzdl5iNf6d4TXERXdAl9j7aw1h8it8VqFA==}
+  '@puppeteer/browsers@3.3.3':
+    resolution: {integrity: sha512-Spnk3z9f0kdpv2MDtrYKLBgfiOHZS8VpoSPUMRtvNSByTR6cwZqNoQkHebwKTfFiKhzYrFJs4TvEnegFjGAf2g==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -5117,7 +5117,7 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@puppeteer/browsers@3.3.2(yauzl@2.10.0)':
+  '@puppeteer/browsers@3.3.3(yauzl@2.10.0)':
     dependencies:
       modern-tar: 0.8.7
       yargs: 18.2.1
