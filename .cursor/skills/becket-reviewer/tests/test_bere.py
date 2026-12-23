@@ -408,7 +408,9 @@ def git_repo(tmp, base_files, head_files):
         (repo / p).write_text(t)
     git("add", "-A")
     git("commit", "-qm", "head", "--allow-empty")
-    return repo, base, git("diff", base + "...HEAD")
+    # As bytes: text mode would turn a lone carriage return into a line break.
+    diff = subprocess.run(["git", "-C", str(repo), "diff", base + "...HEAD"], capture_output=True, check=True).stdout
+    return repo, base, diff.decode()
 
 
 def fake_gh(tmp, login):
@@ -425,7 +427,7 @@ if a[:2] == ["api", "user"]:
 elif a[:2] == ["pr", "view"] and (d / "pr.json").exists():
     print((d / "pr.json").read_text())
 elif a[:2] == ["pr", "diff"] and (d / "pr.diff").exists():
-    sys.stdout.write((d / "pr.diff").read_text())
+    sys.stdout.buffer.write((d / "pr.diff").read_bytes())
 elif a[:2] == ["pr", "checks"]:
     print("[]")
 elif a[:2] == ["api", "graphql"] and any("node(id:" in x for x in a):
@@ -4800,6 +4802,169 @@ LOOK_FOR = (
 )
 
 
+class CommentRule(unittest.TestCase):
+    def triage(self, hunks, path="scripts/prepare.mjs"):
+        c = Case(
+            [
+                "\n".join(
+                    [f"diff --git a/{path} b/{path}", f"--- a/{path}", f"+++ b/{path}"]
+                    + [
+                        x
+                        for h in hunks
+                        for x in [f"@@ -1,{sum(y[0] != '+' for y in h)} +1,{sum(y[0] != '-' for y in h)} @@", *h]
+                    ]
+                )
+            ]
+        )
+        f = c.files()[path]
+        self.assertFalse(f["skip"] or f["risk"], "the rule only sees a file that is neither")
+        for step in (["13.2", "--phase", "pre"], ["13.2", "--phase", "parse"], ["14.1"]):
+            run("run", step[0], "--ws", str(c.ws), *step[1:])
+        v = json.loads((c.ws / "triage.json").read_text())[f["fid"]]
+        self.assertEqual(
+            json.loads((c.ws / "worklist.json").read_text()), [f["fid"]] if v["verdict"] == "NEEDS_REVIEW" else []
+        )
+        return v["verdict"], v["by"]
+
+    def test_code_that_shares_a_line_with_a_comment_is_reviewed(self):
+        for name, lines in {
+            "a block comment, then a statement": ["+/* note */ run();"],
+            "a JSDoc close, then a statement": ["+/**", "+ * Note.", "+ */ run();"],
+            "a starred line outside a comment": ["+* run();"],
+            "a plain block, then a statement on its closing line": ["+/* one", "+two", "+*/ run();"],
+            "a second comment opened after the close": ["+/*", "+*/ run(); /*", "+*/"],
+            "a statement between two block comments": ["+/* a */ run(); /* b */"],
+            "a removed statement": ["-/* note */ run();", "+/* note */"],
+            "a line separator that ends the // comment": ["+// note\u2028run();"],
+            "a carriage return that ends the // comment": ["+// note\rrun();"],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
+
+    def test_a_comment_mark_that_turns_unchanged_code_on_or_off_is_reviewed(self):
+        for name, hunks in {
+            "marks removed around it": [["-/*", " run();", "-*/"]],
+            "marks added around it": [["+/*", " run();", "+*/"]],
+            "an open left for the code below the hunk": [[" a();", "+/*"]],
+            "an open in one hunk, the close in the next": [["+/*", " a();"], [" b();", "+*/"]],
+            "a block the hunk starts in, closed by a // line": [["+// */ run();", " still a note", " */"]],
+            "a block the hunk starts in, closed early": [[" * note", "+/* x */", " * run();"]],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage(hunks), ("NEEDS_REVIEW", "model"))
+
+    def test_lines_a_block_comment_may_not_cover_are_reviewed(self):
+        for name, path, lines in (
+            (
+                "code after a /* inside a template literal",
+                "scripts/prepare.mjs",
+                [" const banner = `", " /* banner", " `;", "-const limit = 10;", "+const limit = 20;", " run(limit);"],
+            ),
+            ("a block line with no star", "scripts/prepare.mjs", ["+/* one", "+two */", " a();"]),
+            ("a nested opener inside a block", "src/main.rs", [" /*", "- * note", "+ * note /*", " */", " run();"]),
+            ("a nested opener on the opening line", "src/main.rs", ["+/* a /* b */", " run();", " */"]),
+            ("// in plain CSS", "styles/site.css", ["+// .x", " .y { color: red; }"]),
+            (
+                "a starred change in a block the hunk leaves open",
+                "scripts/prepare.mjs",
+                [" const banner = `", " /* banner", "-  * b;", "+  * c;"],
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+
+    def test_whitespace_the_rule_cannot_judge_is_reviewed(self):
+        for name, path, lines in (
+            ("a space removed inside a string", "scripts/prepare.mjs", ['-log("hello world");', '+log("helloworld");']),
+            ("spaces added around an operator", "scripts/prepare.mjs", ["-a = b+c;", "+a = b + c;"]),
+            ("a Python line moved out of its block", "scripts/prepare.py", [" if a:", "-    b()", "+b()"]),
+            ("a YAML key moved to another level", "config/site.yml", [" a:", "-  b: 1", "+b: 1"]),
+            ("a Makefile recipe line", "Makefile", [" all:", "-\tbuild", "+    build"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+        # A statement that moves keeps its text, but runs in another order.
+        for name, hunks in (
+            ("within a hunk", [["-const a = f();", " use(a);", "+const a = f();"]]),
+            ("to another hunk", [["-const a = f();", " use(a);"], [" b();", "+const a = f();"]]),
+        ):
+            with self.subTest(f"a statement moved {name}"):
+                self.assertEqual(self.triage(hunks, "scripts/prepare.mjs"), ("NEEDS_REVIEW", "model"))
+
+    def test_a_change_a_multi_line_string_may_hold_is_reviewed(self):
+        for name, path, lines in (
+            ("a // line in a template literal", "scripts/prepare.mjs", [" const s = `", "-// old", "+// new", " `;"]),
+            ("indentation in a template literal", "scripts/prepare.mjs", [" const s = `", "-  a", "+    a", " `;"]),
+            ("a # line in triple quotes", "scripts/prepare.py", [' s = """', "-# old", "+# new", ' """']),
+            ("a # line in a heredoc", "tools/run.sh", [" cat << EOF", "-# old", "+# new", " EOF"]),
+            ("a # line in a YAML block", "config/site.yml", [" run: |", "-  # old", "+  # new"]),
+            ("a YAML block header with a comment", "config/site.yml", [" text: | # c", "-  # old", "+  # new"]),
+            ("a tab before a heredoc's delimiter", "tools/run.sh", [" cat <<\tEOF", "-# old", "+# new", " EOF"]),
+            ("a backslash before a heredoc's delimiter", "tools/run.sh", [" cat <<\\EOF", "-# old", "+# new", " EOF"]),
+            ("a heredoc delimiter that is a digit", "tools/run.sh", [" cat <<'1'", "-# old", "+# new", " 1"]),
+            ("a backslash that continues a string", "scripts/prepare.mjs", [' const s = "a\\', '-  b";', '+    b";']),
+            ("a backslash that continues a // comment", "src/main.c", ["+// note \\", " run();"]),
+            ("a backslash before a Windows line end", "src/main.c", ["+// note \\\r", " run();\r"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("NEEDS_REVIEW", "model"))
+
+    def test_indentation_and_line_ends_are_approved_by_rule(self):
+        for name, path, lines in (
+            ("JavaScript indentation", "scripts/prepare.mjs", [" if (a) {", "-b();", "+  b();", " }"]),
+            ("trailing spaces in Python", "scripts/prepare.py", ["-a()  ", "+a()", " b()"]),
+            ("a blank line added", "scripts/prepare.mjs", [" a();", "+", " b();"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("APPROVED", "rule"))
+
+    def test_a_line_break_swapped_for_a_space_is_reviewed(self):
+        for name, lines in {
+            "a carriage return": ["-const s = `a b`;", "+const s = `a\rb`;"],
+            "a line separator": ["-const s = `a\u2028b`;", "+const s = `a b`;"],
+            # No string opener: only the check for a break inside a line, which strip() would drop, sends these.
+            "a line separator at the end": ["-a();", "+a();\u2028"],
+            "a paragraph separator at the end": ["-a();\u2029", "+a();"],
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines]), ("NEEDS_REVIEW", "model"))
+
+    def test_a_re_review_keeps_the_line_numbers_after_a_lone_carriage_return(self):
+        repo, base, _diff = git_repo(
+            Path(tempfile.mkdtemp(prefix="bere-cr-", dir=ROOT.name)),
+            {"a.mjs": "1\n2\n3\n4\n"},
+            {"a.mjs": "1\nx\r y\nz\n4\n"},
+        )
+        spec = importlib.util.spec_from_file_location("bere", BERE)
+        bere = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bere)
+        self.assertEqual(
+            bere.changed_since(base, {"head_sha": "HEAD"}, repo_dir=str(repo), paths=["a.mjs"]), {"a.mjs": {2, 3}}
+        )
+
+    def test_code_after_a_lone_carriage_return_survives_the_diff_github_sends(self):
+        _out, ws = Markers().review("mkolmena", {}, head_files={"scripts/prepare.mjs": "// note\rrun();\n"})
+        fids = {f["path"]: f["fid"] for f in json.loads((ws / "files.json").read_text())}
+        self.assertEqual(
+            json.loads((ws / "hunks.json").read_text())[fids["scripts/prepare.mjs"]][0]["new"],
+            [[1, "+", "// note\rrun();"]],
+        )
+        run("run", "13.2", "--ws", str(ws), "--phase", "pre")
+        self.assertFalse((ws / "summaries" / (fids["scripts/prepare.mjs"] + ".md")).exists(), "no rule approved it")
+
+    def test_whole_line_comments_are_approved_by_rule(self):
+        for name, path, lines in (
+            ("// lines", "scripts/prepare.mjs", [" a();", "-// old", "+// new", "+", "+  // more", " b();"]),
+            ("a whole JSDoc block", "scripts/prepare.mjs", ["+/**", "+ * Note.", "+ *", "+ */", " a();"]),
+            ("a one-line block", "scripts/prepare.mjs", ["-/* old */", "+/* new */", " a();"]),
+            ("a line inside a block the hunk shows", "scripts/prepare.mjs", [" /**", "- * old", "+ * new", "  */"]),
+            ("Windows line ends", "scripts/prepare.mjs", ["+// note\r", " a();\r"]),
+            ("# lines", "scripts/prepare.py", [" a()", "+# a * b */ c"]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.triage([lines], path), ("APPROVED", "rule"))
+
+
 class LearnFromCodeRabbit(unittest.TestCase):
     def prompts(self, learnings, paths=("scripts/entry.mjs",)):
         c = Case(
@@ -6501,6 +6666,73 @@ class LockfileGate(unittest.TestCase):
     def fails(self, problem, *changes, **kw):
         with self.subTest(problem, changes=changes):
             self.assertIn(problem, "\n".join(self.gate(*changes, **kw)["problems"]))
+
+    def test_a_file_that_is_no_utf_8_fails_the_gate_naming_it_and_its_commit(self):
+        # The bytes a lossy read would turn into a replacement character, in a field the gate otherwise accepts.
+        lossy = GATE_LOCK.replace("sha512-PNPM==}\n", "sha512-PNPM==}\n    deprecated: 'x\udcff'\n", 1)
+        for path, ref in (("pnpm-lock.yaml", "head"), ("pnpm-lock.yaml", "base"), ("package.json", "head")):
+            tmp = Path(tempfile.mkdtemp(prefix="bere-lock-", dir=ROOT.name))
+            for name, text in (
+                ("pnpm-lock.yaml@base", GATE_LOCK if ref == "head" else lossy),
+                ("pnpm-lock.yaml@head", lossy if path == "pnpm-lock.yaml" and ref == "head" else GATE_LOCK),
+                ("package.json@head", '{"name": "\udcff"}' if path == "package.json" else "{}"),
+            ):
+                (tmp / name).write_bytes(text.encode("utf-8", "surrogateescape"))
+            (tmp / "gh").write_text(
+                f"""#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+if "/compare/" in a[-1]:
+    print('{{"merge_base_commit": {{"sha": "base"}}}}')
+elif "/contents/" in a[-1]:
+    name = {str(tmp)!r} + "/" + a[-1].split("/contents/")[1].replace("?ref=", "@")
+    sys.stdout.buffer.write(open(name, "rb").read() if os.path.exists(name) else b"")
+"""
+            )
+            (tmp / "gh").chmod(0o755)
+            # style-check keep: read before it's changed, to put it back
+            search = os.environ["PATH"]
+            os.environ["PATH"] = f"{tmp}:{search}"
+            try:
+                # style-check keep: one read of the gate, which runs gh, for both checks below
+                gate = self.bere.lockfile_gate("o/r", "head")
+            finally:
+                os.environ["PATH"] = search
+            with self.subTest(path, ref=ref):
+                self.assertEqual(gate["problems"], [f"{path} could not be read at {ref}"])
+                self.assertTrue(gate["status"].startswith("Lockfile gate failed."), gate["status"])
+
+    def test_a_workspace_file_with_lone_carriage_returns_is_read_as_its_lines(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-lock-", dir=ROOT.name))
+        for name, text in (
+            ("pnpm-lock.yaml@base", GATE_LOCK),
+            ("pnpm-lock.yaml@head", GATE_LOCK.replace("autoInstallPeers: true", "autoInstallPeers: false")),
+            # Line ends from classic Mac OS: GitHub serves them as they are, and the settings match the lockfile's.
+            ("pnpm-workspace.yaml@head", "packages:\r  - 'packages/*'\rautoInstallPeers: false\r"),
+        ):
+            (tmp / name).write_text(text, newline="")
+        (tmp / "gh").write_text(
+            f"""#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+if "/compare/" in a[-1]:
+    print('{{"merge_base_commit": {{"sha": "base"}}}}')
+elif "/contents/" in a[-1]:
+    name = {str(tmp)!r} + "/" + a[-1].split("/contents/")[1].replace("?ref=", "@")
+    sys.stdout.buffer.write(open(name, "rb").read() if os.path.exists(name) else b"")
+"""
+        )
+        (tmp / "gh").chmod(0o755)
+        # style-check keep: read before it's changed, to put it back
+        search = os.environ["PATH"]
+        os.environ["PATH"] = f"{tmp}:{search}"
+        try:
+            # style-check keep: one read of the gate, which runs gh, for both checks below
+            gate = self.bere.lockfile_gate("o/r", "head")
+        finally:
+            os.environ["PATH"] = search
+        self.assertEqual(gate["problems"], [])
+        self.assertTrue(gate["status"].startswith("Lockfile gate passed."), gate["status"])
 
     def test_main_s_lockfile_against_itself_passes(self):
         text = (BERE.parents[4] / "pnpm-lock.yaml").read_text()

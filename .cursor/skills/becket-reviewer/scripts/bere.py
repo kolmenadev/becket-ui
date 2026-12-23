@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.48.0"
+VERSION = "0.50.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
@@ -805,13 +805,16 @@ def gh(args, *, payload=None, ok_fail=False):
             return None
         sys.exit("The GitHub CLI `gh` is not installed or not on PATH.")
     r = subprocess.run(
-        ["gh"] + args, input=(json.dumps(payload) if payload is not None else None), capture_output=True, text=True
+        ["gh"] + args, input=(json.dumps(payload).encode() if payload is not None else None), capture_output=True
     )
     if r.returncode != 0:
         if ok_fail:
             return None
-        sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.strip()[:400]))
-    return r.stdout
+        sys.exit("gh {} failed: {}".format(" ".join(args[:3]), r.stderr.decode(errors="replace").strip()[:400]))
+    # Decoded here, as text mode turns a lone carriage return in a diff into a line break. JavaScript ends a "//"
+    # comment there, and the code after it, with no "+" in front, would be read as no part of the diff. Strict, as text
+    # mode was: a file that is no UTF-8 raises, and the lockfile gate fails on it rather than read a lossy copy.
+    return r.stdout.decode("utf-8").replace("\r\n", "\n")
 
 
 def gh_api(method, path, *, payload=None, ok_fail=False, paginate=False):
@@ -1382,10 +1385,14 @@ def changed_since(last, pr, *, repo_dir, paths):
             ["git", "-C", repo_dir, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", last, head, "--"]
             + (paths if len(paths) <= 400 else []),
             capture_output=True,
-            text=True,
         )
         if r.returncode == 0:
-            hunks_by_path = {f["path"]: (None if f.get("binary") else f["hunks"]) for f in parse_diff(r.stdout)}
+            # Decoded as gh() and --diff are: text mode would split a line at a lone carriage return, shift the line
+            # numbers after it, and so match them against the wrong lines of the full diff.
+            hunks_by_path = {
+                f["path"]: (None if f.get("binary") else f["hunks"])
+                for f in parse_diff(r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n"))
+            }
     if hunks_by_path is None:
         cmpj = gh_api("GET", "repos/{}/compare/{}...{}".format(pr["repo"], last, head), ok_fail=True)
         if not cmpj or cmpj.get("files") is None:
@@ -1420,7 +1427,8 @@ def cmd_intake(args):
     )
     pr, threads, issue_comments, checks, issues, review_threads = {}, [], [], [], [], []
     if args.diff:
-        diff = Path(args.diff).read_text(encoding="utf-8", errors="replace")
+        # As in gh(): read_text would turn a lone carriage return into a line break.
+        diff = Path(args.diff).read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
         pr = {
             "number": int(args.pr) if args.pr and str(args.pr).isdigit() else 0,
             "repo": args.repo or "",
@@ -2122,6 +2130,52 @@ def s_13_4(ws):
     return f"{len(skipped)} files skipped as similar to previous changes"
 
 
+# style-check keep: it returns from inside three loops; inlined in s_13_2's chain of reasons, each return is a flag
+def only_comments(hunks, mark):
+    for h in hunks:
+        # Whether each context line, and the end of the hunk, sits inside a block comment, on the old side and the new.
+        inside = []
+        for side in (h["old"], [(k, t) for _n, k, t in h["new"]]):
+            in_block, seen, unclosed = False, [], False
+            for kind, line in side:
+                text = line.strip()
+                if kind == " ":
+                    seen.append(in_block)
+                if (in_block and "/*" in text) or (
+                    not in_block and mark == "//" and text.startswith("/*") and "/*" in text[2:]
+                ):
+                    # Rust, Swift and Kotlin nest block comments: a second "/*" keeps the block open past its "*/".
+                    return False
+                if in_block:
+                    # Only a starred or blank line: a "/*" inside a multi-line string opens no comment, and code
+                    # after it would otherwise pass for one.
+                    is_comment = (not text or text.startswith("*")) and text.find("*/") in (-1, len(text) - 2)
+                    in_block = "*/" not in text
+                elif mark == "//" and text.startswith("/*"):
+                    # From 2: the "*/" of "/*/" is still the opening mark.
+                    is_comment = text.find("*/", 2) in (-1, len(text) - 2)
+                    in_block = text.find("*/", 2) == -1
+                elif mark == "//" and (text.startswith("*") or "*/" in text):
+                    # The hunk may start inside a block comment it doesn't show, so nothing in it can be told apart
+                    # from code: there, "// */ run();" runs.
+                    return False
+                else:
+                    # JavaScript ends a "//" comment at these characters too.
+                    is_comment = not text or (text.startswith(mark) and not re.search("[\r\u2028\u2029]", text))
+                if kind != " " and not is_comment:
+                    return False
+                unclosed = in_block and (unclosed or kind != " ")
+            if unclosed:
+                # A changed line passes for a comment only in a block the hunk closes: a "/*" in a multi-line string
+                # opens a presumed block whose starred lines, such as "  * c;", can be code.
+                return False
+            inside.append(seen + [in_block])
+        # A comment mark added or removed around unchanged code turns that code off or on.
+        if inside[0] != inside[1]:
+            return False
+    return True
+
+
 def s_13_2(ws, phase):
     files, hunks = ws.files(), ws.hunks()
     if phase == "pre":
@@ -2131,9 +2185,11 @@ def s_13_2(ws, phase):
                 continue
             rem = [t for h in hunks[f["fid"]] for k, t in h["old"] if k == "-"]
             add = [t for h in hunks[f["fid"]] for _n, k, t in h["new"] if k == "+"]
-            path, pats = f["path"].lower(), []
+            path, mark = f["path"].lower(), None
+            # style-check keep: read in both comprehensions below; inlined, every line would test the path again
+            keeps_indent = path.endswith((".py", ".pyi", ".yml", ".yaml", ".mk", "makefile"))
             if path.endswith((".py", ".sh", ".rb", ".yml", ".yaml", ".toml", ".pl")):
-                pats.append(r"#")
+                mark = "#"
             if path.endswith(
                 (
                     ".js",
@@ -2152,18 +2208,36 @@ def s_13_2(ws, phase):
                     ".kt",
                     ".swift",
                     ".php",
+                    # Not .css: it has no "//" comment.
                     ".scss",
-                    ".css",
                 )
             ):
-                pats += [r"//", r"/\*", r"\*"]
-            # style-check keep: compiled once per file, matched against each of its changed lines
-            comment = re.compile(r"^\s*({})".format("|".join(pats))) if pats else None
+                mark = "//"
             if not rem and not add:
                 why = "Rename only, no content change."
-            elif [re.sub(r"\s+", "", x) for x in rem if x.strip()] == [re.sub(r"\s+", "", x) for x in add if x.strip()]:
+            elif any(
+                re.search(
+                    r"`|\"\"\"|'''|<<[-~]?[ \t]*[\\'\"]?\w|[:-][ \t]*[|>][-+\d]*(?:[ \t]+#.*)?[ \t]*$|\\[ \t\r]*$", t
+                )
+                for h in hunks[f["fid"]]
+                for t in [t for _k, t in h["old"]] + [t for _n, _k, t in h["new"]]
+            ):
+                # A multi-line string (template literal, triple quotes, heredoc, YAML block) may hold the change, and
+                # there whitespace and comment marks are text. So may a line a backslash continues, whose next line's
+                # indentation is part of a string, or part of a "//" comment in C. With no lexer, an opener anywhere in
+                # the hunk is enough.
+                continue
+            elif all(
+                [x.rstrip() if keeps_indent else x.strip() for _k, x in h["old"] if x.strip()]
+                == [x.rstrip() if keeps_indent else x.strip() for _n, _k, x in h["new"] if x.strip()]
+                for h in hunks[f["fid"]]
+            ) and not re.search("[\r\u2028\u2029]", "".join(rem + add)):
+                # Only indentation and line ends: a space inside a line can be inside a string, and in Python, YAML and
+                # Makefiles indentation is code. A line break the diff keeps inside a line, such as a lone carriage
+                # return, joins two lines of code when swapped for a space. Each hunk is compared whole, context
+                # included, so a statement moved within a hunk or to another one, which runs in another order, differs.
                 why = "Whitespace or formatting only, no change to the code itself."
-            elif comment and all((not x.strip()) or comment.match(x) for x in rem + add):
+            elif mark and only_comments(hunks[f["fid"]], mark):
                 why = "Comments only, no change to executable code."
             else:
                 continue
@@ -9165,28 +9239,33 @@ def lockfile_gate(repo, head):
     base = (
         (gh_api("GET", f"repos/{repo}/compare/HEAD...{head}", ok_fail=True) or {}).get("merge_base_commit") or {}
     ).get("sha")
-    try:
-        texts = [
-            gh(
-                ["api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}?ref={ref}"],
-                ok_fail=True,
+    texts, unread = [], ""
+    for path, ref in (
+        (("pnpm-lock.yaml", base), ("pnpm-lock.yaml", head), ("pnpm-workspace.yaml", head))
+        + (("package.json", head), ("package.json", base))
+        if base
+        else ()
+    ):
+        try:
+            texts.append(
+                gh(
+                    ["api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/{path}?ref={ref}"],
+                    ok_fail=True,
+                )
             )
-            for path, ref in (
-                ("pnpm-lock.yaml", base),
-                ("pnpm-lock.yaml", head),
-                ("pnpm-workspace.yaml", head),
-                ("package.json", head),
-                ("package.json", base),
-            )
-            if base
-        ] or [None, None]
-    except UnicodeDecodeError:
-        # No lockfile pnpm wrote: unread, so it fails below instead of ending the run with no status.
-        texts = [None, None]
-    if texts[0] is None or texts[1] is None:
+        except UnicodeDecodeError:
+            # No file pnpm or a person wrote: unread, so the gate fails below, naming it, instead of ending the run with
+            # no status.
+            unread = unread or f"{path} could not be read at {ref}"
+            texts.append(None)
+    # gh() keeps a lone carriage return for the diff's sake; these files are read as text mode read them, where it ends
+    # a line, so a file pnpm or YAML reads the same way isn't failed for it.
+    texts = [text and text.replace("\r", "\n") for text in texts] or [None, None]
+    if unread or texts[0] is None or texts[1] is None:
         gate = {
             "problems": [
-                "pnpm-lock.yaml could not be read at "
+                unread
+                or "pnpm-lock.yaml could not be read at "
                 + (head if texts[0] is not None else base or "the merge base with main")
             ],
             "added": [],
