@@ -1012,6 +1012,7 @@ class Markers(unittest.TestCase):
         fork=False,
         lockfiles=None,
         api=None,
+        full=False,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1164,7 +1165,8 @@ class Markers(unittest.TestCase):
                 "o/r",
                 "--repo-dir",
                 str(repo),
-            ],
+            ]
+            + (["--full"] if full else []),
             capture_output=True,
             text=True,
             env=env,
@@ -1927,6 +1929,32 @@ class Markers(unittest.TestCase):
                 )[0]
                 self.assertEqual("FOLLOW-UP ONLY" in out, follow_up, out[-600:])
                 self.assertNotIn("no new commits", out)
+
+    def test_a_record_that_doesn_t_name_the_failed_checks_keeps_the_status_when_no_file_is_left(self):
+        # With every file filtered out no check runs again, so a skip or a follow-up would pass over a custom check's
+        # failure that a record from before MAV-523 can't name: the status stays until a full review starts over.
+        for record, earlier, full, follow_up, status in (
+            ({}, None, False, False, False),
+            ({}, "fails", False, False, False),
+            ({"failed_checks": []}, "fails", False, True, False),
+            ({}, None, True, False, True),
+        ):
+            with self.subTest(record=record, earlier=earlier, full=full):
+                out, ws = self.review(
+                    "mkolmena",
+                    {},
+                    earlier=earlier,
+                    cfg={"path_filters": ["!docs/**"]},
+                    full=full,
+                    walk_body=lambda head, record=record: (
+                        "<!-- bere:walkthrough -->\n<!-- bere:state:"
+                        + base64.b64encode(json.dumps(dict(record, head_sha=head)).encode()).decode()
+                        + " -->"
+                    ),
+                )
+                self.assertEqual("FOLLOW-UP ONLY" in out, follow_up, out[-600:])
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                self.assertEqual((ws / "out/status-final.json").exists(), status, out[-600:])
 
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
@@ -2781,6 +2809,7 @@ def send_case(
     failing=(),
     lockfiles=("same", "same"),
     files=None,
+    threads_later=None,
 ):
     head, repo = "a" * 40, "kolmenadev/becket-ui"
     ws = tmp / "ws"
@@ -2798,8 +2827,12 @@ def send_case(
     b.mkdir()
     (b / "gh").write_text(
         f"""#!/usr/bin/env python3
-import json, sys
+import json, os, sys
 a, d = sys.argv[1:], {str(tmp)!r}
+# The author's reply lands while send writes: a later read, after a dismissal went out, sees it.
+later = {threads_later is not None!r} and os.path.exists(d + "/calls.jsonl") and (
+    "/dismissals" in open(d + "/calls.jsonl").read()
+)
 if a[:2] == ["pr", "view"]:
     print(json.dumps({{"state": "OPEN", "headRefOid": {head!r}}}))
 elif a[:2] == ["api", "graphql"] and any("resolveReviewThread" in x for x in a):
@@ -2809,7 +2842,8 @@ elif a[:2] == ["api", "graphql"] and {threads == "fails"!r}:
     print("{{}}")
 elif a[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"repository": {{"pullRequest": {{"reviewThreads": {{
-        "pageInfo": {{"hasNextPage": False, "endCursor": None}}, "nodes": {threads or []!r}}}}}}}}}}}))
+        "pageInfo": {{"hasNextPage": False, "endCursor": None}},
+        "nodes": {threads_later!r} if later else {threads or []!r}}}}}}}}}}}))
 elif a[:3] == ["api", "-X", "GET"] and a[3] == "repos/kolmenadev/becket-ui/compare/HEAD...{head}":
     print(json.dumps({{"merge_base_commit": {{"sha": "base"}}}}))
 elif a[:3] == ["api", "-H", "Accept: application/vnd.github.raw"]:
@@ -3317,6 +3351,73 @@ class Sending(unittest.TestCase):
                 self.assertEqual(
                     "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals" in [c[1] for c in calls], not held
                 )
+
+    def test_send_reads_the_threads_again_before_the_status(self):
+        # Intake credited T1 for reply 21, and it still stands when the dismissal goes out. The author writes 22 while
+        # send writes: nothing weighed it, so the pass after the dismissal waits for the next review.
+        threads, later = (
+            [
+                {
+                    "id": "T1",
+                    "isResolved": False,
+                    "isOutdated": False,
+                    "path": "x.ts",
+                    "line": 1,
+                    "originalLine": 1,
+                    "comments": {
+                        "nodes": [
+                            {
+                                "databaseId": 11,
+                                "body": "x\n<!-- bere:finding:abcdef -->",
+                                "author": {"login": "mkolmena", "__typename": "User"},
+                            }
+                        ]
+                    },
+                    "latest": {
+                        "pageInfo": {"hasPreviousPage": False, "startCursor": "c1"},
+                        "nodes": [
+                            {"databaseId": n, "body": "Fixed.", "author": {"login": "dev"}}
+                            for n in range(21, newest + 1)
+                        ],
+                    },
+                }
+            ]
+            for newest in (21, 22)
+        )
+        r, calls = send_case(
+            Path(tempfile.mkdtemp(prefix="bere-send-", dir=ROOT.name)),
+            {
+                "dismissal-55": {
+                    "method": "PUT",
+                    "path": "repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals",
+                    "payload": {"message": "🐝 Nothing blocking left.", "event": "DISMISS"},
+                },
+                "status-final": GOOD_WRITES["status-final"],
+            },
+            comments={
+                "repos/kolmenadev/becket-ui/pulls/7/reviews/55": {
+                    "id": 55,
+                    "user": {"login": "mkolmena"},
+                    "state": "CHANGES_REQUESTED",
+                }
+            },
+            threads=threads,
+            threads_later=later,
+            base_cfg={"post_as": ["mkolmena"], "request_changes_workflow": True, "commit_status": True},
+            files={
+                "pr.json": {
+                    "repo": "kolmenadev/becket-ui",
+                    "number": 7,
+                    "head_sha": "a" * 40,
+                    "author": "dev",
+                    "credited": {"T1": 21},
+                }
+            },
+        )
+        self.assertNotIn("HELD    dismissal-55", r.stdout, r.stdout + r.stderr)
+        self.assertIn("repos/kolmenadev/becket-ui/pulls/7/reviews/55/dismissals", [c[1] for c in calls])
+        self.assertIn("HELD    status-final", r.stdout, r.stdout + r.stderr)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
     def test_a_pass_or_dismissal_on_a_thread_bere_s_record_credited_waits_while_the_thread_changed(self):
         # Intake counted T1 answered by Bere's record for reply 21, so no action names it. The author wrote 22 since,

@@ -1713,6 +1713,20 @@ def cmd_intake(args):
     pr["facts"] = classify(sel)
     if not pr.get("skip_reason"):
         pr["skip_reason"] = skip_reason(pr, cfg, selected=len(sel), total=ntotal)
+    # A record from before MAV-523 can't say whether a custom check failed, and with no file left to review none runs
+    # again: a skip would pass over that failure and a follow-up would read it as none. The status stays as the last
+    # review left it until a full review starts over. A failed gate still fails it: that rests on no earlier check.
+    if (
+        pr.get("skip_reason") == NOTHING_TO_REVIEW
+        and prior.get("head_sha")
+        and "failed_checks" not in prior
+        and not args.full
+        and not any(gate["problems"] for gate in filter(None, (pr.get("lockfile"), pr.get("workflows"))))
+    ):
+        pr["skip_reason"] = (
+            "no reviewable files, and the last review is from before Bere recorded which checks failed, so the "
+            "status stays as it was (use a full review to start over)"
+        )
     pr["changed_since"] = {k: (sorted(v) if v is not None else None) for k, v in (changed or {}).items()}
     # An author's reply ("Invalid: …") changes no code, so it needs a follow-up even with no new commit.
     replied = [t for t in review_threads if not t["resolved"] and not t.get("answered") and t.get("reply")]
@@ -8097,27 +8111,11 @@ def cmd_send(args):
     moved = {a["thread_id"] for a in acts if ((replies.get(a["thread_id"]) or [0])[-1] or 0) != a["settle_id"]}
     # style-check keep: read by the hold and by the follow-up below
     unread = {t["thread_id"] for t in live if not t["history_read"]} if acts else set()
-    # A thread Bere's record credited at intake has no action above, so its threads are read here when no action read
-    # them. A pass or a dismissal resting on that credit waits unless each such thread still reads to the start and
-    # the author's newest reply is still the one it was credited for (MAV-522, MAV-523).
-    if pr.get("credited") and not acts:
-        live = (
-            fetch_threads(
-                pr["repo"],
-                pr["number"],
-                logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
-                pr_author=pr.get("author", ""),
-                trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
-                # Only the reply ids and whether they read to the start count here, not what settles a thread.
-                settled={},
-            )
-            or []
-        )
-    # style-check keep: read on every pass of the loop below; the set is built once
-    stale = bool(pr.get("credited")) and not pr["credited"].items() <= {
-        (t["thread_id"], (t.get("reply_ids") or [0])[-1] or 0) for t in live if t["history_read"]
-    }
-    label_failed = walk_failed = False
+    # A pass or a dismissal resting on a verdict waits unless each thread it rests on, credited at intake or acted on
+    # above, still reads to the start and the author's newest reply is still the one weighed (MAV-522, MAV-523). The
+    # threads are read again before each such write, so a reply posted while send writes holds the next one, and once
+    # one is held the rest hold too. Statuses have no compare-and-swap: this narrows the window and can't close it.
+    label_failed = walk_failed = stale = False
     for name, r, request in calls:
         if request is None:
             already += 1
@@ -8127,18 +8125,37 @@ def cmd_send(args):
             print("HELD    second-opinion: the label call failed, so the ask isn't marked as made")
             failed += 1
             continue
+        # style-check keep: read by the three holds below
+        gated = name.startswith("dismissal-") or (
+            name == "status-final" and request["payload"].get("state") == "success"
+        )
         # The walkthrough carries the record that lets the next run see what this one settled: a pass or a lifted
         # block resting on this run's verdicts waits for it, and a later send retries both. A failure rests on no
         # verdict, so it goes out: held, it would leave an earlier pass on the head.
-        if walk_failed and (
-            name.startswith("dismissal-") or (name == "status-final" and request["payload"].get("state") == "success")
-        ):
+        if walk_failed and gated:
             print(f"HELD    {name}: the walkthrough failed, so this run's verdicts aren't recorded for the next run")
             failed += 1
             continue
-        if (
-            name.startswith("dismissal-") or (name == "status-final" and request["payload"].get("state") == "success")
-        ) and (stale or any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts)):
+        if gated and not stale and (pr.get("credited") or acts):
+            # style-check keep: read twice in the line below, built once
+            newest = {
+                t["thread_id"]: (t.get("reply_ids") or [0])[-1] or 0
+                for t in fetch_threads(
+                    pr["repo"],
+                    pr["number"],
+                    logins=set(cfg.get("post_as") or []) | set(cfg.get("ci_post_as") or []),
+                    pr_author=pr.get("author", ""),
+                    trusted=set((cfg.get("follow_up") or {}).get("trusted_associations") or []),
+                    # Only the reply ids and whether they read to the start count here, not what settles a thread.
+                    settled={},
+                )
+                or []
+                if t["history_read"]
+            }
+            stale = not (pr.get("credited") or {}).items() <= newest.items() or any(
+                newest.get(a["thread_id"]) != a["settle_id"] for a in acts
+            )
+        if gated and (stale or any(a["thread_id"] in moved or a["thread_id"] in unread for a in acts)):
             print(f"HELD    {name}: a thread changed since intake, so its verdict no longer stands; review again")
             failed += 1
             continue
