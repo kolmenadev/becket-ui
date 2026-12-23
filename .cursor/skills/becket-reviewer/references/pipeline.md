@@ -22,7 +22,7 @@ Contents
 | 5 | review | 20.1, 14.1, 14.4, 14.3, 14.2, 17.1, 17.3, 20.3, 19.1 | 13.6, 14.5, 17.2, 17.4, 18.6, 19.2 |
 | 6 | verify | 14.6, 14.7, 20.2, 15.1 | 15.2 + 15.5 |
 | 7 | learn | 15.5 (apply), 15.6, 16.1, 16.2 | 16.3 |
-| 8 | post | 16.4, 16.5, 16.6, 16.7, 17.5, 17.6, 18.22 (abort), 18.5, 18.4, 18.3, 18.6 (apply), 18.8, 18.9, 18.10, 18.11, 18.13, 18.14, 18.15, 19.3, 18.16, 18.17, 18.18, 18.7, 18.12, 18.19, 18.20, 18.21, 18.23 | — |
+| 8 | post | 16.4, 16.5, 16.6, 16.7, 17.5, 17.6, 18.22 (abort), 18.5, 18.4, 18.3, 18.6 (apply), 18.8, 18.9, 18.10, 18.13, 18.14, 18.15, 19.3, 18.11, 18.16, 18.17, 18.18, 18.7, 18.12, 18.19, 18.20, 18.21, 18.23 | — |
 
 Step numbers follow the reference description. The order of execution does not always: the budget guard (13.3) runs before the summaries (13.1); hunks are formatted (14.4), then packed (14.3), then assembled into prompts (14.2); and the opening signals of pass 18 run first.
 
@@ -81,7 +81,7 @@ model-and-effort rules, the return block) is in `steps/00-shared-rules.md`, whic
 | 18.8 Sections and switches | `becket-reviewer-18-8-walkthrough-sections` | script | post | `artefacts/*`, the switches in `config.json` | `out/walkthrough-sections.md`, `out/reviewers.json` |
 | 18.9 Pre-merge results | `becket-reviewer-18-9-pre-merge-results` | script | post | `checks.json` | `out/walkthrough-checks.md` |
 | 18.10 Action checkboxes | `becket-reviewer-18-10-action-checkboxes` | script | post | `finishing_touches` in `config.json`, `requested_actions` in `pr.json` | `out/walkthrough-actions.md` |
-| 18.11 Hidden state | `becket-reviewer-18-11-hidden-state` | script | post | `pr.json`, `filtered.json`, the stored state of the last run | `out/walkthrough-state.md`, `last-run.json` |
+| 18.11 Hidden state | `becket-reviewer-18-11-hidden-state` | script | post | `pr.json`, `filtered.json`, `followup/summary.json`, the stored state of the last run | `out/walkthrough-state.md`, `last-run.json` |
 | 18.12 One atomic review | `becket-reviewer-18-12-atomic-review` | script | post | `out/anchors.json`, `out/comments/*.md`, `out/review-body.md`, `out/review-details.md`, `out/review-event.json` | `out/review.json` |
 | 18.13 Anchoring fields | `becket-reviewer-18-13-anchoring-fields` | script | post | `findings.json`, `filtered.json` | `out/anchors.json` |
 | 18.14 Inline comment layout | `becket-reviewer-18-14-inline-comment-layout` | script | post | `findings.json` | `out/comments/<finding id>.md` |
@@ -91,7 +91,7 @@ model-and-effort rules, the return block) is in `steps/00-shared-rules.md`, whic
 | 18.18 Merge effect | `becket-reviewer-18-18-merge-effect` | script | post | branch protection of the base branch, through the GitHub CLI | `out/merge-effect.json` |
 | 18.19 Failure fallback | `becket-reviewer-18-19-failure-fallback` | script | post | `out/review.json` | `out/fallback-*.json` |
 | 18.20 Labels and reviewers | `becket-reviewer-18-20-labels-and-reviewers` | script | post | `artefacts/labels.json`, `out/reviewers.json`, `auto_apply_labels`, `labeling_instructions`, `auto_assign_reviewers` | `out/apply-labels.json`, `out/request-reviewers.json` |
-| 18.21 Final status | `becket-reviewer-18-21-final-status` | script | post | `filtered.json`, `enforcement.json`, `commit_status`, `fail_commit_status` | `out/status-final.json` |
+| 18.21 Final status | `becket-reviewer-18-21-final-status` | script | post | `filtered.json`, `enforcement.json`, `out/dismissal-*.json`, `credited` in `pr.json`, `followup/summary.json`, `commit_status`, `fail_commit_status` | `out/status-final.json`; sends 18.17's dismissals after the walkthrough |
 | 18.22 Skipped and aborted runs | `becket-reviewer-18-22-skipped-and-aborted-runs` | script | open, then post | `pr.json` (skip reason), `review_status`, `abort_on_close` | `out/skip.md` |
 | 18.23 Other surfaces | `becket-reviewer-18-23-other-surfaces` | script | post | `findings.json`, `filtered.json` | `out/findings.ndjson` |
 | 19.1 Follow-up selection | `becket-reviewer-19-1-follow-up-selection` | script | review | `context/review-threads.json`, `files.json`, `hunks.json`, files of the checkout | `followup/candidates.json`, `followup/input.md` |

@@ -1257,10 +1257,25 @@ jobs:
   can only comment locally, the `bere` status carries the block: make it a required status check (Settings →
   Rules → Rulesets) for that to hold. It fails on a failed `error` check and, with `request_changes_workflow`
   on, while a blocking finding is open.
+- The PR author's resolution does not lift a block, even when the author is a Bere login such as `mkolmena`: a
+  thread the author resolved keeps blocking, and the walkthrough names who resolved it (MAV-522). A blocking thread
+  settles only on Bere's own verdict (`addressed` or `justified`, recorded in the walkthrough's hidden state), or
+  when an owner, member or collaborator other than the author resolves it. A reaction lifts nothing unless the CI
+  bot left it (MAV-524), and a thread whose replies can't be read to the start keeps blocking and
+  fails `bere` (MAV-523) until an owner, member or collaborator other than the author resolves it: that resolve is
+  a person's decision, and Bere's record never settles such a thread. The resolve clears that thread, but while
+  replies stay unreadable a changes-requested review of Bere's that still stands keeps `bere` failing: a maintainer
+  dismisses that review too, then runs a full review (`--full`, locally): a rerun with no new commit skips and
+  keeps the failed status, since the failure may come from a pre-merge check or a review that wasn't posted.
+  Dismissing it doesn't make the history readable, and every other merge requirement still applies.
 - Resolving a thread starts no workflow run, so a block from that thread stays until Bere runs again. After
-  resolving the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the keyed run follows it, and
-  doesn't show on the PR itself), or run Bere locally:
-  with no new commit, a block Bere left still triggers a follow-up run that re-checks it and lifts it.
+  someone other than the author resolves the last blocking thread, re-run `Bere prep` from the PR's Checks tab (the
+  keyed run follows it, and doesn't show on the PR itself), or run Bere locally: with no new commit, a
+  changes-requested review of Bere's that still stands (`request_changes_workflow` on, as here) triggers a
+  follow-up run that re-checks the block. It lifts the block only when every blocking thread's replies can be read
+  to the start; otherwise the review keeps `bere` failing, as the item above says. A failed `bere` with no such
+  review, or one already dismissed, needs a full review (`--full`, locally): a rerun with no new commit skips and
+  keeps the failed status.
 - A title with `wip` or `[skip bere]`, or `@bere ignore` in the description, skips the review and posts no
   `bere` status. That is only safe once `bere` is a required status check.
 - Fork PRs are skipped by the automatic runs, because `bere-prep.yml` would run the fork's code and a fork's
