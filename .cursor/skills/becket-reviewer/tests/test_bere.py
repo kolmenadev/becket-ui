@@ -3365,6 +3365,41 @@ class IncrementalReview(unittest.TestCase):
                     json.loads((ws / "state.json").read_text())["prior"], {}, "nor does it hide a finding as posted"
                 )
 
+    def test_a_rejected_state_still_follows_up_on_open_threads(self):
+        first = self.second_push()
+        # The fix changed another part of the file, so GitHub doesn't mark the thread outdated, and nobody replied.
+        thread = {
+            "id": "T1",
+            "isResolved": False,
+            "isOutdated": False,
+            "path": self.badge,
+            "line": 2,
+            "originalLine": 2,
+            "comments": {
+                "nodes": [
+                    {
+                        "databaseId": 1,
+                        "body": "_Bug_ | _Major_\n\n**x** <!-- bere:finding:abcdef123456 -->",
+                        "author": {"login": "github-actions", "__typename": "Bot"},
+                    }
+                ]
+            },
+            "latest": {"pageInfo": {"hasPreviousPage": False, "startCursor": None}, "nodes": []},
+        }
+        body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
+        gone = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': 'c' * 40})}\n"
+        for name, walkthrough, statuses in (
+            ("no status", body, {first: []}),
+            ("statuses unread", body, None),
+            ("a commit nobody holds", gone, {"c" * 40: [bere_status()]}),
+        ):
+            with self.subTest(name):
+                ws = self.intake(walkthrough, statuses, threads=[thread, dict(thread, id="T2", path="docs/gone.md")])
+                self.assert_full(ws)
+                run("run", "19.1", "--ws", str(ws))
+                followup = json.loads((ws / "followup/candidates.json").read_text())
+                self.assertEqual([t["thread_id"] for t in followup["candidates"]], ["T1"])
+
     def test_the_same_head_is_skipped_only_when_bere_finished_a_status_on_it(self):
         self.second_push()
         head = self.git("rev-parse", "HEAD")

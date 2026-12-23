@@ -1690,6 +1690,10 @@ def cmd_intake(args):
                 )
             else:
                 files, incremental = inc, True
+    if pr["full_review_because"] and changed is None:
+        # Nothing says what changed, so any file of the pull request may have: the follow-up looks at every open thread
+        # on one, or a fix elsewhere in its file would leave a blocking thread unread.
+        changed = {f["path"]: None for f in files}
     pr["incremental"] = incremental
     pr["range"] = "{}..{}".format(
         ((last if incremental else "") or pr.get("base_sha") or pr.get("base") or "base")[:10],
