@@ -79,7 +79,10 @@ step from the recipe to the Claude Design re-sync, in order.
   CodeRabbit can report a pass or skip while a thread is still waiting on you.
 - Before you merge a pull request from a fork, open the details of each required check: `bere` must
   come from a run of the Bere workflow, and `check` from `ci.yml` as it is on `main`. A fork's pull
-  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name.
+  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name. `bere`
+  fails on such a change until a maintainer has read it, added the label `bere-workflow-ok` and run
+  Bere again; each new push needs the label again
+  ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "The workflow gate").
 
 ## Develop
 
@@ -185,9 +188,11 @@ Chrome on purpose: chrome-headless-shell, which the visual tier below screenshot
 focus differently, so a focus bug could pass locally on it and fail in CI (MAV-434). On macOS the
 config adds a `safari` instance through the system `safaridriver` (run `sudo safaridriver --enable`
 once). Linux and Windows don't register it. The `safari` CI job runs it on `macos-15-intel`,
-non-blocking for now. Safari's automation session skips buttons on Tab (its "Press Tab to highlight
-each item" setting is not honored there), so a test that Tabs to a button is skipped in Safari with
-a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
+non-blocking for now, through `scripts/safari-tests.mjs`: when safaridriver doesn't connect or stops
+answering, the script stops the run and starts it once more. It never repeats a run that reported a
+failed test. Safari's automation session skips buttons on Tab (its "Press Tab to highlight each
+item" setting is not honored there), so a test that Tabs to a button is skipped in Safari with a
+comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
 
 `test:browser` also runs browser axe over every story, dark and light: critical and serious
 violations fail, and each story's `violations` and `incomplete` results go to
