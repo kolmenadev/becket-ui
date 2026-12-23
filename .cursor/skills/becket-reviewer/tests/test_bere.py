@@ -657,7 +657,7 @@ class Safety(unittest.TestCase):
                         "id": 9,
                         "user": {"login": "mkolmena"},
                         "body": "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
-                            base64.b64encode(json.dumps({"head_sha": base}).encode()).decode()
+                            base64.b64encode(json.dumps({"head_sha": base, "selection": "MAV-533"}).encode()).decode()
                         ),
                     }
                 ]
@@ -1062,7 +1062,11 @@ class Markers(unittest.TestCase):
                         else (
                             "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
                                 base64.b64encode(
-                                    json.dumps(dict(state, head_sha=head) if "head_sha" in state else state).encode()
+                                    json.dumps(
+                                        dict(state, head_sha=head, selection="MAV-533")
+                                        if "head_sha" in state
+                                        else state
+                                    ).encode()
                                 ).decode()
                             )
                         ),
@@ -1520,6 +1524,7 @@ class Markers(unittest.TestCase):
         # MAV-525: a file named after a state block put one above Bere's own, and a later run took its head as
         # reviewed, read nothing and passed.
         def block(state):
+            state = dict(state, selection="MAV-533")
             return f"<!-- bere:state:{base64.b64encode(json.dumps(state).encode()).decode()} -->"
 
         out = self.review(
@@ -1531,7 +1536,9 @@ class Markers(unittest.TestCase):
         )[0]
         self.assertNotIn("no new commits", out)
         out = self.review(
-            "mkolmena", {}, walk_body=lambda head: f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head})}\n"
+            "mkolmena",
+            {},
+            walk_body=lambda head: f"<!-- bere:walkthrough -->\n\n{block({'head_sha': head})}\n",
         )[0]
         self.assertIn("no new commits", out, "Bere's own block, at the end, still counts")
         out = self.review(
@@ -3225,6 +3232,7 @@ class FilteredFiles(unittest.TestCase):
                 self.diff("packages/react/src/__markup__/x.snap", "new file mode 100755"),
                 self.diff("packages/react/src/__markup__/y.snap", "old mode 100644\nnew mode 100755"),
                 self.diff("packages/react/src/__markup__/z.snap", "index 1111111..2222222 100755"),
+                self.diff("examples/app/vendor/run", "deleted file mode 100755", "@@ -1 +0,0 @@\n-run();"),
                 self.diff("packages/tokens/theme/icon.svg"),
                 self.diff("packages/mcp/src/pnpm-lock.yaml"),
             ]
@@ -3279,11 +3287,16 @@ class FilteredFiles(unittest.TestCase):
                 )
                 self.assertEqual(json.loads((tmp / "ws/pr.json").read_text())["skip_reason"], reason)
                 run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
-                self.assertEqual((tmp / "ws/out/status-final.json").exists(), not reason.startswith("`path_filters`"))
+                status = json.loads((tmp / "ws/out/status-final.json").read_text())["payload"]
+                self.assertEqual(
+                    (status["state"], status["description"]),
+                    ("failure" if reason.startswith("`path_filters`") else "success", "Review skipped: " + reason),
+                )
 
-    def test_a_path_filter_skip_says_why_above_the_review_the_walkthrough_keeps(self):
+    def test_a_path_filter_skip_after_a_review_fails_the_status_and_leaves_the_walkthrough_alone(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
-        (tmp / "pr.diff").write_text(self.diff("vendor/x.ts") + "\n")
+        path = "vendor/" + "x" * 150 + ".ts"
+        (tmp / "pr.diff").write_text(self.diff(path) + "\n")
         (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!vendor/**"], "review_status": True}))
         run(
             *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
@@ -3292,40 +3305,32 @@ class FilteredFiles(unittest.TestCase):
         ws = tmp / "ws"
         pr = json.loads((ws / "pr.json").read_text())
         (ws / "pr.json").write_text(json.dumps(dict(pr, number=7, walkthrough_comment_id=9)))
-        review = "<!-- bere:walkthrough -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"
-        for before in (
-            review,
-            review.replace("\n", "\n<!-- bere:skip -->\n> **Review skipped:** old.\n<!-- bere:skip-end -->\n", 1),
-        ):
-            with self.subTest(earlier_note="old." in before):
-                (ws / "context/walkthrough-body.md").write_text(before)
-                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
-                body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
-                self.assertEqual(
-                    body,
-                    "<!-- bere:walkthrough -->\n<!-- bere:skip -->\n> **Review skipped:** `path_filters` leaves code "
-                    "unreviewed: vendor/x.ts.\n<!-- bere:skip-end -->\n## Walkthrough\n\nText.\n\n"
-                    "<!-- bere:state:e30= -->\n",
-                )
-                self.assertFalse((ws / "out/skip-comment.json").exists(), "no new comment on every push")
-        (ws / "context/walkthrough-body.md").write_text(body)
-        (ws / "out/walkthrough-state.md").write_text("<!-- bere:state:e30= -->")
-        run("run", "18.7:state", "--ws", str(ws))
-        self.assertNotIn("Review skipped", json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"])
-
-        # A name from the PR can't end the note early, so 18.7:state can't take the review with it (MAV-526).
-        (tmp / "pr.diff").write_text(self.diff("vendor/<!-- bere:skip-end -->.ts") + "\n")
-        run(
-            *["intake", "--ws", str(tmp / "ws2"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
-            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"
         )
-        pr = json.loads((tmp / "ws2/pr.json").read_text())
-        (tmp / "ws2/pr.json").write_text(json.dumps(dict(pr, number=7, walkthrough_comment_id=9)))
-        (tmp / "ws2/context/walkthrough-body.md").write_text(review)
-        run("run", "18.22", "--ws", str(tmp / "ws2"), "--phase", "gate")
-        body = json.loads((tmp / "ws2/out/walkthrough.json").read_text())["payload"]["body"]
-        self.assertEqual(body.count("<!-- bere:skip-end -->"), 1, body)
-        self.assertTrue(body.endswith("<!-- bere:skip-end -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"))
+        run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+        self.assertFalse((ws / "out/walkthrough.json").exists(), "a skip can't put back an older state or repost it")
+        self.assertFalse((ws / "out/skip-comment.json").exists(), "no new comment on every push")
+        status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+        self.assertEqual(status["state"], "failure")
+        self.assertEqual(
+            status["description"], ("Review skipped: `path_filters` leaves code unreviewed: " + path)[:140]
+        )
+
+    def test_a_review_that_chose_files_another_way_is_no_start_for_a_re_review(self):
+        for selection, skip in ((None, None), ("MAV-0", None), ("MAV-533", "no new commits since the last review")):
+            with self.subTest(selection=selection):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+                (tmp / "pr.diff").write_text(self.diff("src/x.ts") + "\n")
+                (tmp / "ws").mkdir()
+                (tmp / "ws/last-run.json").write_text(json.dumps({"head_sha": "b" * 40, "selection": selection}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--head", "b" * 40],
+                )
+                pr = json.loads((tmp / "ws/pr.json").read_text())
+                self.assertEqual((pr["skip_reason"] or "")[: len(skip or "")] or None, skip)
+                self.assertEqual(pr["range"].startswith("bbbbbbbbbb"), bool(skip))
 
 
 class RequestChanges(unittest.TestCase):
@@ -7382,23 +7387,6 @@ class WorkflowGate(unittest.TestCase):
         self.assertNotIn("Earlier result", body)
         self.assertIn("Kept above.", body)
         self.assertIn(block, body)
-
-    def test_a_follow_up_takes_out_an_earlier_skip_note_and_the_gate_result_under_it(self):
-        ws = event_ws()
-        pr = json.loads((ws / "pr.json").read_text())
-        (ws / "pr.json").write_text(json.dumps(dict(pr, workflows=self.gate(), walkthrough_comment_id=9)))
-        # A path-filter skip put its note right after the marker, above an earlier follow-up's gate result.
-        (ws / "context/walkthrough-body.md").write_text(
-            "<!-- bere:walkthrough -->\n<!-- bere:skip -->\n> **Review skipped:** old.\n<!-- bere:skip-end -->\n\n"
-            "<!-- bere:workflows -->\nEarlier result.\n<!-- bere:workflows-end -->\n\nKept.\n"
-        )
-        for step in ("18.11", "18.7:state"):
-            run("run", step, "--ws", str(ws))
-        body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
-        self.assertEqual(body.count("<!-- bere:workflows -->"), 1, body)
-        self.assertNotIn("Earlier result", body)
-        self.assertNotIn("Review skipped", body)
-        self.assertIn("Kept.", body)
 
     def test_a_reviewed_pr_fails_on_the_gate_whatever_the_config_says_and_the_table_names_the_file(self):
         for role, state, verdict in (("read", "failure", "fail"), ("admin", "success", "pass")):

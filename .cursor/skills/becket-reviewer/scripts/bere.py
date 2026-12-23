@@ -1190,6 +1190,7 @@ def parse_diff(text):
             cur["executable"] = line.endswith(" 100755")
         elif not buf and line.startswith("deleted file mode"):
             cur["status"] = "removed"
+            cur["executable"] = line.endswith(" 100755")
         elif not buf and line.startswith("rename from "):
             cur["status"] = "renamed"
             cur["old_path"] = line[12:]
@@ -1402,7 +1403,7 @@ def skip_reason(pr, cfg, *, files, total):
     if total > cfg.get("max_files", 150):
         return f"{total:d} files changed, over the limit of {cfg['max_files']:d}"
     if all(f["skip"] for f in files):
-        # Not NOTHING_TO_REVIEW, which posts success: with no status on the head, the required check stays open.
+        # Not NOTHING_TO_REVIEW, which posts success: step 18.22 fails the required check instead.
         left_out = [f["path"] for f in files if f["skip"].endswith(", a code file")]
         return "`path_filters` leaves code unreviewed: " + ", ".join(left_out) if left_out else NOTHING_TO_REVIEW
     return None
@@ -1644,7 +1645,8 @@ def cmd_intake(args):
             f["kind"] = "code"
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
     incremental = False
-    last = prior.get("head_sha")
+    # A review from before MAV-533 left code out by its path, so its head starts no re-review: all is read again.
+    last = prior.get("head_sha") if prior.get("selection") == "MAV-533" else None
     if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full:
         pr["skip_reason"] = "no new commits since the last review (use a full review to start over)"
     elif last and pr.get("source") == "gh" and cfg["auto_review"].get("auto_incremental_review") and not args.full:
@@ -5260,43 +5262,31 @@ def s_18_22(ws, phase):
                     payload={"body": body},
                     why="replace the result of an earlier skipped run",
                 )
-            elif why != NOTHING_TO_REVIEW:
-                # A skip that posts no status, such as `path_filters` leaving code unreviewed, has nowhere else to say
-                # why. The review stays, state block and all: the reason goes on top, replacing an earlier one.
-                emit(
-                    ws,
-                    "walkthrough",
-                    method="PATCH",
-                    path=repo_api_path(ws, "/issues/comments/{}".format(pr["walkthrough_comment_id"])),
-                    payload={
-                        "body": re.sub(
-                            r"<!-- bere:skip -->\n.*?<!-- bere:skip-end -->\n",
-                            "",
-                            read_text(ws.f("context", "walkthrough-body.md")),
-                            flags=re.S,
-                        ).replace(
-                            MARK_WALK + "\n",
-                            f"{MARK_WALK}\n<!-- bere:skip -->\n> **Review skipped:** {escape_markup(why)}.\n"
-                            "<!-- bere:skip-end -->\n",
-                            1,
-                        )
-                    },
-                    why="say why the review was skipped, above the review the walkthrough keeps",
-                )
         # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
-        # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing.
-        if why == NOTHING_TO_REVIEW and cfg.get("commit_status") and pr.get("head_sha"):
+        # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing. Code a path filter
+        # leaves out fails it, which also replaces an earlier run's success on the same head: no status would keep it.
+        if (
+            (why == NOTHING_TO_REVIEW or why.startswith("`path_filters` leaves code unreviewed"))
+            and cfg.get("commit_status")
+            and pr.get("head_sha")
+        ):
             emit(
                 ws,
                 "status-final",
                 method="POST",
                 path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
                 payload={
-                    "state": "failure" if gates and gates[0]["problems"] else "success",
+                    "state": "success"
+                    if why == NOTHING_TO_REVIEW and not (gates and gates[0]["problems"])
+                    else "failure",
                     "context": cfg["status_context"],
-                    "description": gates[0]["status"][:140] if gates else "Review skipped: " + why,
+                    "description": (gates[0]["status"] if gates else "Review skipped: " + why)[:140],
                 },
-                why="commit status: the gates" if gates else "commit status: success (nothing to review)",
+                why="commit status: the gates"
+                if gates
+                else "commit status: success (nothing to review)"
+                if why == NOTHING_TO_REVIEW
+                else "commit status: failure (code left unreviewed)",
             )
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
@@ -5578,6 +5568,8 @@ def s_18_11(ws):
     prints = sorted(set((prior.get("fingerprints") or []) + [f["fingerprint"] for f in fs if f["id"] in posted]))[-400:]
     st = {
         "v": 1,
+        # Which files a review reads: intake re-reads the whole PR after a review that chose them another way.
+        "selection": "MAV-533",
         "head_sha": ws.pr.get("head_sha", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
@@ -6563,9 +6555,6 @@ def s_18_7_state(ws):
         if RE_STATE.search(body)
         else body.rstrip() + "\n\n" + new_state + "\n"
     )
-    # This run reviewed something, so an earlier skip's reason no longer holds. Taken out first: it sits right after the
-    # marker, above where an earlier workflow gate result is looked for.
-    nb = re.sub(r"<!-- bere:skip -->\n.*?<!-- bere:skip-end -->\n", "", nb, flags=re.S)
     # An earlier run's workflow gate result is where Bere puts it, right after the first marker: the same marker lower
     # down is text a walkthrough from before 0.47.0 copied from the PR.
     nb = re.sub(

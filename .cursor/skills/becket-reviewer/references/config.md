@@ -44,7 +44,7 @@ Contents
 | `labeling_instructions` | `[]` | List of `label` and `instructions`; when set, only these labels are used. |
 | `suggested_reviewers` | `false` | Suggest reviewers from recent authors of the changed files. |
 | `auto_assign_reviewers` | `false` | Request the suggested reviewers. |
-| `path_filters` | `[]` | Globs. A leading `!` excludes. With any include pattern, only matching files are reviewed. These hold for code too, but a PR left with nothing to review because of them, with code among the files left out, is skipped with no `bere` status instead of passing. |
+| `path_filters` | `[]` | Globs. A leading `!` excludes. With any include pattern, only matching files are reviewed. These hold for code too, but a PR left with nothing to review because of them, with code among the files left out, fails the `bere` status instead of passing. |
 | `path_instructions` | `[]` | List of `path` glob and `instructions`, added to the review prompt of matching files. |
 | `abort_on_close` | `true` | Stop posting when the pull request is closed or merged during the review. |
 | `review_simple_changes` | `false` | Review every file, even trivial ones. Switches triage off. |
