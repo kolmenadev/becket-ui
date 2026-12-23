@@ -128,12 +128,12 @@ The walkthrough opens with a merge risk line, decided by script from what is ope
 | Level | When |
 |---|---|
 | 🔴 High | a critical or security finding is open, or a major one in a risk file (§3) |
-| 🟡 Moderate | any other major finding is open, or an `error` shipping check failed |
-| 🟢 Low | nothing at major or above is open, and no `error` check failed |
+| 🟡 Moderate | any other major finding is open, an `error` shipping check failed, or a file was not reviewed |
+| 🟢 Low | nothing at major or above is open, no `error` check failed, and every file could be read |
 
 Under the level, it lists what drives it: each finding with its file and severity (earlier threads linked), and each failed check. It also says that fixing or justifying those lowers the level, and names the commit it covers. A follow-up-only run recomputes it in place, so it never describes an older commit.
 
-With `request_changes_at` at `major`, the default, every High or Moderate item blocks the merge (MAV-283): a finding on changed lines, or one of Bere's earlier threads still open. A failed `error` check sets Moderate and blocks too, though it isn't a finding. Whatever rates High blocks at any threshold: a security finding, or a major finding in a risk file.
+With `request_changes_at` at `major`, the default, every High or Moderate item blocks the merge (MAV-283): a finding on changed lines, or one of Bere's earlier threads still open. A failed `error` check sets Moderate and blocks too, though it isn't a finding. So does a file Bere couldn't read: one git marks as binary (a NUL byte, or `-diff` in `.gitattributes`) that isn't an image, font, PDF or `.zip`. It blocks on every run until the diff shows its text. A deleted file blocks nothing. Whatever rates High blocks at any threshold: a security finding, or a major finding in a risk file.
 
 Findings outside the diff are named on their own line, "Outside the diff, unrated", and neither set the level nor block: no thread can track their fix, so a later run couldn't tell when they're gone.
 
