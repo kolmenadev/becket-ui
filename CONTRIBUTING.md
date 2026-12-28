@@ -188,9 +188,11 @@ Chrome on purpose: chrome-headless-shell, which the visual tier below screenshot
 focus differently, so a focus bug could pass locally on it and fail in CI (MAV-434). On macOS the
 config adds a `safari` instance through the system `safaridriver` (run `sudo safaridriver --enable`
 once). Linux and Windows don't register it. The `safari` CI job runs it on `macos-15-intel`,
-non-blocking for now. Safari's automation session skips buttons on Tab (its "Press Tab to highlight
-each item" setting is not honored there), so a test that Tabs to a button is skipped in Safari with
-a comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
+non-blocking for now, through `scripts/safari-tests.mjs`: when safaridriver doesn't connect or stops
+answering, the script stops the run and starts it once more. It never repeats a run that reported a
+failed test. Safari's automation session skips buttons on Tab (its "Press Tab to highlight each
+item" setting is not honored there), so a test that Tabs to a button is skipped in Safari with a
+comment (`it.skipIf(server.browser === 'safari')`); Safari's Tab behavior stays a manual pass.
 
 `test:browser` also runs browser axe over every story, dark and light: critical and serious
 violations fail, and each story's `violations` and `incomplete` results go to

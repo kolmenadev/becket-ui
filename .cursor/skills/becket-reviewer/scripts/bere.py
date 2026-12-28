@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.48.0"
+VERSION = "0.49.1"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
@@ -1550,7 +1550,8 @@ def cmd_intake(args):
             m = RE_STATE.search(body)
             if m:
                 try:
-                    prior = json.loads(base64.b64decode(m.group(1)).decode("utf-8"))
+                    # dict(), so a block that decodes to anything else counts as unreadable too.
+                    prior = dict(json.loads(base64.b64decode(m.group(1)).decode("utf-8")))
                 except Exception:
                     prior = {}
             # Only the boxes in Bere's own block, which step 18.7 puts last, right above its footer and the state.
@@ -1574,6 +1575,57 @@ def cmd_intake(args):
                 )
                 if t == "unit_tests" and ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
             ]
+    pr["full_review_because"] = ""
+    if prior and pr.get("source") == "gh":
+        # The state narrows this review and hides findings it lists as posted, so it counts only when a Bere login
+        # finished a status on the commit it names (MAV-527). Statuses that can't be read show nothing.
+        if not isinstance(prior.get("head_sha"), str) or not re.fullmatch(r"[0-9a-f]{40}", prior["head_sha"]):
+            pr["full_review_because"] = "the last review's state doesn't name the commit it covered"
+        elif not any(
+            isinstance(s, dict)
+            and s.get("context") == cfg["status_context"]
+            and s.get("state") in ("success", "failure", "error")
+            and (s.get("creator") or {}).get("login") in bere_logins
+            for s in gh_api(
+                "GET",
+                "repos/{}/commits/{}/statuses?per_page=100".format(pr["repo"], prior["head_sha"]),
+                ok_fail=True,
+                paginate=True,
+            )
+            or []
+        ):
+            pr["full_review_because"] = (
+                "no finished `{}` status from Bere was found on `{}`, the commit its last review names".format(
+                    cfg["status_context"], prior["head_sha"][:10]
+                )
+            )
+        if pr["full_review_because"]:
+            prior = {}
+    pr["merge_base"] = ""
+    if pr.get("source") == "gh":
+        # What the pull request does depends on the commit it is measured from: a rebase or a merge that keeps the old
+        # text of a line the base branch fixed reverts the fix, and no commit since the last review shows it (MAV-529).
+        r = subprocess.run(
+            ["git", "-C", repo_dir or ".", "merge-base", pr["base_sha"], pr["head_sha"]], capture_output=True, text=True
+        )
+        # No checkout, or one that doesn't hold both commits: GitHub's answer, or none.
+        pr["merge_base"] = (r.stdout.strip() if r.returncode == 0 else "") or (
+            (
+                gh_api(
+                    "GET",
+                    "repos/{}/compare/{}...{}".format(pr["repo"], pr["base_sha"], pr["head_sha"]),
+                    ok_fail=True,
+                )
+                or {}
+            ).get("merge_base_commit")
+            or {}
+        ).get("sha", "")
+        if prior and not prior.get("merge_base"):
+            pr["full_review_because"] = "the last review's state doesn't record the base it was measured from"
+        elif prior and not pr["merge_base"]:
+            pr["full_review_because"] = "the commit this pull request branches from couldn't be read"
+        elif prior and prior["merge_base"] != pr["merge_base"]:
+            pr["full_review_because"] = "the base moved since the last review, so the same lines can do something else"
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
@@ -1599,17 +1651,43 @@ def cmd_intake(args):
             f["kind"] = "style"
         else:
             f["kind"] = "code"
+        f["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg)
+        if not f["skip"] and not f["hunks"]:
+            f["skip"] = "no reviewable changes"
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
     incremental = False
     last = prior.get("head_sha")
-    if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full:
+    if last and pr.get("head_sha") and last == pr["head_sha"] and not args.full and not pr["full_review_because"]:
         pr["skip_reason"] = "no new commits since the last review (use a full review to start over)"
     elif last and pr.get("source") == "gh" and cfg["auto_review"].get("auto_incremental_review") and not args.full:
         # What is reviewed is always the pull request's own diff. On a re-review it is narrowed to the hunks
         # that hold lines changed since the last review. Changes that came in from the base branch (a merge
         # or a rebase) are in neither, so they are never reviewed as if the author had written them.
         changed = changed_since(last, pr, repo_dir=repo_dir, paths=[f["path"] for f in files])
-        if changed is not None:
+        # Commits the last review covered are part of this head only when its commit is an ancestor of it.
+        r = subprocess.run(
+            ["git", "-C", repo_dir or ".", "merge-base", "--is-ancestor", last, pr["head_sha"]], capture_output=True
+        )
+        if pr["full_review_because"]:
+            pass
+        elif r.returncode == 1 or (
+            # Exit 1 is a no. Anything else (no checkout, a commit it doesn't hold) is no answer, so GitHub is asked.
+            r.returncode != 0
+            and (
+                (
+                    gh_api("GET", "repos/{}/compare/{}...{}".format(pr["repo"], last, pr["head_sha"]), ok_fail=True)
+                    or {}
+                ).get("merge_base_commit")
+                or {}
+            ).get("sha")
+            != last
+        ):
+            pr["full_review_because"] = (
+                f"`{last[:10]}`, the last commit reviewed, wasn't found among this head's ancestors, as after a rebase"
+            )
+        elif changed is None:
+            pr["full_review_because"] = f"what changed since `{last[:10]}`, the last commit reviewed, couldn't be read"
+        else:
             inc = []
             for f in files:
                 if f["path"] not in changed:
@@ -1632,10 +1710,20 @@ def cmd_intake(args):
                     keep.append(h)
                 if keep or not f["hunks"]:
                     inc.append(dict(f, hunks=keep, patch="\n".join("\n".join(h["raw"]) for h in keep)))
-            files, incremental = inc, True
+            # With nothing left the run would pass as skipped, on the word of a state alone (MAV-527).
+            if any(not f["skip"] for f in files) and all(f["skip"] for f in inc):
+                pr["full_review_because"] = (
+                    f"nothing to review changed since `{last[:10]}`, the last commit reviewed, so it can't be skipped"
+                )
+            else:
+                files, incremental = inc, True
+    if pr["full_review_because"] and changed is None:
+        # Nothing says what changed, so any file of the pull request may have: the follow-up looks at every open thread
+        # on one, or a fix elsewhere in its file would leave a blocking thread unread.
+        changed = {f["path"]: None for f in files}
     pr["incremental"] = incremental
     pr["range"] = "{}..{}".format(
-        (last or pr.get("base_sha") or pr.get("base") or "base")[:10],
+        ((last if incremental else "") or pr.get("base_sha") or pr.get("base") or "base")[:10],
         (pr.get("head_sha") or "head")[:10],
     )
 
@@ -1654,11 +1742,8 @@ def cmd_intake(args):
             "deletions": dels,
             "tokens": estimate_tokens(f.get("patch", "")),
             "hunks": f["hunks"],
-            "skip": None,
+            "skip": f["skip"],
         }
-        rec["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg)
-        if not rec["skip"] and not f["hunks"]:
-            rec["skip"] = "no reviewable changes"
         rec["risk"] = [] if rec["skip"] else risk_of(rec, cfg)
         rec["guide_group"] = file_group(f["path"])
         hunks[fid] = rec.pop("hunks")
@@ -1678,7 +1763,7 @@ def cmd_intake(args):
     ] + [t for t in replied if not (t["outdated"] or t["path"] in pr["changed_since"])]
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
-        (pr.get("skip_reason") == NOTHING_TO_REVIEW and ((incremental and waiting) or standing))
+        (pr.get("skip_reason") == NOTHING_TO_REVIEW and (waiting or standing))
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left.
         # The workflow gate too: the label that lifts it goes on with no new commit.
         or ((pr.get("skip_reason") or "").startswith("no new commits") and (replied or standing or pr.get("workflows")))
@@ -1854,6 +1939,8 @@ def cmd_intake(args):
             f"        guides: {len(guides_found)} files read by section from "
             f"{pr['guides_from']}{('; MISSING: ' + ', '.join(guides_missing[:4])) if guides_missing else ''}"
         )
+    if pr["full_review_because"]:
+        print("        FULL REVIEW: " + pr["full_review_because"])
     if pr["self_review"]:
         print(
             "        WARNING: this PR changes Bere, and this Bere runs from its checkout: the review runs "
@@ -4905,7 +4992,7 @@ def s_19_1(ws):
         # Code under a comment has changed when GitHub marks the thread outdated, or when the file is among
         # those changed since the last review. A comment on unchanged code that nobody answered stays open with no
         # model call; an answer such as "Invalid: …" changes no code and still needs a verdict.
-        if not (t["outdated"] or t.get("reply") or (inc and t["path"] in (ws.pr.get("changed_since") or {}))):
+        if not (t["outdated"] or t.get("reply") or t["path"] in (ws.pr.get("changed_since") or {})):
             res["unchanged"].append({"thread_id": t["thread_id"], "path": t["path"], "title": thread_title(t["body"])})
             continue
         tid = f"T{len(res['candidates']) + 1:02d}"
@@ -5396,6 +5483,8 @@ def guides_line(ws):
 
 def s_18_8(ws):
     cfg, art, out, on = ws.cfg, ws.f("artefacts"), [WALK_HEADER], []
+    if ws.pr.get("full_review_because"):
+        out.append("> **Full review:** {}.".format(escape_markup(ws.pr["full_review_because"])))
     walk = escape_markup(read_text(art / "walkthrough.md").strip() or read_text(ws.f("short-summary.md")).strip())
     if cfg.get("collapse_walkthrough"):
         out.append(f"<details>\n<summary>Walkthrough</summary>\n\n{walk}\n\n</details>")
@@ -5513,6 +5602,7 @@ def s_18_11(ws):
     st = {
         "v": 1,
         "head_sha": ws.pr.get("head_sha", ""),
+        "merge_base": ws.pr.get("merge_base", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
