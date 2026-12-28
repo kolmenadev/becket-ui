@@ -47,7 +47,7 @@
 
   /* Single steps. Prefer the units above; do not use spacing to densify only buttons. */
   /* --beckui--fonts-sans: 'Inter', 'Roboto', 'Helvetica Neue', Arial, sans-serif; */
-  /* --beckui--fonts-mono: 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'; */
+  /* --beckui--fonts-mono: 'JetBrains Mono', 'Menlo', 'Consolas', monospace; */
   /* --beckui--font-sizes-sm: calc(var(--beckui--font-sizes-base) * 0.875); */
   /* --beckui--font-sizes-md: calc(var(--beckui--font-sizes-base) * 1); */
   /* --beckui--spacing-xs: var(--beckui--spacing-1); */
