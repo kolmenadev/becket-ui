@@ -11,3 +11,5 @@ Good-faith research on your own installations is welcome; do not test against sy
 ## Provenance
 
 Every version from `@becket-ui/react` 0.1.2, `@becket-ui/tokens` 0.1.2 and `@becket-ui/mcp` 0.5.0 on is published from GitHub Actions with npm trusted publishing and carries SLSA provenance. Earlier versions have none, so a version without provenance from that point on was not published by this repo. You can check it with `npm audit signatures`.
+
+Since 2026-12-28 the three packages accept no access tokens: npm's publishing access is set to "Require two-factor authentication and disallow tokens", so a leaked token can't publish a version.
