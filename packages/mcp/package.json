@@ -44,7 +44,7 @@
     "prepack": "node ../../scripts/assert-built.mjs dist/server.js dist/data/catalog.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "jpeg-js": "0.4.4",
     "pngjs": "7.0.0",
     "unpdf": "1.9.1",
