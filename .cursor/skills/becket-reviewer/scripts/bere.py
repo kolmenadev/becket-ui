@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.49.1"
+VERSION = "0.49.3"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
