@@ -37,8 +37,7 @@ Parte de una app nueva. Agrega los dos paquetes:
 
    `fonts.css` carga las tipografías del tema predeterminado de Becket, Inter y JetBrains Mono. Si
    quieres usar las tuyas, quita ese import y sigue
-   [la sección de tipografías de la guía de temas](https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/docs/THEMING.md#fonts),
-   en inglés.
+   [la sección de tipografías de la guía de temas](/docs/theming#fonts), en inglés.
 
 2. Pon el tema en la etiqueta `<html>`, con `data-theme="dark"` para el oscuro o
    `data-theme="light"` para el claro. El oscuro es el predeterminado. Ponlo una sola vez, en la
@@ -79,8 +78,7 @@ y la página se vuelve clara.
 
 - [Catálogo de componentes](https://kolmenadev.github.io/becket-ui/): todos los componentes, en
   Storybook y en inglés.
-- [Temas](https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/docs/THEMING.md):
-  tus colores, tipografías y tamaños, en inglés.
-- [Cómo escribir pantallas](https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/packages/react/guides/building-with-becket.md):
-  qué componente usar y cómo escribir una pantalla con él, en inglés.
+- [Temas](/docs/theming): tus colores, tipografías y tamaños, en inglés.
+- [Cómo escribir pantallas](/docs/building-with-becket): qué componente usar y cómo escribir una
+  pantalla con él, en inglés.
 - [Por qué Becket UI](/es/por-que): qué recibe el navegador y por qué está construido así.

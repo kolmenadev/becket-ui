@@ -84,6 +84,8 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
   strings: {
     skipToContent: string;
     navigation: string;
+    docsNavigation: string;
+    onThisPage: string;
     viewMarkdown: string;
     lastUpdated: string;
     clientJS: string;
@@ -96,6 +98,7 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
   };
   // Home comes first: the logo is its link.
   links: { href: string; label: string; isCurrent: boolean }[];
+  docsLinks: { href: string; hrefLang?: Language; label: string; isCurrent: boolean }[];
   alternates: { hreflang: string; href: string }[];
   twin: { language: Language; label: string; href: string };
   markdownHref: string;
@@ -165,6 +168,7 @@ export function Page({
   verification,
   strings,
   links,
+  docsLinks,
   alternates,
   twin,
   markdownHref,
@@ -294,14 +298,18 @@ export function Page({
                     {
                       '@type': 'BreadcrumbList',
                       itemListElement: [
-                        {
-                          '@type': 'ListItem',
-                          position: 1,
-                          name: links[0].label,
-                          item: siteURL + links[0].href,
-                        },
-                        { '@type': 'ListItem', position: 2, name: headline, item: url },
-                      ],
+                        links[0],
+                        // The section the page is in, if any: its path starts with that link's.
+                        ...links
+                          .slice(1)
+                          .filter(({ href }) => url.startsWith(`${siteURL}${href}/`)),
+                        { label: headline, href: url.slice(siteURL.length) },
+                      ].map(({ label, href }, index) => ({
+                        '@type': 'ListItem',
+                        position: index + 1,
+                        name: label,
+                        item: siteURL + href,
+                      })),
                     },
                   ]),
             ],
@@ -472,6 +480,58 @@ export function Page({
                         ))}
                       </Stack>
                     </Flex>
+                  </Container>
+                </Box>
+              );
+            case 'guide':
+              return (
+                <Box key={block.key} data-band="ruled">
+                  <Container padding="lg">
+                    <Stack gap="xl">
+                      <Separator decorative />
+                      <Grid columns={{ base: 1, md: 12 }} gap="xl">
+                        <GridItem colSpan={{ base: 'full', md: 3 }}>
+                          <Stack gap="lg" data-docs-nav="">
+                            <Flex
+                              as="nav"
+                              aria-label={strings.docsNavigation}
+                              direction={{ base: 'row', md: 'column' }}
+                              wrap="wrap"
+                              gap={{ base: 'md', md: 'sm' }}
+                            >
+                              {docsLinks.map(({ href, hrefLang, label, isCurrent }) => (
+                                <Link
+                                  key={href}
+                                  href={href}
+                                  hrefLang={hrefLang}
+                                  variant={isCurrent ? 'default' : 'muted'}
+                                  aria-current={isCurrent ? 'page' : undefined}
+                                >
+                                  {label}
+                                </Link>
+                              ))}
+                            </Flex>
+                            <Stack as="nav" aria-labelledby="docs-on-this-page" gap="sm">
+                              <Text id="docs-on-this-page" fontSize="sm">
+                                <strong>{strings.onThisPage}</strong>
+                              </Text>
+                              {block.sections.map(({ id, heading }) => (
+                                <Text key={id} fontSize="sm">
+                                  <Link
+                                    href={`#${id}`}
+                                    variant="muted"
+                                    dangerouslySetInnerHTML={{ __html: heading }}
+                                  />
+                                </Text>
+                              ))}
+                            </Stack>
+                          </Stack>
+                        </GridItem>
+                        <GridItem colSpan={{ base: 'full', md: 9 }}>
+                          <Prose dangerouslySetInnerHTML={{ __html: block.html }} />
+                        </GridItem>
+                      </Grid>
+                    </Stack>
                   </Container>
                 </Box>
               );

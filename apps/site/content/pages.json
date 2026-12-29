@@ -52,6 +52,22 @@
     }
   },
   {
+    "id": "docs-theming",
+    "en": "/docs/theming",
+    "title": { "en": "Theming · Becket UI docs" },
+    "description": {
+      "en": "How to set your colors, fonts and sizes in Becket UI, and how to check your theme's contrast."
+    }
+  },
+  {
+    "id": "docs-building-with-becket",
+    "en": "/docs/building-with-becket",
+    "title": { "en": "Writing app code · Becket UI docs" },
+    "description": {
+      "en": "Which Becket UI component to use, and how to write a React screen with it."
+    }
+  },
+  {
     "id": "why",
     "en": "/why",
     "es": "/es/por-que",

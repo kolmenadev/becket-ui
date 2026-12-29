@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -111,6 +111,11 @@ export async function collectFacts() {
     return code;
   });
 
+  // docs/ isn't in any package, so its guide comes from the release's tag, which a clone may have to
+  // fetch: `git fetch origin tag <name>`. The three packages are tagged on one commit.
+  // style-check keep: read twice from git, and named by every link the guides make to the repo.
+  const tag = `@becket-ui/tokens@${version}`;
+
   return {
     facts: {
       version,
@@ -157,6 +162,41 @@ export async function collectFacts() {
         /Becket UI is tested left-to-right only.*? planned for 1\.0\./,
       )?.[0],
       guide: readFileSync(new URL('react/guides/building-with-becket.md', packages), 'utf8'),
+      releaseDate: execFileSync('git', ['log', '-1', '--format=%cs', tag], {
+        cwd: fileURLToPath(packages),
+        encoding: 'utf8',
+      }).trim(),
+      ...Object.fromEntries(
+        [
+          {
+            name: 'theming',
+            folder: 'docs',
+            guide: execFileSync('git', ['show', `${tag}:docs/THEMING.md`], {
+              cwd: fileURLToPath(packages),
+              encoding: 'utf8',
+            }),
+          },
+          {
+            name: 'appCode',
+            folder: 'packages/react/guides',
+            guide: readFileSync(new URL('react/guides/building-with-becket.md', packages), 'utf8'),
+          },
+        ].flatMap(({ name, folder, guide }) => {
+          const [, heading, lead, body] = guide
+            // A path beside the guide in the repo is nowhere on the site.
+            .replace(
+              /\]\((\.[^)]+)\)/g,
+              (_link, path) =>
+                `](${new URL(path, `https://github.com/kolmenadev/becket-ui/blob/${tag}/${folder}/`)})`,
+            )
+            .match(/^# (.+)\n([\s\S]*?)(^## [\s\S]*)/m);
+          return [
+            [`${name}Heading`, heading],
+            [`${name}Lead`, lead.trim()],
+            [`${name}Body`, body.trim()],
+          ];
+        }),
+      ),
       // Only the `type` statements: each `declare const` after them repeats the same props in full.
       propTypes: components
         .map(

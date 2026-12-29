@@ -79,6 +79,10 @@ h1[data-display], [data-band][data-theme] [data-display] {
   /* The wrapper that hides the last card on a phone; as a grid it stretches the card to the row. */
   [data-showcase] > :last-child { display: grid; }
 }
+/* In reach the whole way down a long guide, if the screen is tall enough to show all of it. */
+@media (min-width: 48rem) and (min-height: 45rem) {
+  [data-docs-nav] { position: sticky; inset-block-start: var(--beckui--spacing-lg); }
+}
 [data-prompt] pre { white-space: normal; }
 [data-review] pre {
   margin: 0;
@@ -158,7 +162,9 @@ td img {
   outline: 1px solid var(--beckui--colors-border-control);
 }
 @media (max-width: 47.99rem) {
-  thead { position: absolute; clip-path: inset(50%); }
+  /* A wide header would still widen the page. */
+  thead { position: absolute; clip-path: inset(50%); inline-size: 1px; overflow: hidden; }
+  td code { white-space: normal; overflow-wrap: anywhere; }
   table, tbody, tr, td { display: block; }
   table { font-size: var(--beckui--font-sizes-md); }
   tr { padding-block: var(--beckui--spacing-md); }
@@ -256,6 +262,7 @@ for (const page of pages) {
     ['en', 'es'],
     ['es', 'en'],
   ]) {
+    if (!page[language]) continue;
     if (!page.title?.[language] || !page.description?.[language]) {
       throw new Error(
         `${page[language]} needs a "title" and a "description" in "${language}": add them to "${page.id}" in content/pages.json`,
@@ -323,6 +330,8 @@ for (const page of pages) {
     }));
     // The page also changes when the prompt or the status rows it shows do.
     const updated =
+      // An English-only page holds the pinned release's own text, so it changes when a release does.
+      (!page.es && reference.releaseDate) ||
       execFileSync(
         'git',
         [
@@ -332,7 +341,8 @@ for (const page of pages) {
         ],
         { cwd: join(site, 'content'), encoding: 'utf8' },
         // Not committed yet, so it changed today.
-      ).trim() || new Date().toISOString().slice(0, 10);
+      ).trim() ||
+      new Date().toISOString().slice(0, 10);
     // style-check keep: one for the whole page; inlined, a table would lose the heading of an earlier block.
     const markdownParser = createMarkdown(elements);
     write(
@@ -351,16 +361,27 @@ for (const page of pages) {
         stylesheets,
         script,
         strings: readStrings(language, script.bytes),
-        links: pages.map(({ id, [language]: href }) => ({
-          href,
-          label: strings.nav[id],
-          isCurrent: id === page.id,
-        })),
+        links: pages
+          .filter(({ id }) => strings.nav[id])
+          .map(({ id, [language]: href }) => ({
+            href,
+            label: strings.nav[id],
+            isCurrent: id === page.id,
+          })),
+        docsLinks: pages
+          .filter(({ id }) => strings.docsNav[id])
+          .map(({ id, en, [language]: href }) => ({
+            href: href ?? en,
+            hrefLang: href ? undefined : 'en',
+            label: strings.docsNav[id],
+            isCurrent: id === page.id,
+          })),
         alternates: listAlternates(page, siteURL),
         twin: {
           language: twinLanguage,
           label: `${twinLanguage.toUpperCase()}, ${readStrings(twinLanguage, 0).language}`,
-          href: page[twinLanguage],
+          // An English-only page has no twin, so its reader gets the start of the Spanish docs.
+          href: page[twinLanguage] ?? pages.find(({ id }) => id === 'docs')[twinLanguage],
         },
         markdownHref: twinPath(page[language]),
         blocks: blocks
@@ -477,5 +498,5 @@ write(
 write('sitemap.xml', renderSitemap(pages, siteURL));
 
 console.log(
-  `Built ${pages.length * 2} pages for ${siteURL} (${release}) with Becket UI ${facts.version}`,
+  `Built ${pages.flatMap(({ en, es }) => [en, es]).filter(Boolean).length} pages for ${siteURL} (${release}) with Becket UI ${facts.version}`,
 );
