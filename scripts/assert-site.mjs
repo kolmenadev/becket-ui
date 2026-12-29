@@ -163,7 +163,7 @@ for (const page of pages) {
     try {
       graph = [
         ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
-      ].flatMap(([, json]) => JSON.parse(json)['@graph']);
+      ].flatMap(([, json]) => JSON.parse(json)['@graph'] ?? []);
     } catch (error) {
       problems.push(`${path}: its JSON-LD doesn't parse: ${error.message}`);
     }

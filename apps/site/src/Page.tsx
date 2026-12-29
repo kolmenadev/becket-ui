@@ -262,11 +262,12 @@ export function Page({
                             html
                               .replace(/<[^>]+>/g, '')
                               // The entities marked and React write; in JSON they would show as typed.
-                              .replace(
-                                /&(amp|lt|gt|quot|#x27|#39);/g,
-                                (_, name: string) =>
-                                  ({ amp: '&', lt: '<', gt: '>', quot: '"' })[name] ?? "'",
-                              )
+                              // &amp; goes last, so an escaped "&amp;lt;" becomes "&lt;" and not "<".
+                              .replaceAll('&lt;', '<')
+                              .replaceAll('&gt;', '>')
+                              .replaceAll('&quot;', '"')
+                              .replace(/&#(?:x27|39);/g, "'")
+                              .replaceAll('&amp;', '&')
                               .replace(/\s+/g, ' ')
                               .trim(),
                           );
