@@ -91,19 +91,18 @@ describe('tools', () => {
   });
 
   it('puts every component that has stories in a Storybook sidebar group', () => {
+    // style-check keep: inlined, every component would read and parse the file again.
+    const order = readFileSync(
+      join(__dirname, '..', '..', '..', 'apps', 'docs', '.storybook', 'main.ts'),
+      'utf8',
+    ).match(/order: \[([^\]]*)\]/)?.[1];
     expect(
       data.catalog.components
         .filter(
           ({ file, group }) =>
             existsSync(
               join(__dirname, '..', '..', 'react', 'src', 'components', `${file}.stories.tsx`),
-            ) &&
-            !readFileSync(
-              join(__dirname, '..', '..', '..', 'apps', 'docs', '.storybook', 'main.ts'),
-              'utf8',
-            )
-              .match(/order: \[([^\]]*)\]/)?.[1]
-              .includes(`'${group}'`),
+            ) && !order?.includes(`'${group}'`),
         )
         .map(({ name, group }) => [name, group]),
     ).toEqual([]);
