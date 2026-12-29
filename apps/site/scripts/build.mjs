@@ -7,7 +7,7 @@ import { defineBecketTheme, deriveBecketTheme } from '@becket-ui/tokens/theme';
 
 import { fill, selectBlocks, selectRelease } from './content.mjs';
 import { collectFacts } from './facts.mjs';
-import { createMarkdown } from './markdown.mjs';
+import { createMarkdown, slugify } from './markdown.mjs';
 import { htmlFile, listAlternates, parseSiteURL, renderSitemap, twinPath } from './routes.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,9 +27,43 @@ if (!['pre-rc', 'rc1'].includes(release)) {
   throw new Error(`site.config.json: release must be "pre-rc" or "rc1", not "${release}"`);
 }
 const siteURL = parseSiteURL(process.env.SITE_URL || 'https://becket-ui.com');
-const { facts, reference } = await collectFacts();
-const values = { ...facts, ...reference, siteURL };
-const pages = JSON.parse(readContent('pages.json'));
+const { facts, reference, components } = await collectFacts();
+const values = {
+  ...facts,
+  ...reference,
+  siteURL,
+  componentIndex: Object.entries(Object.groupBy(components, ({ group }) => group))
+    .map(
+      ([group, members]) =>
+        `## ${group}\n\n${members
+          .map(
+            ({ name, summary }) =>
+              `- [${name}](/docs/components/${slugify(name)}): ${summary.split('\n')[0]}`,
+          )
+          .join('\n')}`,
+    )
+    .join('\n\n'),
+};
+const pages = [
+  ...JSON.parse(readContent('pages.json')),
+  ...components.map(({ name, summary, runtime, exports, hooks, types, storyTitle }) => ({
+    id: 'docs-component',
+    en: `/docs/components/${slugify(name)}`,
+    title: { en: `${name} · Becket UI docs` },
+    // The summary's first line, as in the index, without the Markdown a search result would show.
+    description: {
+      en: `${name} in Becket UI. ${summary.split('\n')[0].replace(/`|\\(?=<)/g, '')}`,
+    },
+    values: {
+      componentName: name,
+      componentSummary: summary,
+      componentJS: readStrings('en', 0).runtime[runtime],
+      componentImport: `\`\`\`tsx\nimport { ${[...exports, ...hooks].join(', ')} } from '@becket-ui/react';\n\`\`\``,
+      componentTypes: `\`\`\`ts\n${types}\n\`\`\``,
+      componentStorybook: `https://kolmenadev.github.io/becket-ui/?path=/docs/${slugify(storyTitle)}--docs`,
+    },
+  })),
+];
 
 rmSync(dist, { recursive: true, force: true });
 // The supplied logo files, unchanged, for the header and for the brand page to link to.
@@ -309,6 +343,7 @@ for (const page of pages) {
       key,
       markdown: fill(markdown, {
         ...values,
+        ...page.values,
         prompt,
         statusTable,
         homeStatusTable,
@@ -317,6 +352,7 @@ for (const page of pages) {
       // The page shows cards and tags where its Markdown twin has a table and a line of names.
       source: fill(markdown, {
         ...values,
+        ...page.values,
         ...Object.fromEntries(
           Object.entries(values)
             .filter(([name]) => name.endsWith('JSNames'))

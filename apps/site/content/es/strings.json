@@ -15,7 +15,8 @@
   "docsNav": {
     "docs": "Introducción",
     "docs-theming": "Temas (en inglés)",
-    "docs-building-with-becket": "Cómo escribir pantallas (en inglés)"
+    "docs-building-with-becket": "Cómo escribir pantallas (en inglés)",
+    "docs-components": "Componentes (en inglés)"
   },
   "onThisPage": "En esta página",
   "viewMarkdown": "Ver como Markdown",

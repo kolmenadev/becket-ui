@@ -19,7 +19,16 @@ export async function collectFacts() {
   // The catalog lists files. Glyphs is a file of icons with no component by that name, so it isn't one.
   const components = JSON.parse(
     readFileSync(new URL('mcp/dist/data/catalog.json', packages), 'utf8'),
-  ).components.filter(({ name, exports }) => exports.includes(name));
+  )
+    .components.filter(({ name, exports }) => exports.includes(name))
+    .map((component) => ({
+      ...component,
+      // A bare tag such as <figure> would be read as markup and vanish from the page. Inside code it
+      // is safe, and a backslash would show.
+      summary: component.summary.replace(/(`[^`]*`)|</g, (_match, code) => code ?? '\\<'),
+      // Only the `type` statements: each `declare const` after them repeats the same props in full.
+      types: component.dts.match(/^(?:export )?type (?:.*;$|[\s\S]*?^\}.*;$)/gm).join('\n'),
+    }));
   const [withoutClientJS, ...withClientJS] = ['none', 'optional', 'enhanced', 'required'].map(
     (tier) => components.filter(({ runtime }) => runtime === tier).map(({ name }) => name),
   );
@@ -197,15 +206,10 @@ export async function collectFacts() {
           ];
         }),
       ),
-      // Only the `type` statements: each `declare const` after them repeats the same props in full.
       propTypes: components
-        .map(
-          ({ name, dts }) =>
-            `## ${name}\n\n\`\`\`ts\n${dts
-              .match(/^(?:export )?type (?:.*;$|[\s\S]*?^\}.*;$)/gm)
-              .join('\n')}\n\`\`\``,
-        )
+        .map(({ name, types }) => `## ${name}\n\n\`\`\`ts\n${types}\n\`\`\``)
         .join('\n\n'),
     },
+    components,
   };
 }

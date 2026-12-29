@@ -59,7 +59,20 @@ function readAttributes(html, tag) {
 }
 
 const siteURL = new URL(process.env.SITE_URL || 'https://becket-ui.com').origin;
-const pages = JSON.parse(read(site, 'content/pages.json'));
+const pages = [
+  ...JSON.parse(read(site, 'content/pages.json')),
+  // The build makes these from the catalog, and the index is where a reader finds them.
+  ...Array.from(
+    read(dist, twinPath('/docs/components')).matchAll(
+      /^- \[(\w+)\]\((\/docs\/components\/[^)]+)\): (.+)$/gm,
+    ),
+    ([, name, en, summary]) => ({
+      en,
+      title: { en: `${name} · Becket UI docs` },
+      description: { en: `${name} in Becket UI. ${summary.replace(/`|\\(?=<)/g, '')}` },
+    }),
+  ),
+];
 // A page with no `es` is in English only.
 const paths = pages.flatMap(({ en, es }) => [en, es]).filter(Boolean);
 const manifest = JSON.parse(read(site, 'package.json'));
@@ -291,11 +304,25 @@ for (const language of ['en', 'es']) {
   );
 }
 
+expect(
+  pages.filter(({ en }) => en.startsWith('/docs/components/')).length === facts.componentCount &&
+    new Set(read(dist, htmlFile('/docs/components')).match(/href="\/docs\/components\/[^"]+"/g))
+      .size === facts.componentCount,
+  `/docs/components must link to ${facts.componentCount} component pages, as facts.json counts them`,
+);
+
 const sitemap = read(dist, 'sitemap.xml');
 expect(!sitemap.includes('404'), 'sitemap.xml must not list the 404 page');
 expect(
-  [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url).join() ===
-    paths.map((path) => siteURL + path).join(),
+  // Sorted, because the index lists the component pages by group.
+  [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)]
+    .map(([, url]) => url)
+    .toSorted()
+    .join() ===
+    paths
+      .map((path) => siteURL + path)
+      .toSorted()
+      .join(),
   'sitemap.xml must list every page once, in each language it has',
 );
 expect(

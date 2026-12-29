@@ -68,6 +68,14 @@
     }
   },
   {
+    "id": "docs-components",
+    "en": "/docs/components",
+    "title": { "en": "Components · Becket UI docs" },
+    "description": {
+      "en": "Every Becket UI component by group: what it is for, the JavaScript it needs, its types and its examples."
+    }
+  },
+  {
     "id": "why",
     "en": "/why",
     "es": "/es/por-que",
