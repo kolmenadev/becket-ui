@@ -34,6 +34,7 @@ const pages = JSON.parse(readContent('pages.json'));
 rmSync(dist, { recursive: true, force: true });
 // The supplied logo files, unchanged, for the header and for the brand page to link to.
 cpSync(join(site, '../docs/public/brand'), join(dist, 'brand'), { recursive: true });
+cpSync(join(site, '../docs/public/social-preview.png'), join(dist, 'social-preview.png'));
 const brands = JSON.parse(readContent('brands.json'));
 // What Becket has no prop for, in Becket's own variables: a second typeface and a size that follows
 // the screen for the display lines (docs/BRAND.md), block padding on a full-width band, and wrapping
@@ -254,6 +255,11 @@ for (const page of pages) {
     ['en', 'es'],
     ['es', 'en'],
   ]) {
+    if (!page.title?.[language] || !page.description?.[language]) {
+      throw new Error(
+        `${page[language]} needs a "title" and a "description" in "${language}": add them to "${page.id}" in content/pages.json`,
+      );
+    }
     const strings = readStrings(language, 0);
     const prompt = fill(
       selectBlocks(readContent(`${language}/prompt.txt`), release)[0].markdown,
@@ -332,7 +338,15 @@ for (const page of pages) {
       htmlFile(page[language]),
       renderPage({
         language,
-        title: blocks.find(({ key }) => key === 'heading').markdown.match(/^# (.+)$/m)[1],
+        title: page.title[language],
+        description: page.description[language],
+        headline: blocks.find(({ key }) => key === 'heading').markdown.match(/^# (.+)$/m)[1],
+        siteURL,
+        url: siteURL + page[language],
+        verification: {
+          google: process.env.PUBLIC_GSC_VERIFICATION,
+          bing: process.env.PUBLIC_BING_VERIFICATION,
+        },
         stylesheets,
         script,
         strings: readStrings(language, script.bytes),

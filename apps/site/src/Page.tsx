@@ -76,6 +76,11 @@ type DocumentProps = {
 };
 
 export type PageProps = Omit<DocumentProps, 'children'> & {
+  description: string;
+  headline: string;
+  siteURL: string;
+  url: string;
+  verification: Record<'google' | 'bing', string | undefined>;
   strings: {
     skipToContent: string;
     navigation: string;
@@ -153,6 +158,11 @@ function FooterLink({ icon, ...props }: ComponentProps<typeof Link> & { icon: Re
 }
 
 export function Page({
+  description,
+  headline,
+  siteURL,
+  url,
+  verification,
   strings,
   links,
   alternates,
@@ -165,8 +175,9 @@ export function Page({
   updated,
   ...document
 }: PageProps) {
-  // style-check keep: read five times below; only the home page has this line.
+  // style-check keep: read all through the page; only the home page has this line.
   const display = blocks.find(({ key }) => key === 'display');
+  const kolmena = { '@id': `${siteURL}/#kolmena` };
   // style-check keep: beside the logo on a phone and after the links on a wider screen, where the Tab
   // order must follow what the reader sees.
   const controls = (
@@ -197,7 +208,106 @@ export function Page({
   );
   return (
     <Document {...document}>
-      {/* React moves these into <head>. */}
+      {/* React moves the <meta> and <link> tags into <head>. */}
+      <meta name="description" content={description} />
+      <link rel="canonical" href={url} />
+      <meta property="og:title" content={document.title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:url" content={url} />
+      <meta property="og:type" content={display ? 'website' : 'article'} />
+      <meta property="og:locale" content={document.language === 'es' ? 'es_MX' : 'en_US'} />
+      <meta property="og:image" content={`${siteURL}/social-preview.png`} />
+      <meta name="twitter:card" content="summary_large_image" />
+      {verification.google && (
+        <meta name="google-site-verification" content={verification.google} />
+      )}
+      {verification.bing && <meta name="msvalidate.01" content={verification.bing} />}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'Organization',
+                ...kolmena,
+                name: 'Kolmena',
+                url: 'https://kolmena.dev',
+              },
+              ...(display
+                ? [
+                    {
+                      '@type': 'SoftwareSourceCode',
+                      name: 'Becket UI',
+                      description,
+                      url,
+                      codeRepository: 'https://github.com/kolmenadev/becket-ui',
+                      programmingLanguage: 'TypeScript',
+                      license: 'https://github.com/kolmenadev/becket-ui/blob/main/LICENSE',
+                      author: kolmena,
+                      publisher: kolmena,
+                    },
+                    {
+                      '@type': 'FAQPage',
+                      name: document.title,
+                      url,
+                      inLanguage: document.language,
+                      dateModified: updated.date,
+                      // From the answers the page shows, so the two can't say different things.
+                      mainEntity: blocks
+                        .filter(({ key }) => key === 'faq')
+                        .flatMap(({ sections }) => sections.flatMap(({ questions }) => questions))
+                        .map((entry) => {
+                          const [question, answer] = [entry.question, entry.answer].map((html) =>
+                            html
+                              .replace(/<[^>]+>/g, '')
+                              // The entities marked and React write; in JSON they would show as typed.
+                              .replace(
+                                /&(amp|lt|gt|quot|#x27|#39);/g,
+                                (_, name: string) =>
+                                  ({ amp: '&', lt: '<', gt: '>', quot: '"' })[name] ?? "'",
+                              )
+                              .replace(/\s+/g, ' ')
+                              .trim(),
+                          );
+                          return {
+                            '@type': 'Question',
+                            name: question,
+                            acceptedAnswer: { '@type': 'Answer', text: answer },
+                          };
+                        }),
+                    },
+                  ]
+                : [
+                    {
+                      '@type': 'TechArticle',
+                      headline,
+                      description,
+                      url,
+                      image: `${siteURL}/social-preview.png`,
+                      inLanguage: document.language,
+                      dateModified: updated.date,
+                      author: kolmena,
+                      publisher: kolmena,
+                    },
+                    {
+                      '@type': 'BreadcrumbList',
+                      itemListElement: [
+                        {
+                          '@type': 'ListItem',
+                          position: 1,
+                          name: links[0].label,
+                          item: siteURL + links[0].href,
+                        },
+                        { '@type': 'ListItem', position: 2, name: headline, item: url },
+                      ],
+                    },
+                  ]),
+            ],
+            // A "</script>" in the text would end the element.
+          }).replaceAll('<', '\\u003c'),
+        }}
+      />
       {alternates.map(({ hreflang, href }) => (
         <link key={hreflang} rel="alternate" hrefLang={hreflang} href={href} />
       ))}
@@ -271,7 +381,7 @@ export function Page({
                       size={display ? '2xl' : '4xl'}
                       data-display={display ? undefined : ''}
                     >
-                      {document.title}
+                      {headline}
                     </Heading>
                     {blocks
                       .filter(({ key }) => key === 'lead')
