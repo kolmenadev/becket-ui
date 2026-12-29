@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here,
 // and one built with PUBLIC_GSC_VERIFICATION or PUBLIC_BING_VERIFICATION needs those too.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -249,10 +249,11 @@ for (const field of ['title', 'description']) {
 for (const [path, guide] of [
   [
     '/docs/theming',
-    spawnSync('git', ['show', `@becket-ui/tokens@${facts.version}:docs/THEMING.md`], {
+    // Throws git's own message when the tag isn't in this clone.
+    execFileSync('git', ['show', `@becket-ui/tokens@${facts.version}:docs/THEMING.md`], {
       cwd: root,
       encoding: 'utf8',
-    }).stdout,
+    }),
   ],
   [
     '/docs/building-with-becket',
