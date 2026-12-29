@@ -90,6 +90,27 @@ export async function collectFacts() {
     throw new Error(`review_usage must find issues, then none, got:\n${reviews.join('\n---\n')}`);
   }
 
+  // style-check keep: searched once for each piece of code below.
+  const installation = results.installation.content.map(({ text }) => text).join('\n');
+  // /docs writes the steps for people, around the server's own code.
+  const [installCommand, installStyles, installComponents] = [
+    ['install command', /^pnpm add .*@becket-ui\/.*$/m],
+    [
+      'stylesheet imports',
+      // Both files, because the step names them; and whatever import a later release adds to them.
+      /^ {3}import '@becket-ui\/tokens\/index\.css';\n {3}import '@becket-ui\/tokens\/fonts\.css';(?:\n {3}import .*;)*$/m,
+    ],
+    ['component import', /^ {3}import \{.*\} from '@becket-ui\/react';$/m],
+  ].map(([name, pattern]) => {
+    const [code] = installation.match(pattern) ?? [];
+    if (!code) {
+      throw new Error(
+        `/docs shows the ${name} from the @becket-ui/mcp server's installation text, and ${version} has none that matches ${pattern}`,
+      );
+    }
+    return code;
+  });
+
   return {
     facts: {
       version,
@@ -102,7 +123,12 @@ export async function collectFacts() {
       mcpTools: results.tools.tools.map(({ name }) => name),
     },
     reference: {
-      installation: results.installation.content.map(({ text }) => text).join('\n'),
+      installation,
+      installCommand,
+      // Indented like the numbered steps they sit in. Here and not in the content files, because
+      // Prettier formats a TypeScript block there and breaks the placeholder in it.
+      installStyles: `\`\`\`tsx\n${installStyles}\n   \`\`\``,
+      installComponents: `\`\`\`tsx\n${installComponents}\n   \`\`\``,
       toolList: results.tools.tools
         // A bare tag such as <html> in a description would be read as markup and vanish from the page.
         .map(({ name, description }) => `- \`${name}\`: ${description.replace(/<[^>]+>/g, '`$&`')}`)

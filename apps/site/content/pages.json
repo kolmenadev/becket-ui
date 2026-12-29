@@ -39,6 +39,19 @@
     }
   },
   {
+    "id": "docs",
+    "en": "/docs",
+    "es": "/es/docs",
+    "title": {
+      "en": "Introduction · Becket UI docs",
+      "es": "Introducción · Docs de Becket UI"
+    },
+    "description": {
+      "en": "What Becket UI is, how to install it, and where to go next.",
+      "es": "Qué es Becket UI, cómo instalarlo y por dónde seguir."
+    }
+  },
+  {
     "id": "why",
     "en": "/why",
     "es": "/es/por-que",
