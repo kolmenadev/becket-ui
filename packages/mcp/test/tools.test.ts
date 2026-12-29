@@ -96,6 +96,7 @@ describe('tools', () => {
       join(__dirname, '..', '..', '..', 'apps', 'docs', '.storybook', 'main.ts'),
       'utf8',
     ).match(/order: \[([^\]]*)\]/)?.[1];
+    expect(order, "Storybook's main.ts has no sidebar order this test can read").toBeTruthy();
     expect(
       data.catalog.components
         .filter(
