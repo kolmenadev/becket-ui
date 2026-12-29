@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here.
+// Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here,
+// and one built with PUBLIC_GSC_VERIFICATION or PUBLIC_BING_VERIFICATION needs those too.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -34,6 +35,7 @@ function listFiles(folder) {
 // What a reader without JavaScript gets, with the entities React and marked write turned back into text.
 function readText(html) {
   return html
+    .replace(/<script\b[\s\S]*?<\/script>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(
       /&(?:amp|lt|gt|quot|#x27|#39);/g,
@@ -119,6 +121,81 @@ for (const page of pages) {
       /<time dateTime="\d{4}-\d{2}-\d{2}">/i.test(html),
       `${path}: no "Last updated" date in its footer`,
     );
+
+    // style-check keep: searched for each tag below, and parsing the page again for each is repeated work.
+    const metas = readAttributes(html, 'meta');
+    for (const [name, expected] of Object.entries({
+      description: page.description[language],
+      'og:title': page.title[language],
+      'og:description': page.description[language],
+      'og:url': siteURL + path,
+      'og:type': page.id === 'home' ? 'website' : 'article',
+      'og:locale': language === 'es' ? 'es_MX' : 'en_US',
+      'og:image': `${siteURL}/social-preview.png`,
+      'twitter:card': 'summary_large_image',
+      'google-site-verification': process.env.PUBLIC_GSC_VERIFICATION || undefined,
+      'msvalidate.01': process.env.PUBLIC_BING_VERIFICATION || undefined,
+    })) {
+      const found = metas
+        .filter((meta) => (meta.name ?? meta.property) === name)
+        .map(({ content }) => readText(content));
+      expect(
+        found.length === (expected ? 1 : 0) && found[0] === expected,
+        `${path}: ${name} must be ${expected ? `"${expected}", once` : 'left out'}, not "${found.join('", "')}"`,
+      );
+    }
+    const titles = [...html.matchAll(/<title>([^<]*)<\/title>/g)].map(([, title]) =>
+      readText(title),
+    );
+    expect(
+      titles.length === 1 && titles[0] === page.title[language],
+      `${path}: <title> must be "${page.title[language]}", once, not "${titles.join('", "')}"`,
+    );
+    expect(
+      readAttributes(html, 'link')
+        .filter(({ rel }) => rel === 'canonical')
+        .map(({ href }) => href)
+        .join() ===
+        siteURL + path,
+      `${path}: needs one canonical link, to ${siteURL}${path}`,
+    );
+    let graph = [];
+    try {
+      graph = [
+        ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+      ].flatMap(([, json]) => JSON.parse(json)['@graph'] ?? []);
+    } catch (error) {
+      problems.push(`${path}: its JSON-LD doesn't parse: ${error.message}`);
+    }
+    expect(
+      graph.map((node) => node['@type']).join() ===
+        (page.id === 'home'
+          ? 'Organization,SoftwareSourceCode,FAQPage'
+          : 'Organization,TechArticle,BreadcrumbList'),
+      `${path}: unexpected JSON-LD types: ${graph.map((node) => node['@type']).join()}`,
+    );
+    const dates = graph.flatMap(({ dateModified }) => dateModified ?? []);
+    expect(
+      dates.length === 1 && html.includes(`<time dateTime="${dates[0]}">`),
+      `${path}: dateModified must be the "Last updated" date, not ${dates.join()}`,
+    );
+    const answers = graph.flatMap(({ mainEntity = [] }) =>
+      mainEntity.map(({ name, acceptedAnswer }) => `${name} ${acceptedAnswer.text}`),
+    );
+    expect(
+      (page.id !== 'home' || answers.length > 0) &&
+        // Without spaces: readText puts one where a tag was, and the JSON-LD has none there.
+        answers.join('').replace(/\s/g, '') ===
+          [
+            ...html.matchAll(
+              /<summary\b[^>]*><h3\b[^>]*>([\s\S]*?)<\/h3>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g,
+            ),
+          ]
+            .map(([, question, answer]) => readText(`${question} ${answer}`))
+            .join('')
+            .replace(/\s/g, ''),
+      `${path}: the FAQPage questions and answers must be the ones on the page`,
+    );
     // Tables are named by a heading's id and the prompt is linked by its own.
     const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
     expect(new Set(ids).size === ids.length, `${path}: two elements share an id`);
@@ -134,6 +211,14 @@ for (const page of pages) {
       );
     }
   }
+}
+
+for (const field of ['title', 'description']) {
+  const texts = pages.flatMap((page) => Object.values(page[field]));
+  expect(
+    new Set(texts).size === texts.length,
+    `content/pages.json: two pages share a ${field}: ${texts.filter((text, index) => texts.indexOf(text) !== index).join(', ')}`,
+  );
 }
 
 const notFound = read(dist, '404.html');
@@ -217,10 +302,10 @@ for (const file of listFiles(dist).filter((name) => /\.(html|md|txt)$/.test(name
   // Everything the HTML can run: files, inline scripts and on… attributes.
   const bytes = readAttributes(text, 'script').reduce(
     (total, { src }) => total + (src ? statSync(join(dist, src)).size : 0),
-    [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].reduce(
-      (total, [, code]) => total + Buffer.byteLength(code),
-      0,
-    ),
+    // JSON-LD is text for search engines; the browser doesn't run it.
+    [
+      ...text.matchAll(/<script\b(?![^>]*"application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g),
+    ].reduce((total, [, code]) => total + Buffer.byteLength(code), 0),
   );
   expect(!/<[^>]+\son\w+="/.test(text), `${file}: an on… attribute the footer doesn't count`);
   const figures = [...text.matchAll(/data-js-bytes="(\d+)"[^>]*>[^<]*?: ([\d.]+) KB/g)];

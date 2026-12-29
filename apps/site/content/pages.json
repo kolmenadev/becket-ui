@@ -1,8 +1,80 @@
 [
-  { "id": "home", "en": "/", "es": "/es/" },
-  { "id": "start", "en": "/start", "es": "/es/empieza" },
-  { "id": "agents", "en": "/agents", "es": "/es/agentes" },
-  { "id": "why", "en": "/why", "es": "/es/por-que" },
-  { "id": "status", "en": "/status", "es": "/es/estado" },
-  { "id": "brand", "en": "/brand", "es": "/es/marca" }
+  {
+    "id": "home",
+    "en": "/",
+    "es": "/es/",
+    "title": {
+      "en": "Becket UI: the React UI component library for AI coding agents",
+      "es": "Becket UI: la librería de componentes en React para agentes de código con IA"
+    },
+    "description": {
+      "en": "Open-source React components, rules an agent can read, and a check for what it writes. Keep every screen of an AI-built app consistent. By humans, for agents.",
+      "es": "Componentes React de código abierto, reglas que un agente puede leer y una revisión de lo que escribe. Mantén consistente cada pantalla de tu app hecha con IA."
+    }
+  },
+  {
+    "id": "start",
+    "en": "/start",
+    "es": "/es/empieza",
+    "title": {
+      "en": "Make your AI-built app look consistent · Becket UI",
+      "es": "Haz que tu app hecha con IA se vea consistente · Becket UI"
+    },
+    "description": {
+      "en": "Paste one prompt into your coding agent. It builds with one kit and checks its own work.",
+      "es": "Pega un prompt en tu agente. Construye con un solo kit y revisa su propio trabajo."
+    }
+  },
+  {
+    "id": "agents",
+    "en": "/agents",
+    "es": "/es/agentes",
+    "title": {
+      "en": "Becket UI for agents: install, tools, rules",
+      "es": "Becket UI para agentes: instalación, herramientas, reglas"
+    },
+    "description": {
+      "en": "The contract for coding agents: MCP tools, when to call each, and what \"done\" means.",
+      "es": "El contrato para agentes de código: las herramientas MCP, cuándo llamar a cada una y qué significa \"terminado\"."
+    }
+  },
+  {
+    "id": "why",
+    "en": "/why",
+    "es": "/es/por-que",
+    "title": {
+      "en": "Why Becket UI is built on compiled CSS and native HTML",
+      "es": "Por qué Becket UI está hecho con CSS compilado y HTML nativo"
+    },
+    "description": {
+      "en": "What the browser receives, what it does not, and why that suits code written by an agent.",
+      "es": "Qué recibe el navegador, qué no recibe y por qué eso le conviene al código que escribe un agente."
+    }
+  },
+  {
+    "id": "status",
+    "en": "/status",
+    "es": "/es/estado",
+    "title": {
+      "en": "What Becket UI does today, and what it doesn't yet",
+      "es": "Lo que Becket UI ya hace hoy y lo que todavía no"
+    },
+    "description": {
+      "en": "A dated ledger of every claim: shipped, counted, in progress, planned.",
+      "es": "Un registro con fecha de cada afirmación: disponible, contada, en proceso, planeada."
+    }
+  },
+  {
+    "id": "brand",
+    "en": "/brand",
+    "es": "/es/marca",
+    "title": {
+      "en": "Becket UI brand: name, logo and colors",
+      "es": "Marca de Becket UI: nombre, logo y colores"
+    },
+    "description": {
+      "en": "How to write the name, which logo file to use, and the brand's colors and typefaces.",
+      "es": "Cómo escribir el nombre, qué archivo del logo usar y cuáles son los colores y las tipografías de la marca."
+    }
+  }
 ]

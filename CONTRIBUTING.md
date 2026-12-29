@@ -275,9 +275,13 @@ build to deploy needs the full history, not a shallow clone.
   `review_usage` output are generated too: `scripts/facts.mjs` has their names.
 - **Claims** each have a row in `content/status.json`, with a link to their evidence at the
   release's tag and the day somebody last checked it.
-- **A new page** is a line in `content/pages.json`, its Markdown file in `content/en` and
-  `content/es`, and its label in both `strings.json`. Its twin is `<path>.md`; for `/` and `/es/` it
-  is `/index.md` and `/es/index.md`.
+- **A new page** is an entry in `content/pages.json`, its Markdown file in `content/en` and
+  `content/es`, and its label in both `strings.json`. The entry holds the title and description that
+  search engines and link previews show; the build stops when one is missing. The page's twin is
+  `<path>.md`; for `/` and `/es/` it is `/index.md` and `/es/index.md`.
+- **Search verification** tags come from `PUBLIC_GSC_VERIFICATION` (Google) and
+  `PUBLIC_BING_VERIFICATION`, read by `site:build` and `site:check`. A page has no tag for one that
+  isn't set.
 - **A new version of Becket** is a new pin for the three `@becket-ui/*` packages in
   `apps/site/package.json`, then `npm install --package-lock-only --ignore-scripts` there.
 
