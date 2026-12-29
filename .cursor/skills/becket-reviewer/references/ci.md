@@ -118,8 +118,8 @@ permissions: {}
 
 jobs:
   prep:
-    # Same-repo PRs only, no drafts, no bots (the Changesets "Version Packages" PR is opened by
-    # github-actions[bot]). A PR can edit this file, so bere.yml checks all three again from the API.
+    # Same-repo PRs only, no drafts, no bots (the Changesets "Version Packages" PR is opened by the
+    # becket-version-packages App). A PR can edit this file, so bere.yml checks all three again from the API.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft &&
@@ -193,12 +193,12 @@ jobs:
   # get one and could never merge. It passes without a review only while it holds nothing but what Changesets
   # writes: removed changesets, changelogs, and package.json lines that set a version. In pre mode (MAV-508) a
   # changeset moves unchanged into .changeset/pre/ instead, and pre.json may change in its `changesets` list. Commit
-  # authors are not checked, since anyone can write them. The bot's pushes start this run only once a maintainer
-  # approves it.
+  # authors are not checked, since anyone can write them. Only publish.yml's `version` job, the one holder of the
+  # App's key, opens a PR as becket-version-packages[bot] (MAV-442).
   release:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.user.login == 'becket-version-packages[bot]' &&
       github.event.pull_request.head.ref == 'changeset-release/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
