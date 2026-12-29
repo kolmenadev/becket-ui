@@ -384,7 +384,7 @@ console.log('site files ok; starting Chrome for axe and the copy button');
 
 // The browser, driver and axe standard @becket-ui/react tests its own stories with.
 const requireFromReact = createRequire(join(root, 'packages/react/package.json'));
-const { build, context } = requireFromReact('esbuild');
+const { context } = requireFromReact('esbuild');
 const { Browser, computeExecutablePath, install } = requireFromReact('@puppeteer/browsers');
 const { remote } = requireFromReact('webdriverio');
 // The build vitest.browser.config.ts pins, in the same cache; CI uses the runner's Chrome, as there.
@@ -397,20 +397,19 @@ if (!process.env.CI) {
     [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => install({ browser, ...chrome })),
   );
 }
-const {
-  outputFiles: [{ text: axeBundle }],
-} = await build({
+// The site from its folder, and axe beside it from memory. Passed to each page through the driver
+// instead, the 1.7 MB bundle takes Chrome on macOS up to half a minute a page.
+const preview = await context({
   stdin: {
     contents:
       "import { assertNoAxeViolations } from '@becket-ui/a11y'; Object.assign(window, { assertNoAxeViolations });",
     resolveDir: join(root, 'packages/react'),
   },
+  outfile: join(dist, 'axe.js'),
   bundle: true,
   write: false,
   format: 'iife',
 });
-
-const preview = await context({});
 // style-check keep: started before the pages load from it and stopped after the last one.
 const { port } = await preview.serve({ servedir: dist, host: '127.0.0.1' });
 let browser;
@@ -508,15 +507,15 @@ try {
       problems.push(`${path}: console error: ${message}`);
     }
 
-    await browser.execute((code) => {
+    await browser.execute(async () => {
       // Indirect eval runs the bundle as a script of the page.
-      (0, eval)(code);
+      (0, eval)(await (await fetch('/axe.js')).text());
       // Colors caught mid-transition would be measured as they fade in.
       document.head.insertAdjacentHTML(
         'beforeend',
         '<style>*, *::before, *::after { animation: none !important; transition: none !important; }</style>',
       );
-    }, axeBundle);
+    });
     // WCAG 1.4.10: at 320 pixels only a box that scrolls on its own may be wider than the screen.
     await browser.setViewport({ width: 320, height: 640 });
     const width = await browser.execute(() => document.documentElement.scrollWidth);
