@@ -1939,6 +1939,8 @@ def cmd_intake(args):
     write_json(ctx / "issues.json", issues)
     rules, rules_src = "", []
     trusted_base = known_base(repo_dir, pr) if is_git else None
+    # Empty when the checkout lacks the base commit and the rules came from another: the next review is then a full one.
+    pr["rules_base"] = trusted_base if trusted_base and trusted_base == pr.get("base_sha") else ""
     if repo_dir:
         for g in cfg.get("guideline_files", []):
             txt = repo_file(repo_dir, base=trusted_base, rel=g)
@@ -5781,7 +5783,7 @@ def s_18_11(ws):
         "head_sha": ws.pr.get("head_sha", ""),
         "merge_base": ws.pr.get("merge_base", ""),
         # The commit the review rules were read at. A follow-up applies none, so the last review's stands.
-        "rules_base": prior.get("rules_base") if ws.pr.get("mode") == "followup" else ws.pr.get("base_sha", ""),
+        "rules_base": prior.get("rules_base") if ws.pr.get("mode") == "followup" else ws.pr.get("rules_base", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
         # The commit where a review last read something. A run that passes on it names it, not itself.

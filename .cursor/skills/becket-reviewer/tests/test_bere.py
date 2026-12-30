@@ -3774,6 +3774,26 @@ class IncrementalReview(unittest.TestCase):
                     "the review rules may have changed",
                 )
 
+    def test_rules_read_at_another_commit_than_the_base_get_a_full_review_next(self):
+        self.second_push()
+        head = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+        newer = self.commit({"CONTRIBUTING.md": "## Versions\n\nNew.\n"})
+        self.git("reset", "-q", "--hard", self.base)
+        self.git("switch", "-q", "pr")
+        # The first run's checkout doesn't hold main's latest commit yet, so its rules come from the older main it has.
+        stored = self.repo / ".git/objects" / newer[:2] / newer[2:]
+        stored.rename(self.tmp / "not-fetched")
+        body = self.walkthrough(
+            self.intake(
+                pr={"baseRefOid": newer}, compare={newer: {"merge_base_commit": {"sha": self.base}, "files": []}}
+            )
+        )
+        (self.tmp / "not-fetched").rename(stored)
+        self.git("branch", "-qf", "main", newer)
+        self.commit({})
+        self.assert_full(self.intake(body, {head: [bere_status()]}), "the review rules may have changed")
+
     def test_a_review_rule_that_changed_on_the_base_branch_gets_a_full_review(self):
         for path, text, full in (
             ("docs/a.md", "a\n", False),
