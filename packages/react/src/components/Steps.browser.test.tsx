@@ -87,6 +87,44 @@ describe('Steps', () => {
     },
   );
 
+  it.each([
+    { parent: 'a grid column', style: { display: 'grid', gridTemplateColumns: '1fr' } },
+    { parent: 'an auto grid column', style: { display: 'grid', gridTemplateColumns: 'auto' } },
+    { parent: 'a flex row', style: { display: 'flex' } },
+    { parent: 'an inline flex row', style: { display: 'inline-flex' } },
+    { parent: 'a parent sized to its content', style: { width: 'fit-content' } },
+  ])(
+    'stacks at 320px in $parent, next to a sibling and inside a wrapper, without scrolling the page',
+    async ({ style }) => {
+      await page.viewport(320, 568);
+      render(
+        <>
+          <div style={style}>
+            {createElement(composeStories(stories).Horizontal)}
+            <span>Side</span>
+          </div>
+          <div style={style}>
+            <div style={{ flex: 1 }}>{createElement(composeStories(stories).Horizontal)}</div>
+            <span>Side</span>
+          </div>
+        </>,
+      );
+
+      const lists = page.getByRole('list').elements();
+      expect(lists).toHaveLength(2);
+      for (const list of lists) {
+        expect(list.clientWidth).toBeGreaterThan(0);
+        expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+        expect(
+          new Set([...list.children].map((step) => step.getBoundingClientRect().top)).size,
+        ).toBe(list.children.length);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        document.documentElement.clientWidth,
+      );
+    },
+  );
+
   // WCAG 1.4.10: at 320px the horizontal steps stack instead of scrolling sideways.
   // as const: each name indexes the composed stories, which takes the literal story keys.
   it.each(['Horizontal', 'WithDescriptions', 'AllComplete', 'Sizes'] as const)(

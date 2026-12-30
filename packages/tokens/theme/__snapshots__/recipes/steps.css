@@ -96,6 +96,7 @@
   container-type: inline-size;
   flex-wrap: wrap;
   width: 100%;
+  min-width: var(--beckui--sizes-0);
 }
 
 @layer recipes.slots > @layer variants
@@ -156,6 +157,11 @@
 .beckui--steps__root--size_md {
   --beckui-steps-marker: var(--beckui--sizes-8);
   font-size: var(--beckui--font-sizes-md);
+}
+
+@layer recipes.slots > @layer variants > @media (width < 30rem)
+.beckui--steps__root--orientation_horizontal {
+  contain-intrinsic-inline-size: 50vw;
 }
 
 @layer recipes.slots > @layer variants > @container (width < 30rem)

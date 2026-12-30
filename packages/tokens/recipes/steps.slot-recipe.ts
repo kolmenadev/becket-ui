@@ -75,8 +75,12 @@ export const steps: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           width: '100%',
           // A parent sized to its content, such as a default Card, would size it as if empty too,
           // and 100% of that is nothing: there the list counts as the breakpoint's width, where its
-          // steps still sit side by side.
+          // steps still sit side by side. On a narrower screen that width would scroll the page, so
+          // there it counts as half the screen, with its steps stacked. A grid or flex parent may
+          // still shrink the list below either width.
           containIntrinsicInlineSize: 'token(breakpoints.sm)',
+          '@media (width < token(breakpoints.sm))': { containIntrinsicInlineSize: '50vw' },
+          minWidth: 0,
           flexWrap: 'wrap',
           '& > li': { flex: '1' },
           '& > li:not(:last-child)::after': {

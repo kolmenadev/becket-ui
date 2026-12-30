@@ -3321,6 +3321,7 @@
       container-type: inline-size;
       flex-wrap: wrap;
       width: 100%;
+      min-width: var(--beckui--sizes-0);
     }
     .beckui--steps__root--orientation_horizontal > li {
       flex: 1 1 0%;
@@ -3388,6 +3389,11 @@
     }
     .beckui--table__root--size_md {
       font-size: var(--beckui--font-sizes-sm);
+    }
+    @media (width < 30rem) {
+      .beckui--steps__root--orientation_horizontal {
+        contain-intrinsic-inline-size: 50vw;
+      }
     }
     @container (width < 30rem) {
       .beckui--steps__root--orientation_horizontal > li {
