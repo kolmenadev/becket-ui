@@ -68,6 +68,7 @@ h1[data-display], [data-band][data-theme] [data-display] {
     inline-size: 100%;
     justify-content: space-between;
     column-gap: var(--beckui--spacing-sm);
+    font-size: var(--beckui--font-sizes-sm);
   }
   [data-hero]:has(h1[data-display]) { padding-block-start: var(--beckui--spacing-lg); }
 }
