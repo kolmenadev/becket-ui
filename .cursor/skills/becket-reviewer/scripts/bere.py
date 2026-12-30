@@ -1287,7 +1287,6 @@ def select_file(path, cfg, *, executable):
     if not code and any(
         gmatch(p, path)
         for p in (
-            "**/*.min.js",
             "**/*.min.css",
             "**/*.map",
             "dist/**",
@@ -1731,6 +1730,9 @@ def cmd_intake(args):
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
         prior = read_json(ws / "last-run.json", {})
+        if prior and prior.get("selection") != "MAV-533":
+            # As above: on the same head it would skip the code the older choice left out.
+            pr["full_review_because"] = "the last review chose the files it read another way"
     pr["walkthrough_comment_id"] = walk_id
     pr["requested_actions"] = ticks
 

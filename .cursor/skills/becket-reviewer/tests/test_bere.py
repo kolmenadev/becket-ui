@@ -4059,6 +4059,24 @@ class IncrementalReview(unittest.TestCase):
             "no new commits", self.pr(self.intake(self.reviewed(head), {head: [bere_status()]}))["skip_reason"]
         )
 
+    def test_a_local_review_that_chose_files_another_way_never_skips_the_same_head(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-selection-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(
+            "diff --git a/vendor/x.ts b/vendor/x.ts\nnew file mode 100644\n--- /dev/null\n+++ b/vendor/x.ts\n"
+            "@@ -0,0 +1 @@\n+const a = 1;\n"
+        )
+        (tmp / "ws").mkdir()
+        for record, skipped in (({}, False), ({"selection": "MAV-0"}, False), ({"selection": "MAV-533"}, True)):
+            with self.subTest(record=record):
+                (tmp / "ws/last-run.json").write_text(json.dumps({"head_sha": "b" * 40, **record}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--head", "b" * 40],
+                )
+                pr = self.pr(tmp / "ws")
+                self.assertEqual("no new commits" in (pr["skip_reason"] or ""), skipped)
+                self.assertEqual("another way" in pr["full_review_because"], not skipped)
+
     def test_a_state_without_its_merge_base_runs_a_full_review(self):
         first = self.second_push()
         body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
@@ -4399,6 +4417,7 @@ class FilteredFiles(unittest.TestCase):
         c = Case(
             [
                 self.diff("packages/mcp/src/vendor/x.ts"),
+                self.diff("packages/mcp/src/vendor/x.min.js"),
                 self.diff("packages/react/src/__markup__/x.test.ts"),
                 self.diff("packages/react/src/__markup__/y.test.mts"),
                 self.diff("packages/react/src/helpers/x.generated.ts"),
