@@ -9,11 +9,12 @@ export function twinPath(path) {
   return path.endsWith('/') ? `${path}index.md` : `${path}.md`;
 }
 
-// The same list on both pages of a pair: hreflang only counts when the two point at each other.
+// The same list on both pages of a pair: hreflang only counts when the two point at each other. A page
+// with no `es` is in English only.
 export function listAlternates(page, siteURL) {
   return [
     { hreflang: 'en', href: siteURL + page.en },
-    { hreflang: 'es', href: siteURL + page.es },
+    ...(page.es ? [{ hreflang: 'es', href: siteURL + page.es }] : []),
     { hreflang: 'x-default', href: siteURL + page.en },
   ];
 }
@@ -41,7 +42,7 @@ export function renderSitemap(pages, siteURL) {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${pages
   .flatMap((page) =>
-    [page.en, page.es].map(
+    [page.en, page.es].filter(Boolean).map(
       (path) => `  <url>
     <loc>${escapeXML(siteURL + path)}</loc>
 ${listAlternates(page, siteURL)

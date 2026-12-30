@@ -36,8 +36,7 @@ Start from a new app. Add the two packages:
    {{installStyles}}
 
    `fonts.css` loads the fonts of Becket's default theme, Inter and JetBrains Mono. To use your own,
-   leave that import out and follow
-   [the fonts section of the theming guide](https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/docs/THEMING.md#fonts).
+   leave that import out and follow [the fonts section of the theming guide](/docs/theming#fonts).
 
 2. Set the theme on the `<html>` tag, with `data-theme="dark"` or `data-theme="light"`. Dark is the
    default. Set it once, at the root of the app. There is no provider and no theme wrapper.
@@ -76,8 +75,7 @@ page turns light.
 ## Where to go next
 
 - [Component catalog](https://kolmenadev.github.io/becket-ui/): every component, in Storybook.
-- [Theming](https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/docs/THEMING.md):
-  your colors, fonts and sizes.
-- [Writing app code](https://github.com/kolmenadev/becket-ui/blob/@becket-ui/react@{{version}}/packages/react/guides/building-with-becket.md):
-  which component to use, and how to write a screen with it.
+- [Theming](/docs/theming): your colors, fonts and sizes.
+- [Writing app code](/docs/building-with-becket): which component to use, and how to write a screen
+  with it.
 - [Why Becket UI](/why): what the browser receives and why it is built this way.

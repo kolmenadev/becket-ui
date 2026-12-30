@@ -11,6 +11,13 @@
     "status": "Status",
     "brand": "Brand"
   },
+  "docsNavigation": "Docs",
+  "docsNav": {
+    "docs": "Introduction",
+    "docs-theming": "Theming",
+    "docs-building-with-becket": "Writing app code"
+  },
+  "onThisPage": "On this page",
   "viewMarkdown": "View as Markdown",
   "lastUpdated": "Last updated:",
   "clientJS": "JavaScript this page loads: {{clientJSKilobytes}} KB, uncompressed.",

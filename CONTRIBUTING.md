@@ -278,7 +278,10 @@ build to deploy needs the full history, not a shallow clone.
 - **A new page** is an entry in `content/pages.json`, its Markdown file in `content/en` and
   `content/es`, and its label in both `strings.json`. The entry holds the title and description that
   search engines and link previews show; the build stops when one is missing. The page's twin is
-  `<path>.md`; for `/` and `/es/` it is `/index.md` and `/es/index.md`.
+  `<path>.md`; for `/` and `/es/` it is `/index.md` and `/es/index.md`. An entry with no `es` is a
+  page in English only.
+- **The theming guide** is the pinned release's `docs/THEMING.md`, read from its git tag. If the
+  build can't find it, run `git fetch origin tag @becket-ui/tokens@<version>`.
 - **Search verification** tags come from `PUBLIC_GSC_VERIFICATION` (Google) and
   `PUBLIC_BING_VERIFICATION`, read by `site:build` and `site:check`. A page has no tag for one that
   isn't set.

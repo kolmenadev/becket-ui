@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here,
 // and one built with PUBLIC_GSC_VERIFICATION or PUBLIC_BING_VERIFICATION needs those too.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -60,9 +60,11 @@ function readAttributes(html, tag) {
 
 const siteURL = new URL(process.env.SITE_URL || 'https://becket-ui.com').origin;
 const pages = JSON.parse(read(site, 'content/pages.json'));
+// A page with no `es` is in English only.
+const paths = pages.flatMap(({ en, es }) => [en, es]).filter(Boolean);
 const manifest = JSON.parse(read(site, 'package.json'));
 const missing = [
-  ...pages.flatMap(({ en, es }) => [en, es].flatMap((path) => [htmlFile(path), twinPath(path)])),
+  ...paths.flatMap((path) => [htmlFile(path), twinPath(path)]),
   ...['404.html', 'facts.json', 'llms.txt', 'llms-full.txt'],
   ...['status.json', 'sitemap.xml', 'robots.txt'],
 ].filter((file) => !existsSync(join(dist, file)));
@@ -75,6 +77,7 @@ for (const page of pages) {
     ['en', 'es'],
     ['es', 'en'],
   ]) {
+    if (!page[language]) continue;
     const path = page[language];
     const html = read(dist, htmlFile(path));
     const headings = [...read(dist, twinPath(path)).matchAll(/^#{1,6} (.+)$/gm)];
@@ -102,8 +105,11 @@ for (const page of pages) {
       `${path}: no "View as Markdown" link to ${twinPath(path)}`,
     );
     expect(
-      links.some(({ href, hreflang }) => href === page[twinLanguage] && hreflang === twinLanguage),
-      `${path}: no link to its ${twinLanguage} twin ${page[twinLanguage]}`,
+      links.some(
+        ({ href, hreflang }) =>
+          href === (page[twinLanguage] ?? '/es/docs') && hreflang === twinLanguage,
+      ),
+      `${path}: no link to ${page[twinLanguage] ?? '/es/docs'} in its ${twinLanguage} switch`,
     );
     expect(
       readAttributes(html, 'link')
@@ -112,10 +118,10 @@ for (const page of pages) {
         .join() ===
         [
           `en ${siteURL}${page.en}`,
-          `es ${siteURL}${page.es}`,
+          ...(page.es ? [`es ${siteURL}${page.es}`] : []),
           `x-default ${siteURL}${page.en}`,
         ].join(),
-      `${path}: hreflang must list en, es and x-default`,
+      `${path}: hreflang must list en, x-default and, when it has a twin, es`,
     );
     expect(
       /<time dateTime="\d{4}-\d{2}-\d{2}">/i.test(html),
@@ -174,6 +180,18 @@ for (const page of pages) {
           : 'Organization,TechArticle,BreadcrumbList'),
       `${path}: unexpected JSON-LD types: ${graph.map((node) => node['@type']).join()}`,
     );
+    expect(
+      page.id === 'home' ||
+        graph
+          .flatMap(({ itemListElement = [] }) => itemListElement.map(({ item }) => item))
+          .join() ===
+          [
+            siteURL + pages[0][language],
+            ...(path.startsWith('/docs/') ? [`${siteURL}/docs`] : []),
+            siteURL + path,
+          ].join(),
+      `${path}: its breadcrumbs must go from the home page to it, through /docs for a page under it`,
+    );
     const dates = graph.flatMap(({ dateModified }) => dateModified ?? []);
     expect(
       dates.length === 1 && html.includes(`<time dateTime="${dates[0]}">`),
@@ -199,6 +217,13 @@ for (const page of pages) {
     // Tables are named by a heading's id and the prompt is linked by its own.
     const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
     expect(new Set(ids).size === ids.length, `${path}: two elements share an id`);
+    // A guide's links to its own headings were written for the ids GitHub makes.
+    for (const { href } of links) {
+      expect(
+        !href.startsWith('#') || ids.includes(href.slice(1)),
+        `${path}: links to ${href}, which isn't on the page`,
+      );
+    }
     for (const name of [
       'version',
       'componentCount',
@@ -218,6 +243,33 @@ for (const field of ['title', 'description']) {
   expect(
     new Set(texts).size === texts.length,
     `content/pages.json: two pages share a ${field}: ${texts.filter((text, index) => texts.indexOf(text) !== index).join(', ')}`,
+  );
+}
+
+for (const [path, guide] of [
+  [
+    '/docs/theming',
+    // Throws git's own message when the tag isn't in this clone.
+    execFileSync('git', ['show', `@becket-ui/tokens@${facts.version}:docs/THEMING.md`], {
+      cwd: root,
+      encoding: 'utf8',
+    }),
+  ],
+  [
+    '/docs/building-with-becket',
+    read(site, 'node_modules/@becket-ui/react/guides/building-with-becket.md'),
+  ],
+]) {
+  // Links to the repo's files are the one thing the build changes, and blank lines around a heading.
+  const [published, shown] = [guide, read(dist, twinPath(path))].map((text) =>
+    text
+      .replace(/\]\([^)]*\)/g, ']')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
+  expect(
+    published && shown.startsWith(published),
+    `${twinPath(path)}: isn't the text of the ${facts.version} release`,
   );
 }
 
@@ -243,8 +295,8 @@ const sitemap = read(dist, 'sitemap.xml');
 expect(!sitemap.includes('404'), 'sitemap.xml must not list the 404 page');
 expect(
   [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url).join() ===
-    pages.flatMap(({ en, es }) => [siteURL + en, siteURL + es]).join(),
-  'sitemap.xml must list every page once, in both languages',
+    paths.map((path) => siteURL + path).join(),
+  'sitemap.xml must list every page once, in each language it has',
 );
 expect(
   read(dist, 'robots.txt').includes(`Sitemap: ${siteURL}/sitemap.xml`),
@@ -432,7 +484,7 @@ try {
       },
     },
   });
-  for (const path of [...pages.flatMap(({ en, es }) => [en, es]), '/404.html']) {
+  for (const path of [...paths, '/404.html']) {
     await browser.url(`http://127.0.0.1:${port}${path}`);
     const { loaded, shown } = await browser.execute(() => ({
       loaded: performance
@@ -549,4 +601,4 @@ if (problems.length) {
   );
   process.exit(1);
 }
-console.log(`site ok: ${pages.length * 2} pages and 404.html, axe in dark and light`);
+console.log(`site ok: ${paths.length} pages and 404.html, axe in dark and light`);

@@ -31,6 +31,13 @@ test('a table is named by the last heading, even from an earlier block', () => {
   );
 });
 
+test('a checklist reads as a list, with no box to tick', () => {
+  assert.equal(
+    createMarkdown(elements).parse('- [ ] Every control has a name.'),
+    '<ul>\n<li>Every control has a name.</li>\n</ul>\n',
+  );
+});
+
 test('code is shown as written and can be reached with the keyboard', () => {
   assert.equal(
     createMarkdown(elements).parse('```html\n<html data-theme="dark">\n```'),
