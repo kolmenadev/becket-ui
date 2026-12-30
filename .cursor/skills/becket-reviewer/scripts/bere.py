@@ -1728,6 +1728,7 @@ def cmd_intake(args):
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
         prior = read_json(ws / "last-run.json", {})
+        are_checks_unknown = bool(prior.get("head_sha")) and "failed_checks" not in prior
     pr["walkthrough_comment_id"] = walk_id
     pr["requested_actions"] = ticks
 

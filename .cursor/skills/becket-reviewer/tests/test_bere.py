@@ -2017,6 +2017,21 @@ class Markers(unittest.TestCase):
                 run("run", "18.22", "--ws", str(ws), "--phase", "gate")
                 self.assertEqual((ws / "out/status-final.json").exists(), status, out[-600:])
 
+    def test_a_local_record_that_doesn_t_name_the_failed_checks_keeps_the_status_too(self):
+        for record, status in (({}, False), ({"failed_checks": []}, True)):
+            with self.subTest(record=record):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-local-", dir=ROOT.name))
+                (tmp / "pr.diff").write_text(file_diff("docs/a.md", ["x"]) + "\n")
+                (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!docs/**"]}))
+                (tmp / "ws").mkdir()
+                (tmp / "ws/last-run.json").write_text(json.dumps({"head_sha": "a" * 40, **record}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--pr", "5", "--repo", "o/r", "--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+                )
+                run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+                self.assertEqual((tmp / "ws/out/status-final.json").exists(), status)
+
     def test_a_thread_keeps_the_author_s_last_reply(self):
         def replies(latest):
             ws = self.review("mkolmena", {}, latest=latest)[1]
