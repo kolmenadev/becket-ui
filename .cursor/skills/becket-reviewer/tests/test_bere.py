@@ -8647,6 +8647,23 @@ print({"c" * 40!r})
         )
         return r, (tmp / "statuses.log").read_text() if (tmp / "statuses.log").exists() else ""
 
+    def test_only_the_app_s_pr_gets_the_pass_and_only_the_changesets_step_gets_the_app_s_token(self):
+        # The pass trusts the PR's author, so it names the App only publish.yml's `version` job can act as (MAV-442).
+        self.assertIn(
+            "      github.event.pull_request.user.login == 'becket-version-packages[bot]' &&\n"
+            "      github.event.pull_request.head.ref == 'changeset-release/main'\n",
+            (BERE.parents[4] / ".github/workflows/bere-prep.yml").read_text().split("\n  release:\n")[1],
+        )
+        publish = (BERE.parents[4] / ".github/workflows/publish.yml").read_text()
+        version = publish.split("\n  version:\n")[1].split("\n  pack:\n")[0]
+        self.assertIn("    environment: version\n    permissions:\n      contents: read\n    steps:\n", version)
+        self.assertEqual(publish.count("secrets.VERSION_APP_"), 2, "the App's ID and key, in the `version` job only")
+        self.assertEqual(version.count("secrets."), 2)
+        self.assertEqual(publish.count("steps.app-token.outputs.token"), 1)
+        self.assertIn(
+            "github-token: ${{ steps.app-token.outputs.token }}\n          script: pnpm exec changeset version", version
+        )
+
     def test_a_normal_version_packages_pr_passes_as_before(self):
         r, statuses = self.gate(json.loads((RELEASE_FIXTURES / "normal.json").read_text()))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

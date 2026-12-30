@@ -28,6 +28,10 @@ export function createMarkdown({ renderTable, renderLink, renderCode }) {
           .replaceAll('<', '&lt;')
           .replaceAll('>', '&gt;')}</code></pre>\n`;
       },
+      checkbox() {
+        // A box with no name that can't be ticked helps nobody, so a checklist is a plain list here.
+        return '';
+      },
       codespan({ text }) {
         return renderCode(text);
       },

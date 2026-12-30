@@ -44,7 +44,7 @@
     "prepack": "node ../../scripts/assert-built.mjs dist/server.js dist/data/catalog.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "jpeg-js": "0.4.4",
     "pngjs": "7.0.0",
     "unpdf": "1.9.1",
@@ -53,13 +53,13 @@
   "devDependencies": {
     "@becket-ui/react": "workspace:*",
     "@becket-ui/tokens": "workspace:*",
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "22.20.8",
     "@types/pngjs": "6.0.5",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

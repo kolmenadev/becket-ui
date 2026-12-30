@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here.
-import { spawnSync } from 'node:child_process';
+// Reads apps/site/dist, so build first. A site built for another origin needs the same SITE_URL here,
+// and one built with PUBLIC_GSC_VERIFICATION or PUBLIC_BING_VERIFICATION needs those too.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -34,6 +35,7 @@ function listFiles(folder) {
 // What a reader without JavaScript gets, with the entities React and marked write turned back into text.
 function readText(html) {
   return html
+    .replace(/<script\b[\s\S]*?<\/script>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(
       /&(?:amp|lt|gt|quot|#x27|#39);/g,
@@ -57,10 +59,25 @@ function readAttributes(html, tag) {
 }
 
 const siteURL = new URL(process.env.SITE_URL || 'https://becket-ui.com').origin;
-const pages = JSON.parse(read(site, 'content/pages.json'));
+const pages = [
+  ...JSON.parse(read(site, 'content/pages.json')),
+  // The build makes these from the catalog, and the index is where a reader finds them.
+  ...Array.from(
+    read(dist, twinPath('/docs/components')).matchAll(
+      /^- \[(\w+)\]\((\/docs\/components\/[^)]+)\): (.+)$/gm,
+    ),
+    ([, name, en, summary]) => ({
+      en,
+      title: { en: `${name} · Becket UI docs` },
+      description: { en: `${name} in Becket UI. ${summary.replace(/`|\\(?=<)/g, '')}` },
+    }),
+  ),
+];
+// A page with no `es` is in English only.
+const paths = pages.flatMap(({ en, es }) => [en, es]).filter(Boolean);
 const manifest = JSON.parse(read(site, 'package.json'));
 const missing = [
-  ...pages.flatMap(({ en, es }) => [en, es].flatMap((path) => [htmlFile(path), twinPath(path)])),
+  ...paths.flatMap((path) => [htmlFile(path), twinPath(path)]),
   ...['404.html', 'facts.json', 'llms.txt', 'llms-full.txt'],
   ...['status.json', 'sitemap.xml', 'robots.txt'],
 ].filter((file) => !existsSync(join(dist, file)));
@@ -73,6 +90,7 @@ for (const page of pages) {
     ['en', 'es'],
     ['es', 'en'],
   ]) {
+    if (!page[language]) continue;
     const path = page[language];
     const html = read(dist, htmlFile(path));
     const headings = [...read(dist, twinPath(path)).matchAll(/^#{1,6} (.+)$/gm)];
@@ -100,8 +118,11 @@ for (const page of pages) {
       `${path}: no "View as Markdown" link to ${twinPath(path)}`,
     );
     expect(
-      links.some(({ href, hreflang }) => href === page[twinLanguage] && hreflang === twinLanguage),
-      `${path}: no link to its ${twinLanguage} twin ${page[twinLanguage]}`,
+      links.some(
+        ({ href, hreflang }) =>
+          href === (page[twinLanguage] ?? '/es/docs') && hreflang === twinLanguage,
+      ),
+      `${path}: no link to ${page[twinLanguage] ?? '/es/docs'} in its ${twinLanguage} switch`,
     );
     expect(
       readAttributes(html, 'link')
@@ -110,18 +131,112 @@ for (const page of pages) {
         .join() ===
         [
           `en ${siteURL}${page.en}`,
-          `es ${siteURL}${page.es}`,
+          ...(page.es ? [`es ${siteURL}${page.es}`] : []),
           `x-default ${siteURL}${page.en}`,
         ].join(),
-      `${path}: hreflang must list en, es and x-default`,
+      `${path}: hreflang must list en, x-default and, when it has a twin, es`,
     );
     expect(
       /<time dateTime="\d{4}-\d{2}-\d{2}">/i.test(html),
       `${path}: no "Last updated" date in its footer`,
     );
+
+    // style-check keep: searched for each tag below, and parsing the page again for each is repeated work.
+    const metas = readAttributes(html, 'meta');
+    for (const [name, expected] of Object.entries({
+      description: page.description[language],
+      'og:title': page.title[language],
+      'og:description': page.description[language],
+      'og:url': siteURL + path,
+      'og:type': page.id === 'home' ? 'website' : 'article',
+      'og:locale': language === 'es' ? 'es_MX' : 'en_US',
+      'og:image': `${siteURL}/social-preview.png`,
+      'twitter:card': 'summary_large_image',
+      'google-site-verification': process.env.PUBLIC_GSC_VERIFICATION || undefined,
+      'msvalidate.01': process.env.PUBLIC_BING_VERIFICATION || undefined,
+    })) {
+      const found = metas
+        .filter((meta) => (meta.name ?? meta.property) === name)
+        .map(({ content }) => readText(content));
+      expect(
+        found.length === (expected ? 1 : 0) && found[0] === expected,
+        `${path}: ${name} must be ${expected ? `"${expected}", once` : 'left out'}, not "${found.join('", "')}"`,
+      );
+    }
+    const titles = [...html.matchAll(/<title>([^<]*)<\/title>/g)].map(([, title]) =>
+      readText(title),
+    );
+    expect(
+      titles.length === 1 && titles[0] === page.title[language],
+      `${path}: <title> must be "${page.title[language]}", once, not "${titles.join('", "')}"`,
+    );
+    expect(
+      readAttributes(html, 'link')
+        .filter(({ rel }) => rel === 'canonical')
+        .map(({ href }) => href)
+        .join() ===
+        siteURL + path,
+      `${path}: needs one canonical link, to ${siteURL}${path}`,
+    );
+    let graph = [];
+    try {
+      graph = [
+        ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+      ].flatMap(([, json]) => JSON.parse(json)['@graph'] ?? []);
+    } catch (error) {
+      problems.push(`${path}: its JSON-LD doesn't parse: ${error.message}`);
+    }
+    expect(
+      graph.map((node) => node['@type']).join() ===
+        (page.id === 'home'
+          ? 'Organization,SoftwareSourceCode,FAQPage'
+          : 'Organization,TechArticle,BreadcrumbList'),
+      `${path}: unexpected JSON-LD types: ${graph.map((node) => node['@type']).join()}`,
+    );
+    expect(
+      page.id === 'home' ||
+        graph
+          .flatMap(({ itemListElement = [] }) => itemListElement.map(({ item }) => item))
+          .join() ===
+          [
+            siteURL + pages[0][language],
+            ...(path.startsWith('/docs/') ? [`${siteURL}/docs`] : []),
+            siteURL + path,
+          ].join(),
+      `${path}: its breadcrumbs must go from the home page to it, through /docs for a page under it`,
+    );
+    const dates = graph.flatMap(({ dateModified }) => dateModified ?? []);
+    expect(
+      dates.length === 1 && html.includes(`<time dateTime="${dates[0]}">`),
+      `${path}: dateModified must be the "Last updated" date, not ${dates.join()}`,
+    );
+    const answers = graph.flatMap(({ mainEntity = [] }) =>
+      mainEntity.map(({ name, acceptedAnswer }) => `${name} ${acceptedAnswer.text}`),
+    );
+    expect(
+      (page.id !== 'home' || answers.length > 0) &&
+        // Without spaces: readText puts one where a tag was, and the JSON-LD has none there.
+        answers.join('').replace(/\s/g, '') ===
+          [
+            ...html.matchAll(
+              /<summary\b[^>]*><h3\b[^>]*>([\s\S]*?)<\/h3>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g,
+            ),
+          ]
+            .map(([, question, answer]) => readText(`${question} ${answer}`))
+            .join('')
+            .replace(/\s/g, ''),
+      `${path}: the FAQPage questions and answers must be the ones on the page`,
+    );
     // Tables are named by a heading's id and the prompt is linked by its own.
     const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
     expect(new Set(ids).size === ids.length, `${path}: two elements share an id`);
+    // A guide's links to its own headings were written for the ids GitHub makes.
+    for (const { href } of links) {
+      expect(
+        !href.startsWith('#') || ids.includes(href.slice(1)),
+        `${path}: links to ${href}, which isn't on the page`,
+      );
+    }
     for (const name of [
       'version',
       'componentCount',
@@ -134,6 +249,41 @@ for (const page of pages) {
       );
     }
   }
+}
+
+for (const field of ['title', 'description']) {
+  const texts = pages.flatMap((page) => Object.values(page[field]));
+  expect(
+    new Set(texts).size === texts.length,
+    `content/pages.json: two pages share a ${field}: ${texts.filter((text, index) => texts.indexOf(text) !== index).join(', ')}`,
+  );
+}
+
+for (const [path, guide] of [
+  [
+    '/docs/theming',
+    // Throws git's own message when the tag isn't in this clone.
+    execFileSync('git', ['show', `@becket-ui/tokens@${facts.version}:docs/THEMING.md`], {
+      cwd: root,
+      encoding: 'utf8',
+    }),
+  ],
+  [
+    '/docs/building-with-becket',
+    read(site, 'node_modules/@becket-ui/react/guides/building-with-becket.md'),
+  ],
+]) {
+  // Links to the repo's files are the one thing the build changes, and blank lines around a heading.
+  const [published, shown] = [guide, read(dist, twinPath(path))].map((text) =>
+    text
+      .replace(/\]\([^)]*\)/g, ']')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
+  expect(
+    published && shown.startsWith(published),
+    `${twinPath(path)}: isn't the text of the ${facts.version} release`,
+  );
 }
 
 const notFound = read(dist, '404.html');
@@ -154,12 +304,26 @@ for (const language of ['en', 'es']) {
   );
 }
 
+expect(
+  pages.filter(({ en }) => en.startsWith('/docs/components/')).length === facts.componentCount &&
+    new Set(read(dist, htmlFile('/docs/components')).match(/href="\/docs\/components\/[^"]+"/g))
+      .size === facts.componentCount,
+  `/docs/components must link to ${facts.componentCount} component pages, as facts.json counts them`,
+);
+
 const sitemap = read(dist, 'sitemap.xml');
 expect(!sitemap.includes('404'), 'sitemap.xml must not list the 404 page');
 expect(
-  [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url).join() ===
-    pages.flatMap(({ en, es }) => [siteURL + en, siteURL + es]).join(),
-  'sitemap.xml must list every page once, in both languages',
+  // Sorted, because the index lists the component pages by group.
+  [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)]
+    .map(([, url]) => url)
+    .toSorted()
+    .join() ===
+    paths
+      .map((path) => siteURL + path)
+      .toSorted()
+      .join(),
+  'sitemap.xml must list every page once, in each language it has',
 );
 expect(
   read(dist, 'robots.txt').includes(`Sitemap: ${siteURL}/sitemap.xml`),
@@ -217,10 +381,10 @@ for (const file of listFiles(dist).filter((name) => /\.(html|md|txt)$/.test(name
   // Everything the HTML can run: files, inline scripts and on… attributes.
   const bytes = readAttributes(text, 'script').reduce(
     (total, { src }) => total + (src ? statSync(join(dist, src)).size : 0),
-    [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].reduce(
-      (total, [, code]) => total + Buffer.byteLength(code),
-      0,
-    ),
+    // JSON-LD is text for search engines; the browser doesn't run it.
+    [
+      ...text.matchAll(/<script\b(?![^>]*"application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g),
+    ].reduce((total, [, code]) => total + Buffer.byteLength(code), 0),
   );
   expect(!/<[^>]+\son\w+="/.test(text), `${file}: an on… attribute the footer doesn't count`);
   const figures = [...text.matchAll(/data-js-bytes="(\d+)"[^>]*>[^<]*?: ([\d.]+) KB/g)];
@@ -299,7 +463,7 @@ console.log('site files ok; starting Chrome for axe and the copy button');
 
 // The browser, driver and axe standard @becket-ui/react tests its own stories with.
 const requireFromReact = createRequire(join(root, 'packages/react/package.json'));
-const { build, context } = requireFromReact('esbuild');
+const { context } = requireFromReact('esbuild');
 const { Browser, computeExecutablePath, install } = requireFromReact('@puppeteer/browsers');
 const { remote } = requireFromReact('webdriverio');
 // The build vitest.browser.config.ts pins, in the same cache; CI uses the runner's Chrome, as there.
@@ -312,20 +476,19 @@ if (!process.env.CI) {
     [Browser.CHROME, Browser.CHROMEDRIVER].map((browser) => install({ browser, ...chrome })),
   );
 }
-const {
-  outputFiles: [{ text: axeBundle }],
-} = await build({
+// The site from its folder, and axe beside it from memory. Passed to each page through the driver
+// instead, the 1.7 MB bundle takes Chrome on macOS up to half a minute a page.
+const preview = await context({
   stdin: {
     contents:
       "import { assertNoAxeViolations } from '@becket-ui/a11y'; Object.assign(window, { assertNoAxeViolations });",
     resolveDir: join(root, 'packages/react'),
   },
+  outfile: join(dist, 'axe.js'),
   bundle: true,
   write: false,
   format: 'iife',
 });
-
-const preview = await context({});
 // style-check keep: started before the pages load from it and stopped after the last one.
 const { port } = await preview.serve({ servedir: dist, host: '127.0.0.1' });
 let browser;
@@ -348,7 +511,7 @@ try {
       },
     },
   });
-  for (const path of [...pages.flatMap(({ en, es }) => [en, es]), '/404.html']) {
+  for (const path of [...paths, '/404.html']) {
     await browser.url(`http://127.0.0.1:${port}${path}`);
     const { loaded, shown } = await browser.execute(() => ({
       loaded: performance
@@ -423,15 +586,15 @@ try {
       problems.push(`${path}: console error: ${message}`);
     }
 
-    await browser.execute((code) => {
+    await browser.execute(async () => {
       // Indirect eval runs the bundle as a script of the page.
-      (0, eval)(code);
+      (0, eval)(await (await fetch('/axe.js')).text());
       // Colors caught mid-transition would be measured as they fade in.
       document.head.insertAdjacentHTML(
         'beforeend',
         '<style>*, *::before, *::after { animation: none !important; transition: none !important; }</style>',
       );
-    }, axeBundle);
+    });
     // WCAG 1.4.10: at 320 pixels only a box that scrolls on its own may be wider than the screen.
     await browser.setViewport({ width: 320, height: 640 });
     const width = await browser.execute(() => document.documentElement.scrollWidth);
@@ -465,4 +628,4 @@ if (problems.length) {
   );
   process.exit(1);
 }
-console.log(`site ok: ${pages.length * 2} pages and 404.html, axe in dark and light`);
+console.log(`site ok: ${paths.length} pages and 404.html, axe in dark and light`);

@@ -90,6 +90,25 @@ describe('tools', () => {
     expect(text).not.toContain('server-safe');
   });
 
+  it('puts every component that has stories in a Storybook sidebar group', () => {
+    // style-check keep: inlined, every component would read and parse the file again.
+    const order = readFileSync(
+      join(__dirname, '..', '..', '..', 'apps', 'docs', '.storybook', 'main.ts'),
+      'utf8',
+    ).match(/order: \[([^\]]*)\]/)?.[1];
+    expect(order, "Storybook's main.ts has no sidebar order this test can read").toBeTruthy();
+    expect(
+      data.catalog.components
+        .filter(
+          ({ file, group }) =>
+            existsSync(
+              join(__dirname, '..', '..', 'react', 'src', 'components', `${file}.stories.tsx`),
+            ) && !order?.includes(`'${group}'`),
+        )
+        .map(({ name, group }) => [name, group]),
+    ).toEqual([]);
+  });
+
   it('catalogs the runtime tag of every component that has stories', () => {
     for (const component of data.catalog.components) {
       const storiesPath = join(
