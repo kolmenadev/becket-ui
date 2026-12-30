@@ -1613,6 +1613,10 @@ def cmd_intake(args):
                 if t == "unit_tests" and ((cfg.get("finishing_touches") or {}).get(t) or {}).get("enabled")
             ]
     pr["full_review_because"], pr["already_reviewed"], statuses = "", "", []
+    # Before the state can be set aside just below: a record that says nothing about its failed checks holds back a
+    # pass even when it can't be trusted for anything else.
+    # style-check keep: read here, before `prior` is emptied, and used once the files are chosen
+    are_checks_unknown = bool(prior.get("head_sha")) and "failed_checks" not in prior
     if prior and pr.get("source") == "gh":
         # The state narrows this review and hides findings it lists as posted, so it counts only when a Bere login
         # finished a status on the commit it names (MAV-527). Statuses that can't be read show nothing.
@@ -1941,8 +1945,7 @@ def cmd_intake(args):
     # changes nothing here. A failed gate still fails it: that rests on no earlier check.
     if (
         pr.get("skip_reason") == NOTHING_TO_REVIEW
-        and prior.get("head_sha")
-        and "failed_checks" not in prior
+        and are_checks_unknown
         and not any(gate["problems"] for gate in filter(None, (pr.get("lockfile"), pr.get("workflows"))))
     ):
         pr["skip_reason"] = (
@@ -5954,7 +5957,12 @@ def s_18_11(ws):
         "settled": settled,
         # What a follow-up can't weigh again, since it runs no model check and reviews no code: the failed error-mode
         # checks, and the findings meant to go inline, so a follow-up can tell one whose comment never posted (MAV-523).
-        "failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_checks") or [],
+        # A follow-up on a record that doesn't name its failed checks can't name them either.
+        **(
+            {}
+            if ws.pr.get("mode") == "followup" and "failed_checks" not in prior
+            else {"failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_checks") or []}
+        ),
         "inline": prior.get("inline") or []
         if ws.pr.get("mode") == "followup"
         else [

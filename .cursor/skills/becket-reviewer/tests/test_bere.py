@@ -1047,6 +1047,7 @@ class Markers(unittest.TestCase):
         lockfiles=None,
         api=None,
         full=False,
+        has_status=True,
     ):
         tmp = Path(tempfile.mkdtemp(prefix="bere-marks-", dir=ROOT.name))
         # The base commit's config names the login Bere posts as, as Becket UI's .bere.json does.
@@ -1069,9 +1070,13 @@ class Markers(unittest.TestCase):
             (tmp / "gh" / side).mkdir()
             (tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
         (tmp / "gh/pr.diff").write_text(diff)
-        # Every state below names this head, which Bere finished a status on.
+        # Every state below names this head, which Bere finished a status on, unless the test says it didn't.
         (tmp / "gh/statuses.json").write_text(
-            json.dumps({head: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]})
+            json.dumps(
+                {head: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]}
+                if has_status
+                else {}
+            )
         )
         (tmp / "gh/pr.json").write_text(
             json.dumps(
@@ -1983,20 +1988,24 @@ class Markers(unittest.TestCase):
         # With every file filtered out no check runs again, so a skip or a follow-up would pass over a custom check's
         # failure that a record from before MAV-523 can't name: the status stays until a run with a file to review runs
         # the checks again. `--full` doesn't lift the filters, so it keeps the status too.
-        for record, earlier, full, follow_up, status in (
-            ({}, None, False, False, False),
-            ({}, "fails", False, False, False),
-            ({"failed_checks": []}, "fails", False, True, False),
-            ({}, None, True, False, False),
-            ({}, "fails", True, False, False),
+        # Nor does it need the finished status that would let the record count for anything else.
+        for record, earlier, full, has_status, follow_up, status in (
+            ({}, None, False, True, False, False),
+            ({}, "fails", False, True, False, False),
+            ({"failed_checks": []}, "fails", False, True, True, False),
+            ({}, None, True, True, False, False),
+            ({}, "fails", True, True, False, False),
+            ({}, None, False, False, False, False),
+            ({"failed_checks": []}, None, False, False, True, False),
         ):
-            with self.subTest(record=record, earlier=earlier, full=full):
+            with self.subTest(record=record, earlier=earlier, full=full, has_status=has_status):
                 out, ws = self.review(
                     "mkolmena",
                     {},
                     earlier=earlier,
                     cfg={"path_filters": ["!docs/**"]},
                     full=full,
+                    has_status=has_status,
                     walk_body=lambda head, base, record=record: (
                         "<!-- bere:walkthrough -->\n"
                         + state_block(
@@ -5496,6 +5505,27 @@ class RequestChanges(unittest.TestCase):
         body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
         self.assertNotIn("Blocks the merge", body)
         self.assertIn("Text.", body)
+
+    def test_a_follow_up_leaves_unknown_failed_checks_unknown(self):
+        # A list with only this run's failures would let the next run take an earlier custom check's failure as gone.
+        for mode, prior, named in (
+            ("followup", {}, False),
+            ("followup", {"failed_checks": []}, True),
+            (None, {}, True),
+        ):
+            with self.subTest(mode=mode, prior=prior):
+                ws = followup_ws()
+                pr = json.loads((ws / "pr.json").read_text())
+                (ws / "pr.json").write_text(json.dumps(dict(pr, mode=mode)))
+                (ws / "state.json").write_text(
+                    json.dumps({"steps": {}, "tasks": {}, "prior": {"head_sha": "a" * 40, **prior}})
+                )
+                (ws / "enforcement.json").write_text(json.dumps({"error_checks": [["becket", "Lockfile"]]}))
+                run("run", "18.11", "--ws", str(ws))
+                self.assertEqual(
+                    json.loads((ws / "last-run.json").read_text()).get("failed_checks"),
+                    [["becket", "Lockfile"]] if named else None,
+                )
 
     def test_a_follow_up_keeps_a_failed_check_it_does_not_evaluate_again(self):
         # A reply on an unrelated thread starts a follow-up, which runs only the checks done by script (MAV-523).
