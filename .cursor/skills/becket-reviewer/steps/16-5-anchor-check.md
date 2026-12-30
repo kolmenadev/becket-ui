@@ -14,7 +14,7 @@ GitHub accepts an inline comment only on a line that is part of the diff. A comm
 
 ## 2. What the script does
 
-1. Drop a finding that is not on a line the pull request changed (on a re-review: changed since the last review), with one line of tolerance. A comment on code the author did not touch is the most common false alarm. `only_changed_lines: false` in the config switches this off.
+1. Drop a finding that is not on a line the pull request changed (on a re-review: in a hunk that changed since the last review), with one line of tolerance. A comment on code the author did not touch is the most common false alarm. `only_changed_lines: false` in the config switches this off.
 2. For each remaining finding, check that its start and end lines lie inside one hunk of its file, on the new side.
 3. Mark it as fit for an inline comment, or not.
 4. A finding that is not fit goes to `Outside diff range comments` in the review body, with its full text.

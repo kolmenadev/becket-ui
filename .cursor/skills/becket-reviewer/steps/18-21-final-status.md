@@ -14,7 +14,7 @@ Close the status opened by step 18.1, with a state a required check can act on.
 
 ## 2. What the script does
 
-1. `success` when the review completed, with the count of actionable comments.
+1. `success` when the review completed, with the count of actionable comments, or the commit where every change was already reviewed.
 2. `failure` when a failed `error` check blocks (step 17.6).
 3. With `request_changes_workflow` on, `failure` while a finding at `request_changes_at` or above is open (step 18.17), the author's own PR included, or while a block stands and Bere's earlier threads couldn't be read.
 4. `failure` when the review could not be posted and `fail_commit_status` is on.

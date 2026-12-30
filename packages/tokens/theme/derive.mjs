@@ -164,12 +164,28 @@ export function deriveBecketTheme({ brand, pinned = {} }) {
     label: seeds[1] ? 'Brand color 2' : 'The derived secondary',
   });
   // The ring and the checked mark follow the brand, as link does; without this a purple brand would keep
-  // Becket's amber ring in light. textOnIndicator needs 3:1 on indicator (contrast.mjs), and the fit gives it:
-  // its ink is white in light, lighter than either canvas, and neutral.900 in dark, no lighter than either
-  // canvas, so a mark at 3.1:1 on both canvases is at least 3.1:1 against its ink.
+  // Becket's amber ring in light. The checked fill also carries text (Pagination's current page number),
+  // so textOnIndicator needs 4.5:1 on it (contrast.mjs). Its ink is white in light, lighter than either
+  // canvas, and neutral.900 in dark, no lighter than either canvas, so moving the fill away from its ink
+  // moves it away from the canvases too and keeps their 3:1.
   if (onCanvas({ token: 'focusRing', seed: primarySeed, label: 'Brand color 1', goal: 3 })) {
-    colors.indicator = colors.focusRing;
-    note('indicator', 'Same as focusRing, so checked marks and the focus ring match.');
+    colors.indicator = Object.fromEntries(
+      ['dark', 'light'].map((mode) => [
+        mode,
+        formatOklch(
+          fitLightness({
+            color: parseColor(colors.focusRing[mode]),
+            against: [canvases[mode].textOnIndicator],
+            minimum: textTarget,
+            direction: mode === 'dark' ? 'lighter' : 'darker',
+          }) ?? parseColor(colors.focusRing[mode]),
+        ),
+      ]),
+    );
+    note(
+      'indicator',
+      'The focus ring color, shaded where its ink needs 4.5:1, so checked marks and the focus ring match.',
+    );
   }
   if (link) {
     // Hover moves away from the canvas, so it keeps (and gains) contrast.
