@@ -1696,15 +1696,17 @@ def cmd_intake(args):
         if not f["skip"] and not f["hunks"]:
             f["skip"] = "no reviewable changes"
         # The base side of the file, to tell one place in it from another below. Decoded as gh() decodes the diff.
-        r = subprocess.run(
-            ["git", "-C", repo_dir or ".", "cat-file", "blob", "{}:{}".format(pr["merge_base"], f["old_path"])],
-            capture_output=True,
-        )
-        base_lines = (
-            r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n").split("\n")
-            if r.returncode == 0
-            else []
-        )
+        # Not for a file the filters leave out: nothing reads its hunks' hashes, and a lock file makes the search slow.
+        base_lines = []
+        if not f["filtered"]:
+            r = subprocess.run(
+                ["git", "-C", repo_dir or ".", "cat-file", "blob", "{}:{}".format(pr["merge_base"], f["old_path"])],
+                capture_output=True,
+            )
+            if r.returncode == 0:
+                base_lines = (
+                    r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                )
         # A file with no hunk (a rename, a mode change, a binary) counts as one unit of its own.
         for unit in f["hunks"] or [f]:
             # Line numbers move whenever the base branch does, so a hunk's place is which of the identical blocks in
