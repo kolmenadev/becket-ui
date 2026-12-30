@@ -5223,6 +5223,8 @@
    * the nearest one wins at any depth. :dir() resolves dir="auto".
    * The attribute rules come last because Lightning CSS (Vite's minifier) rewrites :dir() to a list
    * of :lang(), which would otherwise decide for dir="rtl" in English and dir="ltr" in Arabic.
+   * There dir="auto" follows `lang`, not its text. Leaving "auto" out of the :dir() rules would make
+   * it always ltr instead, which is wrong for Arabic text on an Arabic page and in unminified builds.
    * Each rule stays separate so a browser without :dir() keeps the others.
    */
   :where(:root) {
