@@ -228,6 +228,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The site shows docs/THEMING.md as its pinned release has it, and this checkout has no tags.
+      - run: git fetch --depth=1 origin tag "@becket-ui/tokens@$(node -p "require('./apps/site/package.json').dependencies['@becket-ui/tokens']")"
       - run: pnpm test:site
       - run: pnpm site:build
       - run: pnpm site:check

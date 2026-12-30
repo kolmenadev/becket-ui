@@ -6,9 +6,24 @@
     "home": "Becket UI",
     "start": "Start",
     "agents": "For agents",
+    "docs": "Docs",
     "why": "Why",
     "status": "Status",
     "brand": "Brand"
+  },
+  "docsNavigation": "Docs",
+  "docsNav": {
+    "docs": "Introduction",
+    "docs-theming": "Theming",
+    "docs-building-with-becket": "Writing app code",
+    "docs-components": "Components"
+  },
+  "onThisPage": "On this page",
+  "runtime": {
+    "none": "It ships no JavaScript to the browser, so it works in a React Server Component as it is.",
+    "optional": "It ships JavaScript to the browser, and works in full without it.",
+    "enhanced": "It ships JavaScript to the browser. It is usable without it; JavaScript adds keyboard behavior.",
+    "required": "It needs JavaScript in the browser to work."
   },
   "viewMarkdown": "View as Markdown",
   "lastUpdated": "Last updated:",

@@ -132,7 +132,7 @@ describe.each([
       const toast = useToast();
       return (
         <>
-          <Button onClick={() => toast.show({ title: 'Link copied', duration: 1500 })}>Copy</Button>
+          <Button onClick={() => toast.show({ title: 'Link copied', duration: 4000 })}>Copy</Button>
           <Button onClick={() => setOpen(true)}>Open</Button>
           <Modal open={open} onOpenChange={setOpen} title="Edit">
             <Button
@@ -153,16 +153,23 @@ describe.each([
       </ToastProvider>,
     );
     await userEvent.click(page.getByRole('button', { name: 'Copy' }));
+    // style-check keep: read right after the toast is shown, before the waits below.
+    const copiedAt = performance.now();
     // style-check keep: the node before the modal opens, compared with the one after.
     const list = page.getByText('Link copied').element().closest('ol');
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    // Half the countdown, which leaves the other half for a click in Safari on CI (up to 760 ms).
+    await new Promise((resolve) => setTimeout(resolve, 2000));
 
     await userEvent.click(page.getByRole('button', { name: 'Open' }));
     await expect.element(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
     expect(page.getByText('Link copied').element().closest('ol')).toBe(list);
-    // A remounted list would restart the 1500 ms countdown when the modal opened.
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    expect(document.body.textContent).not.toContain('Link copied');
+    // A remounted list would restart the 4000 ms countdown when the modal opened, at least 2000 ms
+    // after the toast showed, so the toast would stay past this deadline.
+    await expect
+      .poll(() => document.body.textContent?.includes('Link copied'), {
+        timeout: copiedAt + 4500 - performance.now(),
+      })
+      .toBe(false);
 
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await expect.poll(() => document.querySelector('dialog')?.open).toBe(false);

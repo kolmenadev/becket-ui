@@ -118,8 +118,8 @@ permissions: {}
 
 jobs:
   prep:
-    # Same-repo PRs only, no drafts, no bots (the Changesets "Version Packages" PR is opened by
-    # github-actions[bot]). A PR can edit this file, so bere.yml checks all three again from the API.
+    # Same-repo PRs only, no drafts, no bots (the Changesets "Version Packages" PR is opened by the
+    # becket-version-packages App). A PR can edit this file, so bere.yml checks all three again from the API.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft &&
@@ -193,12 +193,12 @@ jobs:
   # get one and could never merge. It passes without a review only while it holds nothing but what Changesets
   # writes: removed changesets, changelogs, and package.json lines that set a version. In pre mode (MAV-508) a
   # changeset moves unchanged into .changeset/pre/ instead, and pre.json may change in its `changesets` list. Commit
-  # authors are not checked, since anyone can write them. The bot's pushes start this run only once a maintainer
-  # approves it.
+  # authors are not checked, since anyone can write them. Only publish.yml's `version` job, the one holder of the
+  # App's key, opens a PR as becket-version-packages[bot] (MAV-442).
   release:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.user.login == 'becket-version-packages[bot]' &&
       github.event.pull_request.head.ref == 'changeset-release/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1006,6 +1006,9 @@ Check before relying on it:
   run, so the run makes no API call. `Check the review finished` still runs `next`, which reports `skipped` and stages what send
   posts for a skip today (18.22): the skip comment, or nothing after "no new commits". The workspace artifact
   still uploads, so `send` runs as for any finished review.
+- `skip` is also `true` when every change was already reviewed and no thread waits for a verdict (MAV-528). Nothing
+  is skipped then: the run is a follow-up with no model task, so that same `next` runs all of it, reports `done`,
+  and stages the walkthrough with its new state (18.11, 18.7) and the final status (18.21) for `send`.
 - A burst of pushes costs one review. A push while prep still runs cancels that prep (its own concurrency
   group), and a cancelled prep starts no review. A later push starts a new prep, whose review only queues minutes
   later, so `Wait for more pushes` sleeps 60 seconds and then asks the API for the PR's head: if it moved, the

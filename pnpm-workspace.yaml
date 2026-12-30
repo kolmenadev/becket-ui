@@ -38,5 +38,7 @@ overrides:
   # MAV-569, remove when webdriverio takes @puppeteer/browsers 3 or newer, which drops proxy-agent, whose get-uri
   # asks for basic-ftp 5 (GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr)
   basic-ftp: 6.2.6
+  # MAV-588, remove when cheerio (through webdriverio) asks for parse5 8.1.1 or newer (GHSA-wp8c-jm64-5g84)
+  'parse5@7': 8.1.1
   # MAV-569, review by 2027-03-01: extract-zip 2.0.1 has two high advisories and no patched version to override to
   # (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3). It goes when webdriverio or @puppeteer/browsers drops it.
