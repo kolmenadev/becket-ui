@@ -32,8 +32,15 @@ screen. It is not designed to sit on top of another UI library.
 
 ## Reference
 
+- [Docs]({{siteURL}}/docs.md) · [Components]({{siteURL}}/docs/components.md)
 - [Why it is built this way]({{siteURL}}/why.md)
 - [Status: what is shipped and what is not]({{siteURL}}/status.md)
+- [Compared with shadcn/ui, Mantine, MUI and Astryx]({{siteURL}}/compare.md):
+  one to one with [shadcn/ui]({{siteURL}}/compare/shadcn.md) and
+  [Astryx]({{siteURL}}/compare/astryx.md)
+- Page guides: [client dashboard]({{siteURL}}/guides/client-dashboard.md),
+  [waitlist landing page]({{siteURL}}/guides/waitlist-landing-page.md)
+- [Blog]({{siteURL}}/blog.md), with an [RSS feed]({{siteURL}}/blog/feed.xml)
 - [Everything in one file]({{siteURL}}/llms-full.txt)
 
 ## Optional

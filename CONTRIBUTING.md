@@ -79,9 +79,9 @@ step from the recipe to the Claude Design re-sync, in order.
   CodeRabbit can report a pass or skip while a thread is still waiting on you.
 - Before you merge a pull request from a fork, open the details of each required check: `bere` must
   come from a run of the Bere workflow, and `check` from `ci.yml` as it is on `main`. A fork's pull
-  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name. `bere`
-  fails on such a change until a maintainer has read it, added the label `bere-workflow-ok` and run
-  Bere again; each new push needs the label again
+  request can add a workflow, or change `ci.yml`, so that a job of its own reports either name.
+  `bere` fails on such a change until a maintainer has read it, added the label `bere-workflow-ok`
+  and run Bere again; each new push needs the label again
   ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "The workflow gate").
 
 ## Develop
@@ -280,6 +280,12 @@ build to deploy needs the full history, not a shallow clone.
   search engines and link previews show; the build stops when one is missing. The page's twin is
   `<path>.md`; for `/` and `/es/` it is `/index.md` and `/es/index.md`. An entry with no `es` is a
   page in English only.
+- **A page outside the header** gets its label in `footerNav` instead of `nav`, in both
+  `strings.json`.
+- **Facts about other libraries** go in the tables of the `/compare` pages, each with a link to its
+  source and the day somebody checked it. Until then the row says `TODO(miguel): verify` and what to
+  check. Those pages and the guides may show a `TODO(miguel)` while the release is `pre-rc`;
+  `site:check` fails on any that is left once it is `rc1`.
 - **The theming guide** is the pinned release's `docs/THEMING.md`, read from its git tag. If the
   build can't find it, run `git fetch origin tag @becket-ui/tokens@<version>`.
 - **Search verification** tags come from `PUBLIC_GSC_VERIFICATION` (Google) and
@@ -358,23 +364,24 @@ only `peerDependencies` take ranges. An update is a reviewed PR that moves the p
 `pnpm test:pins` fails on any range.
 
 Dependabot (`.github/dependabot.yml`) opens those PRs every Monday, for the workspace,
-`apps/next-example`, `apps/site`, the GitHub Actions and CI's ruff. Storybook, Vitest, Panda, Changesets, React
-and the actions each come as one grouped PR. It waits until a release is 7 days old, because a
-hijacked release is usually found and pulled within days; a security update comes right away. Bere
-doesn't review a Dependabot PR with a model: its `dependabot` check passes `bere` only while the PR
-is Dependabot's own and changes nothing but `package.json` versions, lockfile entries from
-registry.npmjs.org, the `uses:` pins of workflows and CI's ruff pin (with hashes PyPI lists), and fails it naming the first file that does
-more ([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "Dependabot PRs"). A major bump
-also asks CodeRabbit and gets a note: whoever merges it reads the release notes first. CI still has
-to pass, and a person still merges it; nothing merges it automatically. If someone pushes to the
-branch or presses "Update branch", the check fails: comment `@dependabot rebase` instead. pnpm holds
-you to the same week: `minimumReleaseAge` in `pnpm-workspace.yaml` makes `pnpm add` and
-`pnpm update` refuse a younger version. `trustPolicy: no-downgrade` fails any install, frozen ones
-included, on a version with less trust evidence (trusted publisher, provenance) than the package's
-earlier releases, the usual mark of a stolen token; the only way past it is an exact `name@version`
-in `trustPolicyExclude`, with a `TODO (MAV-…)` above it. A dependency's install script runs only
-when `allowBuilds` in `pnpm-workspace.yaml` sets it to `true`, and `strictDepBuilds` fails the
-install on any script not listed there, so a new one needs a reviewed line.
+`apps/next-example`, `apps/site`, the GitHub Actions and CI's ruff. Storybook, Vitest, Panda,
+Changesets, React and the actions each come as one grouped PR. It waits until a release is 7 days
+old, because a hijacked release is usually found and pulled within days; a security update comes
+right away. Bere doesn't review a Dependabot PR with a model: its `dependabot` check passes `bere`
+only while the PR is Dependabot's own and changes nothing but `package.json` versions, lockfile
+entries from registry.npmjs.org, the `uses:` pins of workflows and CI's ruff pin (with hashes PyPI
+lists), and fails it naming the first file that does more
+([ci.md](./.cursor/skills/becket-reviewer/references/ci.md), "Dependabot PRs"). A major bump also
+asks CodeRabbit and gets a note: whoever merges it reads the release notes first. CI still has to
+pass, and a person still merges it; nothing merges it automatically. If someone pushes to the branch
+or presses "Update branch", the check fails: comment `@dependabot rebase` instead. pnpm holds you to
+the same week: `minimumReleaseAge` in `pnpm-workspace.yaml` makes `pnpm add` and `pnpm update`
+refuse a younger version. `trustPolicy: no-downgrade` fails any install, frozen ones included, on a
+version with less trust evidence (trusted publisher, provenance) than the package's earlier
+releases, the usual mark of a stolen token; the only way past it is an exact `name@version` in
+`trustPolicyExclude`, with a `TODO (MAV-…)` above it. A dependency's install script runs only when
+`allowBuilds` in `pnpm-workspace.yaml` sets it to `true`, and `strictDepBuilds` fails the install on
+any script not listed there, so a new one needs a reviewed line.
 
 The `check` job runs `pnpm audit --prod --audit-level=high`: a high or critical advisory in any
 package's `dependencies` fails it (devDependencies aren't audited). Fix it by moving the pin, or
