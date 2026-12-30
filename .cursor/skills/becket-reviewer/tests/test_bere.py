@@ -3712,6 +3712,10 @@ class IncrementalReview(unittest.TestCase):
         self.commit({".bere.json": cfg})
         self.git("switch", "-q", "pr")
         self.git("merge", "-q", "--no-ff", "-m", "merge", "main")
+        # Reviewed again under this config: one that changed since the last review gives a full review.
+        first, body = self.git("rev-parse", "HEAD"), self.review()
+        ok = {first: [bere_status()]}
+        self.commit({})
         thread = {
             "id": "T1",
             "isResolved": False,
@@ -3739,6 +3743,38 @@ class IncrementalReview(unittest.TestCase):
             (self.tmp / "gh" / name).write_text("")
             self.assertEqual(self.pr(self.intake(body, ok))["already_reviewed"], "", name)
             (self.tmp / "gh" / name).unlink()
+
+    def test_a_review_rule_that_changed_on_the_base_branch_gets_a_full_review(self):
+        for path, text, full in (
+            ("docs/a.md", "a\n", False),
+            (".cursor/skills/becket-reviewer/learnings.md", "## Look for\n\n- In `**/*.tsx`: a const.\n", True),
+            ("CONTRIBUTING.md", "## Versions\n\nNew.\n", True),
+            (".bere.json", '{"post_as": ["mkolmena"], "tone_instructions": "short"}\n', True),
+        ):
+            with self.subTest(path):
+                self.git("switch", "-qC", "pr", "main")
+                first = self.commit(
+                    {
+                        self.badge: self.changed_badge(
+                            line2="export const line2 = 'x';", line30="export const line30 = 'x';"
+                        ),
+                        ".changeset/a.md": "---\n'@becket-ui/react': patch\n---\n\nx\n",
+                    }
+                )
+                body = self.review()
+                self.git("switch", "-q", "main")
+                self.commit({path: text})
+                self.git("switch", "-q", "pr")
+                self.git("merge", "-q", "--no-ff", "-m", "merge", "main")
+                ws = self.intake(body, {first: [bere_status()]})
+                if full:
+                    self.assertEqual(self.selected(ws), [".changeset/a.md", self.badge])
+                    self.assertEqual(
+                        self.pr(ws)["full_review_because"],
+                        "the review rules may have changed on the base branch since the last review",
+                    )
+                else:
+                    self.assert_passes(ws, first)
 
     def test_a_failed_gate_still_fails_a_reviewed_pr(self):
         first = self.commit(
@@ -3899,8 +3935,13 @@ class IncrementalReview(unittest.TestCase):
         # Another base branch: no commit since the last review, and the pull request does something else.
         self.second_push()
         head = self.git("rev-parse", "HEAD")
-        body = self.reviewed(head, merge_base="e" * 40)
+        body = self.reviewed(head, merge_base=self.git("commit-tree", f"{self.base}^{{tree}}", "-m", "another base"))
         self.assertEqual(self.narrowed(self.intake(body, {head: [bere_status()]})), {self.badge: [35]})
+        # A base the checkout doesn't hold can't show that the review rules stayed the same.
+        self.assert_full(
+            self.intake(self.reviewed(head, merge_base="e" * 40), {head: [bere_status()]}),
+            "the review rules may have changed",
+        )
 
     def test_a_push_on_the_same_base_stays_incremental_with_the_state_bere_wrote(self):
         first = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})

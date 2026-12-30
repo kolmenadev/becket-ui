@@ -1647,6 +1647,25 @@ def cmd_intake(args):
             pr["full_review_because"] = "the commit this pull request branches from couldn't be read"
         elif prior and ledger is None:
             pr["full_review_because"] = "the last review's state doesn't list the hunks it covered"
+        elif (
+            prior
+            and prior["merge_base"] != pr["merge_base"]
+            and subprocess.run(
+                [
+                    *("git", "-C", repo_dir or ".", "diff", "--quiet", "--end-of-options"),
+                    *(str(prior["merge_base"]), pr["merge_base"], "--"),
+                    *CONFIG_NAMES,
+                    *cfg.get("guideline_files", []),
+                    *([cfg["learnings_file"]] if cfg.get("learnings_file") else []),
+                    CHECKLIST,
+                    *sorted({path for _name, _globs, sources, _common in GUIDE_GROUPS for path, _heading in sources}),
+                ],
+                capture_output=True,
+            ).returncode
+        ):
+            # A rule that came in with the new base was never applied to the hunks the ledger lists. Any exit but 0 is
+            # a change or no answer.
+            pr["full_review_because"] = "the review rules may have changed on the base branch since the last review"
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
