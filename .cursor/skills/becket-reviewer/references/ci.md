@@ -1006,6 +1006,9 @@ Check before relying on it:
   run, so the run makes no API call. `Check the review finished` still runs `next`, which reports `skipped` and stages what send
   posts for a skip today (18.22): the skip comment, or nothing after "no new commits". The workspace artifact
   still uploads, so `send` runs as for any finished review.
+- `skip` is also `true` when every change was already reviewed and no thread waits for a verdict (MAV-528). Nothing
+  is skipped then: the run is a follow-up with no model task, so that same `next` runs all of it, reports `done`,
+  and stages the walkthrough with its new state (18.11, 18.7) and the final status (18.21) for `send`.
 - A burst of pushes costs one review. A push while prep still runs cancels that prep (its own concurrency
   group), and a cancelled prep starts no review. A later push starts a new prep, whose review only queues minutes
   later, so `Wait for more pushes` sleeps 60 seconds and then asks the API for the PR's head: if it moved, the
