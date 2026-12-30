@@ -3314,7 +3314,10 @@ class IncrementalReview(unittest.TestCase):
             (self.tmp / "gh" / name).unlink(missing_ok=True)
             if content is not None:
                 (self.tmp / "gh" / name).write_text(json.dumps(content))
-        (self.tmp / "gh/pr.diff").write_text(self.git("diff", "main...HEAD") + "\n")
+        # Bytes, since text mode would turn a lone carriage return into a line break.
+        (self.tmp / "gh/pr.diff").write_bytes(
+            subprocess.run(["git", "-C", str(self.repo), "diff", "main...HEAD"], capture_output=True, check=True).stdout
+        )
         r = subprocess.run(
             [sys.executable, "-I", str(BERE), "intake", "--ws", str(ws), "--pr", "5", "--repo", "o/r"]
             + (["--repo-dir", str(self.repo)] if repo_dir else [])
@@ -3832,6 +3835,20 @@ class IncrementalReview(unittest.TestCase):
                         )
                     else:
                         self.assert_passes(ws, first)
+
+    def test_a_hunk_beside_a_lone_carriage_return_counts_as_reviewed(self):
+        self.git("switch", "-q", "main")
+        self.commit({self.badge: self.changed_badge(line3="// one\rtwo")})
+        self.git("switch", "-qC", "pr")
+        first = self.commit(
+            {
+                self.badge: self.changed_badge(line2="export const line2 = 'two';", line3="// one\rtwo"),
+                ".changeset/a.md": "---\n'@becket-ui/react': patch\n---\n\nx\n",
+            }
+        )
+        body = self.review()
+        self.commit({})
+        self.assert_passes(self.intake(body, {first: [bere_status()]}), first)
 
     def test_a_failed_gate_still_fails_a_reviewed_pr(self):
         first = self.commit(

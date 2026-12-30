@@ -1714,9 +1714,7 @@ def cmd_intake(args):
                 capture_output=True,
             )
             if r.returncode == 0:
-                base_lines = (
-                    r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n").split("\n")
-                )
+                base_lines = r.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n")
         # A file with no hunk (a rename, a mode change, a binary) counts as one unit of its own.
         for unit in f["hunks"] or [f]:
             # Line numbers move whenever the base branch does, so a hunk's place is which of the identical blocks in
