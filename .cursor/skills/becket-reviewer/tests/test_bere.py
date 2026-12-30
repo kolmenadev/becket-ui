@@ -1039,6 +1039,7 @@ class Markers(unittest.TestCase):
         comment="",
         outdated=False,
         links=None,
+        then=None,
         resolved_by=None,
         pr_author="someone",
         earlier_more=False,
@@ -1063,6 +1064,16 @@ class Markers(unittest.TestCase):
         head = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
         ).stdout.strip()
+        # A push after the review Bere's state records: the PR's head moves, the recorded one stays.
+        reviewed = head
+        if then:
+            git = ["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+            for p, t in then.items():
+                (repo / p).write_text(t)
+            subprocess.run(git + ["add", "-A"], check=True)
+            subprocess.run(git + ["commit", "-qm", "then"], check=True)
+            head = subprocess.run(git + ["rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+            diff = subprocess.run(git + ["diff", base + "...HEAD"], capture_output=True, text=True).stdout
         env = dict(os.environ, PATH=fake_gh(tmp, "mkolmena") + ":" + os.environ["PATH"])
         env.pop("GITHUB_ACTIONS", None)
         if api:
@@ -1071,10 +1082,10 @@ class Markers(unittest.TestCase):
             (tmp / "gh" / side).mkdir()
             (tmp / "gh" / side / "pnpm-lock.yaml").write_text(text)
         (tmp / "gh/pr.diff").write_text(diff)
-        # Every state below names this head, which Bere finished a status on, unless the test says it didn't.
+        # Every state below names this commit, which Bere finished a status on, unless the test says it didn't.
         (tmp / "gh/statuses.json").write_text(
             json.dumps(
-                {head: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]}
+                {reviewed: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]}
                 if has_status
                 else {}
             )
@@ -1121,7 +1132,7 @@ class Markers(unittest.TestCase):
                                                 "selection": "MAV-533",
                                                 "failed_checks": [],
                                             },
-                                            **dict(state, head_sha=head),
+                                            **dict(state, head_sha=reviewed),
                                         )
                                         if "head_sha" in state
                                         else state
@@ -5142,6 +5153,30 @@ class IncrementalReview(unittest.TestCase):
         [[hunk]] = json.loads((ws / "hunks.json").read_text()).values()
         self.assertEqual(hunk["added"], [38])
 
+    def test_a_push_beside_an_unread_file_never_passes_as_already_reviewed(self):
+        first = self.commit(
+            {self.badge: self.changed_badge(line2="export const line2 = 'two';"), "src/x.ts": "// \0\nrun();\n"}
+        )
+        body = self.review()
+        self.assertEqual(list(self.state["ledger"]), [self.badge])
+        self.commit({})
+        pr = self.pr(self.intake(body, {first: [bere_status()]}))
+        self.assertEqual((pr["already_reviewed"], [x["path"] for x in pr["not_reviewed"]]), ("", ["src/x.ts"]))
+        self.assertIn("isn't exactly what a passing review covered", pr["full_review_because"])
+
+    def test_a_file_whose_name_git_escapes_never_counts_as_reviewed(self):
+        # The name in the diff isn't the one the base commit holds, so nothing shows its hunks are the same.
+        names = ['src/a"b.ts', "src/a\\b.ts"]
+        self.git("switch", "-q", "main")
+        self.commit(dict.fromkeys(names, "run();\n"))
+        self.git("switch", "-qC", "pr")
+        first = self.commit(dict.fromkeys([*names, "src/c.ts"], "walk();\n"))
+        body = self.review()
+        self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})
+        ws = self.intake(body, {first: [bere_status()]})
+        self.assertTrue(self.pr(ws)["incremental"], self.pr(ws)["full_review_because"])
+        self.assertEqual(sorted(self.selected(ws)), [self.badge, 'src/a\\"b.ts', "src/a\\\\b.ts"])
+
     def test_a_review_that_chose_files_another_way_is_no_start_for_a_re_review(self):
         first = self.second_push()
         for selection in (None, "MAV-0"):
@@ -5505,6 +5540,221 @@ class SkippedRunStatus(unittest.TestCase):
     def test_no_status_when_commit_status_is_off(self):
         ws = self.skipped("no reviewable files after the filters", commit_status=False)
         self.assertFalse((ws / "out/status-final.json").exists())
+
+
+class UnreadFiles(unittest.TestCase):
+    def intake(self, *files):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-unread-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text("\n".join(files) + "\n")
+        run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t", "--head", "b" * 40)
+        return tmp / "ws", json.loads((tmp / "ws/pr.json").read_text())
+
+    def binary(self, path, mark="Binary files a/{0} and b/{0} differ"):
+        return f"diff --git a/{path} b/{path}\nindex 1111111..2222222 100644\n{mark.format(path)}"
+
+    def test_a_source_file_marked_as_binary_fails_the_status_and_is_named(self):
+        for diff, name in (
+            (self.binary("packages/react/src/x.ts"), "packages/react/src/x.ts"),
+            (self.binary("packages/react/src/x.ts", "GIT binary patch\nliteral 4"), "packages/react/src/x.ts"),
+            # Filtered out or not, it can't be told from source by its name alone.
+            (self.binary("pnpm-lock.yaml"), "pnpm-lock.yaml"),
+            (self.binary("packages/react/src/x.png.ts"), "packages/react/src/x.png.ts"),
+            # A `file:` dependency installs from a .tgz and a .wasm runs, so neither is an asset.
+            (self.binary("vendor/dep.tgz"), "vendor/dep.tgz"),
+            (self.binary("packages/react/src/x.wasm"), "packages/react/src/x.wasm"),
+            (
+                'diff --git "a/src/\\303\\261.ts" "b/src/\\303\\261.ts"\n'
+                'Binary files "a/src/\\303\\261.ts" and "b/src/\\303\\261.ts" differ',
+                "src/ñ.ts",
+            ),
+        ):
+            with self.subTest(name):
+                ws, _pr = self.intake(diff)
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+                self.assertEqual((status["state"], status["description"]), ("failure", f"Not reviewed: {name}"))
+                self.assertIn(f"`{name}`: git marks it as binary", (ws / "out/skip.md").read_text())
+
+    def test_an_unread_file_fails_a_skip_whatever_the_gates_say(self):
+        for key, problems, gate in (
+            ("lockfile", [], "Lockfile gate passed"),
+            ("lockfile", ["a@1.0.0 gets b from evil@1.0.0"], "Lockfile gate failed"),
+            # MAV-512's gate, from main: a passed one names the label, a failed one would fail the status anyway.
+            ("workflows", [], "Workflow gate passed"),
+            ("workflows", ["No maintainer has added `bere-workflow-ok`"], "Workflow gate failed"),
+        ):
+            with self.subTest(gate):
+                ws, pr = self.intake(self.binary("src/x.ts"))
+                pr[key] = {
+                    "status": f"{gate}. pnpm-lock.yaml: 1 added",
+                    "text": "Added: `a@1.0.0`.",
+                    "problems": problems,
+                }
+                (ws / "pr.json").write_text(json.dumps(pr))
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                self.assertEqual(
+                    json.loads((ws / "out/status-final.json").read_text())["payload"],
+                    {"state": "failure", "context": "bere", "description": "Not reviewed: src/x.ts"},
+                )
+                skip = (ws / "out/skip.md").read_text()
+                self.assertIn(f"**{gate}.** Added: `a@1.0.0`.", skip)
+                self.assertIn("**Not reviewed, so the merge stays blocked:** `src/x.ts`: git marks it as binary", skip)
+
+    def test_a_binary_asset_is_still_skipped(self):
+        for diff in (
+            self.binary("docs/logo.png"),
+            self.binary("docs/Logo.PNG"),
+            self.binary("packages/react/fonts/inter.woff2"),
+            self.binary("packages/react/fonts/inter.otf"),
+            self.binary("docs/photo.avif"),
+            'diff --git a/docs/n.png "b/docs/\\303\\261.png"\nrename from docs/n.png\n'
+            'rename to "docs/\\303\\261.png"\nBinary files a/docs/n.png and "b/docs/\\303\\261.png" differ',
+            'diff --git "a/docs/\\303\\261.png" "b/docs/\\303\\261.png"\n'
+            'Binary files "a/docs/\\303\\261.png" and "b/docs/\\303\\261.png" differ',
+        ):
+            with self.subTest(diff):
+                ws, pr = self.intake(diff)
+                self.assertEqual(pr["not_reviewed"], [])
+                self.assertEqual(json.loads((ws / "files.json").read_text())[0]["skip"], "binary file")
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "success")
+
+    def test_a_name_git_quotes_is_read_as_the_repository_holds_it(self):
+        _out, ws = Markers().review("mkolmena", {}, head_files={"docs/ñandú 日本.md": "a\n"})
+        self.assertIn("docs/ñandú 日本.md", [f["path"] for f in json.loads((ws / "files.json").read_text())])
+        ws, _pr = self.intake(
+            'diff --git a/src/b.ts "b/src/a\\""\nsimilarity index 90%\nrename from src/b.ts\nrename to "src/a\\""\n'
+            "@@ -1 +1 @@\n-a\n+b"
+        )
+        self.assertEqual(json.loads((ws / "files.json").read_text())[0]["path"], 'src/a\\"')
+
+    def test_the_walkthrough_names_the_unread_file_above_the_fold(self):
+        ws, _pr = self.intake(
+            self.binary("packages/react/src/x.ts"),
+            file_diff(".changeset/a.md", ["---", '"@becket-ui/react": patch', "---", "", "Fix."], new=True),
+        )
+        (ws / "config.json").write_text(
+            json.dumps(dict(json.loads((ws / "config.json").read_text()), request_changes_workflow=True))
+        )
+        for step in ("18.22:gate", "18.16", "18.17", "18.7", "18.21"):
+            run("run", step, "--ws", str(ws))
+        body = (ws / "out/walkthrough.md").read_text()
+        self.assertIn(
+            "**Not reviewed, so the merge stays blocked:** `packages/react/src/x.ts`: git marks it as binary",
+            re.sub(r"<details>.*?</details>", "", body, flags=re.S),
+        )
+        self.assertIn("Merge risk:** 🟡 Moderate", body)
+        self.assertNotIn("x.ts", (ws / "out/review-details.md").read_text(), "it isn't a file with nothing to review")
+        self.assertEqual(json.loads((ws / "out/review-event.json").read_text())["event"], "REQUEST_CHANGES")
+        self.assertEqual(
+            json.loads((ws / "out/status-final.json").read_text())["payload"],
+            {"state": "failure", "context": "bere", "description": "Not reviewed: packages/react/src/x.ts"},
+        )
+
+    def test_a_file_name_can_t_close_the_block_that_names_it(self):
+        _ws, pr = self.intake(self.binary("src/`<!-- bere:risk-end -->.ts"))
+        self.assertEqual(pr["not_reviewed"][0]["path"], "src/??!-- bere:risk-end --?.ts")
+
+    def test_an_unread_file_lifts_no_standing_block(self):
+        ws = event_ws(standing=[{"id": 55, "login": "github-actions[bot]"}])
+        self.assertTrue((ws / "out/dismissal-55.json").exists())
+        (ws / "out/dismissal-55.json").unlink()
+        (ws / "pr.json").write_text(
+            json.dumps(
+                dict(json.loads((ws / "pr.json").read_text()), not_reviewed=[{"path": "x.ts", "why": "it is binary"}])
+            )
+        )
+        run("run", "18.17", "--ws", str(ws))
+        self.assertFalse((ws / "out/dismissal-55.json").exists())
+
+    def test_an_unread_file_still_blocks_after_a_push_that_leaves_it_alone(self):
+        _out, ws = Markers().review(
+            "mkolmena",
+            {"head_sha": "the first head"},
+            head_files={"src/x.ts": "// \0\nrun();\n"},
+            then={"docs/logo.png": "\0"},
+            # Nothing in the pull request but the unread file is left to read.
+            cfg={"path_filters": ["!docs/a.md"]},
+        )
+        pr = json.loads((ws / "pr.json").read_text())
+        self.assertTrue(pr["incremental"], "it took the re-review path")
+        self.assertEqual([f["path"] for f in json.loads((ws / "files.json").read_text())], ["docs/logo.png"])
+        self.assertEqual([x["path"] for x in pr["not_reviewed"]], ["src/x.ts"])
+        self.assertEqual(
+            (pr["mode"], pr["skip_reason"]), ("followup", None), "a skipped run would leave the old walkthrough up"
+        )
+        for step in ("18.17", "18.11", "18.7:state", "18.21"):
+            run("run", step, "--ws", str(ws))
+        walkthrough = json.loads((ws / "out/walkthrough.json").read_text())
+        self.assertEqual(walkthrough["method"], "PATCH")
+        self.assertIn("**Not reviewed, so the merge stays blocked:** `src/x.ts`", walkthrough["payload"]["body"])
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_an_unread_file_fails_a_rerun_with_no_new_commit(self):
+        # A Bere from before MAV-534 may have passed this head.
+        _out, ws = Markers().review("mkolmena", {"head_sha": "this head"}, head_files={"src/x.ts": "// \0\nrun();\n"})
+        pr = json.loads((ws / "pr.json").read_text())
+        self.assertEqual((pr["mode"], pr["skip_reason"]), ("followup", None))
+        for step in ("18.17", "18.11", "18.7:state", "18.21"):
+            run("run", step, "--ws", str(ws))
+        self.assertIn(
+            "**Not reviewed, so the merge stays blocked:** `src/x.ts`",
+            json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"],
+        )
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_a_deleted_unread_file_frees_a_pr_that_no_review_has_read(self):
+        # A skipped run's comment holds no record. The follow-up after it writes the first, and a later run posts a
+        # status only when that one names the failed checks (MAV-523).
+        for walkthrough, status in (
+            ("<!-- bere:walkthrough -->\n> **Review skipped:** no reviewable files.", "success"),
+            # A record that can't be read may have named a failed check.
+            ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->\nedited", None),
+        ):
+            with self.subTest(walkthrough):
+                _out, ws = Markers().review(
+                    "mkolmena",
+                    {},
+                    head_files={"src/x.ts": "// \0\nrun();\n"},
+                    cfg={"path_filters": ["!docs/**"]},
+                    walk_body=lambda _head, _base, walkthrough=walkthrough: walkthrough,
+                )
+                self.assertEqual(json.loads((ws / "pr.json").read_text())["mode"], "followup")
+                for step in ("18.17", "18.11", "18.7:state", "18.21"):
+                    run("run", step, "--ws", str(ws))
+                body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+                _out, ws = Markers().review(
+                    "mkolmena",
+                    {},
+                    cfg={"path_filters": ["!docs/**"]},
+                    # No thread is left to follow up on.
+                    resolved_by="teammate",
+                    walk_body=lambda _head, _base, body=body: body,
+                )
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                final = ws / "out/status-final.json"
+                self.assertEqual(json.loads(final.read_text())["payload"]["state"] if final.exists() else None, status)
+
+    def test_an_unread_file_fails_the_status_after_a_record_that_doesn_t_name_the_failed_checks(self):
+        # Such a record alone posts no status (MAV-523), which would leave an earlier pass on the same head standing.
+        tmp = Path(tempfile.mkdtemp(prefix="bere-unread-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(self.binary("src/x.ts") + "\n")
+        (tmp / "ws").mkdir()
+        (tmp / "ws/last-run.json").write_text(json.dumps({"head_sha": "a" * 40, "selection": "MAV-533"}))
+        run("intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t", "--head", "b" * 40)
+        run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+        self.assertEqual(
+            json.loads((tmp / "ws/out/status-final.json").read_text())["payload"],
+            {"state": "failure", "context": "bere", "description": "Not reviewed: src/x.ts"},
+        )
+
+    def test_a_deleted_binary_marked_file_blocks_nothing(self):
+        ws, pr = self.intake(
+            "diff --git a/src/x.wasm b/src/x.wasm\ndeleted file mode 100644\nindex 1111111..0000000\n"
+            "Binary files a/src/x.wasm and /dev/null differ"
+        )
+        self.assertEqual(pr["not_reviewed"], [])
+        self.assertEqual(json.loads((ws / "files.json").read_text())[0]["skip"], "binary file")
 
 
 class FilteredFiles(unittest.TestCase):

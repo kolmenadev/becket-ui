@@ -16,7 +16,7 @@ Let the reader see the limits of the review: which files it read, which it skipp
 
 1. With `review_status` off, write nothing.
 2. Otherwise write a collapsed section with: the configuration source, the review profile and the routing profile; the commit range; the context used (guideline files, learnings); how many findings were verified, or why none were; the model calls by model and effort, with estimated tokens.
-3. Then the file lists: selected for processing, ignored by path filters, with no reviewable changes, approved at triage, skipped as similar, skipped as too large.
+3. Then the file lists: selected for processing, ignored by path filters, with no reviewable changes, approved at triage, skipped as similar, skipped as too large. A file marked as binary that isn't an image, font, PDF or `.zip` isn't in these folded lists: step 18.17 names it above them.
 
 ## 3. How to run it
 

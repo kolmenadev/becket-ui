@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.52.0"
+VERSION = "0.53.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
@@ -1190,6 +1190,21 @@ def parse_patch(lines):
     return hunks
 
 
+# Git quotes a name with a character outside ASCII and writes the character's bytes in octal. Only those are turned
+# back: an escaped quote or control character stays escaped, so no name can break the Markdown that shows it.
+def unquote_name(name):
+    return re.sub(
+        r"\\\\|(?:\\[23][0-7]{2})+",
+        lambda m: (
+            m.group(0)
+            if m.group(0) == "\\\\"
+            else bytes(int(x, 8) for x in m.group(0).split("\\")[1:]).decode("utf-8", errors="replace")
+        ),
+        # The outer pair only: a name that ends in a quote has an escaped one before it.
+        re.sub(r'^"(.*)"$', r"\1", name),
+    )
+
+
 # style-check keep: two callers (intake, changed_since), but inlined it would push intake past 410 lines
 def parse_diff(text):
     files, cur, buf = [], None, []
@@ -1203,10 +1218,10 @@ def parse_diff(text):
     for line in text.split("\n"):
         if line.startswith("diff --git "):
             flush()
-            m = re.match(r"diff --git a/(.*?) b/(.*)$", line)
+            m = re.match(r'diff --git "?a/(.*?)"? "?b/(.*?)"?$', line)
             cur = {
-                "path": m.group(2) if m else "",
-                "old_path": m.group(1) if m else "",
+                "path": unquote_name(m.group(2)) if m else "",
+                "old_path": unquote_name(m.group(1)) if m else "",
                 "status": "modified",
                 "binary": False,
                 "executable": False,
@@ -1233,9 +1248,9 @@ def parse_diff(text):
             cur["index"] = line
         elif not buf and line.startswith("rename from "):
             cur["status"] = "renamed"
-            cur["old_path"] = line[12:]
+            cur["old_path"] = unquote_name(line[12:])
         elif not buf and line.startswith("rename to "):
-            cur["path"] = line[10:]
+            cur["path"] = unquote_name(line[10:])
         elif not buf and (line.startswith("Binary files") or line.startswith("GIT binary patch")):
             cur["binary"] = True
         elif not buf and (line.startswith("--- ") or line.startswith("+++ ") or line.startswith("similarity ")):
@@ -1803,7 +1818,43 @@ def cmd_intake(args):
             f["kind"] = "style"
         else:
             f["kind"] = "code"
-        f["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg, executable=f["executable"])
+        # One NUL byte, or a `-diff` attribute, makes git call a source file binary and leave its text out of the diff.
+        # Only an image, a font, a PDF or a .zip is skipped for it (MAV-534). A .wasm runs, a `file:` dependency
+        # installs from a .tgz, and the repo holds no audio or video, so a person decides on those.
+        # A deleted file ships nothing, and could never leave the diff to clear the block.
+        f["unread"] = (
+            f["binary"]
+            and f["status"] != "removed"
+            and not lower.endswith(
+                (
+                    ".png",
+                    ".jpg",
+                    ".jpeg",
+                    ".gif",
+                    ".webp",
+                    ".avif",
+                    ".bmp",
+                    ".tif",
+                    ".tiff",
+                    ".ico",
+                    ".svg",
+                    ".pdf",
+                    ".woff",
+                    ".woff2",
+                    ".ttf",
+                    ".otf",
+                    ".eot",
+                    ".zip",
+                )
+            )
+        )
+        f["skip"] = (
+            "marked as binary, not reviewed"
+            if f["unread"]
+            else "binary file"
+            if f["binary"]
+            else select_file(f["path"], cfg, executable=f["executable"])
+        )
         f["filtered"] = f["skip"] in FILTER_REASONS
         if not f["skip"] and not f["hunks"]:
             f["skip"] = "no reviewable changes"
@@ -1865,6 +1916,13 @@ def cmd_intake(args):
                 not args.full and not pr["full_review_because"] and unit["hash"] in (ledger or {}).get(f["path"], [])
             )
     full_files = files  # the whole PR, before a re-review narrows it: the shipping checks judge the PR, not one push
+    # From the whole PR too: an unread file blocks until it is gone from the diff, not until the next push. The names
+    # go into Markdown and between Bere's own comment marks, so they can't hold either's characters.
+    pr["not_reviewed"] = [
+        {"path": re.sub(r"[`<>]", "?", f["path"]), "why": "git marks it as binary, so the diff has no text to read"}
+        for f in full_files
+        if f["unread"]
+    ]
     incremental = False
     last = prior.get("head_sha")
     # style-check keep: tested for the same head, then again before a hunk's changed lines are named
@@ -1928,7 +1986,7 @@ def cmd_intake(args):
                     {f["path"]: {unit["hash"] for unit in f["hunks"] or [f]} for f in files if not f["filtered"]}
                     == {path: set(hashes) for path, hashes in ledger.items()}
                     and pr.get("changed_files_total") == len(files)
-                    # A name git quotes isn't read from the diff, and two of them would count as one file.
+                    # A header that names no file leaves the name empty, and two of them would count as one file.
                     and all(f["path"] for f in files)
                     # What follows weighs threads, blocks and the scripted checks again. It can't weigh anything else
                     # that failed the last run, such as a review that wasn't posted, nor a check that needs a model.
@@ -1999,10 +2057,11 @@ def cmd_intake(args):
     # A record from before MAV-523 can't say whether a custom check failed, and with no file left to review none runs
     # again: a skip would pass over that failure and a follow-up would read it as none. The status stays as the last
     # review left it until a run with a file to review runs the checks again; `--full` doesn't lift the filters, so it
-    # changes nothing here. A failed gate still fails it: that rests on no earlier check.
+    # changes nothing here. A failed gate or an unread file still fails it: that rests on no earlier check.
     if (
         pr.get("skip_reason") == NOTHING_TO_REVIEW
         and are_checks_unknown
+        and not pr["not_reviewed"]
         and not any(gate["problems"] for gate in filter(None, (pr.get("lockfile"), pr.get("workflows"))))
     ):
         pr["skip_reason"] = (
@@ -2018,6 +2077,13 @@ def cmd_intake(args):
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
         (pr.get("skip_reason") == NOTHING_TO_REVIEW and waiting)
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
+        # So does an unread file once there is a walkthrough: only a follow-up run updates what it says. With no new
+        # commit too: a Bere from before MAV-534 may have passed this head.
+        or (
+            (pr.get("skip_reason") == NOTHING_TO_REVIEW or (pr.get("skip_reason") or "").startswith("no new commits"))
+            and pr["not_reviewed"]
+            and pr["walkthrough_comment_id"]
+        )
         # An open thread whose replies couldn't be read to the start too: a skip would pass it unweighed (MAV-523).
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left. A failed
         # status alone doesn't follow up: it may come from a pre-merge check or a review that wasn't posted, which only
@@ -5645,6 +5711,10 @@ def s_18_22(ws, phase):
                 + ([] if gates and not is_code_left_out else [f"**Review skipped:** {escape_markup(why)}."])
             )
             + "\n"
+            + "".join(
+                f"\n**Not reviewed, so the merge stays blocked:** `{x['path']}`: {x['why']}.\n"
+                for x in pr.get("not_reviewed") or []
+            )
         )
         write_text(ws.f("out", "skip.md"), body)
         if cfg.get("review_status") and pr.get("number") and "no new commits" not in why:
@@ -5682,17 +5752,22 @@ def s_18_22(ws, phase):
                 method="POST",
                 path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
                 payload={
+                    # A file that couldn't be read blocks whatever the gates say (MAV-534).
                     "state": "success"
-                    if why == NOTHING_TO_REVIEW and not (gates and gates[0]["problems"])
+                    if why == NOTHING_TO_REVIEW and not pr.get("not_reviewed") and not (gates and gates[0]["problems"])
                     else "failure",
                     "context": cfg["status_context"],
                     "description": (
-                        gates[0]["status"]
+                        "Not reviewed: {}".format(", ".join(x["path"] for x in pr["not_reviewed"]))
+                        if pr.get("not_reviewed")
+                        else gates[0]["status"]
                         if gates and (gates[0]["problems"] or not is_code_left_out)
                         else "Review skipped: " + why
                     )[:140],
                 },
-                why="commit status: the gates"
+                why="commit status: failure (a file could not be read)"
+                if pr.get("not_reviewed")
+                else "commit status: the gates"
                 if gates and (gates[0]["problems"] or not is_code_left_out)
                 else "commit status: success (nothing to review)"
                 if why == NOTHING_TO_REVIEW
@@ -6032,10 +6107,16 @@ def s_18_11(ws):
         "settled": settled,
         # What a follow-up can't weigh again, since it runs no model check and reviews no code: the failed error-mode
         # checks, and the findings meant to go inline, so a follow-up can tell one whose comment never posted (MAV-523).
-        # A follow-up on a record that doesn't name its failed checks can't name them either.
+        # A follow-up on a record that doesn't name its failed checks can't name them either. One on a walkthrough with
+        # no record, which a skipped run left, has none to miss. A record anywhere in it counts, even one set aside.
         **(
             {}
-            if ws.pr.get("mode") == "followup" and "failed_checks" not in prior
+            if ws.pr.get("mode") == "followup"
+            and "failed_checks" not in prior
+            and (
+                not ws.pr.get("walkthrough_comment_id")
+                or "<!-- bere:state:" in read_text(ws.f("context", "walkthrough-body.md"))
+            )
             else {"failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_checks") or []}
         ),
         "inline": prior.get("inline") or []
@@ -6701,7 +6782,7 @@ def s_18_17(ws):
         "🔴 High"
         if any(x["severity"] == "critical" or x["security"] or x["risk"] for x in drivers)
         else "🟡 Moderate"
-        if drivers or errs
+        if drivers or errs or pr.get("not_reviewed")
         else "🟢 Low"
     )
     # Each file group the PR touches, and whether a file of it is CI, scripts or Python tooling: the buckets the
@@ -6931,6 +7012,7 @@ def s_18_17(ws):
             "covers": pr.get("head_sha", ""),
             "drivers": drivers,
             "failed_checks": errs,
+            "not_reviewed": pr.get("not_reviewed") or [],
             "second_opinion": second,
             "second_opinion_yield": yields,
         },
@@ -6938,7 +7020,7 @@ def s_18_17(ws):
     write_text(
         ws.f("out", "merge-risk.md"),
         # Everything between the markers, so a follow-up run replaces all of it for the new head.
-        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}{}{}\n<!-- bere:risk-end -->\n".format(
+        "<!-- bere:risk -->\n**Merge risk:** {} · covers `{}`\n\n{}{}{}{}{}{}{}\n<!-- bere:risk-end -->\n".format(
             level,
             (pr.get("head_sha") or "head")[:10],
             "Open: {}. Fixing or justifying these lowers it.".format(
@@ -6957,6 +7039,11 @@ def s_18_17(ws):
             if drivers or errs
             else "Nothing at major or above is open, and no error check failed."
             + (f" {lesser:d} lesser finding{'s stay' if lesser != 1 else ' stays'} open." if lesser else ""),
+            # Here, and not only in the list of files: a follow-up run rewrites this block alone.
+            "".join(
+                f"\n\n**Not reviewed, so the merge stays blocked:** `{x['path']}`: {x['why']}."
+                for x in pr.get("not_reviewed") or []
+            ),
             "".join(
                 "\n\nStill open: [{}]({}): {}.".format(x["title"], x["url"], x["note"])
                 for x in open_items
@@ -7014,10 +7101,10 @@ def s_18_17(ws):
     unread = not pr.get("threads_complete", True) or not pr.get("reviews_complete", True)
     standing = read_json(ws.f("context", "bere-blocks.json"), [])
     event, why = "COMMENT", "default: a plain comment review"
-    if rcw and (blocking or enf.get("blocking")):
+    if rcw and (blocking or enf.get("blocking") or pr.get("not_reviewed")):
         event, why = (
             "REQUEST_CHANGES",
-            f"{len(blocking):d} findings at {at} or above are open, or an error check failed",
+            f"{len(blocking):d} findings at {at} or above are open, an error check failed, or a file was not reviewed",
         )
     elif rcw:
         why = f"nothing at {at} or above is open" + ("; Bere's earlier threads couldn't all be read" if unread else "")
@@ -7036,7 +7123,7 @@ def s_18_17(ws):
     # A plain comment doesn't replace a "changes requested", so once nothing blocks Bere dismisses its own, one per
     # login, rather than approving with comments still open. Only staged here: step 18.21 sends it, after the
     # walkthrough that records the verdicts it rests on, as send does.
-    if rcw and not blocking and not enf.get("blocking") and not unread:
+    if rcw and not blocking and not enf.get("blocking") and not pr.get("not_reviewed") and not unread:
         for r in standing:
             write_json(
                 ws.f("out", f"dismissal-{r['id']}.json"),
@@ -7386,7 +7473,9 @@ def s_18_21(ws):
         else f"Review completed: {flt.get('actionable', 0):d} actionable comments",
     )
     ev = read_json(ws.f("out", "review-event.json"), {}) or {}
-    if enf.get("blocking") or (enf.get("error_failures") and ws.cfg.get("fail_status_on_error_checks")):
+    if ws.pr.get("not_reviewed"):
+        state, desc = "failure", "Not reviewed: " + ", ".join(x["path"] for x in ws.pr["not_reviewed"])
+    elif enf.get("blocking") or (enf.get("error_failures") and ws.cfg.get("fail_status_on_error_checks")):
         state, desc = "failure", "Pre-merge check failed: " + ", ".join(enf.get("error_failures", []))[:100]
     elif ws.cfg.get("request_changes_workflow") and ev.get("unread"):
         state, desc = "failure", "Bere's earlier threads or reviews couldn't be read, so a block may stand"
