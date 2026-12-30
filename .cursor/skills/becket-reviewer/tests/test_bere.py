@@ -628,6 +628,15 @@ class Safety(unittest.TestCase):
             tmp, {"docs/a.md": "a\n", ".bere.json": json.dumps({"post_as": ["mkolmena"]})}, {"docs/a.md": "b\n"}
         )
         subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(tmp / "bare")], check=True)
+        # A commit with other review rules than the base commit's: here, no .bere.json.
+        older = subprocess.run(
+            ["git", "-C", str(tmp / "bare"), "-c", "user.email=t@t", "-c", "user.name=t"]
+            + ["commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "older"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        subprocess.run(["git", "-C", str(tmp / "bare"), "config", "diff.trustExitCode", "true"], check=True)
         (tmp / "diff.sh").write_text(f"#!/bin/sh\ntouch {tmp / 'ran'}\n")
         (tmp / "diff.sh").chmod(0o755)
         subprocess.run(["git", "-C", str(tmp / "bare"), "config", "diff.external", str(tmp / "diff.sh")], check=True)
@@ -660,31 +669,36 @@ class Safety(unittest.TestCase):
             json.dumps({base: [{"context": "bere", "state": "success", "creator": {"login": "mkolmena"}}]})
         )
         # Bere's own walkthrough says it reviewed the base commit last, so intake diffs from there.
-        (tmp / "gh/issue-comments.json").write_text(
-            json.dumps(
-                [
-                    {
-                        "id": 9,
-                        "user": {"login": "mkolmena"},
-                        "body": "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
-                            base64.b64encode(
-                                json.dumps({"head_sha": base, "merge_base": base, "ledger": {}}).encode()
-                            ).decode()
-                        ),
-                    }
-                ]
-            )
-        )
-        r = subprocess.run(
-            [sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / "ws"), "--pr", "5", "--repo", "o/r"]
-            + ["--repo-dir", str(tmp / "bare")],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(json.loads((tmp / "ws/pr.json").read_text()).get("incremental"), "it took the re-review path")
-        self.assertFalse((tmp / "ran").exists())
+        # With rules read at an earlier commit, it also compares the rules, and there it must not trust the exit code of
+        # that folder's program, which says nothing changed.
+        for rules_base, incremental in ((base, True), (older, False)):
+            with self.subTest(incremental=incremental):
+                (tmp / "gh/issue-comments.json").write_text(
+                    json.dumps(
+                        [
+                            {
+                                "id": 9,
+                                "user": {"login": "mkolmena"},
+                                "body": "<!-- bere:walkthrough -->\n"
+                                + state_block(
+                                    {"head_sha": base, "merge_base": base, "rules_base": rules_base, "ledger": {}}
+                                ),
+                            }
+                        ]
+                    )
+                )
+                r = subprocess.run(
+                    [sys.executable, "-I", str(BERE), "intake", "--ws", str(tmp / "ws"), "--pr", "5", "--repo", "o/r"]
+                    + ["--repo-dir", str(tmp / "bare")],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+                self.assertEqual(r.returncode, 0, r.stderr)
+                pr = json.loads((tmp / "ws/pr.json").read_text())
+                self.assertEqual(pr["incremental"], incremental, pr["full_review_because"])
+                self.assertEqual("the review rules may have changed" in pr["full_review_because"], not incremental)
+                self.assertFalse((tmp / "ran").exists())
 
     def test_the_keyed_job_reads_the_checker_result_from_prep_and_never_starts_node(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-keyed-", dir=ROOT.name))
@@ -1079,7 +1093,10 @@ class Markers(unittest.TestCase):
                             "<!-- bere:walkthrough -->\n<!-- bere:state:{} -->".format(
                                 base64.b64encode(
                                     json.dumps(
-                                        dict({"merge_base": base, "ledger": {}}, **dict(state, head_sha=head))
+                                        dict(
+                                            {"merge_base": base, "rules_base": base, "ledger": {}},
+                                            **dict(state, head_sha=head),
+                                        )
                                         if "head_sha" in state
                                         else state
                                     ).encode()
@@ -1540,7 +1557,11 @@ class Markers(unittest.TestCase):
         # MAV-525: a file named after a state block put one above Bere's own, and a later run took its head as
         # reviewed, read nothing and passed.
         def block(*commits):
-            return state_block({**dict(zip(("head_sha", "merge_base"), commits)), "ledger": {}} if commits else {})
+            return state_block(
+                {"head_sha": commits[0], "merge_base": commits[1], "rules_base": commits[1], "ledger": {}}
+                if commits
+                else {}
+            )
 
         out = self.review(
             "mkolmena",
@@ -3744,6 +3765,15 @@ class IncrementalReview(unittest.TestCase):
             self.assertEqual(self.pr(self.intake(body, ok))["already_reviewed"], "", name)
             (self.tmp / "gh" / name).unlink()
 
+    def test_a_state_that_names_no_commit_for_its_rules_gets_a_full_review(self):
+        first = self.second_push()
+        for state in ({"rules_base": ""}, {"rules_base": None}, {"rules_base": "e" * 40}):
+            with self.subTest(state=state):
+                self.assert_full(
+                    self.intake(self.reviewed(first, **state), {first: [bere_status()]}),
+                    "the review rules may have changed",
+                )
+
     def test_a_review_rule_that_changed_on_the_base_branch_gets_a_full_review(self):
         for path, text, full in (
             ("docs/a.md", "a\n", False),
@@ -3765,16 +3795,21 @@ class IncrementalReview(unittest.TestCase):
                 self.git("switch", "-q", "main")
                 self.commit({path: text})
                 self.git("switch", "-q", "pr")
-                self.git("merge", "-q", "--no-ff", "-m", "merge", "main")
-                ws = self.intake(body, {first: [bere_status()]})
-                if full:
-                    self.assertEqual(self.selected(ws), [".changeset/a.md", self.badge])
-                    self.assertEqual(
-                        self.pr(ws)["full_review_because"],
-                        "the review rules may have changed on the base branch since the last review",
-                    )
-                else:
-                    self.assert_passes(ws, first)
+                # The rules are read from main itself, so an empty push that doesn't take main in counts too.
+                for push in (
+                    ("commit", "-q", "--allow-empty", "-m", "x"),
+                    ("merge", "-q", "--no-ff", "-m", "x", "main"),
+                ):
+                    self.git(*push)
+                    ws = self.intake(body, {first: [bere_status()]})
+                    if full:
+                        self.assertEqual(self.selected(ws), [".changeset/a.md", self.badge])
+                        self.assertEqual(
+                            self.pr(ws)["full_review_because"],
+                            "the review rules may have changed on the base branch since the last review",
+                        )
+                    else:
+                        self.assert_passes(ws, first)
 
     def test_a_failed_gate_still_fails_a_reviewed_pr(self):
         first = self.commit(
@@ -3935,13 +3970,8 @@ class IncrementalReview(unittest.TestCase):
         # Another base branch: no commit since the last review, and the pull request does something else.
         self.second_push()
         head = self.git("rev-parse", "HEAD")
-        body = self.reviewed(head, merge_base=self.git("commit-tree", f"{self.base}^{{tree}}", "-m", "another base"))
+        body = self.reviewed(head, merge_base="e" * 40)
         self.assertEqual(self.narrowed(self.intake(body, {head: [bere_status()]})), {self.badge: [35]})
-        # A base the checkout doesn't hold can't show that the review rules stayed the same.
-        self.assert_full(
-            self.intake(self.reviewed(head, merge_base="e" * 40), {head: [bere_status()]}),
-            "the review rules may have changed",
-        )
 
     def test_a_push_on_the_same_base_stays_incremental_with_the_state_bere_wrote(self):
         first = self.commit({self.badge: self.changed_badge(line2="export const line2 = 'two';")})

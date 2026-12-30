@@ -1649,11 +1649,12 @@ def cmd_intake(args):
             pr["full_review_because"] = "the last review's state doesn't list the hunks it covered"
         elif (
             prior
-            and prior["merge_base"] != pr["merge_base"]
+            and prior.get("rules_base") != pr["base_sha"]
             and subprocess.run(
                 [
-                    *("git", "-C", repo_dir or ".", "diff", "--quiet", "--end-of-options"),
-                    *(str(prior["merge_base"]), pr["merge_base"], "--"),
+                    # As in changed_since: a folder the PR commits can hold its own git config.
+                    *("git", "-C", repo_dir or ".", "diff", "--quiet", "--no-ext-diff", "--no-textconv"),
+                    *("--end-of-options", str(prior.get("rules_base")), pr["base_sha"], "--"),
                     *CONFIG_NAMES,
                     *cfg.get("guideline_files", []),
                     *([cfg["learnings_file"]] if cfg.get("learnings_file") else []),
@@ -1663,8 +1664,9 @@ def cmd_intake(args):
                 capture_output=True,
             ).returncode
         ):
-            # A rule that came in with the new base was never applied to the hunks the ledger lists. Any exit but 0 is
-            # a change or no answer.
+            # The rules are read at the base branch's latest commit, so they can change with no merge into the pull
+            # request. One that did was never applied to the hunks the ledger lists. Any exit but 0 is a change or no
+            # answer.
             pr["full_review_because"] = "the review rules may have changed on the base branch since the last review"
     if not prior and pr.get("source") != "gh":
         # Only a review that was posted counts as "already reviewed" for a pull request on GitHub: its state
@@ -5778,6 +5780,8 @@ def s_18_11(ws):
         "v": 1,
         "head_sha": ws.pr.get("head_sha", ""),
         "merge_base": ws.pr.get("merge_base", ""),
+        # The commit the review rules were read at. A follow-up applies none, so the last review's stands.
+        "rules_base": prior.get("rules_base") if ws.pr.get("mode") == "followup" else ws.pr.get("base_sha", ""),
         "reviewed": ((prior.get("reviewed") or []) + [ws.pr.get("head_sha", "")])[-50:],
         "fingerprints": prints,
         # The commit where a review last read something. A run that passes on it names it, not itself.
