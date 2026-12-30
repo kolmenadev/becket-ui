@@ -689,6 +689,7 @@ class Safety(unittest.TestCase):
                                         "merge_base": base,
                                         "rules_base": rules_base,
                                         "ledger": {},
+                                        "selection": "MAV-533",
                                         "failed_checks": [],
                                     }
                                 ),
@@ -1113,7 +1114,13 @@ class Markers(unittest.TestCase):
                                     # A record naming a head names the failed checks too, as all since MAV-523 do.
                                     json.dumps(
                                         dict(
-                                            {"merge_base": base, "rules_base": base, "ledger": {}, "failed_checks": []},
+                                            {
+                                                "merge_base": base,
+                                                "rules_base": base,
+                                                "ledger": {},
+                                                "selection": "MAV-533",
+                                                "failed_checks": [],
+                                            },
                                             **dict(state, head_sha=head),
                                         )
                                         if "head_sha" in state
@@ -1604,6 +1611,7 @@ class Markers(unittest.TestCase):
                     "merge_base": commits[1],
                     "rules_base": commits[1],
                     "ledger": {},
+                    "selection": "MAV-533",
                     "failed_checks": [],
                 }
                 if commits
@@ -1977,7 +1985,14 @@ class Markers(unittest.TestCase):
                     walk_body=lambda head, base, record=record: (
                         "<!-- bere:walkthrough -->\n"
                         + state_block(
-                            {"head_sha": head, "merge_base": base, "rules_base": base, "ledger": {}, **record}
+                            {
+                                "head_sha": head,
+                                "merge_base": base,
+                                "rules_base": base,
+                                "ledger": {},
+                                "selection": "MAV-533",
+                                **record,
+                            }
                         )
                     ),
                 )[0]
@@ -2009,7 +2024,14 @@ class Markers(unittest.TestCase):
                     walk_body=lambda head, base, record=record: (
                         "<!-- bere:walkthrough -->\n"
                         + state_block(
-                            {"head_sha": head, "merge_base": base, "rules_base": base, "ledger": {}, **record}
+                            {
+                                "head_sha": head,
+                                "merge_base": base,
+                                "rules_base": base,
+                                "ledger": {},
+                                "selection": "MAV-533",
+                                **record,
+                            }
                         )
                     ),
                 )
@@ -2024,7 +2046,9 @@ class Markers(unittest.TestCase):
                 (tmp / "pr.diff").write_text(file_diff("docs/a.md", ["x"]) + "\n")
                 (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!docs/**"]}))
                 (tmp / "ws").mkdir()
-                (tmp / "ws/last-run.json").write_text(json.dumps({"head_sha": "a" * 40, **record}))
+                (tmp / "ws/last-run.json").write_text(
+                    json.dumps({"head_sha": "a" * 40, "selection": "MAV-533", **record})
+                )
                 run(
                     *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
                     *["--pr", "5", "--repo", "o/r", "--head", "b" * 40, "--config", str(tmp / "cfg.json")],
@@ -5118,6 +5142,39 @@ class IncrementalReview(unittest.TestCase):
         [[hunk]] = json.loads((ws / "hunks.json").read_text()).values()
         self.assertEqual(hunk["added"], [38])
 
+    def test_a_review_that_chose_files_another_way_is_no_start_for_a_re_review(self):
+        first = self.second_push()
+        for selection in (None, "MAV-0"):
+            with self.subTest(selection=selection):
+                self.assert_full(
+                    self.intake(self.reviewed(first, selection=selection), {first: [bere_status()]}),
+                    "the last review chose the files it read another way",
+                )
+        # The same head too: its status came from the older choice of files.
+        head = self.git("rev-parse", "HEAD")
+        self.assert_full(self.intake(self.reviewed(head, selection=None), {head: [bere_status()]}), "another way")
+        self.assertIn(
+            "no new commits", self.pr(self.intake(self.reviewed(head), {head: [bere_status()]}))["skip_reason"]
+        )
+
+    def test_a_local_review_that_chose_files_another_way_never_skips_the_same_head(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-selection-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(
+            "diff --git a/vendor/x.ts b/vendor/x.ts\nnew file mode 100644\n--- /dev/null\n+++ b/vendor/x.ts\n"
+            "@@ -0,0 +1 @@\n+const a = 1;\n"
+        )
+        (tmp / "ws").mkdir()
+        for record, skipped in (({}, False), ({"selection": "MAV-0"}, False), ({"selection": "MAV-533"}, True)):
+            with self.subTest(record=record):
+                (tmp / "ws/last-run.json").write_text(json.dumps({"head_sha": "b" * 40, **record}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--head", "b" * 40],
+                )
+                pr = self.pr(tmp / "ws")
+                self.assertEqual("no new commits" in (pr["skip_reason"] or ""), skipped)
+                self.assertEqual("another way" in pr["full_review_because"], not skipped)
+
     def test_a_state_without_its_merge_base_runs_a_full_review(self):
         first = self.second_push()
         body = f"<!-- bere:walkthrough -->\n\n{state_block({'v': 1, 'head_sha': first})}\n"
@@ -5448,6 +5505,133 @@ class SkippedRunStatus(unittest.TestCase):
     def test_no_status_when_commit_status_is_off(self):
         ws = self.skipped("no reviewable files after the filters", commit_status=False)
         self.assertFalse((ws / "out/status-final.json").exists())
+
+
+class FilteredFiles(unittest.TestCase):
+    def diff(self, path, head="new file mode 100644", hunk="@@ -0,0 +1 @@\n+run();"):
+        return f"diff --git a/{path} b/{path}\n{head}\n--- /dev/null\n+++ b/{path}\n{hunk}"
+
+    def test_what_can_run_or_ship_is_never_filtered_out(self):
+        c = Case(
+            [
+                self.diff("packages/mcp/src/vendor/x.ts"),
+                self.diff("packages/mcp/src/vendor/x.min.js"),
+                self.diff("packages/react/src/__markup__/x.test.ts"),
+                self.diff("packages/react/src/__markup__/y.test.mts"),
+                self.diff("packages/react/src/helpers/x.generated.ts"),
+                self.diff("packages/react/src/__markup__/x.snap", "new file mode 100755"),
+                self.diff("packages/react/src/__markup__/y.snap", "old mode 100644\nnew mode 100755"),
+                self.diff("packages/react/src/__markup__/z.snap", "index 1111111..2222222 100755"),
+                self.diff("examples/app/vendor/run", "deleted file mode 100755", "@@ -1 +0,0 @@\n-run();"),
+                self.diff("packages/tokens/theme/icon.svg"),
+                self.diff("packages/mcp/src/pnpm-lock.yaml"),
+            ]
+        )
+        self.assertEqual({p: f["skip"] for p, f in c.files().items() if f["skip"]}, {})
+
+    def test_assets_snapshots_and_lock_files_are_still_filtered_out(self):
+        c = Case(
+            [
+                self.diff("packages/react/src/__markup__/Button.png"),
+                self.diff("packages/react/src/__markup__/Button.html"),
+                self.diff("packages/react/src/__markup__/Button.snap", "old mode 100755\nnew mode 100644"),
+                self.diff("packages/react/CHANGELOG.md"),
+                self.diff("pnpm-lock.yaml"),
+                self.diff("examples/app/package-lock.json"),
+            ]
+        )
+        self.assertEqual([p for p, f in c.files().items() if not f["skip"]], [])
+        self.assertIn("no reviewable files", json.loads((c.ws / "pr.json").read_text())["skip_reason"])
+
+    def test_a_pr_of_only_code_under_a_filtered_folder_reaches_a_review_call(self):
+        c = Case([self.diff("packages/react/src/__markup__/x.test.ts")])
+        self.assertFalse(json.loads((c.ws / "pr.json").read_text())["skip_reason"])
+        for step in (["18.22", "--phase", "gate"], ["13.2", "--phase", "pre"], ["13.2", "--phase", "parse"], ["14.1"]):
+            run("run", step[0], "--ws", str(c.ws), *step[1:])
+        self.assertFalse((c.ws / "out/status-final.json").exists(), "the gate posts no Review skipped")
+        self.assertEqual(
+            json.loads((c.ws / "worklist.json").read_text()),
+            [c.files()["packages/react/src/__markup__/x.test.ts"]["fid"]],
+        )
+
+    def test_a_skipped_file_keeps_its_risk(self):
+        png = "packages/tokens/theme/logo.png"
+        f = Case([f"diff --git a/{png} b/{png}\nBinary files a/{png} and b/{png} differ"]).files()[png]
+        self.assertEqual((f["skip"], f["risk"]), ("binary file", ["path matches packages/tokens/theme/**"]))
+
+    def test_a_path_filter_over_code_never_passes_a_pr_on_its_own(self):
+        for filters, path, reason in (
+            (["!vendor/**"], "vendor/x.ts", "`path_filters` leaves code unreviewed: vendor/x.ts"),
+            (["docs/**"], "vendor/x.ts", "`path_filters` leaves code unreviewed: vendor/x.ts"),
+            (["!vendor/**"], "vendor/notes.txt", "no reviewable files after the filters"),
+            (["!**/pnpm-lock.yaml"], "pnpm-lock.yaml", "no reviewable files after the filters"),
+            (["docs/**"], "examples/app/package-lock.json", "no reviewable files after the filters"),
+        ):
+            with self.subTest(path, filters=filters):
+                tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+                (tmp / "pr.diff").write_text(self.diff(path) + "\n")
+                (tmp / "cfg.json").write_text(json.dumps({"path_filters": filters}))
+                run(
+                    *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+                    *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+                )
+                self.assertEqual(json.loads((tmp / "ws/pr.json").read_text())["skip_reason"], reason)
+                run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+                status = json.loads((tmp / "ws/out/status-final.json").read_text())["payload"]
+                self.assertEqual(
+                    (status["state"], status["description"]),
+                    ("failure" if reason.startswith("`path_filters`") else "success", "Review skipped: " + reason),
+                )
+
+    def test_a_path_filter_over_code_keeps_what_the_gates_say(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(self.diff("vendor/x.ts") + "\n")
+        (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!vendor/**"]}))
+        run(
+            *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        )
+        pr = json.loads((tmp / "ws/pr.json").read_text())
+        skipped = "Review skipped: `path_filters` leaves code unreviewed: vendor/x.ts"
+        for key, problems, gate, description in (
+            ("lockfile", ["a@1.0.0 comes from evil.example"], "Lockfile gate failed", "Lockfile gate failed. 1 added"),
+            ("lockfile", [], "Lockfile gate passed", skipped),
+            ("workflows", ["no label"], "Workflow gate failed", "Workflow gate failed. 1 added"),
+            ("workflows", [], "Workflow gate passed", skipped),
+        ):
+            with self.subTest(gate):
+                result = {"status": f"{gate}. 1 added", "text": "Added: `a@1.0.0`.", "problems": problems}
+                (tmp / "ws/pr.json").write_text(json.dumps(dict(pr, **{key: result})))
+                run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+                status = json.loads((tmp / "ws/out/status-final.json").read_text())["payload"]
+                self.assertEqual((status["state"], status["description"]), ("failure", description))
+                skip = (tmp / "ws/out/skip.md").read_text()
+                self.assertIn(f"**{gate}.** Added: `a@1.0.0`.", skip)
+                self.assertIn("**Review skipped:** `path_filters` leaves code unreviewed: vendor/x.ts.", skip)
+
+    def test_a_path_filter_skip_after_a_review_fails_the_status_and_leaves_the_walkthrough_alone(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+        path = "vendor/" + "x" * 150 + ".ts"
+        (tmp / "pr.diff").write_text(self.diff(path) + "\n")
+        (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!vendor/**"], "review_status": True}))
+        run(
+            *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        )
+        ws = tmp / "ws"
+        pr = json.loads((ws / "pr.json").read_text())
+        (ws / "pr.json").write_text(json.dumps(dict(pr, number=7, walkthrough_comment_id=9)))
+        (ws / "context/walkthrough-body.md").write_text(
+            "<!-- bere:walkthrough -->\n## Walkthrough\n\nText.\n\n<!-- bere:state:e30= -->\n"
+        )
+        run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+        self.assertFalse((ws / "out/walkthrough.json").exists(), "a skip can't put back an older state or repost it")
+        self.assertFalse((ws / "out/skip-comment.json").exists(), "no new comment on every push")
+        status = json.loads((ws / "out/status-final.json").read_text())["payload"]
+        self.assertEqual(status["state"], "failure")
+        self.assertEqual(
+            status["description"], ("Review skipped: `path_filters` leaves code unreviewed: " + path)[:140]
+        )
 
 
 class RequestChanges(unittest.TestCase):

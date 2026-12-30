@@ -24,7 +24,7 @@ from pathlib import Path
 
 # 0.x while what Bere posts and reads is still settling: each change to it bumps the minor, a fix to it the patch.
 # 0.1.0 is #103-#110.
-VERSION = "0.51.0"
+VERSION = "0.52.0"
 NOTHING_TO_REVIEW = "no reviewable files after the filters"
 # A person with write access adds it after reading an outside PR's workflow change (MAV-512). Bere never does.
 WORKFLOW_LABEL = "bere-workflow-ok"
@@ -1209,6 +1209,7 @@ def parse_diff(text):
                 "old_path": m.group(1) if m else "",
                 "status": "modified",
                 "binary": False,
+                "executable": False,
                 "mode": [],
                 "index": "",
             }
@@ -1218,12 +1219,17 @@ def parse_diff(text):
             continue
         elif not buf and line.startswith("new file mode"):
             cur["status"] = "added"
+            cur["executable"] = line.endswith(" 100755")
             cur["mode"].append(line)
         elif not buf and line.startswith("deleted file mode"):
             cur["status"] = "removed"
+            cur["executable"] = line.endswith(" 100755")
         elif not buf and (line.startswith("old mode") or line.startswith("new mode")):
+            cur["executable"] = line == "new mode 100755"
             cur["mode"].append(line)
         elif not buf and line.startswith("index "):
+            # It names the mode only when the change keeps it.
+            cur["executable"] = cur["executable"] or line.endswith(" 100755")
             cur["index"] = line
         elif not buf and line.startswith("rename from "):
             cur["status"] = "renamed"
@@ -1244,21 +1250,22 @@ def parse_diff(text):
 # such a file holds; one skipped for any other reason, one added here later included, stops it.
 FILTER_REASONS = (
     "ignored by path filter",
+    "ignored by path filter, a code file",
     "not in the included paths",
-    "ignored by built-in filter (lock file, generated or binary)",
+    "not in the included paths, a code file",
+    "ignored by built-in filter (lock file)",
+    "ignored by built-in filter (generated or binary)",
 )
 
 
 # style-check keep: one caller (cmd_intake), but inlined it would push intake past 420 lines
-def select_file(path, cfg):
-    pats = cfg.get("path_filters") or []
-    inc = [p for p in pats if not p.startswith("!")]
-    exc = [p[1:] for p in pats if p.startswith("!")]
-    if any(gmatch(p, path) for p in exc):
-        return "ignored by path filter"
-    if inc:
-        return None if any(gmatch(p, path) for p in inc) else "not in the included paths"
-    if any(
+def select_file(path, cfg, *, executable):
+    # What can run or ship is reviewed wherever it sits: vitest runs a test in `__markup__/`, and the builds bundle
+    # `vendor/` and `*.generated.ts` (MAV-533). Judged on the path, as risk_of leaves tests and stories out.
+    exposed = executable or any(gmatch(p, path) for p in cfg.get("risk_paths") or [])
+    # A lock file is .yaml or .json too, but no model reads one, and a filter that leaves it out leaves out no code.
+    # style-check keep: read by the code test and the built-in filter; inlined, the glob list would be written twice
+    lock = not exposed and any(
         gmatch(p, path)
         for p in (
             "**/package-lock.json",
@@ -1269,7 +1276,45 @@ def select_file(path, cfg):
             "**/go.sum",
             "**/Gemfile.lock",
             "**/composer.lock",
-            "**/*.min.js",
+        )
+    )
+    code = (
+        exposed
+        or not lock
+        and path.lower().endswith(
+            (
+                ".ts",
+                ".tsx",
+                ".mts",
+                ".cts",
+                ".js",
+                ".jsx",
+                ".mjs",
+                ".cjs",
+                ".py",
+                ".sh",
+                ".yml",
+                ".yaml",
+                ".json",
+            )
+        )
+    )
+    pats = cfg.get("path_filters") or []
+    inc = [p for p in pats if not p.startswith("!")]
+    exc = [p[1:] for p in pats if p.startswith("!")]
+    # The config comes from the base commit, so its filters are the maintainers' choice and still hold, code or not.
+    # skip_reason reads the ending: a run that such a filter leaves with nothing to review is no pass.
+    if any(gmatch(p, path) for p in exc):
+        return "ignored by path filter" + (", a code file" if code else "")
+    if inc and not any(gmatch(p, path) for p in inc):
+        return "not in the included paths" + (", a code file" if code else "")
+    if inc:
+        return None
+    if lock:
+        return "ignored by built-in filter (lock file)"
+    if not code and any(
+        gmatch(p, path)
+        for p in (
             "**/*.min.css",
             "**/*.map",
             "dist/**",
@@ -1305,7 +1350,7 @@ def select_file(path, cfg):
             "**/*.tsbuildinfo",
         )
     ):
-        return "ignored by built-in filter (lock file, generated or binary)"
+        return "ignored by built-in filter (generated or binary)"
     return None
 
 
@@ -1367,7 +1412,7 @@ def classify(sel):
 
 
 # style-check keep: one caller (cmd_intake), but inlined it would push intake past 400 lines
-def skip_reason(pr, cfg, *, selected, total):
+def skip_reason(pr, cfg, *, files, total):
     ar = cfg.get("auto_review", {})
     title = (pr.get("title") or "").lower()
     if pr.get("state", "OPEN").upper() in ("CLOSED", "MERGED"):
@@ -1401,8 +1446,10 @@ def skip_reason(pr, cfg, *, selected, total):
         return "`@bere ignore` is in the description"
     if total > cfg.get("max_files", 150):
         return f"{total:d} files changed, over the limit of {cfg['max_files']:d}"
-    if selected == 0:
-        return NOTHING_TO_REVIEW
+    if all(f["skip"] for f in files):
+        # Not NOTHING_TO_REVIEW, which posts success: step 18.22 fails the required check instead.
+        left_out = [f["path"] for f in files if f["skip"].endswith(", a code file")]
+        return "`path_filters` leaves code unreviewed: " + ", ".join(left_out) if left_out else NOTHING_TO_REVIEW
     return None
 
 
@@ -1700,6 +1747,9 @@ def cmd_intake(args):
             pr["full_review_because"] = "the commit this pull request branches from couldn't be read"
         elif prior and ledger is None:
             pr["full_review_because"] = "the last review's state doesn't list the hunks it covered"
+        elif prior and prior.get("selection") != "MAV-533":
+            # A review from before MAV-533 left code out by its path.
+            pr["full_review_because"] = "the last review chose the files it read another way"
         elif prior and "failed_checks" not in prior:
             # A record from before MAV-523. A follow-up would read it as no failed check.
             pr["full_review_because"] = "the last review's state doesn't say which checks failed"
@@ -1729,6 +1779,9 @@ def cmd_intake(args):
         # travels in the walkthrough comment. A local note from a dry run must never make a later run skip.
         prior = read_json(ws / "last-run.json", {})
         are_checks_unknown = bool(prior.get("head_sha")) and "failed_checks" not in prior
+        if prior and prior.get("selection") != "MAV-533":
+            # As above: on the same head it would skip the code the older choice left out.
+            pr["full_review_because"] = "the last review chose the files it read another way"
     pr["walkthrough_comment_id"] = walk_id
     pr["requested_actions"] = ticks
 
@@ -1750,7 +1803,7 @@ def cmd_intake(args):
             f["kind"] = "style"
         else:
             f["kind"] = "code"
-        f["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg)
+        f["skip"] = "binary file" if f.get("binary") else select_file(f["path"], cfg, executable=f["executable"])
         f["filtered"] = f["skip"] in FILTER_REASONS
         if not f["skip"] and not f["hunks"]:
             f["skip"] = "no reviewable changes"
@@ -1801,7 +1854,10 @@ def cmd_intake(args):
                 and (
                     f["hunks"]
                     or f["skip"] == "no reviewable changes"
-                    or (f["skip"] == "binary file" and select_file(f["path"], cfg) in FILTER_REASONS)
+                    or (
+                        f["skip"] == "binary file"
+                        and select_file(f["path"], cfg, executable=f["executable"]) in FILTER_REASONS
+                    )
                 )
                 else None
             )
@@ -1929,7 +1985,7 @@ def cmd_intake(args):
             "hunks": f["hunks"],
             "skip": f["skip"],
         }
-        rec["risk"] = [] if rec["skip"] else risk_of(rec, cfg)
+        rec["risk"] = risk_of(rec, cfg)
         rec["guide_group"] = file_group(f["path"])
         hunks[fid] = rec.pop("hunks")
         for h in hunks[fid]:
@@ -1939,7 +1995,7 @@ def cmd_intake(args):
     sel = [f for f in out_files if not f["skip"]]
     pr["facts"] = classify(sel)
     if not pr.get("skip_reason"):
-        pr["skip_reason"] = skip_reason(pr, cfg, selected=len(sel), total=ntotal)
+        pr["skip_reason"] = skip_reason(pr, cfg, files=out_files, total=ntotal)
     # A record from before MAV-523 can't say whether a custom check failed, and with no file left to review none runs
     # again: a skip would pass over that failure and a follow-up would read it as none. The status stays as the last
     # review left it until a run with a file to review runs the checks again; `--full` doesn't lift the filters, so it
@@ -5573,15 +5629,20 @@ def s_18_22(ws, phase):
             return "no skip rule applies"
         ws.state["skip"] = why
         # With nothing to review but what a gate read, the gates' results are the review (MAV-546), a failed one first.
+        # Code a path filter leaves out is named next to them, and fails the status when they all passed (MAV-533).
+        is_code_left_out = why.startswith("`path_filters` leaves code unreviewed")
         gates = sorted(
-            filter(None, (pr.get("lockfile"), pr.get("workflows")) if why == NOTHING_TO_REVIEW else ()),
+            filter(
+                None,
+                (pr.get("lockfile"), pr.get("workflows")) if why == NOTHING_TO_REVIEW or is_code_left_out else (),
+            ),
             key=lambda gate: not gate["problems"],
         )
         body = (
             f"{MARK_WALK}\n{WALK_HEADER}\n\n> "
-            + (
-                "\n>\n> ".join(f"**{gate['status'].partition('.')[0]}.** {gate['text']}" for gate in gates)
-                or f"**Review skipped:** {escape_markup(why)}."
+            + "\n>\n> ".join(
+                [f"**{gate['status'].partition('.')[0]}.** {gate['text']}" for gate in gates]
+                + ([] if gates and not is_code_left_out else [f"**Review skipped:** {escape_markup(why)}."])
             )
             + "\n"
         )
@@ -5612,19 +5673,30 @@ def s_18_22(ws, phase):
                     why="replace the result of an earlier skipped run",
                 )
         # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
-        # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing.
-        if why == NOTHING_TO_REVIEW and cfg.get("commit_status") and pr.get("head_sha"):
+        # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing. Code a path filter
+        # leaves out fails it, which also replaces an earlier run's success on the same head: no status would keep it.
+        if (why == NOTHING_TO_REVIEW or is_code_left_out) and cfg.get("commit_status") and pr.get("head_sha"):
             emit(
                 ws,
                 "status-final",
                 method="POST",
                 path=repo_api_path(ws, "/statuses/{}".format(pr["head_sha"])),
                 payload={
-                    "state": "failure" if gates and gates[0]["problems"] else "success",
+                    "state": "success"
+                    if why == NOTHING_TO_REVIEW and not (gates and gates[0]["problems"])
+                    else "failure",
                     "context": cfg["status_context"],
-                    "description": gates[0]["status"][:140] if gates else "Review skipped: " + why,
+                    "description": (
+                        gates[0]["status"]
+                        if gates and (gates[0]["problems"] or not is_code_left_out)
+                        else "Review skipped: " + why
+                    )[:140],
                 },
-                why="commit status: the gates" if gates else "commit status: success (nothing to review)",
+                why="commit status: the gates"
+                if gates and (gates[0]["problems"] or not is_code_left_out)
+                else "commit status: success (nothing to review)"
+                if why == NOTHING_TO_REVIEW
+                else "commit status: failure (code left unreviewed)",
             )
         return "review skipped: " + why
     if ws.posting() and cfg.get("abort_on_close"):
@@ -5949,6 +6021,8 @@ def s_18_11(ws):
     }
     st = {
         "v": 1,
+        # Which files a review reads: intake re-reads the whole PR after a review that chose them another way.
+        "selection": "MAV-533",
         "head_sha": ws.pr.get("head_sha", ""),
         "merge_base": ws.pr.get("merge_base", ""),
         # The commit the review rules were read at. A follow-up applies none, so the last review's stands.
