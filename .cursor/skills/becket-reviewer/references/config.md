@@ -32,7 +32,7 @@ Contents
 | `auto_title_placeholder` | `"@bere"` | Text in the PR title that asks for a generated title. |
 | `auto_title_instructions` | the repo's commit-title style | Custom wording rules for the title. |
 | `review_status` | `true` | Post review details, and the reason when a review is skipped. |
-| `commit_status` | `true` | Set a commit status: pending while running, then success or failure. Off, a failed lockfile gate blocks a merge only through a "Changes requested" review, where `request_changes_workflow` is on and the PR was reviewed. |
+| `commit_status` | `true` | Set a commit status: pending while running, then success or failure. Off, a failed lockfile or workflow gate blocks a merge only through a "Changes requested" review, where `request_changes_workflow` is on and the PR was reviewed. |
 | `fail_commit_status` | `false` | Set failure when the review could not be posted. |
 | `collapse_walkthrough` | `false` | Fold the walkthrough. |
 | `changed_files_summary` | `true` | Changes table in the walkthrough. |
@@ -40,7 +40,7 @@ Contents
 | `estimate_code_review_effort` | `true` | A 1 to 5 score and minutes, by rule. |
 | `assess_linked_issues` | `true` | Show the linked issue table when the `issue_assessment` check ran. |
 | `suggested_labels` | `false` | Suggest labels. |
-| `auto_apply_labels` | `false` | Apply the suggested labels. |
+| `auto_apply_labels` | `false` | Apply the suggested labels, except `bere-workflow-ok`, which only a maintainer adds (ci.md, "The workflow gate"). |
 | `labeling_instructions` | `[]` | List of `label` and `instructions`; when set, only these labels are used. |
 | `suggested_reviewers` | `false` | Suggest reviewers from recent authors of the changed files. |
 | `auto_assign_reviewers` | `false` | Request the suggested reviewers. |

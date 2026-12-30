@@ -44,7 +44,9 @@ Do this only when `.github/workflows/publish.yml` is missing and the user asked 
 1. Add the workflow below. Do not add a second registry.
 2. Stop and tell the user to do these things, in this order. They cannot be done from the repo:
    - On GitHub: Settings → Environments → New environment `npm-publish`. Required reviewers: the maintainer. Turn **Prevent self-review** off: with a single maintainer it would block every release. Deployment branches: selected branches, `main` only. No secrets.
-   - On GitHub: Settings → Actions → General → enable **Allow GitHub Actions to create and approve pull requests**. Every run that opens or updates the Version Packages PR needs it, so leave it on.
+   - On GitHub: create a GitHub App for the Version Packages PR (this repo's is `becket-version-packages`). Webhook off; repository permissions Contents **Read and write** and Pull requests **Read and write**, nothing else; installable only on this account; installed on this repository only. Then Settings → Environments → New environment `version`, deployment branches: selected branches, `main` only, and add the App's ID as the secret `VERSION_APP_ID` and its private key as `VERSION_APP_PRIVATE_KEY`. Nowhere else holds them. Without the App, the `version` job would open the PR with `GITHUB_TOKEN`, and GitHub starts no workflow for that, so the required checks never report and the PR can't merge.
+   - To rotate the key: on the App's settings page, generate a new private key, replace `VERSION_APP_PRIVATE_KEY` in the `version` environment, then delete the old key on the App's page. Tokens the job mints expire within the hour, so nothing else needs to change.
+   - Settings → Actions → General → **Allow GitHub Actions to create and approve pull requests** stays off: no workflow needs it once the App opens the PR.
    - Merge the workflow. Its `publish` job names `environment: npm-publish`. A trusted publisher with a blank environment accepts any job, so the workflow goes in before npm names the environment.
    - Just before you merge the next Version Packages PR: on npm, for **each** of `@becket-ui/react`, `@becket-ui/tokens` and `@becket-ui/mcp`: Settings → Trusted Publisher → GitHub Actions. Owner `kolmenadev`, repository `becket-ui`, workflow filename `publish.yml`, environment `npm-publish`. Turn on **Allow npm publish**. npm warns that this is not recommended because it skips staged publishing. Changesets still runs `npm publish` and does not support `npm stage publish` yet, so leaving it unchecked makes the release workflow fail. Leave **npm dist-tag** off. The timing matters: a new trusted publisher expires if it hasn't published within 2 days. If it expired, delete it, create it again and re-run the failed Publish run.
 3. Do not merge a Version Packages PR until all of them are done. If the environment on npm and in the workflow differ, the OIDC claim doesn't match and the release fails.
@@ -82,6 +84,7 @@ jobs:
   select-mode:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       mode: ${{ steps.select-mode.outputs.mode }}
       publish-plan-artifact-id: ${{ steps.select-mode.outputs.publish-plan-artifact-id }}
@@ -97,7 +100,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: a poisoned store could change the publish plan `pack` follows (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - id: select-mode
         uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
 
@@ -105,9 +108,11 @@ jobs:
     if: needs.select-mode.outputs.mode == 'version'
     needs: select-mode
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The App's ID and key are secrets of this environment only, and it deploys from main only (MAV-442).
+    environment: version
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,9 +123,20 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job holds a token that pushes the Version Packages PR (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      # GitHub starts no workflow for what GITHUB_TOKEN pushes or opens, so main's required checks would never report
+      # on the Version Packages PR and it could never merge. The App's token starts them. It reaches only the next
+      # step, and it is revoked when the job ends.
+      - id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.VERSION_APP_ID }}
+          private-key: ${{ secrets.VERSION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
+          github-token: ${{ steps.app-token.outputs.token }}
           script: pnpm exec changeset version
 
   pack:
@@ -142,7 +158,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job builds the tarballs `publish` ships (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       - run: pnpm build
       # This job doesn't wait for ci.yml on the same push, so it checks the tarballs itself.
       - run: pnpm pack:check
@@ -176,7 +192,7 @@ jobs:
       # Trusted publishing needs npm >= 11.5.1. Node 22 does not ship that.
       - run: npm install -g npm@11.21.0 --ignore-scripts
       # This job only ships the tarballs `pack` built, so no lifecycle script needs to run here.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       # The publish plan `pack` wrote, beside the tarballs: the tags below are the ones the publish step creates.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -223,7 +239,7 @@ jobs:
           node-version-file: .nvmrc
           # No cache, as in `publish`: this job builds the tarballs `canary-publish` ships (MAV-415).
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-pnpmfile
       # Versions like 0.12.0-canary-abc1234, in the working tree only: nothing is committed or tagged.
       - run: pnpm exec changeset version --snapshot canary
       - run: pnpm build

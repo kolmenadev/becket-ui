@@ -50,7 +50,10 @@ for (const entry of byFile.values()) {
   const source = read(join(reactDir, 'src', 'components', `${entry.file}.tsx`));
   // Components without stories get an empty source: no title, no examples.
   const storiesSource = existsSync(storiesPath) ? read(storiesPath) : '';
-  const storyTitle = storiesSource.match(/title:\s*'([^']+)'/)?.[1] ?? null;
+  // Read from the meta on: a render function above it can pass its own `title`, as Toast's do.
+  const storyTitle =
+    storiesSource.match(/^(?:const meta\b|export default \{)[\s\S]*?\btitle:\s*'([^']+)'/m)?.[1] ??
+    null;
   // One example per exported story.
   const examples = [];
   const lines = storiesSource.split('\n');

@@ -18,7 +18,7 @@ Close the status opened by step 18.1, with a state a required check can act on.
 2. `failure` when a failed `error` check blocks (step 17.6).
 3. With `request_changes_workflow` on, `failure` while a finding at `request_changes_at` or above is open (step 18.17), the author's own PR included, or while a block stands and Bere's earlier threads couldn't be read.
 4. `failure` when the review could not be posted and `fail_commit_status` is on.
-5. `failure` with the lockfile gate's first problem when that gate failed, whatever the config says. A passed gate is named after the count.
+5. `failure` with the first problem of the lockfile gate or the workflow gate when one failed, whatever the review found and whatever `request_changes_workflow` and `fail_status_on_error_checks` say. With `commit_status` off this step sets no status at all. A passed gate is named after the count.
 6. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.
 
 ## 3. How to run it

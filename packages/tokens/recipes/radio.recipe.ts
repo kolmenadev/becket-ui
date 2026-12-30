@@ -17,13 +17,12 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       minWidth: 0,
       borderWidth: 0,
     },
+    // The text style comes from the Field label recipe, which RadioGroup adds, so the legend matches
+    // the labels of the other fields in a form. The margin is Field's gap below its label.
     legend: {
       padding: 0,
       marginBottom: '1',
       fontFamily: 'sans',
-      fontWeight: 'medium',
-      lineHeight: 'tight',
-      color: 'text',
     },
     root: {
       position: 'relative',
@@ -51,14 +50,16 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
           borderColor: 'indicator',
           backgroundImage: 'radial-gradient(circle, {colors.textOnIndicator} 32%, transparent 34%)',
           // Forced colors drop the gradient and repaint `indicator` as one system color, so the
-          // selected radio would match an empty one. Highlight stays, and the dot is a shape.
+          // selected radio would match an empty one. Highlight stays, and the dot is a box in a
+          // system color: a text glyph would get a Canvas backplate and vanish (MAV-465).
           _highContrast: {
             ...checkedHighContrast,
             '&::after': {
-              content: '"●"',
-              color: 'currentColor',
-              fontSize: 'xs',
-              lineHeight: '1',
+              content: '""',
+              width: '50%',
+              height: '50%',
+              borderRadius: 'full',
+              backgroundColor: 'HighlightText',
             },
           },
         },
@@ -98,7 +99,8 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
       alignItems: 'center',
       fontFamily: 'sans',
       fontWeight: 'medium',
-      lineHeight: '1',
+      // Tight is the md box's height (20px at 16px text), so the box centres on the first line of a wrapped label.
+      lineHeight: 'tight',
     },
     description: {
       fontFamily: 'sans',
@@ -112,13 +114,11 @@ export const radio: ReturnType<typeof defineSlotRecipe> = defineSlotRecipe({
         indicator: { width: '{fontSizes.md}', height: '{fontSizes.md}' },
         label: { fontSize: 'sm', minHeight: '{fontSizes.md}' },
         description: { fontSize: 'xs' },
-        legend: { fontSize: 'sm' },
       },
       md: {
         indicator: { width: '{fontSizes.lg}', height: '{fontSizes.lg}' },
         label: { fontSize: 'md', minHeight: '{fontSizes.lg}' },
         description: { fontSize: 'sm' },
-        legend: { fontSize: 'md' },
       },
     },
   },

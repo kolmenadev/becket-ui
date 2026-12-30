@@ -15,7 +15,7 @@ Keep one walkthrough comment per pull request that is always current.
 ## 2. What the script does
 
 1. Join the parts in order: marker, merge risk (step 18.17), sections, pre-merge results, the review details when no review is posted, the blocking notice, action checkboxes, footer, hidden state. The checkboxes come after every part that copies PR text, so intake reads ticks only from that fixed tail (MAV-525).
-   In a follow-up-only run (`18.7:state`), the merge risk between its markers is replaced with the one computed for the new head, and only the state block at the very end is replaced: one higher up is PR text the walkthrough copied (MAV-525).
+   In a follow-up-only run (`18.7:state`), the merge risk between its markers is replaced with the one computed for the new head, and only the state block at the very end is replaced: one higher up is PR text the walkthrough copied (MAV-525). The workflow gate's result (`references/ci.md`, "The workflow gate") goes right after the first marker, over the one an earlier follow-up put there.
 2. When no review will be posted because nothing was found, add a line that says so and put the review details here.
 3. Edit the comment created by step 18.2, or the one of an earlier run. Create a comment only when none exists.
 4. In a dry run, the default, the payload is written to `out/` and listed in `out/POSTING-PLAN.md`. It is sent only when posting is on.

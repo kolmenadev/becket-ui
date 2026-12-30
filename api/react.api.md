@@ -48,8 +48,10 @@ status?: AlertStatus;
 title?: ReactNode;
 actions?: ReactNode;
 onDismiss?: () => void;
-dismissLabel?: string;
-statusLabel?: string;
+labels?: {
+dismiss?: string;
+status?: string;
+};
 role?: 'status' | 'alert' | 'none';
 as?: ElementType;
 } & RefAttributes<HTMLDivElement>>;
@@ -60,8 +62,10 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'role'>
     title?: ReactNode;
     actions?: ReactNode;
     onDismiss?: () => void;
-    dismissLabel?: string;
-    statusLabel?: string;
+    labels?: {
+        dismiss?: string;
+        status?: string;
+    };
     role?: 'status' | 'alert' | 'none';
     as?: ElementType;
 };
@@ -272,6 +276,8 @@ export type CenterProps = ComponentPropsWithoutRef<'div'> & {
 export const Checkbox: ForwardRefExoticComponent<Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "type"> & {
 label?: ReactNode;
 description?: ReactNode;
+invalid?: boolean;
+errorText?: ReactNode;
 size?: 'sm' | 'md';
 } & RefAttributes<HTMLInputElement>>;
 
@@ -279,6 +285,8 @@ size?: 'sm' | 'md';
 export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
     label?: ReactNode;
     description?: ReactNode;
+    invalid?: boolean;
+    errorText?: ReactNode;
     size?: 'sm' | 'md';
 };
 
@@ -881,6 +889,8 @@ disabled?: boolean;
 invalid?: boolean;
 size?: RadioSize;
 legend?: ReactNode;
+helperText?: ReactNode;
+errorText?: ReactNode;
 onValueChange?: (value: string) => void;
 children?: ReactNode;
 } & RefAttributes<HTMLFieldSetElement>>;
@@ -894,6 +904,8 @@ export type RadioGroupProps = Omit<ComponentPropsWithoutRef<'fieldset'>, 'onChan
     invalid?: boolean;
     size?: RadioSize;
     legend?: ReactNode;
+    helperText?: ReactNode;
+    errorText?: ReactNode;
     onValueChange?: (value: string) => void;
     children?: ReactNode;
 };
@@ -1259,9 +1271,11 @@ export function ToastProvider(input: ToastProviderProps): JSX.Element;
 // @public (undocumented)
 export type ToastProviderProps = {
     children?: ReactNode;
-    label?: string;
     duration?: number;
-    dismissLabel?: string;
+    labels?: {
+        region?: string;
+        dismiss?: string;
+    };
 };
 
 // @public

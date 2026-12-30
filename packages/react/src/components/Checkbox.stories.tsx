@@ -18,6 +18,8 @@ const meta: Meta<typeof Checkbox> = {
     disabled: { control: { type: 'boolean' } },
     label: { control: { type: 'text' } },
     description: { control: { type: 'text' } },
+    invalid: { control: { type: 'boolean' } },
+    errorText: { control: { type: 'text' } },
   },
   parameters: {
     docs: {
@@ -26,7 +28,7 @@ const meta: Meta<typeof Checkbox> = {
           'Accessibility: WCAG 2.5.8 target size. The label row is the target, and it is at least 24px high; `sm` with a one-line label measures 24px in Chrome and Firefox.',
       },
     },
-    controls: { include: ['size', 'disabled', 'label', 'description'] },
+    controls: { include: ['size', 'disabled', 'label', 'description', 'invalid', 'errorText'] },
   },
 };
 export default meta;
@@ -57,6 +59,26 @@ export const Checked: Story = {
   },
 };
 
+export const Invalid: Story = {
+  args: {
+    description: 'You can unsubscribe anytime.',
+    errorText: 'Accept the terms to continue.',
+  },
+};
+
+export const Indeterminate: Story = {
+  args: { label: 'Select all' },
+  render: (args) => (
+    <Checkbox
+      {...args}
+      // indeterminate is a DOM property with no HTML attribute, so the app sets it through the ref.
+      ref={(input) => {
+        if (input) input.indeterminate = true;
+      }}
+    />
+  ),
+};
+
 export const Disabled: Story = {
   args: { label: 'Disabled', disabled: true, defaultChecked: true },
 };
@@ -66,6 +88,23 @@ export const Sizes: Story = {
     <Stack gap="md">
       <Checkbox size="sm" label="Small" defaultChecked />
       <Checkbox size="md" label="Medium" defaultChecked />
+    </Stack>
+  ),
+};
+
+export const LongLabel: Story = {
+  render: () => (
+    // Narrowed to the field width so each label wraps to three lines; Stack has no width prop.
+    <Stack gap="md" style={{ maxWidth: 'var(--beckui--sizes-field)' }}>
+      <Checkbox
+        size="sm"
+        label="Email me product updates, security notices and the monthly digest"
+      />
+      <Checkbox
+        size="md"
+        label="Email me product updates, security notices and the monthly digest"
+        defaultChecked
+      />
     </Stack>
   ),
 };

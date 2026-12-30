@@ -51,6 +51,10 @@ channel): `#0a3d91` becomes `oklch(0.3856 0.1483 260.54)`, and an alpha below 1 
 becomes `oklch(0.2462 0.0398 249.73 / 0.502)`). `var()`, `calc()` and other functions aren't
 accepted; set those in your own CSS after `index.css`. Empty values are skipped.
 
+Plain text takes `fonts.sans` and `code`, `kbd`, `samp` and `pre` take `fonts.mono`, through
+`--global-font-body` and `--global-font-mono` on `:root`. To give body text another font, set
+`--global-font-body` (or `font-family` on `body`) in your own CSS.
+
 Unlayered `:root` wins over `@layer tokens`. Set `data-theme="dark" | "light"` on `<html>`; any
 element can carry its own (see [Theme scope](#theme-scope)). Dark is the default. `background` /
 `text` / `muted` / `danger` are semantic: one name, two values via `data-theme`. Filled brand
