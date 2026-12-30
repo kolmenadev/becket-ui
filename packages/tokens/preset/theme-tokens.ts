@@ -201,9 +201,9 @@ export const semanticColors = {
     },
   },
   /**
-   * Focus ring and checked-state marks (Switch track, Tabs underline, Steps ring, Spinner arc,
-   * Checkbox and Radio fills). Non-text, so 3:1 on `background` and `surface` (WCAG 1.4.11);
-   * brand yellow only gets there on dark.
+   * Focus ring and checked-state marks (Switch track, Tabs underline, Steps ring and completed
+   * fill, Pagination current page, Spinner arc, Checkbox and Radio fills). Non-text, so 3:1 on
+   * `background` and `surface` (WCAG 1.4.11); brand yellow only gets there on dark.
    */
   focusRing: {
     value: {
@@ -219,7 +219,7 @@ export const semanticColors = {
       _light: 'oklch(0.54 0.12 70)',
     },
   },
-  /** Check mark, radio dot and switch thumb on `indicator`: 7.65:1 on dark, 5.05:1 on light. */
+  /** Marks and text (the current page number) on `indicator`: 7.65:1 on dark, 5.05:1 on light. */
   textOnIndicator: {
     value: {
       base: '{colors.neutral.900}',
