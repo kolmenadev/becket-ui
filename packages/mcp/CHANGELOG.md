@@ -1,5 +1,60 @@
 # @becket-ui/mcp
 
+## 0.14.0
+
+### Minor Changes
+
+- 43736b4: Components: none. `get_guidelines` takes an optional `kind`: `"becket"` returns only the
+  rules about using Becket, `"house-style"` only the code style Becket UI's own code follows, and
+  `"all"` (the default) returns the whole guide as before. A filtered answer says which kind it
+  holds. `review_usage` findings carry `ruleID`, the `kind:id` of the guide rule each check
+  enforces, and the text prints it at the end of each finding, such as
+  `[becket:use-becket-component]`.
+- 6222b71: Components: none. `review_usage` reports a `.map()` that renders a hand-written array of
+  objects as an advisory finding, `no-static-row-loop`, with the rule ID `house-style:static-rows`.
+  It never fails the check. Rows from props, state, a hook or an API, plain values and tuples aren't
+  reported.
+
+### Patch Changes
+
+- 17ff5b1: Components: none. `review_usage` treats a line with `TODO (…)` and any reference, such as
+  `TODO (GH-12)`, as an acknowledged gap; it used to need a Becket ticket ID (`TODO (MAV-106)`,
+  which still counts). A bare `TODO` is still flagged. The README gives the same `CLAUDE.md` block
+  as the guide.
+- 745a87b: Components: none. `doctor` reads `package.json`, `index.html` and each package's manifest
+  only when it's a regular file of 1 MB or less whose real path is under the working directory. A
+  committed symlink to `/dev/zero`, `/dev/stdin` or a FIFO, or to a file outside the app, no longer
+  hangs the server or reaches the reply: doctor reports the file missing. Workspaces and pnpm's
+  store, which stay under the working directory, read as before.
+- 684ee24: Components: none. `doctor` and `review_usage` echo a value read from the app only when
+  it's well formed: an installed version only when it's a semver, a Chakra UI dependency only when
+  it's a valid npm name, and a file path only when it holds plain path characters (letters, digits
+  and `_ . / @ ( ) [ ] + ~ -`, up to 200). Anything else shows as `<unrecognised value>`, in the
+  text and the structured result, so text planted in a manifest or a file name can't pose as the
+  server's. Next.js route paths such as `app/[slug]/page.tsx` and `app/@modal/(.)photo/page.tsx`
+  show as before; a path with a space in it no longer does.
+- 01ae3a9: Components: none. The guide that `get_guidelines` serves now tells you to state
+  FileUpload's file limits in `helperText`, because the component no longer prints them.
+- a9b665a: Components: none. `package.json` now carries
+  `"mcpName": "io.github.kolmenadev/becket-ui"`, the name the official MCP Registry checks to
+  confirm that the `io.github.kolmenadev/becket-ui` listing and `@becket-ui/mcp` on npm belong to
+  the same publisher. Nothing changes in the server itself.
+- 09bb601: Components: none. `review_usage` no longer stalls on a crafted file. A CSS property name
+  over 64 characters, or one on a line over 2,000 characters that the review skips, is no longer
+  carried to the lines after it, and a file of unclosed `import {` lines is scanned in linear time.
+  A file that took minutes now takes well under a second; the findings on real code are unchanged.
+- 9672896: Components: none. `suggest_theme` shows at most 12 of the colors a brand manual states,
+  like its other capped lists, and names each with at most the two words before it, cut to 24
+  characters. A crafted PDF can no longer flood the reply or spell an instruction to the agent down
+  the table; a real manual's colors and names show as before.
+- 592a30e: Components: none. `suggest_theme` skips an SVG attribute or style value over 100
+  characters before reading it, so a crafted logo can no longer stall the server for seconds.
+  `!important` is still stripped from a color value, which is then read as before.
+- c79f829: Components: none. `suggest_theme` reads a crafted PDF in linear time. A font name is cut
+  to PostScript's 127-character limit before it's cleaned up, and the colors a manual states are
+  deduplicated with a set and capped at the first 50. A PDF of 80,000 distinct hex codes took over
+  15 s and now takes about half a second; real manuals read as before.
+
 ## 0.13.0
 
 ### Minor Changes
