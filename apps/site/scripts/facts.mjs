@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,16 @@ export async function collectFacts() {
   // The catalog lists files. Glyphs is a file of icons with no component by that name, so it isn't one.
   const components = JSON.parse(
     readFileSync(new URL('mcp/dist/data/catalog.json', packages), 'utf8'),
-  ).components.filter(({ name, exports }) => exports.includes(name));
+  )
+    .components.filter(({ name, exports }) => exports.includes(name))
+    .map((component) => ({
+      ...component,
+      // A bare tag such as <figure> would be read as markup and vanish from the page. Inside code it
+      // is safe, and a backslash would show.
+      summary: component.summary.replace(/(`[^`]*`)|</g, (_match, code) => code ?? '\\<'),
+      // Only the `type` statements: each `declare const` after them repeats the same props in full.
+      types: component.dts.match(/^(?:export )?type (?:.*;$|[\s\S]*?^\}.*;$)/gm).join('\n'),
+    }));
   const [withoutClientJS, ...withClientJS] = ['none', 'optional', 'enhanced', 'required'].map(
     (tier) => components.filter(({ runtime }) => runtime === tier).map(({ name }) => name),
   );
@@ -90,6 +99,32 @@ export async function collectFacts() {
     throw new Error(`review_usage must find issues, then none, got:\n${reviews.join('\n---\n')}`);
   }
 
+  // style-check keep: searched once for each piece of code below.
+  const installation = results.installation.content.map(({ text }) => text).join('\n');
+  // /docs writes the steps for people, around the server's own code.
+  const [installCommand, installStyles, installComponents] = [
+    ['install command', /^pnpm add .*@becket-ui\/.*$/m],
+    [
+      'stylesheet imports',
+      // Both files, because the step names them; and whatever import a later release adds to them.
+      /^ {3}import '@becket-ui\/tokens\/index\.css';\n {3}import '@becket-ui\/tokens\/fonts\.css';(?:\n {3}import .*;)*$/m,
+    ],
+    ['component import', /^ {3}import \{.*\} from '@becket-ui\/react';$/m],
+  ].map(([name, pattern]) => {
+    const [code] = installation.match(pattern) ?? [];
+    if (!code) {
+      throw new Error(
+        `/docs shows the ${name} from the @becket-ui/mcp server's installation text, and ${version} has none that matches ${pattern}`,
+      );
+    }
+    return code;
+  });
+
+  // docs/ isn't in any package, so its guide comes from the release's tag, which a clone may have to
+  // fetch: `git fetch origin tag <name>`. The three packages are tagged on one commit.
+  // style-check keep: read twice from git, and named by every link the guides make to the repo.
+  const tag = `@becket-ui/tokens@${version}`;
+
   return {
     facts: {
       version,
@@ -102,7 +137,12 @@ export async function collectFacts() {
       mcpTools: results.tools.tools.map(({ name }) => name),
     },
     reference: {
-      installation: results.installation.content.map(({ text }) => text).join('\n'),
+      installation,
+      installCommand,
+      // Indented like the numbered steps they sit in. Here and not in the content files, because
+      // Prettier formats a TypeScript block there and breaks the placeholder in it.
+      installStyles: `\`\`\`tsx\n${installStyles}\n   \`\`\``,
+      installComponents: `\`\`\`tsx\n${installComponents}\n   \`\`\``,
       toolList: results.tools.tools
         // A bare tag such as <html> in a description would be read as markup and vanish from the page.
         .map(({ name, description }) => `- \`${name}\`: ${description.replace(/<[^>]+>/g, '`$&`')}`)
@@ -131,15 +171,45 @@ export async function collectFacts() {
         /Becket UI is tested left-to-right only.*? planned for 1\.0\./,
       )?.[0],
       guide: readFileSync(new URL('react/guides/building-with-becket.md', packages), 'utf8'),
-      // Only the `type` statements: each `declare const` after them repeats the same props in full.
+      releaseDate: execFileSync('git', ['log', '-1', '--format=%cs', tag], {
+        cwd: fileURLToPath(packages),
+        encoding: 'utf8',
+      }).trim(),
+      ...Object.fromEntries(
+        [
+          {
+            name: 'theming',
+            folder: 'docs',
+            guide: execFileSync('git', ['show', `${tag}:docs/THEMING.md`], {
+              cwd: fileURLToPath(packages),
+              encoding: 'utf8',
+            }),
+          },
+          {
+            name: 'appCode',
+            folder: 'packages/react/guides',
+            guide: readFileSync(new URL('react/guides/building-with-becket.md', packages), 'utf8'),
+          },
+        ].flatMap(({ name, folder, guide }) => {
+          const [, heading, lead, body] = guide
+            // A path beside the guide in the repo is nowhere on the site.
+            .replace(
+              /\]\((\.[^)]+)\)/g,
+              (_link, path) =>
+                `](${new URL(path, `https://github.com/kolmenadev/becket-ui/blob/${tag}/${folder}/`)})`,
+            )
+            .match(/^# (.+)\n([\s\S]*?)(^## [\s\S]*)/m);
+          return [
+            [`${name}Heading`, heading],
+            [`${name}Lead`, lead.trim()],
+            [`${name}Body`, body.trim()],
+          ];
+        }),
+      ),
       propTypes: components
-        .map(
-          ({ name, dts }) =>
-            `## ${name}\n\n\`\`\`ts\n${dts
-              .match(/^(?:export )?type (?:.*;$|[\s\S]*?^\}.*;$)/gm)
-              .join('\n')}\n\`\`\``,
-        )
+        .map(({ name, types }) => `## ${name}\n\n\`\`\`ts\n${types}\n\`\`\``)
         .join('\n\n'),
     },
+    components,
   };
 }

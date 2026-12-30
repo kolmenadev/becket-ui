@@ -121,6 +121,6 @@
     "@pandacss/dev": "2.7.0",
     "@pandacss/preset-base": "2.7.0",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }

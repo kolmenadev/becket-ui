@@ -343,7 +343,7 @@
     },
     "mono": {
       "$type": "fontFamily",
-      "$value": "'JetBrains Mono', 'Menlo', 'Consolas', 'monospace'"
+      "$value": "'JetBrains Mono', 'Menlo', 'Consolas', monospace"
     }
   },
   "fontSizes": {

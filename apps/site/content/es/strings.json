@@ -6,10 +6,19 @@
     "home": "Becket UI",
     "start": "Empieza",
     "agents": "Para agentes",
+    "docs": "Docs",
     "why": "Por qué",
     "status": "Estado",
     "brand": "Marca"
   },
+  "docsNavigation": "Docs",
+  "docsNav": {
+    "docs": "Introducción",
+    "docs-theming": "Temas (en inglés)",
+    "docs-building-with-becket": "Cómo escribir pantallas (en inglés)",
+    "docs-components": "Componentes (en inglés)"
+  },
+  "onThisPage": "En esta página",
   "viewMarkdown": "Ver como Markdown",
   "lastUpdated": "Última actualización:",
   "clientJS": "JavaScript que carga esta página: {{clientJSKilobytes}} KB, sin comprimir.",

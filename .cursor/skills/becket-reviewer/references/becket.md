@@ -60,8 +60,8 @@ the pull request's, then check it out. Run no `pnpm` command and no repo script 
 agent session with project hooks. If its dependencies are really needed, use a disposable machine with no
 credentials. On such a PR the check reports "not run", and it stays "not run".
 
-- Its findings are kept only on lines this review covers (the PR's own changes; on a re-review, the lines
-  changed since).
+- Its findings are kept only on lines this review covers (the PR's own changes; on a re-review, those in a
+  hunk that changed since).
 - Levels in `guides_check.inline` (default `must`) become inline comments, typed `Becket guides`, never
   verified (a script already decided them), and deduplicated against model findings on the same lines.
 - Every level is counted in the walkthrough. CI annotates all of them on the PR.
