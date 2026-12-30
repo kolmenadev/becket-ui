@@ -90,7 +90,7 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
     lastUpdated: string;
     clientJS: string;
     builtWith: string;
-    footer: Record<'site' | 'project' | 'github' | 'npm' | 'license' | 'owner', string>;
+    footer: Record<'site' | 'more' | 'project' | 'github' | 'npm' | 'license' | 'owner', string>;
     theme: string;
     showcase: string;
     review: Record<'before' | 'after' | 'issues' | 'clean' | 'output', string>;
@@ -98,10 +98,12 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
   };
   // Home comes first: the logo is its link.
   links: { href: string; label: string; isCurrent: boolean }[];
+  footerLinks: PageProps['links'];
   docsLinks: { href: string; hrefLang?: Language; label: string; isCurrent: boolean }[];
   alternates: { hreflang: string; href: string }[];
   twin: { language: Language; label: string; href: string };
   markdownHref: string;
+  feedHref?: string;
   blocks: {
     key: string;
     text: string;
@@ -168,10 +170,12 @@ export function Page({
   verification,
   strings,
   links,
+  footerLinks,
   docsLinks,
   alternates,
   twin,
   markdownHref,
+  feedHref,
   blocks,
   prompt,
   review,
@@ -300,9 +304,9 @@ export function Page({
                       itemListElement: [
                         links[0],
                         // The section the page is in, if any: its path starts with that link's.
-                        ...links
-                          .slice(1)
-                          .filter(({ href }) => url.startsWith(`${siteURL}${href}/`)),
+                        ...[...links.slice(1), ...footerLinks].filter(({ href }) =>
+                          url.startsWith(`${siteURL}${href}/`),
+                        ),
                         { label: headline, href: url.slice(siteURL.length) },
                       ].map(({ label, href }, index) => ({
                         '@type': 'ListItem',
@@ -320,6 +324,9 @@ export function Page({
       {alternates.map(({ hreflang, href }) => (
         <link key={hreflang} rel="alternate" hrefLang={hreflang} href={href} />
       ))}
+      {feedHref && (
+        <link rel="alternate" type="application/rss+xml" title={document.title} href={feedHref} />
+      )}
       <SkipLink href="#main">{strings.skipToContent}</SkipLink>
       <Image src="/brand/becket-rings-flat.svg" alt="" width="100%" data-rings="" loading="eager" />
       <Container padding="lg" as="header" data-header="">
@@ -658,14 +665,17 @@ export function Page({
                           ))}
                         </Stack>
                       )}
-                      {!['faq', 'how', 'engineering'].includes(block.key) && (
+                      {!['faq', 'how', 'engineering', 'step-paste'].includes(block.key) && (
                         <Prose
                           size={block.key === 'problem' ? 'lg' : 'md'}
                           dangerouslySetInnerHTML={{ __html: body }}
                         />
                       )}
                       {block.key === 'step-paste' && (
-                        <PromptBlock id="prompt" text={prompt} strings={strings.prompt} />
+                        <Stack gap="lg">
+                          {body.trim() && <Prose dangerouslySetInnerHTML={{ __html: body }} />}
+                          <PromptBlock id="prompt" text={prompt} strings={strings.prompt} />
+                        </Stack>
                       )}
                     </GridItem>
                   </Grid>
@@ -744,7 +754,7 @@ export function Page({
         <Stack gap="xl">
           {!display && <Separator decorative />}
           <Grid columns={{ base: 2, md: 12 }} gap="xl">
-            <GridItem colSpan={{ base: 'full', md: 6 }}>
+            <GridItem colSpan={{ base: 'full', md: 3 }}>
               <Stack gap="md">
                 <Image
                   src="/brand/becket-ui-lockup-on-dark.svg"
@@ -763,6 +773,20 @@ export function Page({
                   <strong>{strings.footer.site}</strong>
                 </Text>
                 {links.slice(1).map(({ href, label, isCurrent }) => (
+                  <Text key={href}>
+                    <Link href={href} variant="muted" aria-current={isCurrent ? 'page' : undefined}>
+                      {label}
+                    </Link>
+                  </Text>
+                ))}
+              </Stack>
+            </GridItem>
+            <GridItem colSpan={{ base: 1, md: 3 }}>
+              <Stack as="nav" aria-labelledby="footer-more" gap="sm">
+                <Text id="footer-more">
+                  <strong>{strings.footer.more}</strong>
+                </Text>
+                {footerLinks.map(({ href, label, isCurrent }) => (
                   <Text key={href}>
                     <Link href={href} variant="muted" aria-current={isCurrent ? 'page' : undefined}>
                       {label}

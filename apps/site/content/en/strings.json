@@ -29,8 +29,15 @@
   "lastUpdated": "Last updated:",
   "clientJS": "JavaScript this page loads: {{clientJSKilobytes}} KB, uncompressed.",
   "builtWith": "Built with Becket UI {{version}}. {{componentsUsableWithoutJSCount}} of its {{componentCount}} components work without JavaScript; {{componentsWithoutClientJSCount}} ship none.",
+  "footerNav": {
+    "compare": "Compare",
+    "guide-client-dashboard": "Client dashboard",
+    "guide-waitlist-landing-page": "Waitlist page",
+    "blog": "Blog"
+  },
   "footer": {
     "site": "Site",
+    "more": "Compare and guides",
     "project": "Project",
     "github": "GitHub",
     "npm": "npm",

@@ -7,6 +7,7 @@ import {
   htmlFile,
   listAlternates,
   parseSiteURL,
+  renderFeed,
   renderSitemap,
   twinPath,
 } from './routes.mjs';
@@ -72,6 +73,24 @@ test('the sitemap lists both languages and escapes its URLs', () => {
   );
   assert.equal(sitemap.match(/href="https:\/\/example\.com\/a&amp;b"/g).length, 4);
   assert.equal(escapeXML(`&<>"'`), '&amp;&lt;&gt;&quot;&apos;');
+});
+
+test('the feed names its page and itself, and escapes its text', () => {
+  assert.deepEqual(
+    renderFeed({
+      title: 'News & <notes>',
+      description: 'What "changed"',
+      language: 'es',
+      url: 'https://example.com/es/blog',
+    }).match(/<(?:title|link|description|language|atom:link)\b.*/g),
+    [
+      '<title>News &amp; &lt;notes&gt;</title>',
+      '<link>https://example.com/es/blog</link>',
+      '<description>What &quot;changed&quot;</description>',
+      '<language>es</language>',
+      '<atom:link href="https://example.com/es/blog/feed.xml" rel="self" type="application/rss+xml"/>',
+    ],
+  );
 });
 
 test('SITE_URL is an origin, with or without its last slash', () => {

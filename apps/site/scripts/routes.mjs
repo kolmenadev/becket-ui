@@ -37,6 +37,21 @@ export function escapeXML(text) {
     .replaceAll("'", '&apos;');
 }
 
+export function renderFeed({ title, description, language, url }) {
+  // Readers ask for the feed's own address (atom:link), so one that moves hosts can still be found.
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${escapeXML(title)}</title>
+    <link>${escapeXML(url)}</link>
+    <description>${escapeXML(description)}</description>
+    <language>${language}</language>
+    <atom:link href="${escapeXML(url)}/feed.xml" rel="self" type="application/rss+xml"/>
+  </channel>
+</rss>
+`;
+}
+
 export function renderSitemap(pages, siteURL) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

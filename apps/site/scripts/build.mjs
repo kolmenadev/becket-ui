@@ -8,7 +8,14 @@ import { defineBecketTheme, deriveBecketTheme } from '@becket-ui/tokens/theme';
 import { fill, selectBlocks, selectRelease } from './content.mjs';
 import { collectFacts } from './facts.mjs';
 import { createMarkdown, slugify } from './markdown.mjs';
-import { htmlFile, listAlternates, parseSiteURL, renderSitemap, twinPath } from './routes.mjs';
+import {
+  htmlFile,
+  listAlternates,
+  parseSiteURL,
+  renderFeed,
+  renderSitemap,
+  twinPath,
+} from './routes.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(site, 'dist');
@@ -397,13 +404,20 @@ for (const page of pages) {
         stylesheets,
         script,
         strings: readStrings(language, script.bytes),
-        links: pages
-          .filter(({ id }) => strings.nav[id])
-          .map(({ id, [language]: href }) => ({
-            href,
-            label: strings.nav[id],
-            isCurrent: id === page.id,
-          })),
+        ...Object.fromEntries(
+          Object.entries({ links: strings.nav, footerLinks: strings.footerNav }).map(
+            ([name, labels]) => [
+              name,
+              pages
+                .filter(({ id }) => labels[id])
+                .map(({ id, [language]: href }) => ({
+                  href,
+                  label: labels[id],
+                  isCurrent: id === page.id,
+                })),
+            ],
+          ),
+        ),
         docsLinks: pages
           .filter(({ id }) => strings.docsNav[id])
           .map(({ id, en, [language]: href }) => ({
@@ -420,6 +434,7 @@ for (const page of pages) {
           href: page[twinLanguage] ?? pages.find(({ id }) => id === 'docs')[twinLanguage],
         },
         markdownHref: twinPath(page[language]),
+        feedHref: page.id === 'blog' ? `${page[language]}/feed.xml` : undefined,
         blocks: blocks
           .map(({ key, markdown, source: richMarkdown }) => ({
             key,
@@ -489,6 +504,17 @@ for (const page of pages) {
         `${strings.lastUpdated} ${updated}`,
       ].join('\n\n')}\n`,
     );
+    if (page.id === 'blog') {
+      write(
+        `${page[language]}/feed.xml`,
+        renderFeed({
+          title: page.title[language],
+          description: page.description[language],
+          language,
+          url: siteURL + page[language],
+        }),
+      );
+    }
   }
 }
 

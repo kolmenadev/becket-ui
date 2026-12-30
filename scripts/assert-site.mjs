@@ -126,7 +126,7 @@ for (const page of pages) {
     );
     expect(
       readAttributes(html, 'link')
-        .filter(({ rel }) => rel === 'alternate')
+        .filter(({ rel, type }) => rel === 'alternate' && type !== 'application/rss+xml')
         .map(({ hreflang, href }) => `${hreflang} ${href}`)
         .join() ===
         [
@@ -200,10 +200,15 @@ for (const page of pages) {
           .join() ===
           [
             siteURL + pages[0][language],
-            ...(path.startsWith('/docs/') ? [`${siteURL}/docs`] : []),
+            ...pages
+              .filter(
+                ({ en, [language]: section }) =>
+                  ['/docs', '/compare'].includes(en) && path.startsWith(`${section}/`),
+              )
+              .map(({ [language]: section }) => siteURL + section),
             siteURL + path,
           ].join(),
-      `${path}: its breadcrumbs must go from the home page to it, through /docs for a page under it`,
+      `${path}: its breadcrumbs must go from the home page to it, through /docs or /compare for a page under one`,
     );
     const dates = graph.flatMap(({ dateModified }) => dateModified ?? []);
     expect(
@@ -286,6 +291,23 @@ for (const [path, guide] of [
   );
 }
 
+for (const path of pages
+  .filter(({ en }) => /^\/compare\b/.test(en))
+  .flatMap(({ en, es }) => [en, es])) {
+  // style-check keep: counted once, then each row is read.
+  const comparisons = marked
+    .lexer(read(dist, twinPath(path)))
+    .flatMap(({ type, rows: cells }) => (type === 'table' ? cells : []))
+    .map((cells) => cells.map(({ text }) => text).join(' | '));
+  expect(comparisons.length > 0, `${path}: needs a table of facts`);
+  for (const comparison of comparisons) {
+    expect(
+      comparison.includes('TODO(miguel): verify') || /\]\(.*\d{4}-\d{2}-\d{2}$/.test(comparison),
+      `${path}: needs a source link and the day it was checked, or "TODO(miguel): verify": ${comparison}`,
+    );
+  }
+}
+
 const notFound = read(dist, '404.html');
 for (const home of ['/', '/es/']) {
   expect(
@@ -360,9 +382,13 @@ expect(
 
 for (const file of listFiles(dist).filter((name) => /\.(html|md|txt)$/.test(name))) {
   const text = read(site, file);
+  expect(!/\{\{\w+\}\}/.test(text), `${file}: a placeholder got out`);
+  // These pages show what nobody has checked yet. The site goes live as rc1, and then none may.
   expect(
-    !/\{\{\w+\}\}|TODO\(miguel\)/.test(text),
-    `${file}: a placeholder or TODO(miguel) got out`,
+    !text.includes('TODO(miguel)') ||
+      (JSON.parse(read(site, 'site.config.json')).release === 'pre-rc' &&
+        /^dist\/(?:compare|guides|es\/(?:comparar|guias))\b/.test(file)),
+    `${file}: a TODO(miguel) got out`,
   );
   // llms-full.txt quotes the published guide, whose rule tags are HTML comments.
   expect(file.endsWith('llms-full.txt') || !text.includes('<!--'), `${file}: holds a comment`);
@@ -549,6 +575,27 @@ try {
               document.querySelector('[data-prompt]').dataset.copied,
         ),
         `${path}: the copy button didn't copy the prompt`,
+      );
+    }
+    if (await browser.$('link[type="application/rss+xml"]').isExisting()) {
+      expect(
+        (await browser.execute(async () => {
+          const feed = new DOMParser().parseFromString(
+            await (
+              await fetch(document.querySelector('link[type="application/rss+xml"]').href)
+            ).text(),
+            'application/xml',
+          );
+          // Chrome keeps what it read before a mistake in the XML, so the title alone proves nothing.
+          return !feed.querySelector('parsererror') &&
+            ['title', 'description', 'link'].every(
+              (name) => feed.querySelector(`rss[version="2.0"] > channel > ${name}`)?.textContent,
+            )
+            ? feed.querySelector('channel > link').textContent
+            : undefined;
+        })) ===
+          siteURL + path,
+        `${path}: its RSS feed needs a title, a description and a link to the page`,
       );
     }
     if (path === '/') {

@@ -113,5 +113,83 @@
       "en": "How to write the name, which logo file to use, and the brand's colors and typefaces.",
       "es": "Cómo escribir el nombre, qué archivo del logo usar y cuáles son los colores y las tipografías de la marca."
     }
+  },
+  {
+    "id": "compare",
+    "en": "/compare",
+    "es": "/es/comparar",
+    "title": {
+      "en": "Becket UI compared with shadcn/ui, Mantine, MUI and Astryx (2027)",
+      "es": "Becket UI comparado con shadcn/ui, Mantine, MUI y Astryx (2027)"
+    },
+    "description": {
+      "en": "What to check before you pick a React component library, with a source and a date for each answer.",
+      "es": "Qué revisar antes de elegir una librería de componentes en React, con fuente y fecha para cada respuesta."
+    }
+  },
+  {
+    "id": "compare-shadcn",
+    "en": "/compare/shadcn",
+    "es": "/es/comparar/shadcn",
+    "title": {
+      "en": "Becket UI or shadcn/ui: which to pick (2027)",
+      "es": "Becket UI o shadcn/ui: cuál elegir (2027)"
+    },
+    "description": {
+      "en": "When to pick Becket UI, when to pick shadcn/ui, and the facts behind each answer.",
+      "es": "Cuándo elegir Becket UI, cuándo elegir shadcn/ui y los hechos detrás de cada respuesta."
+    }
+  },
+  {
+    "id": "compare-astryx",
+    "en": "/compare/astryx",
+    "es": "/es/comparar/astryx",
+    "title": {
+      "en": "Becket UI or Astryx: which to pick (2027)",
+      "es": "Becket UI o Astryx: cuál elegir (2027)"
+    },
+    "description": {
+      "en": "When to pick Becket UI, when to pick Astryx, and the facts behind each answer.",
+      "es": "Cuándo elegir Becket UI, cuándo elegir Astryx y los hechos detrás de cada respuesta."
+    }
+  },
+  {
+    "id": "guide-client-dashboard",
+    "en": "/guides/client-dashboard",
+    "es": "/es/guias/dashboard-de-clientes",
+    "title": {
+      "en": "How to lay out a client dashboard · Becket UI",
+      "es": "Cómo organizar un dashboard de clientes · Becket UI"
+    },
+    "description": {
+      "en": "The parts of a client dashboard, why each one is there, and the prompt that builds it.",
+      "es": "Las partes de un dashboard de clientes, por qué está cada una y el prompt que lo construye."
+    }
+  },
+  {
+    "id": "guide-waitlist-landing-page",
+    "en": "/guides/waitlist-landing-page",
+    "es": "/es/guias/landing-de-lista-de-espera",
+    "title": {
+      "en": "How to lay out a waitlist landing page · Becket UI",
+      "es": "Cómo organizar una landing de lista de espera · Becket UI"
+    },
+    "description": {
+      "en": "The parts of a waitlist landing page, why each one is there, and the prompt that builds it.",
+      "es": "Las partes de una landing de lista de espera, por qué está cada una y el prompt que la construye."
+    }
+  },
+  {
+    "id": "blog",
+    "en": "/blog",
+    "es": "/es/blog",
+    "title": {
+      "en": "Blog · Becket UI",
+      "es": "Blog en español · Becket UI"
+    },
+    "description": {
+      "en": "Articles from Becket UI on keeping the screens of an AI-built app consistent.",
+      "es": "Artículos de Becket UI sobre cómo mantener consistentes las pantallas de una app hecha con IA."
+    }
   }
 ]
