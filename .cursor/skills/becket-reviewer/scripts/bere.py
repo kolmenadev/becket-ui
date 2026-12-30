@@ -2077,8 +2077,13 @@ def cmd_intake(args):
     if (cfg.get("follow_up") or {}).get("enabled", True) and (
         (pr.get("skip_reason") == NOTHING_TO_REVIEW and waiting)
         # A standing block counts too: a skipped run posts success, and the block has to be re-checked first.
-        # So does an unread file once there is a walkthrough: only a follow-up run updates what it says.
-        or (pr.get("skip_reason") == NOTHING_TO_REVIEW and pr["not_reviewed"] and pr["walkthrough_comment_id"])
+        # So does an unread file once there is a walkthrough: only a follow-up run updates what it says. With no new
+        # commit too: a Bere from before MAV-534 may have passed this head.
+        or (
+            (pr.get("skip_reason") == NOTHING_TO_REVIEW or (pr.get("skip_reason") or "").startswith("no new commits"))
+            and pr["not_reviewed"]
+            and pr["walkthrough_comment_id"]
+        )
         # An open thread whose replies couldn't be read to the start too: a skip would pass it unweighed (MAV-523).
         # A thread resolved since starts no run: a rerun with no new commit re-checks a block Bere left. A failed
         # status alone doesn't follow up: it may come from a pre-merge check or a review that wasn't posted, which only
@@ -6102,10 +6107,16 @@ def s_18_11(ws):
         "settled": settled,
         # What a follow-up can't weigh again, since it runs no model check and reviews no code: the failed error-mode
         # checks, and the findings meant to go inline, so a follow-up can tell one whose comment never posted (MAV-523).
-        # A follow-up on a record that doesn't name its failed checks can't name them either.
+        # A follow-up on a record that doesn't name its failed checks can't name them either. One on a walkthrough with
+        # no record, which a skipped run left, has none to miss. A record anywhere in it counts, even one set aside.
         **(
             {}
-            if ws.pr.get("mode") == "followup" and "failed_checks" not in prior
+            if ws.pr.get("mode") == "followup"
+            and "failed_checks" not in prior
+            and (
+                not ws.pr.get("walkthrough_comment_id")
+                or "<!-- bere:state:" in read_text(ws.f("context", "walkthrough-body.md"))
+            )
             else {"failed_checks": read_json(ws.f("enforcement.json"), {}).get("error_checks") or []}
         ),
         "inline": prior.get("inline") or []

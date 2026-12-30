@@ -5688,6 +5688,51 @@ class UnreadFiles(unittest.TestCase):
         self.assertIn("**Not reviewed, so the merge stays blocked:** `src/x.ts`", walkthrough["payload"]["body"])
         self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
 
+    def test_an_unread_file_fails_a_rerun_with_no_new_commit(self):
+        # A Bere from before MAV-534 may have passed this head.
+        _out, ws = Markers().review("mkolmena", {"head_sha": "this head"}, head_files={"src/x.ts": "// \0\nrun();\n"})
+        pr = json.loads((ws / "pr.json").read_text())
+        self.assertEqual((pr["mode"], pr["skip_reason"]), ("followup", None))
+        for step in ("18.17", "18.11", "18.7:state", "18.21"):
+            run("run", step, "--ws", str(ws))
+        self.assertIn(
+            "**Not reviewed, so the merge stays blocked:** `src/x.ts`",
+            json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"],
+        )
+        self.assertEqual(json.loads((ws / "out/status-final.json").read_text())["payload"]["state"], "failure")
+
+    def test_a_deleted_unread_file_frees_a_pr_that_no_review_has_read(self):
+        # A skipped run's comment holds no record. The follow-up after it writes the first, and a later run posts a
+        # status only when that one names the failed checks (MAV-523).
+        for walkthrough, status in (
+            ("<!-- bere:walkthrough -->\n> **Review skipped:** no reviewable files.", "success"),
+            # A record that can't be read may have named a failed check.
+            ("<!-- bere:walkthrough -->\n<!-- bere:state:e30= -->\nedited", None),
+        ):
+            with self.subTest(walkthrough):
+                _out, ws = Markers().review(
+                    "mkolmena",
+                    {},
+                    head_files={"src/x.ts": "// \0\nrun();\n"},
+                    cfg={"path_filters": ["!docs/**"]},
+                    walk_body=lambda _head, _base, walkthrough=walkthrough: walkthrough,
+                )
+                self.assertEqual(json.loads((ws / "pr.json").read_text())["mode"], "followup")
+                for step in ("18.17", "18.11", "18.7:state", "18.21"):
+                    run("run", step, "--ws", str(ws))
+                body = json.loads((ws / "out/walkthrough.json").read_text())["payload"]["body"]
+                _out, ws = Markers().review(
+                    "mkolmena",
+                    {},
+                    cfg={"path_filters": ["!docs/**"]},
+                    # No thread is left to follow up on.
+                    resolved_by="teammate",
+                    walk_body=lambda _head, _base, body=body: body,
+                )
+                run("run", "18.22", "--ws", str(ws), "--phase", "gate")
+                final = ws / "out/status-final.json"
+                self.assertEqual(json.loads(final.read_text())["payload"]["state"] if final.exists() else None, status)
+
     def test_an_unread_file_fails_the_status_after_a_record_that_doesn_t_name_the_failed_checks(self):
         # Such a record alone posts no status (MAV-523), which would leave an earlier pass on the same head standing.
         tmp = Path(tempfile.mkdtemp(prefix="bere-unread-", dir=ROOT.name))
