@@ -76,8 +76,8 @@ y la página se vuelve clara.
 
 ## Qué sigue
 
-- [Catálogo de componentes](https://kolmenadev.github.io/becket-ui/): todos los componentes, en
-  Storybook y en inglés.
+- [Componentes](/docs/components): para qué sirve cada uno, sus tipos y sus ejemplos en Storybook,
+  en inglés.
 - [Temas](/docs/theming): tus colores, tipografías y tamaños, en inglés.
 - [Cómo escribir pantallas](/docs/building-with-becket): qué componente usar y cómo escribir una
   pantalla con él, en inglés.

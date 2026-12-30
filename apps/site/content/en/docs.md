@@ -74,7 +74,7 @@ page turns light.
 
 ## Where to go next
 
-- [Component catalog](https://kolmenadev.github.io/becket-ui/): every component, in Storybook.
+- [Components](/docs/components): what each one is for, its types and its examples in Storybook.
 - [Theming](/docs/theming): your colors, fonts and sizes.
 - [Writing app code](/docs/building-with-becket): which component to use, and how to write a screen
   with it.
