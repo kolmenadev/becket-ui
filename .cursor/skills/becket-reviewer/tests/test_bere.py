@@ -5559,7 +5559,9 @@ class UnreadFiles(unittest.TestCase):
             # Filtered out or not, it can't be told from source by its name alone.
             (self.binary("pnpm-lock.yaml"), "pnpm-lock.yaml"),
             (self.binary("packages/react/src/x.png.ts"), "packages/react/src/x.png.ts"),
+            # A `file:` dependency installs from a .tgz and a .wasm runs, so neither is an asset.
             (self.binary("vendor/dep.tgz"), "vendor/dep.tgz"),
+            (self.binary("packages/react/src/x.wasm"), "packages/react/src/x.wasm"),
             (
                 'diff --git "a/src/\\303\\261.ts" "b/src/\\303\\261.ts"\n'
                 'Binary files "a/src/\\303\\261.ts" and "b/src/\\303\\261.ts" differ',
