@@ -15,7 +15,7 @@ Send to review only what needs it: files triaged `NEEDS_REVIEW`, minus those ski
 ## 2. What the script does
 
 1. Take every file that is not skipped and whose triage verdict is `NEEDS_REVIEW`.
-2. On an incremental run the file list already holds only files changed since the last reviewed commit that are still part of the pull request. A file changed and later reverted is not on it.
+2. On an incremental run the file list already holds only files changed since the last reviewed commit that are still part of the pull request. A file changed and later reverted is not on it. When that would leave nothing of a pull request that has reviewable files, the list holds the whole pull request.
 3. Write the file ids to `worklist.json`.
 
 ## 3. How to run it
