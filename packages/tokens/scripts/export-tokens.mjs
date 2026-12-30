@@ -275,8 +275,9 @@ const colorUsage = {
   'colors.linkVisited': 'Visited link text.',
   'colors.focusRing': 'Focus ring around a focused control.',
   'colors.indicator':
-    'Checked or selected mark: Checkbox, Radio, Switch track, Tabs underline, Spinner arc.',
-  'colors.textOnIndicator': 'Check mark, radio dot and switch thumb on an indicator fill.',
+    'Checked or selected mark: Checkbox, Radio, Switch track, Tabs underline, Steps, Pagination current page, Spinner arc.',
+  'colors.textOnIndicator':
+    'Check mark, radio dot, switch thumb, completed step check and current page number on an indicator fill.',
 };
 for (const entry of entries.values()) {
   if (!entry.artifact) continue;
