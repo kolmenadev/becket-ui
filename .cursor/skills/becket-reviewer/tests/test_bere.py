@@ -5583,6 +5583,32 @@ class FilteredFiles(unittest.TestCase):
                     ("failure" if reason.startswith("`path_filters`") else "success", "Review skipped: " + reason),
                 )
 
+    def test_a_path_filter_over_code_keeps_what_the_gates_say(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
+        (tmp / "pr.diff").write_text(self.diff("vendor/x.ts") + "\n")
+        (tmp / "cfg.json").write_text(json.dumps({"path_filters": ["!vendor/**"]}))
+        run(
+            *["intake", "--ws", str(tmp / "ws"), "--diff", str(tmp / "pr.diff"), "--title", "t"],
+            *["--head", "b" * 40, "--config", str(tmp / "cfg.json")],
+        )
+        pr = json.loads((tmp / "ws/pr.json").read_text())
+        skipped = "Review skipped: `path_filters` leaves code unreviewed: vendor/x.ts"
+        for key, problems, gate, description in (
+            ("lockfile", ["a@1.0.0 comes from evil.example"], "Lockfile gate failed", "Lockfile gate failed. 1 added"),
+            ("lockfile", [], "Lockfile gate passed", skipped),
+            ("workflows", ["no label"], "Workflow gate failed", "Workflow gate failed. 1 added"),
+            ("workflows", [], "Workflow gate passed", skipped),
+        ):
+            with self.subTest(gate):
+                result = {"status": f"{gate}. 1 added", "text": "Added: `a@1.0.0`.", "problems": problems}
+                (tmp / "ws/pr.json").write_text(json.dumps(dict(pr, **{key: result})))
+                run("run", "18.22", "--ws", str(tmp / "ws"), "--phase", "gate")
+                status = json.loads((tmp / "ws/out/status-final.json").read_text())["payload"]
+                self.assertEqual((status["state"], status["description"]), ("failure", description))
+                skip = (tmp / "ws/out/skip.md").read_text()
+                self.assertIn(f"**{gate}.** Added: `a@1.0.0`.", skip)
+                self.assertIn("**Review skipped:** `path_filters` leaves code unreviewed: vendor/x.ts.", skip)
+
     def test_a_path_filter_skip_after_a_review_fails_the_status_and_leaves_the_walkthrough_alone(self):
         tmp = Path(tempfile.mkdtemp(prefix="bere-filter-", dir=ROOT.name))
         path = "vendor/" + "x" * 150 + ".ts"

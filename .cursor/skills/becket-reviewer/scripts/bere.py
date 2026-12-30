@@ -5629,15 +5629,20 @@ def s_18_22(ws, phase):
             return "no skip rule applies"
         ws.state["skip"] = why
         # With nothing to review but what a gate read, the gates' results are the review (MAV-546), a failed one first.
+        # Code a path filter leaves out is named next to them, and fails the status when they all passed (MAV-533).
+        is_code_left_out = why.startswith("`path_filters` leaves code unreviewed")
         gates = sorted(
-            filter(None, (pr.get("lockfile"), pr.get("workflows")) if why == NOTHING_TO_REVIEW else ()),
+            filter(
+                None,
+                (pr.get("lockfile"), pr.get("workflows")) if why == NOTHING_TO_REVIEW or is_code_left_out else (),
+            ),
             key=lambda gate: not gate["problems"],
         )
         body = (
             f"{MARK_WALK}\n{WALK_HEADER}\n\n> "
-            + (
-                "\n>\n> ".join(f"**{gate['status'].partition('.')[0]}.** {gate['text']}" for gate in gates)
-                or f"**Review skipped:** {escape_markup(why)}."
+            + "\n>\n> ".join(
+                [f"**{gate['status'].partition('.')[0]}.** {gate['text']}" for gate in gates]
+                + ([] if gates and not is_code_left_out else [f"**Review skipped:** {escape_markup(why)}."])
             )
             + "\n"
         )
@@ -5670,11 +5675,7 @@ def s_18_22(ws, phase):
         # `bere` is a required check: a run that is not an opt-out still has to put it on the head commit, or the PR
         # stays blocked (MAV-338). A draft, an ignore and "no new commits" keep posting nothing. Code a path filter
         # leaves out fails it, which also replaces an earlier run's success on the same head: no status would keep it.
-        if (
-            (why == NOTHING_TO_REVIEW or why.startswith("`path_filters` leaves code unreviewed"))
-            and cfg.get("commit_status")
-            and pr.get("head_sha")
-        ):
+        if (why == NOTHING_TO_REVIEW or is_code_left_out) and cfg.get("commit_status") and pr.get("head_sha"):
             emit(
                 ws,
                 "status-final",
@@ -5685,10 +5686,14 @@ def s_18_22(ws, phase):
                     if why == NOTHING_TO_REVIEW and not (gates and gates[0]["problems"])
                     else "failure",
                     "context": cfg["status_context"],
-                    "description": (gates[0]["status"] if gates else "Review skipped: " + why)[:140],
+                    "description": (
+                        gates[0]["status"]
+                        if gates and (gates[0]["problems"] or not is_code_left_out)
+                        else "Review skipped: " + why
+                    )[:140],
                 },
                 why="commit status: the gates"
-                if gates
+                if gates and (gates[0]["problems"] or not is_code_left_out)
                 else "commit status: success (nothing to review)"
                 if why == NOTHING_TO_REVIEW
                 else "commit status: failure (code left unreviewed)",
