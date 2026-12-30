@@ -190,7 +190,7 @@ test('a known gap fails like a required pair once the version reaches its until'
   }
 });
 
-test('focus ring and indicator pairs are required and pass 3:1 in dark and in light', () => {
+test('focus ring and indicator pairs are required and pass 3:1, and indicator ink 4.5:1, in dark and in light', () => {
   const results = report.results.filter((result) =>
     [
       'focusRing/background',
@@ -203,7 +203,10 @@ test('focus ring and indicator pairs are required and pass 3:1 in dark and in li
   assert.equal(results.length, 10);
   for (const result of results) {
     assert.equal(result.level, 'required');
-    assert.ok(result.minimum === 3 && result.passes, `${result.foreground} ${result.theme}`);
+    assert.ok(
+      result.minimum === (result.foreground === 'textOnIndicator' ? 4.5 : 3) && result.passes,
+      `${result.foreground} ${result.theme}`,
+    );
   }
   assert.deepEqual(
     report.knownGaps.filter((result) => result.foreground === 'primary'),

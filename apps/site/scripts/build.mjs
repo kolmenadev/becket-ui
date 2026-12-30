@@ -7,7 +7,7 @@ import { defineBecketTheme, deriveBecketTheme } from '@becket-ui/tokens/theme';
 
 import { fill, selectBlocks, selectRelease } from './content.mjs';
 import { collectFacts } from './facts.mjs';
-import { createMarkdown } from './markdown.mjs';
+import { createMarkdown, slugify } from './markdown.mjs';
 import { htmlFile, listAlternates, parseSiteURL, renderSitemap, twinPath } from './routes.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,13 +27,48 @@ if (!['pre-rc', 'rc1'].includes(release)) {
   throw new Error(`site.config.json: release must be "pre-rc" or "rc1", not "${release}"`);
 }
 const siteURL = parseSiteURL(process.env.SITE_URL || 'https://becket-ui.com');
-const { facts, reference } = await collectFacts();
-const values = { ...facts, ...reference, siteURL };
-const pages = JSON.parse(readContent('pages.json'));
+const { facts, reference, components } = await collectFacts();
+const values = {
+  ...facts,
+  ...reference,
+  siteURL,
+  componentIndex: Object.entries(Object.groupBy(components, ({ group }) => group))
+    .map(
+      ([group, members]) =>
+        `## ${group}\n\n${members
+          .map(
+            ({ name, summary }) =>
+              `- [${name}](/docs/components/${slugify(name)}): ${summary.split('\n')[0]}`,
+          )
+          .join('\n')}`,
+    )
+    .join('\n\n'),
+};
+const pages = [
+  ...JSON.parse(readContent('pages.json')),
+  ...components.map(({ name, summary, runtime, exports, hooks, types, storyTitle }) => ({
+    id: 'docs-component',
+    en: `/docs/components/${slugify(name)}`,
+    title: { en: `${name} · Becket UI docs` },
+    // The summary's first line, as in the index, without the Markdown a search result would show.
+    description: {
+      en: `${name} in Becket UI. ${summary.split('\n')[0].replace(/`|\\(?=<)/g, '')}`,
+    },
+    values: {
+      componentName: name,
+      componentSummary: summary,
+      componentJS: readStrings('en', 0).runtime[runtime],
+      componentImport: `\`\`\`tsx\nimport { ${[...exports, ...hooks].join(', ')} } from '@becket-ui/react';\n\`\`\``,
+      componentTypes: `\`\`\`ts\n${types}\n\`\`\``,
+      componentStorybook: `https://kolmenadev.github.io/becket-ui/?path=/docs/${slugify(storyTitle)}--docs`,
+    },
+  })),
+];
 
 rmSync(dist, { recursive: true, force: true });
 // The supplied logo files, unchanged, for the header and for the brand page to link to.
 cpSync(join(site, '../docs/public/brand'), join(dist, 'brand'), { recursive: true });
+cpSync(join(site, '../docs/public/social-preview.png'), join(dist, 'social-preview.png'));
 const brands = JSON.parse(readContent('brands.json'));
 // What Becket has no prop for, in Becket's own variables: a second typeface and a size that follows
 // the screen for the display lines (docs/BRAND.md), block padding on a full-width band, and wrapping
@@ -67,6 +102,7 @@ h1[data-display], [data-band][data-theme] [data-display] {
     inline-size: 100%;
     justify-content: space-between;
     column-gap: var(--beckui--spacing-sm);
+    font-size: var(--beckui--font-sizes-sm);
   }
   [data-hero]:has(h1[data-display]) { padding-block-start: var(--beckui--spacing-lg); }
 }
@@ -76,6 +112,10 @@ h1[data-display], [data-band][data-theme] [data-display] {
   [data-hero] > div > div { gap: var(--beckui--spacing-xl); }
   /* The wrapper that hides the last card on a phone; as a grid it stretches the card to the row. */
   [data-showcase] > :last-child { display: grid; }
+}
+/* In reach the whole way down a long guide, if the screen is tall enough to show all of it. */
+@media (min-width: 48rem) and (min-height: 45rem) {
+  [data-docs-nav] { position: sticky; inset-block-start: var(--beckui--spacing-lg); }
 }
 [data-prompt] pre { white-space: normal; }
 [data-review] pre {
@@ -156,7 +196,9 @@ td img {
   outline: 1px solid var(--beckui--colors-border-control);
 }
 @media (max-width: 47.99rem) {
-  thead { position: absolute; clip-path: inset(50%); }
+  /* A wide header would still widen the page. */
+  thead { position: absolute; clip-path: inset(50%); inline-size: 1px; overflow: hidden; }
+  td code { white-space: normal; overflow-wrap: anywhere; }
   table, tbody, tr, td { display: block; }
   table { font-size: var(--beckui--font-sizes-md); }
   tr { padding-block: var(--beckui--spacing-md); }
@@ -254,6 +296,12 @@ for (const page of pages) {
     ['en', 'es'],
     ['es', 'en'],
   ]) {
+    if (!page[language]) continue;
+    if (!page.title?.[language] || !page.description?.[language]) {
+      throw new Error(
+        `${page[language]} needs a "title" and a "description" in "${language}": add them to "${page.id}" in content/pages.json`,
+      );
+    }
     const strings = readStrings(language, 0);
     const prompt = fill(
       selectBlocks(readContent(`${language}/prompt.txt`), release)[0].markdown,
@@ -295,6 +343,7 @@ for (const page of pages) {
       key,
       markdown: fill(markdown, {
         ...values,
+        ...page.values,
         prompt,
         statusTable,
         homeStatusTable,
@@ -303,6 +352,7 @@ for (const page of pages) {
       // The page shows cards and tags where its Markdown twin has a table and a line of names.
       source: fill(markdown, {
         ...values,
+        ...page.values,
         ...Object.fromEntries(
           Object.entries(values)
             .filter(([name]) => name.endsWith('JSNames'))
@@ -316,6 +366,8 @@ for (const page of pages) {
     }));
     // The page also changes when the prompt or the status rows it shows do.
     const updated =
+      // An English-only page holds the pinned release's own text, so it changes when a release does.
+      (!page.es && reference.releaseDate) ||
       execFileSync(
         'git',
         [
@@ -325,27 +377,47 @@ for (const page of pages) {
         ],
         { cwd: join(site, 'content'), encoding: 'utf8' },
         // Not committed yet, so it changed today.
-      ).trim() || new Date().toISOString().slice(0, 10);
+      ).trim() ||
+      new Date().toISOString().slice(0, 10);
     // style-check keep: one for the whole page; inlined, a table would lose the heading of an earlier block.
     const markdownParser = createMarkdown(elements);
     write(
       htmlFile(page[language]),
       renderPage({
         language,
-        title: blocks.find(({ key }) => key === 'heading').markdown.match(/^# (.+)$/m)[1],
+        title: page.title[language],
+        description: page.description[language],
+        headline: blocks.find(({ key }) => key === 'heading').markdown.match(/^# (.+)$/m)[1],
+        siteURL,
+        url: siteURL + page[language],
+        verification: {
+          google: process.env.PUBLIC_GSC_VERIFICATION,
+          bing: process.env.PUBLIC_BING_VERIFICATION,
+        },
         stylesheets,
         script,
         strings: readStrings(language, script.bytes),
-        links: pages.map(({ id, [language]: href }) => ({
-          href,
-          label: strings.nav[id],
-          isCurrent: id === page.id,
-        })),
+        links: pages
+          .filter(({ id }) => strings.nav[id])
+          .map(({ id, [language]: href }) => ({
+            href,
+            label: strings.nav[id],
+            isCurrent: id === page.id,
+          })),
+        docsLinks: pages
+          .filter(({ id }) => strings.docsNav[id])
+          .map(({ id, en, [language]: href }) => ({
+            href: href ?? en,
+            hrefLang: href ? undefined : 'en',
+            label: strings.docsNav[id],
+            isCurrent: id === page.id,
+          })),
         alternates: listAlternates(page, siteURL),
         twin: {
           language: twinLanguage,
           label: `${twinLanguage.toUpperCase()}, ${readStrings(twinLanguage, 0).language}`,
-          href: page[twinLanguage],
+          // An English-only page has no twin, so its reader gets the start of the Spanish docs.
+          href: page[twinLanguage] ?? pages.find(({ id }) => id === 'docs')[twinLanguage],
         },
         markdownHref: twinPath(page[language]),
         blocks: blocks
@@ -462,5 +534,5 @@ write(
 write('sitemap.xml', renderSitemap(pages, siteURL));
 
 console.log(
-  `Built ${pages.length * 2} pages for ${siteURL} (${release}) with Becket UI ${facts.version}`,
+  `Built ${pages.flatMap(({ en, es }) => [en, es]).filter(Boolean).length} pages for ${siteURL} (${release}) with Becket UI ${facts.version}`,
 );

@@ -6,7 +6,11 @@
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/docs/CODING-STYLE.md"]
     },
     "test": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/docs/CODING-STYLE.md"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/docs/CODING-STYLE.md",
+        "$TURBO_ROOT$/apps/docs/.storybook/main.ts"
+      ]
     }
   }
 }

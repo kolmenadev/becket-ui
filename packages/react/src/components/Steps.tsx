@@ -6,7 +6,7 @@ import { VisuallyHidden } from './VisuallyHidden';
 
 /** @public */
 export type StepsProps = ComponentPropsWithoutRef<'ol'> & {
-  /** Default `horizontal`. For narrow screens, pass `vertical`. */
+  /** Default `horizontal`, which stacks like `vertical` in a container narrower than 30rem. */
   orientation?: 'horizontal' | 'vertical';
   size?: 'sm' | 'md';
 };

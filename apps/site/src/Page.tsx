@@ -76,9 +76,16 @@ type DocumentProps = {
 };
 
 export type PageProps = Omit<DocumentProps, 'children'> & {
+  description: string;
+  headline: string;
+  siteURL: string;
+  url: string;
+  verification: Record<'google' | 'bing', string | undefined>;
   strings: {
     skipToContent: string;
     navigation: string;
+    docsNavigation: string;
+    onThisPage: string;
     viewMarkdown: string;
     lastUpdated: string;
     clientJS: string;
@@ -91,6 +98,7 @@ export type PageProps = Omit<DocumentProps, 'children'> & {
   };
   // Home comes first: the logo is its link.
   links: { href: string; label: string; isCurrent: boolean }[];
+  docsLinks: { href: string; hrefLang?: Language; label: string; isCurrent: boolean }[];
   alternates: { hreflang: string; href: string }[];
   twin: { language: Language; label: string; href: string };
   markdownHref: string;
@@ -153,8 +161,14 @@ function FooterLink({ icon, ...props }: ComponentProps<typeof Link> & { icon: Re
 }
 
 export function Page({
+  description,
+  headline,
+  siteURL,
+  url,
+  verification,
   strings,
   links,
+  docsLinks,
   alternates,
   twin,
   markdownHref,
@@ -165,8 +179,9 @@ export function Page({
   updated,
   ...document
 }: PageProps) {
-  // style-check keep: read five times below; only the home page has this line.
+  // style-check keep: read all through the page; only the home page has this line.
   const display = blocks.find(({ key }) => key === 'display');
+  const kolmena = { '@id': `${siteURL}/#kolmena` };
   // style-check keep: beside the logo on a phone and after the links on a wider screen, where the Tab
   // order must follow what the reader sees.
   const controls = (
@@ -197,7 +212,111 @@ export function Page({
   );
   return (
     <Document {...document}>
-      {/* React moves these into <head>. */}
+      {/* React moves the <meta> and <link> tags into <head>. */}
+      <meta name="description" content={description} />
+      <link rel="canonical" href={url} />
+      <meta property="og:title" content={document.title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:url" content={url} />
+      <meta property="og:type" content={display ? 'website' : 'article'} />
+      <meta property="og:locale" content={document.language === 'es' ? 'es_MX' : 'en_US'} />
+      <meta property="og:image" content={`${siteURL}/social-preview.png`} />
+      <meta name="twitter:card" content="summary_large_image" />
+      {verification.google && (
+        <meta name="google-site-verification" content={verification.google} />
+      )}
+      {verification.bing && <meta name="msvalidate.01" content={verification.bing} />}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'Organization',
+                ...kolmena,
+                name: 'Kolmena',
+                url: 'https://kolmena.dev',
+              },
+              ...(display
+                ? [
+                    {
+                      '@type': 'SoftwareSourceCode',
+                      name: 'Becket UI',
+                      description,
+                      url,
+                      codeRepository: 'https://github.com/kolmenadev/becket-ui',
+                      programmingLanguage: 'TypeScript',
+                      license: 'https://github.com/kolmenadev/becket-ui/blob/main/LICENSE',
+                      author: kolmena,
+                      publisher: kolmena,
+                    },
+                    {
+                      '@type': 'FAQPage',
+                      name: document.title,
+                      url,
+                      inLanguage: document.language,
+                      dateModified: updated.date,
+                      // From the answers the page shows, so the two can't say different things.
+                      mainEntity: blocks
+                        .filter(({ key }) => key === 'faq')
+                        .flatMap(({ sections }) => sections.flatMap(({ questions }) => questions))
+                        .map((entry) => {
+                          const [question, answer] = [entry.question, entry.answer].map((html) =>
+                            html
+                              .replace(/<[^>]+>/g, '')
+                              // The entities marked and React write; in JSON they would show as typed.
+                              // &amp; goes last, so an escaped "&amp;lt;" becomes "&lt;" and not "<".
+                              .replaceAll('&lt;', '<')
+                              .replaceAll('&gt;', '>')
+                              .replaceAll('&quot;', '"')
+                              .replace(/&#(?:x27|39);/g, "'")
+                              .replaceAll('&amp;', '&')
+                              .replace(/\s+/g, ' ')
+                              .trim(),
+                          );
+                          return {
+                            '@type': 'Question',
+                            name: question,
+                            acceptedAnswer: { '@type': 'Answer', text: answer },
+                          };
+                        }),
+                    },
+                  ]
+                : [
+                    {
+                      '@type': 'TechArticle',
+                      headline,
+                      description,
+                      url,
+                      image: `${siteURL}/social-preview.png`,
+                      inLanguage: document.language,
+                      dateModified: updated.date,
+                      author: kolmena,
+                      publisher: kolmena,
+                    },
+                    {
+                      '@type': 'BreadcrumbList',
+                      itemListElement: [
+                        links[0],
+                        // The section the page is in, if any: its path starts with that link's.
+                        ...links
+                          .slice(1)
+                          .filter(({ href }) => url.startsWith(`${siteURL}${href}/`)),
+                        { label: headline, href: url.slice(siteURL.length) },
+                      ].map(({ label, href }, index) => ({
+                        '@type': 'ListItem',
+                        position: index + 1,
+                        name: label,
+                        item: siteURL + href,
+                      })),
+                    },
+                  ]),
+            ],
+            // A "</script>" in the text would end the element.
+          }).replaceAll('<', '\\u003c'),
+        }}
+      />
       {alternates.map(({ hreflang, href }) => (
         <link key={hreflang} rel="alternate" hrefLang={hreflang} href={href} />
       ))}
@@ -271,7 +390,7 @@ export function Page({
                       size={display ? '2xl' : '4xl'}
                       data-display={display ? undefined : ''}
                     >
-                      {document.title}
+                      {headline}
                     </Heading>
                     {blocks
                       .filter(({ key }) => key === 'lead')
@@ -361,6 +480,58 @@ export function Page({
                         ))}
                       </Stack>
                     </Flex>
+                  </Container>
+                </Box>
+              );
+            case 'guide':
+              return (
+                <Box key={block.key} data-band="ruled">
+                  <Container padding="lg">
+                    <Stack gap="xl">
+                      <Separator decorative />
+                      <Grid columns={{ base: 1, md: 12 }} gap="xl">
+                        <GridItem colSpan={{ base: 'full', md: 3 }}>
+                          <Stack gap="lg" data-docs-nav="">
+                            <Flex
+                              as="nav"
+                              aria-label={strings.docsNavigation}
+                              direction={{ base: 'row', md: 'column' }}
+                              wrap="wrap"
+                              gap={{ base: 'md', md: 'sm' }}
+                            >
+                              {docsLinks.map(({ href, hrefLang, label, isCurrent }) => (
+                                <Link
+                                  key={href}
+                                  href={href}
+                                  hrefLang={hrefLang}
+                                  variant={isCurrent ? 'default' : 'muted'}
+                                  aria-current={isCurrent ? 'page' : undefined}
+                                >
+                                  {label}
+                                </Link>
+                              ))}
+                            </Flex>
+                            <Stack as="nav" aria-labelledby="docs-on-this-page" gap="sm">
+                              <Text id="docs-on-this-page" fontSize="sm">
+                                <strong>{strings.onThisPage}</strong>
+                              </Text>
+                              {block.sections.map(({ id, heading }) => (
+                                <Text key={id} fontSize="sm">
+                                  <Link
+                                    href={`#${id}`}
+                                    variant="muted"
+                                    dangerouslySetInnerHTML={{ __html: heading }}
+                                  />
+                                </Text>
+                              ))}
+                            </Stack>
+                          </Stack>
+                        </GridItem>
+                        <GridItem colSpan={{ base: 'full', md: 9 }}>
+                          <Prose dangerouslySetInnerHTML={{ __html: block.html }} />
+                        </GridItem>
+                      </Grid>
+                    </Stack>
                   </Container>
                 </Box>
               );

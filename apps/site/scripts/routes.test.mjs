@@ -25,12 +25,17 @@ test('each path has its HTML file and its Markdown twin', () => {
   }
 });
 
-test('every page has both languages, its own paths and a content file for each', () => {
-  assert.equal(new Set(pages.flatMap(({ en, es }) => [en, es])).size, pages.length * 2);
+test('every page has its own paths and a content file for each language it is in', () => {
+  assert.deepEqual(
+    pages
+      .flatMap(({ en, es }) => [en, es])
+      .filter((path, index, paths) => path && paths.indexOf(path) !== index),
+    [],
+  );
   for (const { id, en, es } of pages) {
     assert.ok(en.startsWith('/') && !en.startsWith('/es/'), `${id}: ${en}`);
-    assert.ok(es.startsWith('/es/'), `${id}: ${es}`);
-    for (const language of ['en', 'es']) {
+    assert.ok(!es || es.startsWith('/es/'), `${id}: ${es}`);
+    for (const language of es ? ['en', 'es'] : ['en']) {
       assert.ok(existsSync(new URL(`../content/${language}/${id}.md`, import.meta.url)), id);
     }
   }
@@ -42,6 +47,21 @@ test('both pages of a pair list the same alternates, with English as x-default',
     { hreflang: 'es', href: 'https://example.com/es/por-que' },
     { hreflang: 'x-default', href: 'https://example.com/why' },
   ]);
+});
+
+test('an English-only page lists no Spanish alternate, and the sitemap lists it once', () => {
+  assert.deepEqual(listAlternates({ en: '/docs/theming' }, 'https://example.com'), [
+    { hreflang: 'en', href: 'https://example.com/docs/theming' },
+    { hreflang: 'x-default', href: 'https://example.com/docs/theming' },
+  ]);
+  assert.deepEqual(
+    [
+      ...renderSitemap([{ en: '/docs/theming' }], 'https://example.com').matchAll(
+        /(?:<loc>|hreflang=")([^<"]*)/g,
+      ),
+    ].map(([, text]) => text),
+    ['https://example.com/docs/theming', 'en', 'x-default'],
+  );
 });
 
 test('the sitemap lists both languages and escapes its URLs', () => {

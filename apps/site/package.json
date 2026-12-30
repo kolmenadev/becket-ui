@@ -19,6 +19,6 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
-    "marked": "18.4.1"
+    "marked": "18.4.2"
   }
 }
